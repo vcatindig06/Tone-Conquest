@@ -89,7 +89,7 @@ Every block has a bypass. Order is fixed. The gate and the limiter are always on
 
 1. **Rig.** One screen. The eight blocks sit in a horizontal chain strip. Tap a block to open its panel below. The active chain line is cyan; inactive blocks are cool grey.
 2. **Presets.** A list with search, save, rename, delete, and a default preset.
-3. **Tools.** Tuner, metronome, tap tempo, input gain.
+3. **Tools.** Tuner, metronome, tap tempo, input gain. The tuner reads the input before the chain, so a bypassed rig still tunes. The metronome runs outside the signal chain and does not sync to the delay in release 1.
 4. **Settings.** Input and output device picker, showing the current USB device name, its sample rate and buffer; buffer size; IR folder; about; the licence note; the trademark disclaimer.
 
 ## 10. Data formats
@@ -97,6 +97,7 @@ Every block has a bypass. Order is fixed. The gate and the limiter are always on
 - **Amp model:** the NAM `.nam` file, unchanged. Show only the name in the model's metadata.
 - **Cab:** mono `.wav` impulse response, 44.1 or 48 kHz, resampled on load.
 - **Preset:** JSON, versioned. Holds the block bypass flags, every parameter value, the model path and IR path, and the preset name. If a model or IR is missing, the preset still loads, that block turns off, and the app shows a notice.
+- **Storage:** models, IRs, and presets live in the app's own folder. The user picks a file with the Android document picker. The app copies it in and keeps the source name for display. This avoids permission problems on Android 10 and newer.
 
 ## 11. Licence tier
 
@@ -167,3 +168,11 @@ A signed Android build that:
 ## 18. Left to the builder
 
 Order of work, file layout, and the exact bridge signature are the builder's to plan. The plan follows this document.
+
+Settled during the builder check, so the plan does not need to ask again:
+
+- The app id is `app.toneconquest`. The debug and release signing keys are the builder's to make.
+- Target Android 15, minimum API 26. Flutter stable channel and JUCE 9.
+- The drive block oversamples before it clips, to keep the top end clean.
+- The cab runs true stereo convolution even though the IR is mono, because the delay and reverb place the stereo image later in the chain.
+- Latency is measured with a loopback test on a real interface, not a nominal figure from the buffer size.
