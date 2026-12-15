@@ -17,6 +17,7 @@ The tone is the product. A rig builder with no sound is only a drawing. So relea
 4. Save, name, and load presets.
 5. Ship a tuner, a metronome, tap tempo, and input gain.
 6. Look like the agreed theme: slate navy panels, cool grey labels, cyan signal path.
+7. Make sound on first run, with no files to find first.
 
 ## 3. Non-goals for release 1
 
@@ -76,7 +77,7 @@ Threads: one audio thread, no allocation and no locks in it, with pre-allocated 
 | Input | Input source picker, gain trim, input meter, resample to 48 kHz | USB interface or phone input; gain −24 to +24 dB |
 | Gate | Simple gate with hysteresis | Threshold, decay |
 | Drive | One overdrive made in code, with tone shaping | Drive, tone, level, bypass |
-| Amp | Loads one `.nam` model; input and output trim | Gain, bass, mid, treble, presence, level |
+| Amp | The built-in clean amp, or one `.nam` model; input and output trim | Gain, bass, mid, treble, presence, level |
 | Cab | Loads one mono `.wav` impulse response; convolution | IR choice, low cut, high cut, level |
 | EQ | 9-band graphic plus low-pass and high-pass | 9 bands ±12 dB, filters |
 | Delay | Digital delay with stereo spread | Time or tap, feedback, mix |
@@ -84,6 +85,14 @@ Threads: one audio thread, no allocation and no locks in it, with pre-allocated 
 | Output | Limiter and output level | Level |
 
 Every block has a bypass. Order is fixed. The gate and the limiter are always on.
+
+**Default tone.** The app ships with a working rig, so the first run makes sound.
+
+- **Built-in clean amp.** A code-modelled clean channel, written in C++. A soft-clipping input stage, a tone stack with bass, mid, treble, and presence, and an output level. It runs at 2x oversampling. It is our own design, so it carries no brand name and no licence risk.
+- **Generated cab impulse.** A short cabinet-style impulse response, made by a script in the repo. The same script gives the same file every time, so the file is ours and its source stays in the project.
+- **Fallback.** The built-in amp is also the fallback. If a preset points to a missing or broken `.nam` file, the amp block switches to the built-in clean amp and shows a notice. The app never goes silent.
+
+The `.nam` loader stays the main path. The built-in amp is the floor, not the ceiling.
 
 ## 9. Screens
 
@@ -94,7 +103,7 @@ Every block has a bypass. Order is fixed. The gate and the limiter are always on
 
 ## 10. Data formats
 
-- **Amp model:** the NAM `.nam` file, unchanged. Show only the name in the model's metadata.
+- **Amp model:** the NAM `.nam` file, unchanged. Show only the name in the model's metadata. The built-in amp and the generated impulse response are app assets; they are not user files and cannot be deleted from the app.
 - **Cab:** mono `.wav` impulse response, 44.1 or 48 kHz, resampled on load.
 - **Preset:** JSON, versioned. Holds the block bypass flags, every parameter value, the model path and IR path, and the preset name. If a model or IR is missing, the preset still loads, that block turns off, and the app shows a notice.
 - **Storage:** models, IRs, and presets live in the app's own folder. The user picks a file with the Android document picker. The app copies it in and keeps the source name for display. This avoids permission problems on Android 10 and newer.
@@ -145,7 +154,7 @@ More rules:
 
 A signed Android build that:
 
-- loads a `.nam` model and an IR,
+- loads a `.nam` model and an IR, and also plays its built-in clean amp with the generated impulse response,
 - plays a guitar through all eight blocks from a USB interface with no drops,
 - saves and reloads a preset,
 - shows a working tuner and metronome,
@@ -159,11 +168,13 @@ A signed Android build that:
 - The drive is built in code, not as a NAM capture. There is no extra file to ship.
 - The phone input fallback stays in. Without it, anyone testing without an adapter cannot hear anything.
 - Latency targets split by input source, because a USB interface and a phone input behave differently.
+- The built-in clean amp and the generated impulse response carry the first-run sound. They are ours, with no brand names and no third-party licence.
 
 ## 17. Resolved questions
 
 - 2026-12-15: the USB audio interface is the main input. The phone input is the fallback.
 - 2026-12-15: release 1 is free. Licence tier follows in section 11.
+- 2026-12-15: release 1 ships an original code-modelled clean amp and one generated impulse response as the default tone, so it makes sound on first run.
 
 ## 18. Left to the builder
 
