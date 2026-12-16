@@ -162,6 +162,14 @@ class EngineChannel {
     }
   }
 
+  static Future<double> gateGainReductionDb() async {
+    try {
+      return await _channel.invokeMethod<double>('gateGainReductionDb') ?? 0.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
   static Future<bool> stop() async {
     try {
       return await _channel.invokeMethod<bool>('stop') ?? false;
