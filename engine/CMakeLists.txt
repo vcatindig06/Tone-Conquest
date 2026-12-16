@@ -75,7 +75,10 @@ file(GLOB TC_NAM_CORE_SOURCES
     "${namcore_SOURCE_DIR}/NAM/*/*.cpp"
     "${namcore_SOURCE_DIR}/NAM/*/*/*.cpp")
 
-add_library(tc_nam_core STATIC ${TC_NAM_CORE_SOURCES})
+# Model architecture parsers register themselves with static initializers.
+# Use an object library so the linker cannot discard registration-only model
+# translation units (Linear, WaveNet, and the versioned architectures).
+add_library(tc_nam_core OBJECT ${TC_NAM_CORE_SOURCES})
 target_include_directories(tc_nam_core PUBLIC
     "${namcore_SOURCE_DIR}/NAM"
     "${namcore_SOURCE_DIR}/Dependencies/eigen"
