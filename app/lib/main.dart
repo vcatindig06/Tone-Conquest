@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'rig_workspace.dart' as rig;
 
 import 'engine.dart';
 import 'presets.dart';
@@ -13,7 +16,12 @@ const String _legalNote =
     'Tone Conquest is not affiliated with or endorsed by any amplifier, pedal, '
     'or software maker named in its model metadata.';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations(const [
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
   runApp(const ToneConquestApp());
 }
 
@@ -306,10 +314,11 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
 
   @override
   Widget build(BuildContext context) {
-    final isWide = MediaQuery.sizeOf(context).width >= 900;
+    final screen = MediaQuery.sizeOf(context);
+    final isWide = screen.width >= 700 || screen.width > screen.height;
 
     final pages = <Widget>[
-      RigWorkspaceScreen(controller: widget.controller),
+      rig.RigWorkspaceScreen(controller: widget.controller),
       CommunityScreen(controller: widget.controller),
       LibraryScreen(controller: widget.controller),
       SettingsScreen(controller: widget.controller),
@@ -396,687 +405,61 @@ class _Sidebar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  static const _destinations = [
-    _NavDestination('Rig', Icons.tune_rounded),
-    _NavDestination('Community', Icons.people_alt_outlined),
-    _NavDestination('Library', Icons.library_music_outlined),
-    _NavDestination('Settings', Icons.settings_outlined),
+  static const _items = [
+    ('Rig', Icons.tune_rounded),
+    ('Community', Icons.people_alt_outlined),
+    ('Library', Icons.library_music_outlined),
+    ('Settings', Icons.settings_outlined),
   ];
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 248,
-      color: _slate1,
+      width: 70,
+      color: const Color(0xFF080D15),
       child: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(22, 20, 18, 24),
-              child: Row(
-                children: [
-                  Container(
-                    width: 39,
-                    height: 39,
-                    decoration: BoxDecoration(
-                      color: _cyan.withValues(alpha: 0.13),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.graphic_eq_rounded, color: _cyan),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text(
-                      'TONE CONQUEST',
-                      style: TextStyle(
-                        color: _white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.35,
+              padding: const EdgeInsets.fromLTRB(8, 12, 8, 18),
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: _cyan.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _cyan.withValues(alpha: 0.3)),
+                ),
+                child: const Icon(Icons.graphic_eq_rounded, color: _cyan),
+              ),
+            ),
+            for (var i = 0; i < _items.length; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                child: Tooltip(
+                  message: _items[i].$1,
+                  child: Material(
+                    color: selectedIndex == i
+                        ? _cyan.withValues(alpha: 0.13)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(11),
+                    child: InkWell(
+                      onTap: () => onSelected(i),
+                      borderRadius: BorderRadius.circular(11),
+                      child: SizedBox(
+                        width: 52,
+                        height: 48,
+                        child: Icon(
+                          _items[i].$2,
+                          color: selectedIndex == i ? _cyan : _slate2,
+                          size: 22,
+                        ),
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20),
-              child: Text(
-                'WORKSPACE',
-                style: TextStyle(
-                  color: _slate2,
-                  fontSize: 10,
-                  letterSpacing: 1.5,
-                  fontWeight: FontWeight.w700,
                 ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            for (var i = 0; i < _destinations.length; i++)
-              _SidebarItem(
-                destination: _destinations[i],
-                selected: selectedIndex == i,
-                onTap: () => onSelected(i),
               ),
             const Spacer(),
-            const Divider(color: Color(0x1AFFFFFF), height: 1),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(22, 17, 22, 19),
-              child: Text(
-                'TONE CONQUEST',
-                style: TextStyle(
-                  color: _slate2,
-                  fontSize: 10,
-                  letterSpacing: 1.2,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _NavDestination {
-  const _NavDestination(this.label, this.icon);
-
-  final String label;
-  final IconData icon;
-}
-
-class _SidebarItem extends StatelessWidget {
-  const _SidebarItem({
-    required this.destination,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final _NavDestination destination;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      child: Material(
-        color: selected ? _cyan.withValues(alpha: 0.13) : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
-            child: Row(
-              children: [
-                Icon(destination.icon, color: selected ? _cyan : _slate2, size: 21),
-                const SizedBox(width: 13),
-                Text(
-                  destination.label,
-                  style: TextStyle(
-                    color: selected ? _white : _slate2,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                ),
-                const Spacer(),
-                if (selected)
-                  Container(
-                    width: 5,
-                    height: 5,
-                    decoration: const BoxDecoration(color: _cyan, shape: BoxShape.circle),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RigBlock {
-  const _RigBlock({
-    required this.id,
-    required this.name,
-    required this.icon,
-    required this.parameterIds,
-    this.labels = const [],
-  });
-
-  final String id;
-  final String name;
-  final IconData icon;
-  final List<int> parameterIds;
-  final List<String> labels;
-}
-
-const List<_RigBlock> _rigBlocks = [
-  _RigBlock(id: 'input', name: 'Input', icon: Icons.input_rounded, parameterIds: [0], labels: ['Gain']),
-  _RigBlock(id: 'gate', name: 'Gate', icon: Icons.shield_outlined, parameterIds: [1], labels: ['Threshold']),
-  _RigBlock(id: 'drive', name: 'Drive', icon: Icons.bolt_rounded, parameterIds: [2, 3, 4], labels: ['Gain', 'Tone', 'Level']),
-  _RigBlock(id: 'amp', name: 'Amp', icon: Icons.speaker_rounded, parameterIds: [5, 6, 7, 8, 9, 10], labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Level']),
-  _RigBlock(id: 'cab', name: 'Cab', icon: Icons.speaker_group_rounded, parameterIds: [11], labels: ['Level']),
-  _RigBlock(id: 'eq', name: 'EQ', icon: Icons.graphic_eq_rounded, parameterIds: [12, 13, 14, 15, 16, 17, 18, 19, 20], labels: ['63 Hz', '125 Hz', '250 Hz', '500 Hz', '1 kHz', '2 kHz', '4 kHz', '8 kHz', '12 kHz']),
-  _RigBlock(id: 'delay', name: 'Delay', icon: Icons.av_timer_rounded, parameterIds: [21, 22, 23], labels: ['Time', 'Feedback', 'Mix']),
-  _RigBlock(id: 'reverb', name: 'Reverb', icon: Icons.water_drop_outlined, parameterIds: [24, 25, 26], labels: ['Room', 'Damping', 'Mix']),
-];
-
-class RigWorkspaceScreen extends StatefulWidget {
-  const RigWorkspaceScreen({super.key, required this.controller});
-
-  final ToneController controller;
-
-  @override
-  State<RigWorkspaceScreen> createState() => _RigWorkspaceScreenState();
-}
-
-class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
-  String _selectedId = 'drive';
-
-  _RigBlock get _selected =>
-      _rigBlocks.firstWhere((block) => block.id == _selectedId);
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: widget.controller,
-      builder: (context, _) {
-        final controller = widget.controller;
-        final status = controller.status;
-        final selected = _selected;
-
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(22, 20, 22, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'PEDALBOARD',
-                          style: TextStyle(
-                            color: _slate2,
-                            fontSize: 10,
-                            letterSpacing: 1.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        SizedBox(height: 6),
-                        Text(
-                          'Signal chain',
-                          style: TextStyle(
-                            color: _white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: _slate1,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      '2 × 8',
-                      style: TextStyle(color: _cyan, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(15),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.route_rounded, color: _cyan, size: 19),
-                          const SizedBox(width: 9),
-                          const Expanded(
-                            child: Text(
-                              'Effect slots',
-                              style: TextStyle(
-                                color: _white,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            status?.audioOpen == true ? 'ENGINE ON' : 'ENGINE OFF',
-                            style: TextStyle(
-                              color: status?.audioOpen == true ? _teal : _slate2,
-                              fontSize: 10,
-                              letterSpacing: 1,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 15),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: SizedBox(
-                          width: 8 * (109 + 8),
-                          child: Column(
-                            children: [
-                              Row(
-                                children: [
-                                  for (final block in _rigBlocks.take(4))
-                                    Padding(
-                                      padding: const EdgeInsets.only(right: 8),
-                                      child: _PedalTile(
-                                        block: block,
-                                        enabled: controller.enabled(block.id),
-                                        selected: block.id == _selectedId,
-                                        onTap: () => setState(() => _selectedId = block.id),
-                                        onToggle: () => controller.setEnabled(
-                                          block.id,
-                                          !controller.enabled(block.id),
-                                        ),
-                                      ),
-                                    ),
-                                  for (var i = 0; i < 4; i++)
-                                    const Padding(
-                                      padding: EdgeInsets.only(right: 8),
-                                      child: _EmptyPedalSlot(),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  for (final block in _rigBlocks.skip(4))
-                                    Padding(
-                                      padding: const EdgeInsets.only(right: 8),
-                                      child: _PedalTile(
-                                        block: block,
-                                        enabled: controller.enabled(block.id),
-                                        selected: block.id == _selectedId,
-                                        onTap: () => setState(() => _selectedId = block.id),
-                                        onToggle: () => controller.setEnabled(
-                                          block.id,
-                                          !controller.enabled(block.id),
-                                        ),
-                                      ),
-                                    ),
-                                  for (var i = 0; i < 4; i++)
-                                    const Padding(
-                                      padding: EdgeInsets.only(right: 8),
-                                      child: _EmptyPedalSlot(),
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 11),
-                      const Text(
-                        'Eight active DSP stages are available in this engine build. Empty positions are reserved for additional modules.',
-                        style: TextStyle(color: _slate2, fontSize: 11),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 17),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: _cyan.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(selected.icon, color: _cyan, size: 22),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  selected.name,
-                                  style: const TextStyle(
-                                    color: _white,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 17,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                const Text(
-                                  'DSP parameters',
-                                  style: TextStyle(color: _slate2, fontSize: 12),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            controller.enabled(selected.id) ? 'ACTIVE' : 'BYPASSED',
-                            style: const TextStyle(
-                              color: _slate2,
-                              fontSize: 10,
-                              letterSpacing: 1,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Switch.adaptive(
-                            value: controller.enabled(selected.id),
-                            activeTrackColor: _cyan,
-                            onChanged: (value) => controller.setEnabled(selected.id, value),
-                          ),
-                        ],
-                      ),
-                      const Divider(height: 28, color: Color(0x1AFFFFFF)),
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final columns = constraints.maxWidth >= 720 ? 3 : 2;
-                          final itemWidth = (constraints.maxWidth - (columns - 1) * 18) / columns;
-                          return Wrap(
-                            spacing: 18,
-                            runSpacing: 16,
-                            children: [
-                              for (var i = 0; i < selected.parameterIds.length; i++)
-                                SizedBox(
-                                  width: itemWidth,
-                                  child: _ParameterSlider(
-                                    id: selected.parameterIds[i],
-                                    label: selected.labels[i],
-                                    value: controller.parameter(selected.parameterIds[i]),
-                                    onChanged: (value) => controller.setParameter(selected.parameterIds[i], value),
-                                  ),
-                                ),
-                            ],
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              _OutputCard(controller: controller),
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.graphic_eq_rounded, color: _cyan, size: 19),
-                          const SizedBox(width: 9),
-                          const Expanded(
-                            child: Text(
-                              'Output meter',
-                              style: TextStyle(color: _white, fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                          Text(
-                            '${(controller.peak * 100).round()}%',
-                            style: const TextStyle(color: _cyan, fontWeight: FontWeight.w700),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: LinearProgressIndicator(
-                          value: controller.peak,
-                          minHeight: 8,
-                          backgroundColor: _slate0,
-                          color: controller.peak >= 0.92 ? Colors.orangeAccent : _teal,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (controller.currentPresetName != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  'Loaded preset · ${controller.currentPresetName}',
-                  style: const TextStyle(color: _slate2, fontSize: 12),
-                ),
-              ],
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _PedalTile extends StatelessWidget {
-  const _PedalTile({
-    required this.block,
-    required this.enabled,
-    required this.selected,
-    required this.onTap,
-    required this.onToggle,
-  });
-
-  final _RigBlock block;
-  final bool enabled;
-  final bool selected;
-  final VoidCallback onTap;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 109,
-      height: 91,
-      child: Material(
-        color: selected ? const Color(0xFF183248) : _slate0,
-        borderRadius: BorderRadius.circular(13),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(13),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(9, 8, 7, 7),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(
-                color: selected ? _cyan : _white.withValues(alpha: 0.09),
-                width: selected ? 1.4 : 1,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Icon(block.icon, size: 18, color: enabled ? _cyan : _slate2),
-                    const Spacer(),
-                    InkWell(
-                      onTap: onToggle,
-                      borderRadius: BorderRadius.circular(20),
-                      child: Padding(
-                        padding: const EdgeInsets.all(3),
-                        child: Icon(
-                          Icons.power_settings_new_rounded,
-                          size: 16,
-                          color: enabled ? _teal : _slate2,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                Text(
-                  block.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: enabled ? _white : _slate2,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  height: 3,
-                  decoration: BoxDecoration(
-                    color: enabled ? _cyan : _slate2.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptyPedalSlot extends StatelessWidget {
-  const _EmptyPedalSlot();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 109,
-      height: 91,
-      child: Container(
-        decoration: BoxDecoration(
-          color: _slate0.withValues(alpha: 0.45),
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(
-            color: _white.withValues(alpha: 0.07),
-            style: BorderStyle.solid,
-          ),
-        ),
-        child: const Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.add_rounded, color: _slate2, size: 19),
-            SizedBox(height: 5),
-            Text(
-              'Empty slot',
-              style: TextStyle(color: _slate2, fontSize: 10),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ParameterSlider extends StatelessWidget {
-  const _ParameterSlider({
-    required this.id,
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final int id;
-  final String label;
-  final double value;
-  final ValueChanged<double> onChanged;
-
-  String _formatValue() {
-    if (id == 0) return '${((value - 50) * 0.48).toStringAsFixed(1)} dB';
-    if (id == 1) return '${(-60 + value * 0.5).toStringAsFixed(1)} dB';
-    if ((id >= 6 && id <= 9) || (id >= 12 && id <= 20)) {
-      return '${((value - 50) * 0.24).toStringAsFixed(1)} dB';
-    }
-    if (id == 21) return '${(40 + value * 9.6).round()} ms';
-    return '${value.round()}%';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(
-                  color: _white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            Text(
-              _formatValue(),
-              style: const TextStyle(
-                color: _cyan,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-        Slider(
-          value: value,
-          min: 0,
-          max: 100,
-          divisions: 100,
-          onChanged: onChanged,
-        ),
-      ],
-    );
-  }
-}
-
-class _OutputCard extends StatelessWidget {
-  const _OutputCard({required this.controller});
-
-  final ToneController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.volume_up_rounded, color: _cyan, size: 20),
-                SizedBox(width: 10),
-                Text(
-                  'Master output',
-                  style: TextStyle(color: _white, fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _ParameterSlider(
-              id: 27,
-              label: 'Level',
-              value: controller.parameter(27),
-              onChanged: (value) => controller.setParameter(27, value),
-            ),
           ],
         ),
       ),
