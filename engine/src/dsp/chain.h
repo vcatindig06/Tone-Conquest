@@ -2,8 +2,8 @@
  *
  * The chain order is fixed by the design:
  *
- *   test tone -> input gain -> gate -> drive -> amp -> cab -> EQ
- *             -> delay -> reverb -> out
+ *   test tone -> input gain -> gate -> compressor -> drive -> amp -> cab
+ *             -> EQ -> delay -> reverb -> out
  *
  * The test tone stands in for the guitar until input capture arrives. The
  * header holds no JUCE types, so a host test can include it without the JUCE
@@ -27,9 +27,8 @@ namespace tc
          * buffers into pieces of this size. */
         static constexpr int maxBlockSize = 256;
 
-        /* Every block has a bypass, as the design asks. The rig screen will use
-         * these; the host test uses them to prove that each block changes the
-         * sound, by comparing a run with the block against a run without it. */
+        /* Every native processing stage has an independent bypass. The host
+         * test compares renders with a stage active and bypassed. */
         enum class Block
         {
             inputGain,
