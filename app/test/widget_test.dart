@@ -77,8 +77,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('PEDALBOARD'), findsOneWidget);
-    expect(find.text('Signal chain'), findsOneWidget);
+    expect(find.text('GRID'), findsOneWidget);
+    expect(find.text('FX LIBRARY'), findsOneWidget);
+    expect(find.text('Select an effect block to show its parameters here.'), findsOneWidget);
     expect(find.text('Community'), findsOneWidget);
     expect(find.text('Library'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
@@ -100,7 +101,7 @@ void main() {
     expect(find.text('Effect slots'), findsOneWidget);
     expect(find.text('Input'), findsOneWidget);
     expect(find.text('Gate'), findsOneWidget);
-    expect(find.text('Drive'), findsNWidgets(2));
+    expect(find.text('Drive'), findsOneWidget);
     expect(find.text('Amp'), findsOneWidget);
     expect(find.text('Cab'), findsOneWidget);
     expect(find.text('EQ'), findsOneWidget);
@@ -108,6 +109,64 @@ void main() {
     expect(find.text('Reverb'), findsOneWidget);
     expect(find.text('Empty slot'), findsNWidgets(8));
 
+    controller.dispose();
+  });
+
+  testWidgets('selecting a native signal block reveals its bottom parameters',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+
+    expect(find.text('Select an effect block to show its parameters here.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-2')));
+    await tester.pump();
+
+    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
+    expect(find.text('GAIN'), findsOneWidget);
+    controller.dispose();
+  });
+
+  testWidgets('catalog includes generic effect families and labels unbuilt DSP as preview',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+
+    expect(find.text('DYNAMICS'), findsOneWidget);
+    expect(find.text('AMP'), findsOneWidget);
+    expect(find.text('CAB'), findsOneWidget);
+    expect(find.text('EQ'), findsOneWidget);
+    expect(find.text('DRIVE'), findsOneWidget);
+    expect(find.text('REVERB'), findsOneWidget);
+    expect(find.text('DELAY'), findsOneWidget);
+    expect(find.text('MODULATION'), findsOneWidget);
+    expect(find.text('PITCH'), findsOneWidget);
+    expect(find.text('ROUTING'), findsOneWidget);
+    expect(find.text('Optical Compressor'), findsOneWidget);
+    expect(find.text('Digital Compressor'), findsOneWidget);
+    expect(find.text('Simple Gate'), findsOneWidget);
+    expect(find.text('Sidechain Gate'), findsOneWidget);
+
+    await tester.tap(find.text('Optical Compressor'));
+    await tester.pump();
+
+    expect(find.text('CATALOG PREVIEW · DSP NOT CONNECTED'), findsOneWidget);
+    expect(find.text('This effect is in the block catalog. Its audio-processing module has not been implemented in the native engine yet.'), findsOneWidget);
     controller.dispose();
   });
 
