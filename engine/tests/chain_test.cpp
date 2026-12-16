@@ -1550,8 +1550,10 @@ int main()
         }
         else if (!waitForNamStatus(chain, 2))
         {
-            std::printf("FAIL: valid NAM model did not reach loaded status (status %d)\n",
-                        chain.namModelStatus());
+            char error[512] {};
+            chain.copyNamModelError(error, (int) sizeof(error));
+            std::printf("FAIL: valid NAM model did not reach loaded status (status %d): %s\n",
+                        chain.namModelStatus(), error);
             ++failures;
         }
         else
