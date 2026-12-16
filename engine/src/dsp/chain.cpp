@@ -1200,6 +1200,9 @@ namespace
                 channel.fill (0.0f);
             for (auto& channel : dynamicEnvelopes)
                 channel.fill (0.0f);
+            for (auto& channel : parametricStates)
+                for (auto& band : channel)
+                    band.fill (0.0f);
         }
 
         void process (float* left, float* right, int numSamples,
@@ -1218,6 +1221,51 @@ namespace
             {
                 const float db = (std::clamp (values[(size_t) band], 0.0f, 100.0f) - 50.0f) * 0.24f;
                 gains[(size_t) band] = decibelsToGain (db);
+            }
+
+            /* Three real peaking filters: 250 Hz, 1 kHz and 4 kHz. Gain is
+             * independently controlled at IDs 18, 22 and 26; Q is shared. The
+             * coefficients are calculated in-place with no allocation. */
+            if (mode == 1)
+            {
+                constexpr float centres[3] = { 250.0f, 1000.0f, 4000.0f };
+                constexpr int gainBands[3] = { 0, 4, 8 };
+                for (int channel = 0; channel < 2; ++channel)
+                {
+                    float* samples = channels[channel];
+                    auto& filterState = parametricStates[(size_t) channel];
+                    for (int band = 0; band < 3; ++band)
+                    {
+                        const float gainDb = (std::clamp (
+                            values[(size_t) gainBands[band]], 0.0f, 100.0f) - 50.0f) * 0.24f;
+                        if (std::abs (gainDb) < 0.001f)
+                            continue;
+
+                        const float omega = 2.0f * juce::MathConstants<float>::pi
+                            * centres[band] / (float) sampleRate;
+                        const float cosine = std::cos (omega);
+                        const float alpha = std::sin (omega) / (2.0f * q);
+                        const float amplitude = std::pow (10.0f, gainDb / 40.0f);
+                        const float a0 = 1.0f + alpha / amplitude;
+                        const float b0 = (1.0f + alpha * amplitude) / a0;
+                        const float b1 = (-2.0f * cosine) / a0;
+                        const float b2 = (1.0f - alpha * amplitude) / a0;
+                        const float a1 = (-2.0f * cosine) / a0;
+                        const float a2 = (1.0f - alpha / amplitude) / a0;
+                        float& z1 = filterState[(size_t) band][0];
+                        float& z2 = filterState[(size_t) band][1];
+
+                        for (int i = 0; i < numSamples; ++i)
+                        {
+                            const float input = samples[i];
+                            const float output = b0 * input + z1;
+                            z1 = b1 * input - a1 * output + z2;
+                            z2 = b2 * input - a2 * output;
+                            samples[i] = output;
+                        }
+                    }
+                }
+                return;
             }
 
             for (int channel = 0; channel < 2; ++channel)
@@ -1283,6 +1331,7 @@ namespace
         std::array<float, bandCount> alpha {};
         std::array<std::array<float, bandCount>, 2> states {};
         std::array<std::array<float, bandCount>, 2> dynamicEnvelopes {};
+        std::array<std::array<std::array<float, 2>, 3>, 2> parametricStates {};
     };
 
     //==============================================================================
