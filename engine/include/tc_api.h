@@ -118,8 +118,12 @@ int tc_engine_set_bypass(int block, int bypassed);
  * 95 Pitch shift (-12..+12 semitones), 96 wet mix
  * 97 Routing mode (0 Stereo Split, 1 Bus Mixer, 2 Parallel Blend)
  * 98 stereo balance, 99 stereo width, 100 parallel return mix
+ * 101 parametric low-band center (60..600 Hz, log scale),
+ * 102 parametric mid-band center (250..2500 Hz, log scale),
+ * 103 parametric high-band center (1..10 kHz, log scale)
  * 104 cab low cut (25..180 Hz), 105 cab high cut (3.5..11 kHz)
- * 106 EQ Q contour, 107 dynamic EQ threshold (-48..-6 dB), 108 dynamic EQ range (0..12 dB)
+ * 106 shared parametric EQ Q (0.55..5), 107 dynamic EQ threshold (-48..-6 dB),
+ * 108 dynamic EQ range (0..12 dB)
  */
 int tc_engine_set_parameter(int parameter, float value);
 
