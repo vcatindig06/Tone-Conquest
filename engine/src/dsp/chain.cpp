@@ -225,6 +225,118 @@ namespace
     };
 
     //==============================================================================
+    /* Vintage-style compressor.
+     *
+     * Unlike the optical model's peak detector, this design uses two RMS
+     * detector time constants blended together. The fast path follows picking
+     * dynamics; the slow path supplies program-dependent recovery after a
+     * sustained note. A smoothed gain cell and restrained soft saturation add
+     * a little density without using the optical model's envelope curve.
+     *
+     * All state is prepared ahead of time and remains local to the audio thread.
+     */
+    class VintageCompressor
+    {
+    public:
+        void prepare (double newSampleRate, int)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            reset();
+        }
+
+        void reset()
+        {
+            fastPower = 0.0f;
+            slowPower = 0.0f;
+            appliedGainDb = 0.0f;
+        }
+
+        void process (float* data, int numSamples,
+                      float thresholdValue, float ratioValue,
+                      float attackValue, float releaseValue,
+                      float makeupValue, float mixValue)
+        {
+            const float thresholdDb = -42.0f
+                + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
+            const float ratio = 1.0f
+                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.07f;
+            const float attackMs = 1.0f
+                + std::clamp (attackValue, 0.0f, 100.0f) * 0.79f;
+            const float releaseMs = 60.0f
+                + std::clamp (releaseValue, 0.0f, 100.0f) * 5.0f;
+            const float makeupDb = std::clamp (makeupValue, 0.0f, 100.0f) * 0.12f;
+            const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.01f;
+
+            const float attackCoefficient = onePoleCoefficient (sampleRate, attackMs * 0.001);
+            const float fastReleaseCoefficient = onePoleCoefficient (sampleRate, releaseMs * 0.001);
+            const float slowReleaseCoefficient = onePoleCoefficient (sampleRate, releaseMs * 0.0032);
+            const float gainAttackCoefficient = onePoleCoefficient (sampleRate, 0.0035);
+            const float gainReleaseCoefficient = onePoleCoefficient (sampleRate, releaseMs * 0.0012);
+
+            constexpr float kneeWidthDb = 9.0f;
+            constexpr float halfKneeDb = kneeWidthDb * 0.5f;
+            constexpr float saturationDrive = 1.08f;
+            const float compressionSlope = 1.0f - 1.0f / ratio;
+            const float makeupGain = decibelsToGain (makeupDb);
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float input = data[i];
+                const float inputPower = input * input;
+
+                const float fastCoefficient = inputPower > fastPower
+                    ? attackCoefficient
+                    : fastReleaseCoefficient;
+                const float slowCoefficient = inputPower > slowPower
+                    ? attackCoefficient
+                    : slowReleaseCoefficient;
+
+                fastPower += fastCoefficient * (inputPower - fastPower);
+                slowPower += slowCoefficient * (inputPower - slowPower);
+
+                // A blended RMS estimate gives the slow path more influence
+                // as the note decays, so release naturally depends on program.
+                const float detectorPower = std::max (0.72f * fastPower + 0.28f * slowPower,
+                                                       1.0e-12f);
+                const float detectorDb = 10.0f * std::log10 (detectorPower);
+                const float overThresholdDb = detectorDb - thresholdDb;
+                float gainReductionDb = 0.0f;
+
+                if (overThresholdDb >= halfKneeDb)
+                {
+                    gainReductionDb = overThresholdDb * compressionSlope;
+                }
+                else if (overThresholdDb > -halfKneeDb)
+                {
+                    const float kneePosition = overThresholdDb + halfKneeDb;
+                    gainReductionDb = (kneePosition * kneePosition / (2.0f * kneeWidthDb))
+                                      * compressionSlope;
+                }
+
+                const float targetGainDb = -gainReductionDb;
+                const float gainCoefficient = targetGainDb < appliedGainDb
+                    ? gainAttackCoefficient
+                    : gainReleaseCoefficient;
+                appliedGainDb += gainCoefficient * (targetGainDb - appliedGainDb);
+
+                const float compressed = input
+                    * decibelsToGain (appliedGainDb)
+                    * makeupGain;
+
+                // Gentle symmetric saturation on the gain-cell output.
+                const float warm = std::tanh (compressed * saturationDrive) / saturationDrive;
+                data[i] = input + (warm - input) * mix;
+            }
+        }
+
+    private:
+        double sampleRate = 48000.0;
+        float fastPower = 0.0f;
+        float slowPower = 0.0f;
+        float appliedGainDb = 0.0f;
+    };
+
+    //==============================================================================
     /* Overdrive: gain into a soft clip, then a tone low pass. Runs at 2x the
      * device rate so the harmonics the clip makes do not fold back. */
     class Drive
@@ -556,6 +668,7 @@ struct tc::ToneChain::Impl
         input.prepare (sampleRate, maxBlock);
         gate.prepare (sampleRate, maxBlock);
         compressor.prepare (sampleRate, maxBlock);
+        vintageCompressor.prepare (sampleRate, maxBlock);
         drive.prepare (sampleRate, maxBlock);
         amp.prepare (sampleRate, maxBlock);
         cab.prepare (sampleRate, maxBlock);
@@ -579,6 +692,9 @@ struct tc::ToneChain::Impl
             parameterValues[(size_t) i].store (defaults[(size_t) i], std::memory_order_relaxed);
             currentValues[(size_t) i] = defaults[(size_t) i];
         }
+        // Vintage compression is available in the rig but starts bypassed to
+        // preserve the established default tone until the user enables it.
+        bypassed[(size_t) ToneChain::Block::vintageCompressor].store (true, std::memory_order_relaxed);
 
         mono.assign ((size_t) maxBlock, 0.0f);
         reset();
@@ -590,6 +706,7 @@ struct tc::ToneChain::Impl
         input.reset();
         gate.reset();
         compressor.reset();
+        vintageCompressor.reset();
         drive.reset();
         amp.reset();
         cab.reset();
@@ -637,6 +754,10 @@ struct tc::ToneChain::Impl
         if (! skipped (ToneChain::Block::compressor))
             compressor.process (mono.data(), numSamples, values[2], values[3],
                                 values[4], values[5], values[6], values[7]);
+
+        if (! skipped (ToneChain::Block::vintageCompressor))
+            vintageCompressor.process (mono.data(), numSamples, values[34], values[35],
+                                       values[36], values[37], values[38], values[39]);
 
         if (! skipped (ToneChain::Block::drive))
             drive.process (mono.data(), numSamples, values[8], values[9], values[10]);
@@ -693,6 +814,7 @@ struct tc::ToneChain::Impl
     InputGain input;
     Gate gate;
     OpticalCompressor compressor;
+    VintageCompressor vintageCompressor;
     Drive drive;
     CleanAmp amp;
     Cab cab;
@@ -704,7 +826,7 @@ struct tc::ToneChain::Impl
     static constexpr float outputTrimDecibels = 9.0f;
 
     /* Indexed by ToneChain::Block. False means the block is in the chain. */
-    std::array<std::atomic<bool>, 9> bypassed {};
+    std::array<std::atomic<bool>, 10> bypassed {};
     std::array<std::atomic<float>, ToneChain::parameterCount> parameterValues {};
     // Audio-thread-owned smoothed values; keeps slider movement from zippering.
     std::array<float, ToneChain::parameterCount> currentValues {};
@@ -719,7 +841,8 @@ struct tc::ToneChain::Impl
         50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f,
         32.0f, 30.0f, 20.0f,
         45.0f, 50.0f, 12.0f,
-        100.0f
+        100.0f,
+        48.0f, 35.0f, 22.0f, 36.0f, 10.0f, 100.0f
     };
 
     std::vector<float> mono;
