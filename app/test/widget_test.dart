@@ -102,7 +102,7 @@ void main() {
 
     expect(find.text('GRID'), findsOneWidget);
     expect(find.text('Input'), findsOneWidget);
-    expect(find.text('Gate'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-gate-0-1')), findsOneWidget);
     expect(find.text('Compressor'), findsOneWidget);
     expect(find.text('Vintage Comp'), findsOneWidget);
     expect(find.text('VCA Comp'), findsOneWidget);
@@ -112,7 +112,8 @@ void main() {
     expect(find.text('Amp'), findsOneWidget);
     expect(find.text('Cab'), findsOneWidget);
     expect(find.text('Studio Comp'), findsOneWidget);
-    expect(find.text('EQ'), findsNWidgets(2));
+    expect(find.text('EQ'), findsOneWidget);
+    expect(find.text('9-Band EQ'), findsOneWidget);
     expect(find.text('Delay'), findsOneWidget);
     expect(find.text('Reverb'), findsOneWidget);
     expect(find.text('Empty slot'), findsNWidgets(2));
@@ -158,7 +159,7 @@ void main() {
     expect(find.text('DYNAMICS'), findsNWidgets(2));
     expect(find.text('AMP'), findsOneWidget);
     expect(find.text('CAB'), findsOneWidget);
-    expect(find.text('EQ'), findsNWidgets(2));
+    expect(find.text('EQ'), findsOneWidget);
     expect(find.text('DRIVE'), findsOneWidget);
     expect(find.text('REVERB'), findsOneWidget);
     expect(find.text('DELAY'), findsOneWidget);
@@ -183,6 +184,56 @@ void main() {
     expect(find.text('THRESHOLD'), findsOneWidget);
     expect(find.text('DETECTOR'), findsOneWidget);
     expect(find.text('KNEE'), findsOneWidget);
+    controller.dispose();
+  });
+
+  testWidgets('AMP, CAB and EQ libraries display the requested effect names',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+
+    const expected = <String, Map<String, String>>{
+      'Amp': {
+        'amp': 'Fender Clean',
+        'amp_edge': 'Fender Edge',
+        'amp_overdrive': 'Vox Overdriven',
+        'amp_lead': 'Marshall Lead',
+      },
+      'Cab': {
+        'cab_stack': 'Iron Cab 4x12',
+      },
+      'EQ': {
+        'eq': '9-Band EQ',
+        'eq_parametric': 'Parametric EQ',
+        'eq_dynamic': 'Dynamic EQ',
+        'eq_tonestack': 'Tone-Stack EQ',
+        'eq_vintage': 'Heritage EQ',
+      },
+    };
+
+    for (final family in expected.entries) {
+      await tester.tap(find.byKey(ValueKey('fx-family-${family.key}')));
+      await tester.pump();
+
+      for (final effect in family.value.entries) {
+        final tile = find.byKey(ValueKey('fx-catalog-item-${effect.key}'));
+        expect(tile, findsOneWidget);
+        expect(
+          find.descendant(of: tile, matching: find.text(effect.value)),
+          findsOneWidget,
+          reason: '${family.key} should show ${effect.value}',
+        );
+      }
+    }
+
     controller.dispose();
   });
 
@@ -236,7 +287,7 @@ void main() {
     await tester.pump();
 
     expect(controller.enabled('gate_utility'), isFalse);
-    await tester.tap(find.text('Utility Gate'));
+    await tester.tap(find.byKey(const ValueKey('fx-catalog-item-gate_utility')));
     await tester.pump();
     expect(find.byKey(const ValueKey('rig-block-gate_utility-0-1')), findsOneWidget);
     expect(controller.enabled('gate'), isFalse);
@@ -261,7 +312,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
     await tester.pump();
 
-    await tester.tap(find.text('Adaptive Gate'));
+    await tester.tap(find.byKey(const ValueKey('fx-catalog-item-gate_adaptive')));
     await tester.pump();
     expect(find.byKey(const ValueKey('rig-block-gate_adaptive-0-1')), findsOneWidget);
     expect(controller.enabled('gate'), isFalse);
@@ -283,7 +334,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
     await tester.pump();
 
-    await tester.tap(find.text('Sidechain Gate'));
+    await tester.tap(find.byKey(const ValueKey('fx-catalog-item-gate_sidechain')));
     await tester.pump();
     expect(find.byKey(const ValueKey('rig-block-gate_sidechain-0-1')), findsOneWidget);
     expect(controller.enabled('gate'), isFalse);
@@ -306,25 +357,25 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.text('Utility Gate'));
+    await tester.tap(find.byKey(const ValueKey('fx-catalog-item-gate_utility')));
     await tester.pump();
     expect(controller.enabled('gate_utility'), isTrue);
     expect(controller.enabled('gate'), isFalse);
 
-    await tester.tap(find.text('Adaptive Gate'));
+    await tester.tap(find.byKey(const ValueKey('fx-catalog-item-gate_adaptive')));
     await tester.pump();
     expect(controller.enabled('gate_adaptive'), isTrue);
     expect(controller.enabled('gate_utility'), isFalse);
     expect(controller.enabled('gate'), isFalse);
 
-    await tester.tap(find.text('Sidechain Gate'));
+    await tester.tap(find.byKey(const ValueKey('fx-catalog-item-gate_sidechain')));
     await tester.pump();
     expect(controller.enabled('gate_sidechain'), isTrue);
     expect(controller.enabled('gate_adaptive'), isFalse);
     expect(controller.enabled('gate_utility'), isFalse);
     expect(controller.enabled('gate'), isFalse);
 
-    await tester.tap(find.text('Simple Gate'));
+    await tester.tap(find.byKey(const ValueKey('fx-catalog-item-gate')));
     await tester.pump();
     expect(controller.enabled('gate'), isTrue);
     expect(controller.enabled('gate_sidechain'), isFalse);
