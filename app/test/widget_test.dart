@@ -98,13 +98,13 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Effect slots'), findsOneWidget);
+    expect(find.text('GRID'), findsOneWidget);
     expect(find.text('Input'), findsOneWidget);
     expect(find.text('Gate'), findsOneWidget);
     expect(find.text('Drive'), findsOneWidget);
     expect(find.text('Amp'), findsOneWidget);
     expect(find.text('Cab'), findsOneWidget);
-    expect(find.text('EQ'), findsOneWidget);
+    expect(find.text('EQ'), findsNWidgets(2));
     expect(find.text('Delay'), findsOneWidget);
     expect(find.text('Reverb'), findsOneWidget);
     expect(find.text('Empty slot'), findsNWidgets(8));
@@ -114,7 +114,7 @@ void main() {
 
   testWidgets('selecting a native signal block reveals its bottom parameters',
       (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1500, 900);
+    tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
