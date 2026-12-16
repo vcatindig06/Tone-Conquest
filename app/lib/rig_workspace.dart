@@ -846,6 +846,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   String _selectedFamily = 'Dynamics';
   int? _selectedSlot;
+  bool _singleRowLayout = false;
 
   _RigBlock? get _selectedBlock {
     if (_selectedSlot == -1) return _outputBlock;
@@ -858,6 +859,15 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 
   void _addBlock(_RigBlock block) {
+    if (block.layoutAction) {
+      setState(() => _singleRowLayout = !_singleRowLayout);
+      _showRigNotice(
+        context,
+        _singleRowLayout ? 'Rig arranged as one horizontal row.' : 'Rig restored to two rows.',
+      );
+      return;
+    }
+
     // Gate variants are alternatives in the existing Gate slot. Selecting one
     // swaps the active gate without consuming another position in the 2x8 grid.
     final isGateChoice = block.id == 'gate' || block.id.startsWith('gate_');
@@ -892,7 +902,17 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     if (nativeStage != null) {
       final existing = _chain.indexWhere((item) => item?.nativeStage == nativeStage);
       if (existing >= 0) {
-        setState(() => _selectedSlot = existing);
+        if (block.variantParameterId != null) {
+          widget.controller.setParameter(
+            block.variantParameterId!,
+            block.variantValue,
+          );
+        }
+        widget.controller.setEnabled(block.controllerId, true);
+        setState(() {
+          _chain[existing] = block;
+          _selectedSlot = existing;
+        });
         return;
       }
     }
@@ -900,10 +920,19 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     var index = _chain.indexWhere((item) => item == null, _initialRig.length);
     if (index < 0) index = _chain.indexWhere((item) => item == null);
     if (index < 0) {
-      _showRigNotice(context, 'All 16 slots are occupied. Remove a catalog preview block first.');
+      _showRigNotice(context, 'All 16 slots are occupied. Remove a nonessential block first.');
       return;
     }
 
+    if (block.variantParameterId != null) {
+      widget.controller.setParameter(
+        block.variantParameterId!,
+        block.variantValue,
+      );
+    }
+    if (block.hasBypass) {
+      widget.controller.setEnabled(block.controllerId, true);
+    }
     setState(() {
       _chain[index] = block;
       _selectedSlot = index;
@@ -995,24 +1024,37 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                                     child: Column(
                                       mainAxisAlignment: MainAxisAlignment.center,
                                       children: [
-                                        _SignalChainRow(
-                                          label: 'IN 1',
-                                          blocks: _chain.take(8).toList(),
-                                          rowOffset: 0,
-                                          selectedSlot: _selectedSlot,
-                                          controller: controller,
-                                          onSlotTap: _selectSlot,
-                                          onOutputTap: () => setState(() => _selectedSlot = -1),
-                                        ),
-                                        const SizedBox(height: 14),
-                                        _SignalChainRow(
-                                          label: 'ROW 2',
-                                          blocks: _chain.skip(8).take(8).toList(),
-                                          rowOffset: 8,
-                                          selectedSlot: _selectedSlot,
-                                          controller: controller,
-                                          onSlotTap: _selectSlot,
-                                        ),
+                                        if (_singleRowLayout)
+                                          _SignalChainRow(
+                                            label: 'IN 1',
+                                            blocks: _chain.take(16).toList(),
+                                            rowOffset: 0,
+                                            columns: 16,
+                                            selectedSlot: _selectedSlot,
+                                            controller: controller,
+                                            onSlotTap: _selectSlot,
+                                            onOutputTap: () => setState(() => _selectedSlot = -1),
+                                          )
+                                        else ...[
+                                          _SignalChainRow(
+                                            label: 'IN 1',
+                                            blocks: _chain.take(8).toList(),
+                                            rowOffset: 0,
+                                            selectedSlot: _selectedSlot,
+                                            controller: controller,
+                                            onSlotTap: _selectSlot,
+                                            onOutputTap: () => setState(() => _selectedSlot = -1),
+                                          ),
+                                          const SizedBox(height: 14),
+                                          _SignalChainRow(
+                                            label: 'ROW 2',
+                                            blocks: _chain.skip(8).take(8).toList(),
+                                            rowOffset: 8,
+                                            selectedSlot: _selectedSlot,
+                                            controller: controller,
+                                            onSlotTap: _selectSlot,
+                                          ),
+                                        ],
                                       ],
                                     ),
                                   ),
@@ -1308,6 +1350,7 @@ class _SignalChainRow extends StatelessWidget {
     required this.controller,
     required this.onSlotTap,
     this.onOutputTap,
+    this.columns = 8,
   });
 
   final String label;
@@ -1317,14 +1360,15 @@ class _SignalChainRow extends StatelessWidget {
   final ToneController controller;
   final ValueChanged<int> onSlotTap;
   final VoidCallback? onOutputTap;
+  final int columns;
 
   static const double _tileWidth = 76;
   static const double _tileHeight = 78;
   static const double _gap = 13;
-  static const double _boardWidth = _tileWidth * 8 + _gap * 7;
 
   @override
   Widget build(BuildContext context) {
+    final boardWidth = _tileWidth * columns + _gap * (columns - 1);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
@@ -1348,7 +1392,7 @@ class _SignalChainRow extends StatelessWidget {
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: SizedBox(
-                width: _boardWidth,
+                width: boardWidth,
                 height: _tileHeight,
                 child: Stack(
                   children: [
@@ -1430,12 +1474,14 @@ class _SignalWirePainter extends CustomPainter {
     required this.height,
     required this.tileWidth,
     required this.gap,
+    required this.columns,
   });
 
   final double width;
   final double height;
   final double tileWidth;
   final double gap;
+  final int columns;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1449,7 +1495,7 @@ class _SignalWirePainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     canvas.drawLine(Offset(0, y), Offset(width, y), wire);
-    for (var i = 0; i < 7; i++) {
+    for (var i = 0; i < columns - 1; i++) {
       final x = tileWidth + gap / 2 + i * (tileWidth + gap);
       canvas.drawCircle(Offset(x, y), 2.2, node);
     }
@@ -1460,7 +1506,8 @@ class _SignalWirePainter extends CustomPainter {
       oldDelegate.width != width ||
       oldDelegate.height != height ||
       oldDelegate.tileWidth != tileWidth ||
-      oldDelegate.gap != gap;
+      oldDelegate.gap != gap ||
+      oldDelegate.columns != columns;
 }
 
 class _SignalBlockTile extends StatelessWidget {
@@ -1563,7 +1610,7 @@ class _BottomParameterPanel extends StatelessWidget {
     final gateReductionDb = controller.gateGainReductionDb.clamp(0.0, 80.0);
     final gateStatus = !controller.isRunning
         ? 'IDLE'
-        : !controller.enabled(block?.id ?? '')
+        : !controller.enabled(block?.controllerId ?? '')
             ? 'BYPASSED'
             : gateReductionDb < 1.0
                 ? 'OPEN'
@@ -1624,14 +1671,14 @@ class _BottomParameterPanel extends StatelessWidget {
                     ),
                     if (block!.hasBypass) ...[
                       Text(
-                        controller.enabled(block!.id) ? 'ACTIVE' : 'BYPASSED',
+                        controller.enabled(block!.controllerId) ? 'ACTIVE' : 'BYPASSED',
                         style: const TextStyle(color: _rigMuted, fontSize: 8, letterSpacing: 0.6),
                       ),
                       const SizedBox(width: 4),
                       Switch.adaptive(
-                        value: controller.enabled(block!.id),
+                        value: controller.enabled(block!.controllerId),
                         activeTrackColor: _rigCyan,
-                        onChanged: (value) => controller.setEnabled(block!.id, value),
+                        onChanged: (value) => controller.setEnabled(block!.controllerId, value),
                       ),
                     ] else if (!block!.isNative) ...[
                       IconButton(
@@ -1861,6 +1908,19 @@ class _BottomParameter extends StatelessWidget {
       return ((value - 50) * 0.24).toStringAsFixed(1) + ' dB';
     }
     if (id == 27) return (40 + value * 9.6).round().toString() + ' ms';
+    if (id == 91) return (0.08 + value * 0.0792).toStringAsFixed(2) + ' Hz';
+    if (id == 92 || id == 93 || id == 96 || id == 100) return value.round().toString() + '%';
+    if (id == 95) return (-12 + value * 0.24).toStringAsFixed(1) + ' st';
+    if (id == 98) {
+      final pan = ((value - 50) * 2).round();
+      return pan == 0 ? 'CENTER' : pan < 0 ? 'L${pan.abs()}%' : 'R${pan}%';
+    }
+    if (id == 99) return (value * 2).round().toString() + '%';
+    if (id == 104) return (25 + value * 1.55).round().toString() + ' Hz';
+    if (id == 105) return (3500 + value * 75).round().toString() + ' Hz';
+    if (id == 106) return (0.55 + value * 0.0445).toStringAsFixed(2);
+    if (id == 107) return (-48 + value * 0.42).toStringAsFixed(1) + ' dB';
+    if (id == 108) return (value * 0.12).toStringAsFixed(1) + ' dB';
     return value.round().toString() + '%';
   }
 
