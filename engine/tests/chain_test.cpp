@@ -1357,10 +1357,16 @@ int main()
             { 18, 82.0f }, { 20, 28.0f }, { 24, 76.0f }, { 87, 4.0f }
         });
         const Render parametricEq = renderWithParameterSet ({
-            { 18, 82.0f }, { 22, 32.0f }, { 26, 76.0f }, { 87, 1.0f }, { 106, 50.0f }
+            { 18, 82.0f }, { 22, 32.0f }, { 26, 76.0f }, { 87, 1.0f },
+            { 101, 62.0f }, { 102, 60.0f }, { 103, 60.0f }, { 106, 50.0f }
         });
         const Render narrowParametricEq = renderWithParameterSet ({
-            { 18, 82.0f }, { 22, 32.0f }, { 26, 76.0f }, { 87, 1.0f }, { 106, 100.0f }
+            { 18, 82.0f }, { 22, 32.0f }, { 26, 76.0f }, { 87, 1.0f },
+            { 101, 62.0f }, { 102, 60.0f }, { 103, 60.0f }, { 106, 100.0f }
+        });
+        const Render shiftedParametricEq = renderWithParameterSet ({
+            { 18, 82.0f }, { 22, 32.0f }, { 26, 76.0f }, { 87, 1.0f },
+            { 101, 90.0f }, { 102, 60.0f }, { 103, 60.0f }, { 106, 50.0f }
         });
 
         const double driveModelChange = differenceRms (full, verdantDrive);
@@ -1371,16 +1377,18 @@ int main()
         const double eqModelChange = differenceRms (full, vintageEq);
         const double parametricModeChange = differenceRms (full, parametricEq);
         const double parametricQChange = differenceRms (parametricEq, narrowParametricEq);
+        const double parametricFrequencyChange = differenceRms (parametricEq, shiftedParametricEq);
 
         std::printf ("FX models: drive %.5f, amp %.5f, cab %.5f, EQ %.5f, "
-                     "parametric %.5f/Q %.5f, delay %.5f, reverb %.5f\n",
+                     "parametric %.5f/Q %.5f/frequency %.5f, delay %.5f, reverb %.5f\n",
                      driveModelChange, ampModelChange, cabModelChange,
                      eqModelChange, parametricModeChange, parametricQChange,
-                     delayModelChange, reverbModelChange);
+                     parametricFrequencyChange, delayModelChange, reverbModelChange);
 
         if (driveModelChange < smallestChange || ampModelChange < smallestChange
             || cabModelChange < smallestChange || eqModelChange < smallestChange
             || parametricModeChange < smallestChange || parametricQChange < smallestChange
+            || parametricFrequencyChange < smallestChange
             || delayModelChange < smallestChange || reverbModelChange < smallestChange)
         {
             std::printf ("FAIL: one or more FX model selectors do not change the native render\n");
