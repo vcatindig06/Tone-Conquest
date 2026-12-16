@@ -34,6 +34,7 @@ namespace tc
         {
             inputGain,
             gate,
+            compressor,
             drive,
             amp,
             cab,
@@ -58,7 +59,7 @@ namespace tc
          * audio callback. No locks or allocations occur in process(). */
         void setBypass (Block block, bool shouldBypass);
         void setParameter (int parameter, float value);
-        static constexpr int parameterCount = 28;
+        static constexpr int parameterCount = 34;
 
         /* Processes numSamples (at most maxBlockSize).
          *
