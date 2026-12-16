@@ -39,7 +39,7 @@ namespace
     constexpr float maximumSampleRate = 192000.0f;
 
     // A non-null command value that means "remove the current model".
-    auto* const unloadCommand = reinterpret_cast<void*>(static_cast<std::uintptr_t>(1));
+    NamProcessor* const unloadCommand = reinterpret_cast<NamProcessor*>(static_cast<std::uintptr_t>(1));
 
     class NamProcessor
     {
