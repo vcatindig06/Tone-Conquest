@@ -108,4 +108,22 @@ extern "C"
     {
         return (jint) tc_engine_set_input_channel ((int) channel);
     }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetBypass (JNIEnv*, jobject, jint block, jboolean bypassed)
+    {
+        return (jint) tc_engine_set_bypass ((int) block, bypassed == JNI_TRUE ? 1 : 0);
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetParameter (JNIEnv*, jobject, jint parameter, jfloat value)
+    {
+        return (jint) tc_engine_set_parameter ((int) parameter, (float) value);
+    }
+
+    JNIEXPORT jfloat JNICALL
+    Java_app_toneconquest_EngineNative_nativeTakePeakLevel (JNIEnv*, jobject)
+    {
+        return (jfloat) tc_engine_take_peak_level();
+    }
 }
