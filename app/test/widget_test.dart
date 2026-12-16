@@ -199,6 +199,7 @@ void main() {
     await tester.tap(find.text('Utility Gate'));
     await tester.pump();
     expect(find.byKey(const ValueKey('rig-block-gate_utility-0-1')), findsOneWidget);
+    expect(controller.enabled('gate'), isFalse);
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
     for (final label in ['THRESHOLD', 'ATTACK', 'HOLD', 'RELEASE', 'RANGE', 'HYSTERESIS']) {
       expect(find.text(label), findsOneWidget);
@@ -221,6 +222,7 @@ void main() {
     await tester.tap(find.text('Adaptive Gate'));
     await tester.pump();
     expect(find.byKey(const ValueKey('rig-block-gate_adaptive-0-1')), findsOneWidget);
+    expect(controller.enabled('gate'), isFalse);
     expect(find.text('ADAPTIVE NOISE-FLOOR TRACKING'), findsOneWidget);
     for (final label in ['BASE THRESHOLD', 'SENSITIVITY', 'ATTACK', 'HOLD', 'RELEASE', 'RANGE']) {
       expect(find.text(label), findsOneWidget);
@@ -241,6 +243,7 @@ void main() {
     await tester.tap(find.text('Sidechain Gate'));
     await tester.pump();
     expect(find.byKey(const ValueKey('rig-block-gate_sidechain-0-1')), findsOneWidget);
+    expect(controller.enabled('gate'), isFalse);
     expect(find.text('INTERNAL SIDECHAIN DETECTOR · HPF APPLIES TO DETECTION ONLY'), findsOneWidget);
     expect(find.text('SC HPF'), findsOneWidget);
     controller.dispose();

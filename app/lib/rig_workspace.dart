@@ -375,6 +375,20 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       final gateSlot = _chain.indexWhere((item) =>
           item?.id == 'gate' || (item?.id.startsWith('gate_') ?? false));
       if (gateSlot >= 0) {
+        final previousGateId = _chain[gateSlot]!.id;
+        if (block.id == 'gate') {
+          if (previousGateId != 'gate') {
+            widget.controller.setEnabled(previousGateId, false);
+          }
+          widget.controller.setEnabled('gate', true);
+        } else {
+          if (previousGateId != block.id) {
+            widget.controller.setEnabled(previousGateId, false);
+          }
+          // Keep the legacy Simple Gate out of the signal path when an
+          // alternative is selected; its gain reduction would mask the variant.
+          widget.controller.setEnabled('gate', false);
+        }
         setState(() {
           _chain[gateSlot] = block;
           _selectedSlot = gateSlot;
