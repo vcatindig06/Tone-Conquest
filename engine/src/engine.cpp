@@ -20,6 +20,7 @@
 
 #include <atomic>
 #include <cmath>
+#include <cstring>
 #include <memory>
 #include <mutex>
 
@@ -159,6 +160,31 @@ namespace
         float gateGainReductionDb()
         {
             return chain.gateGainReductionDb();
+        }
+
+        bool loadNamModel (const char* path)
+        {
+            return chain.loadNamModel (path);
+        }
+
+        void unloadNamModel()
+        {
+            chain.unloadNamModel();
+        }
+
+        int namModelStatus() const
+        {
+            return chain.namModelStatus();
+        }
+
+        void copyNamModelName (char* destination, int capacity) const
+        {
+            chain.copyNamModelName (destination, capacity);
+        }
+
+        void copyNamModelError (char* destination, int capacity) const
+        {
+            chain.copyNamModelError (destination, capacity);
         }
 
     private:
@@ -326,6 +352,33 @@ extern "C"
 
         outputCallback.setParameter (parameter, value);
         return 0;
+    }
+
+    int tc_engine_load_nam_model(const char* path)
+    {
+        if (path == nullptr || path[0] == '\\0' || std::strlen (path) > 4096)
+            return 1;
+        return outputCallback.loadNamModel (path) ? 0 : 1;
+    }
+
+    void tc_engine_unload_nam_model(void)
+    {
+        outputCallback.unloadNamModel();
+    }
+
+    int tc_engine_nam_model_status(void)
+    {
+        return outputCallback.namModelStatus();
+    }
+
+    void tc_engine_copy_nam_model_name(char* destination, int capacity)
+    {
+        outputCallback.copyNamModelName (destination, capacity);
+    }
+
+    void tc_engine_copy_nam_model_error(char* destination, int capacity)
+    {
+        outputCallback.copyNamModelError (destination, capacity);
     }
 
     float tc_engine_take_peak_level(void)
