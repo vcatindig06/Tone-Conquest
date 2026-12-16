@@ -1,0 +1,26 @@
+# Build output and local toolchains
+/.build/
+build/
+engine/build/
+app/build/
+app/android/.gradle/
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/android/local.properties
+app/ios/Pods/
+app/linux/flutter/ephemeral/
+app/macos/flutter/ephemeral/
+app/windows/flutter/ephemeral/
+app/android/app/src/main/jniLibs/
+
+# Signing material never goes in the repo
+*.jks
+*.keystore
+key.properties
+
+# Editors and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
