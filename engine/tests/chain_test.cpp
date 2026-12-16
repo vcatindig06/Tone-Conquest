@@ -123,6 +123,41 @@ namespace
         return out;
     }
 
+    Render renderWithParameterSet (const std::vector<std::pair<int, float>>& parameters)
+    {
+        tc::ToneChain chain;
+        chain.prepare (sampleRate, blockSize);
+        for (const auto& entry : parameters)
+            chain.setParameter (entry.first, entry.second);
+
+        Render out;
+        out.left.assign ((size_t) sampleCount, 0.0f);
+        out.right.assign ((size_t) sampleCount, 0.0f);
+        for (int block = 0; block < blockCount; ++block)
+        {
+            const size_t offset = (size_t) block * (size_t) blockSize;
+            chain.process (nullptr, out.left.data() + offset, out.right.data() + offset, blockSize);
+        }
+        return out;
+    }
+
+    Render renderWithNativeBlock (tc::ToneChain::Block block,
+                                  const std::vector<std::pair<int, float>>& parameters)
+    {
+        tc::ToneChain chain;
+        chain.prepare (sampleRate, blockSize);
+        for (const auto& entry : parameters)
+            chain.setParameter (entry.first, entry.second);
+        chain.setBypass (block, false);
+
+        Render out;
+        out.left.assign ((size_t) sampleCount, 0.0f);
+        out.right.assign ((size_t) sampleCount, 0.0f);
+        for (int offset = 0; offset < sampleCount; offset += blockSize)
+            chain.process (nullptr, out.left.data() + offset, out.right.data() + offset, blockSize);
+        return out;
+    }
+
     Render renderWithGate (int parameter, float value, int gateVariant)
     {
         return renderWithParameter (
@@ -1306,6 +1341,97 @@ int main()
         if (gatedNote < dryNote * 0.80)
         {
             std::printf ("FAIL: Sidechain detector misses or attenuates the low-E fundamental\n");
+            ++failures;
+        }
+    }
+
+    //==========================================================================
+    /* Each model selector must reach the native processor, not just the UI label. */
+    {
+        const Render verdantDrive = renderWithParameter (84, 1.0f);
+        const Render leadAmp = renderWithParameter (85, 3.0f);
+        const Render ironStackCab = renderWithParameter (86, 2.0f);
+        const Render plateReverb = renderWithParameter (88, 1.0f);
+        const Render slapDelay = renderWithParameter (89, 4.0f);
+        const Render vintageEq = renderWithParameterSet ({
+            { 18, 82.0f }, { 20, 28.0f }, { 24, 76.0f }, { 87, 4.0f }
+        });
+
+        const double driveModelChange = differenceRms (full, verdantDrive);
+        const double ampModelChange = differenceRms (full, leadAmp);
+        const double cabModelChange = differenceRms (full, ironStackCab);
+        const double reverbModelChange = differenceRms (full, plateReverb);
+        const double delayModelChange = differenceRms (full, slapDelay);
+        const double eqModelChange = differenceRms (full, vintageEq);
+
+        std::printf ("FX models: drive %.5f, amp %.5f, cab %.5f, EQ %.5f, "
+                     "delay %.5f, reverb %.5f\n",
+                     driveModelChange, ampModelChange, cabModelChange,
+                     eqModelChange, delayModelChange, reverbModelChange);
+
+        if (driveModelChange < smallestChange || ampModelChange < smallestChange
+            || cabModelChange < smallestChange || eqModelChange < smallestChange
+            || delayModelChange < smallestChange || reverbModelChange < smallestChange)
+        {
+            std::printf ("FAIL: one or more FX model selectors do not change the native render\n");
+            ++failures;
+        }
+    }
+
+    //==========================================================================
+    /* Modulation, pitch and routing are separate native stages with working bypass IDs. */
+    {
+        const Render chorus = renderWithNativeBlock (tc::ToneChain::Block::modulation,
+            { { 90, 0.0f }, { 91, 38.0f }, { 92, 82.0f }, { 93, 85.0f } });
+        const Render tremolo = renderWithNativeBlock (tc::ToneChain::Block::modulation,
+            { { 90, 3.0f }, { 91, 38.0f }, { 92, 82.0f }, { 93, 85.0f } });
+        const Render pitchUp = renderWithNativeBlock (tc::ToneChain::Block::pitch,
+            { { 94, 1.0f }, { 95, 100.0f }, { 96, 100.0f } });
+        const Render stereoSplit = renderWithNativeBlock (tc::ToneChain::Block::routing,
+            { { 97, 0.0f }, { 98, 50.0f }, { 99, 100.0f }, { 100, 65.0f } });
+        const Render parallelBlend = renderWithNativeBlock (tc::ToneChain::Block::routing,
+            { { 97, 2.0f }, { 98, 50.0f }, { 99, 50.0f }, { 100, 25.0f } });
+
+        const double modulationChange = differenceRms (full, chorus);
+        const double modulationModeChange = differenceRms (chorus, tremolo);
+        const double pitchChange = differenceRms (full, pitchUp);
+        const double splitChange = differenceRms (full, stereoSplit);
+        const double parallelChange = differenceRms (full, parallelBlend);
+
+        std::printf ("New stages: modulation %.5f (mode %.5f), pitch %.5f, "
+                     "split %.5f, parallel %.5f\n",
+                     modulationChange, modulationModeChange, pitchChange,
+                     splitChange, parallelChange);
+
+        if (modulationChange < smallestChange || modulationModeChange < smallestChange
+            || pitchChange < smallestChange || splitChange < smallestChange
+            || parallelChange < smallestChange)
+        {
+            std::printf ("FAIL: a new modulation, pitch or routing stage is inert\n");
+            ++failures;
+        }
+    }
+
+    //==========================================================================
+    /* The fixed output limiter contains peaks after master output gain. */
+    {
+        tc::ToneChain chain;
+        chain.prepare (sampleRate, blockSize);
+        std::vector<float> input ((size_t) blockSize, 1.4f);
+        std::vector<float> left ((size_t) blockSize, 0.0f);
+        std::vector<float> right ((size_t) blockSize, 0.0f);
+        float maximum = 0.0f;
+        for (int block = 0; block < 80; ++block)
+        {
+            chain.process (input.data(), left.data(), right.data(), blockSize);
+            for (int i = 0; i < blockSize; ++i)
+                maximum = std::max (maximum, std::max (std::abs (left[(size_t) i]),
+                                                       std::abs (right[(size_t) i])));
+        }
+        std::printf ("Output limiter peak: %.4f (ceiling 0.8913)\n", maximum);
+        if (maximum > 0.895f)
+        {
+            std::printf ("FAIL: output limiter exceeds its -1 dBFS ceiling\n");
             ++failures;
         }
     }
