@@ -15,7 +15,7 @@ void main() {
         case 'version':
           return '0.1.0';
         case 'apiVersion':
-          return 11;
+          return 12;
         case 'juceVersion':
           return 'JUCE test';
         case 'isRunning':
@@ -36,6 +36,7 @@ void main() {
           return true;
         case 'takePeakLevel':
         case 'takeStudioGainReductionDb':
+        case 'gateGainReductionDb':
           return 0.0;
         default:
           return null;
@@ -200,11 +201,13 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('rig-block-gate_utility-0-1')), findsOneWidget);
     expect(controller.enabled('gate'), isFalse);
+    expect(controller.enabled('gate_utility'), isTrue);
+    expect(find.text('GATE REDUCTION'), findsOneWidget);
+    expect(find.text('IDLE'), findsOneWidget);
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
     for (final label in ['THRESHOLD', 'ATTACK', 'HOLD', 'RELEASE', 'RANGE', 'HYSTERESIS']) {
       expect(find.text(label), findsOneWidget);
     }
-    await controller.setEnabled('gate_utility', true);
     expect(controller.enabled('gate_utility'), isTrue);
     controller.dispose();
   });
@@ -223,6 +226,7 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('rig-block-gate_adaptive-0-1')), findsOneWidget);
     expect(controller.enabled('gate'), isFalse);
+    expect(controller.enabled('gate_adaptive'), isTrue);
     expect(find.text('ADAPTIVE NOISE-FLOOR TRACKING'), findsOneWidget);
     for (final label in ['BASE THRESHOLD', 'SENSITIVITY', 'ATTACK', 'HOLD', 'RELEASE', 'RANGE']) {
       expect(find.text(label), findsOneWidget);
@@ -244,8 +248,47 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('rig-block-gate_sidechain-0-1')), findsOneWidget);
     expect(controller.enabled('gate'), isFalse);
+    expect(controller.enabled('gate_sidechain'), isTrue);
     expect(find.text('INTERNAL SIDECHAIN DETECTOR · HPF APPLIES TO DETECTION ONLY'), findsOneWidget);
     expect(find.text('SC HPF'), findsOneWidget);
+    controller.dispose();
+  });
+
+
+  testWidgets('Gate variant selection is exclusive and enables the selected DSP stage',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('Utility Gate'));
+    await tester.pump();
+    expect(controller.enabled('gate_utility'), isTrue);
+    expect(controller.enabled('gate'), isFalse);
+
+    await tester.tap(find.text('Adaptive Gate'));
+    await tester.pump();
+    expect(controller.enabled('gate_adaptive'), isTrue);
+    expect(controller.enabled('gate_utility'), isFalse);
+    expect(controller.enabled('gate'), isFalse);
+
+    await tester.tap(find.text('Sidechain Gate'));
+    await tester.pump();
+    expect(controller.enabled('gate_sidechain'), isTrue);
+    expect(controller.enabled('gate_adaptive'), isFalse);
+    expect(controller.enabled('gate_utility'), isFalse);
+    expect(controller.enabled('gate'), isFalse);
+
+    await tester.tap(find.text('Simple Gate'));
+    await tester.pump();
+    expect(controller.enabled('gate'), isTrue);
+    expect(controller.enabled('gate_sidechain'), isFalse);
     controller.dispose();
   });
 
@@ -273,6 +316,59 @@ void main() {
     expect(find.text('RELEASE'), findsOneWidget);
     expect(find.text('MAKEUP'), findsOneWidget);
     expect(find.text('MIX'), findsOneWidget);
+    controller.dispose();
+  });
+
+
+  test('loading an older preset keeps newly added Gate variants bypassed', () async {
+    const legacyPreset =
+        '{"schemaVersion":8,"name":"Older Gate Preset","parameters":{},'
+        '"bypass":{"gate":false}}';
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_engineChannel, (call) async {
+      switch (call.method) {
+        case 'loadPreset':
+          return legacyPreset;
+        case 'setParameter':
+        case 'setBypass':
+          return true;
+        default:
+          return null;
+      }
+    });
+
+    final controller = ToneController();
+    await controller.loadPreset('legacy');
+    expect(controller.enabled('gate'), isTrue);
+    expect(controller.enabled('gate_utility'), isFalse);
+    expect(controller.enabled('gate_adaptive'), isFalse);
+    expect(controller.enabled('gate_sidechain'), isFalse);
+    controller.dispose();
+  });
+
+  test('importing an older preset keeps newly added Gate variants bypassed', () async {
+    const legacyPreset =
+        '{"schemaVersion":8,"name":"Imported Gate Preset","parameters":{},'
+        '"bypass":{"gate":false}}';
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_engineChannel, (call) async {
+      switch (call.method) {
+        case 'importPreset':
+          return legacyPreset;
+        case 'savePreset':
+          return true;
+        case 'listPresets':
+          return <Map<String, Object?>>[];
+        default:
+          return null;
+      }
+    });
+
+    final controller = ToneController();
+    await controller.importPreset();
+    expect(controller.enabled('gate_utility'), isFalse);
+    expect(controller.enabled('gate_adaptive'), isFalse);
+    expect(controller.enabled('gate_sidechain'), isFalse);
     controller.dispose();
   });
 
