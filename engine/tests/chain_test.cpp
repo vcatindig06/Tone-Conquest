@@ -366,31 +366,31 @@ int main()
     const double compressedNoteLevel = windowRms (full, noteFrom, noteTo);
     const double uncompressedNoteLevel = windowRms (noCompressor, noteFrom, noteTo);
 
-    std::printf ("compressor: change %.4f, peak %.3f vs bypass %.3f; note RMS %.4f vs %.4f; ratio %.4f, threshold %.4f\\n",
+    std::printf ("compressor: change %.4f, peak %.3f vs bypass %.3f; note RMS %.4f vs %.4f; ratio %.4f, threshold %.4f\n",
                  compressorDifference, compressedPeak, uncompressedPeak,
                  compressedNoteLevel, uncompressedNoteLevel, ratioDifference, thresholdDifference);
 
     if (compressorDifference < smallestChange)
     {
-        std::printf ("FAIL: the optical compressor does not change the sound\\n");
+        std::printf ("FAIL: the optical compressor does not change the sound\n");
         ++failures;
     }
 
     if (compressedNoteLevel >= uncompressedNoteLevel * 0.98)
     {
-        std::printf ("FAIL: the compressor does not reduce sustained note level\\n");
+        std::printf ("FAIL: the compressor does not reduce sustained note level\n");
         ++failures;
     }
 
     if (ratioDifference < smallestChange)
     {
-        std::printf ("FAIL: compressor ratio parameter does not change the sound\\n");
+        std::printf ("FAIL: compressor ratio parameter does not change the sound\n");
         ++failures;
     }
 
     if (thresholdDifference < smallestChange)
     {
-        std::printf ("FAIL: compressor threshold parameter does not change the sound\\n");
+        std::printf ("FAIL: compressor threshold parameter does not change the sound\n");
         ++failures;
     }
 
@@ -410,31 +410,31 @@ int main()
     const double vintageRatioDifference = differenceRms (vintageOnly, vintageHighRatio);
     const double vintageThresholdDifference = differenceRms (vintageOnly, vintageLowThreshold);
 
-    std::printf ("vintage compressor: change %.4f, note RMS %.4f vs %.4f; ratio %.4f, threshold %.4f\\n",
+    std::printf ("vintage compressor: change %.4f, note RMS %.4f vs %.4f; ratio %.4f, threshold %.4f\n",
                  vintageDifference, vintageNoteLevel, vintageDryNoteLevel,
                  vintageRatioDifference, vintageThresholdDifference);
 
     if (vintageDifference < smallestChange)
     {
-        std::printf ("FAIL: the vintage compressor does not change the sound\\n");
+        std::printf ("FAIL: the vintage compressor does not change the sound\n");
         ++failures;
     }
 
     if (vintageNoteLevel >= vintageDryNoteLevel * 0.98)
     {
-        std::printf ("FAIL: the vintage compressor does not reduce sustained note level\\n");
+        std::printf ("FAIL: the vintage compressor does not reduce sustained note level\n");
         ++failures;
     }
 
     if (vintageRatioDifference < smallestChange)
     {
-        std::printf ("FAIL: vintage compressor ratio does not change the sound\\n");
+        std::printf ("FAIL: vintage compressor ratio does not change the sound\n");
         ++failures;
     }
 
     if (vintageThresholdDifference < smallestChange)
     {
-        std::printf ("FAIL: vintage compressor threshold does not change the sound\\n");
+        std::printf ("FAIL: vintage compressor threshold does not change the sound\n");
         ++failures;
     }
 
@@ -684,7 +684,7 @@ int main()
     const double digitalDetectorDifference = differenceRms (digitalReference, digitalRms);
     const double digitalKneeDifference = differenceRms (digitalReference, digitalHardKnee);
 
-    std::printf ("Digital compressor: change %.4f, note RMS %.4f vs %.4f; ratio %.4f, threshold %.4f, attack %.4f, release %.4f, makeup %.4f, mix %.4f, detector %.4f, knee %.4f\\n",
+    std::printf ("Digital compressor: change %.4f, note RMS %.4f vs %.4f; ratio %.4f, threshold %.4f, attack %.4f, release %.4f, makeup %.4f, mix %.4f, detector %.4f, knee %.4f\n",
                  digitalDifference, digitalNoteLevel, digitalDryNoteLevel,
                  digitalRatioDifference, digitalThresholdDifference, digitalAttackDifference,
                  digitalReleaseDifference, digitalMakeupDifference, digitalMixDifference,
@@ -692,12 +692,12 @@ int main()
 
     if (digitalDifference < smallestChange)
     {
-        std::printf ("FAIL: the Digital Compressor does not change the sound\\n");
+        std::printf ("FAIL: the Digital Compressor does not change the sound\n");
         ++failures;
     }
     if (digitalNoteLevel >= digitalDryNoteLevel * 0.99)
     {
-        std::printf ("FAIL: the Digital Compressor does not reduce sustained note level\\n");
+        std::printf ("FAIL: the Digital Compressor does not reduce sustained note level\n");
         ++failures;
     }
     if (digitalRatioDifference < smallestChange || digitalThresholdDifference < smallestChange
@@ -705,7 +705,7 @@ int main()
         || digitalMakeupDifference < smallestChange || digitalMixDifference < smallestChange
         || digitalDetectorDifference < smallestChange || digitalKneeDifference < smallestChange)
     {
-        std::printf ("FAIL: one or more Digital Compressor controls do not change the render\\n");
+        std::printf ("FAIL: one or more Digital Compressor controls do not change the render\n");
         ++failures;
     }
 
@@ -726,7 +726,7 @@ int main()
     const double utilityReleaseChange = differenceRms (utilityGateOnly, utilityRelease);
     const double utilityRangeChange = differenceRms (utilityGateOnly, utilityRange);
     const double utilityHysteresisChange = differenceRms (utilityGateOnly, utilityHysteresis);
-    std::printf ("Utility Gate: change %.4f; threshold %.4f, attack %.4f, hold %.4f, release %.4f, range %.4f, hysteresis %.4f\\n",
+    std::printf ("Utility Gate: change %.4f; threshold %.4f, attack %.4f, hold %.4f, release %.4f, range %.4f, hysteresis %.4f\n",
                  utilityDifference, utilityThresholdChange, utilityAttackChange,
                  utilityHoldChange, utilityReleaseChange, utilityRangeChange,
                  utilityHysteresisChange);
@@ -735,7 +735,7 @@ int main()
         || utilityReleaseChange < smallestChange || utilityRangeChange < smallestChange
         || utilityHysteresisChange < smallestChange)
     {
-        std::printf ("FAIL: Utility Gate or one of its controls is not affecting the render\\n");
+        std::printf ("FAIL: Utility Gate or one of its controls is not affecting the render\n");
         ++failures;
     }
 
@@ -756,7 +756,7 @@ int main()
     const double adaptiveHoldChange = differenceRms (adaptiveGateOnly, adaptiveHold);
     const double adaptiveReleaseChange = differenceRms (adaptiveGateOnly, adaptiveRelease);
     const double adaptiveRangeChange = differenceRms (adaptiveGateOnly, adaptiveRange);
-    std::printf ("Adaptive Gate: change %.4f; threshold %.4f, sensitivity %.4f, attack %.4f, hold %.4f, release %.4f, range %.4f\\n",
+    std::printf ("Adaptive Gate: change %.4f; threshold %.4f, sensitivity %.4f, attack %.4f, hold %.4f, release %.4f, range %.4f\n",
                  adaptiveDifference, adaptiveThresholdChange, adaptiveSensitivityChange,
                  adaptiveAttackChange, adaptiveHoldChange, adaptiveReleaseChange,
                  adaptiveRangeChange);
@@ -765,7 +765,7 @@ int main()
         || adaptiveHoldChange < smallestChange || adaptiveReleaseChange < smallestChange
         || adaptiveRangeChange < smallestChange)
     {
-        std::printf ("FAIL: Adaptive Gate or one of its controls is not affecting the render\\n");
+        std::printf ("FAIL: Adaptive Gate or one of its controls is not affecting the render\n");
         ++failures;
     }
 
@@ -786,7 +786,7 @@ int main()
     const double sidechainHoldChange = differenceRms (sidechainGateOnly, sidechainHold);
     const double sidechainReleaseChange = differenceRms (sidechainGateOnly, sidechainRelease);
     const double sidechainRangeChange = differenceRms (sidechainGateOnly, sidechainRange);
-    std::printf ("Sidechain Gate: change %.4f; threshold %.4f, HPF %.4f, attack %.4f, hold %.4f, release %.4f, range %.4f\\n",
+    std::printf ("Sidechain Gate: change %.4f; threshold %.4f, HPF %.4f, attack %.4f, hold %.4f, release %.4f, range %.4f\n",
                  sidechainDifference, sidechainThresholdChange, sidechainHpfChange,
                  sidechainAttackChange, sidechainHoldChange, sidechainReleaseChange,
                  sidechainRangeChange);
@@ -795,7 +795,7 @@ int main()
         || sidechainHoldChange < smallestChange || sidechainReleaseChange < smallestChange
         || sidechainRangeChange < smallestChange)
     {
-        std::printf ("FAIL: Sidechain Gate or one of its controls is not affecting the render\\n");
+        std::printf ("FAIL: Sidechain Gate or one of its controls is not affecting the render\n");
         ++failures;
     }
 
@@ -829,18 +829,18 @@ int main()
     const double driveParameterChange = differenceRms (full, moreDrive);
     const double ampParameterChange = differenceRms (full, bassBoost);
 
-    std::printf ("DSP controls: drive %.4f, amp tone %.4f, smallest allowed %.4f\\n",
+    std::printf ("DSP controls: drive %.4f, amp tone %.4f, smallest allowed %.4f\n",
                  driveParameterChange, ampParameterChange, smallestChange);
 
     if (driveParameterChange < smallestChange)
     {
-        std::printf ("FAIL: drive gain parameter does not change the sound\\n");
+        std::printf ("FAIL: drive gain parameter does not change the sound\n");
         ++failures;
     }
 
     if (ampParameterChange < smallestChange)
     {
-        std::printf ("FAIL: amp tone parameter does not change the sound\\n");
+        std::printf ("FAIL: amp tone parameter does not change the sound\n");
         ++failures;
     }
 
@@ -1089,23 +1089,23 @@ int main()
             chain.process (input.data(), left.data(), right.data(), blockSize);
         const float bypassedReductionDb = chain.gateGainReductionDb();
 
-        std::printf ("gate meter: open %.1f dB, closed %.1f dB, bypassed %.1f dB\\n",
+        std::printf ("gate meter: open %.1f dB, closed %.1f dB, bypassed %.1f dB\n",
                      (double) openReductionDb, (double) closedReductionDb,
                      (double) bypassedReductionDb);
 
         if (openReductionDb > 2.0f)
         {
-            std::printf ("FAIL: gate meter does not show the note opening\\n");
+            std::printf ("FAIL: gate meter does not show the note opening\n");
             ++failures;
         }
         if (closedReductionDb < 25.0f)
         {
-            std::printf ("FAIL: gate meter does not show attenuation after the note\\n");
+            std::printf ("FAIL: gate meter does not show attenuation after the note\n");
             ++failures;
         }
         if (bypassedReductionDb > 0.1f)
         {
-            std::printf ("FAIL: gate meter remains active after the gate is bypassed\\n");
+            std::printf ("FAIL: gate meter remains active after the gate is bypassed\n");
             ++failures;
         }
     }
