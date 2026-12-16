@@ -156,6 +156,11 @@ namespace
             return chain.takeStudioGainReductionDb();
         }
 
+        float gateGainReductionDb()
+        {
+            return chain.gateGainReductionDb();
+        }
+
     private:
         tc::ToneChain chain;
         tc::InputSelector inputSelector;
@@ -331,6 +336,11 @@ extern "C"
     float tc_engine_take_studio_gain_reduction_db(void)
     {
         return outputCallback.takeStudioGainReductionDb();
+    }
+
+    float tc_engine_gate_gain_reduction_db(void)
+    {
+        return outputCallback.gateGainReductionDb();
     }
 }
 
