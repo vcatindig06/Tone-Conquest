@@ -1,6 +1,6 @@
 /* Tone Conquest engine — the tone chain.
  *
- * Thirteen native processing blocks in fixed signal order. Every block is a small class in
+ * Fourteen native processing blocks in fixed signal order. Every block is a small class in
  * this file: the chain is the unit that is prepared, reset and processed.
  * Parameter values arrive through the C/JNI bridge and are consumed from
  * atomics by the audio callback.
@@ -841,6 +841,123 @@ namespace
      * The maximum gain reduction in the current audio block is published for
      * the UI meter. No allocations, locks, or platform calls occur here.
      */
+    //==============================================================================
+    /* Digital compressor with selectable peak/RMS detection and hard/soft knee.
+     *
+     * Peak mode tracks pick transients with a rectified envelope. RMS mode uses
+     * a power detector and square-root conversion for average programme level.
+     * Both detectors are maintained continuously so switching modes does not
+     * require allocation or a discontinuous detector reset.
+     *
+     * Hard knee applies the ratio immediately at threshold; soft knee blends
+     * into compression over a six-dB region. This is a clean digital model with
+     * explicit timing, makeup and parallel controls, not a hardware emulation.
+     */
+    class DigitalCompressor
+    {
+    public:
+        void prepare (double newSampleRate, int)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            reset();
+        }
+
+        void reset()
+        {
+            peakEnvelope = 0.0f;
+            rmsPower = 0.0f;
+            appliedGainDb = 0.0f;
+        }
+
+        void process (float* data, int numSamples,
+                      float thresholdValue, float ratioValue,
+                      float attackValue, float releaseValue,
+                      float makeupValue, float mixValue,
+                      float detectorModeValue, float kneeModeValue)
+        {
+            const float thresholdDb = -48.0f
+                + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.42f;
+            const float ratio = 1.0f
+                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.19f;
+            const float attackMs = 0.1f
+                + std::clamp (attackValue, 0.0f, 100.0f) * 0.499f;
+            const float releaseMs = 10.0f
+                + std::clamp (releaseValue, 0.0f, 100.0f) * 9.9f;
+            const float makeupGain = decibelsToGain (
+                std::clamp (makeupValue, 0.0f, 100.0f) * 0.18f);
+            const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.01f;
+            const bool useRmsDetector = detectorModeValue >= 50.0f;
+            const bool useSoftKnee = kneeModeValue >= 50.0f;
+
+            const float detectorAttack = onePoleCoefficient (sampleRate, attackMs * 0.001);
+            const float detectorRelease = onePoleCoefficient (sampleRate, releaseMs * 0.001);
+            const float rmsAttack = onePoleCoefficient (sampleRate, attackMs * 0.0015);
+            const float rmsRelease = onePoleCoefficient (sampleRate, releaseMs * 0.0015);
+            const float gainAttack = onePoleCoefficient (sampleRate, attackMs * 0.0008);
+            const float gainRelease = onePoleCoefficient (sampleRate, releaseMs * 0.001);
+            constexpr float kneeWidthDb = 6.0f;
+            constexpr float halfKneeDb = kneeWidthDb * 0.5f;
+            const float compressionSlope = 1.0f - 1.0f / ratio;
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float input = data[i];
+                const float magnitude = std::abs (input);
+                const float inputPower = input * input;
+
+                const float peakCoefficient = magnitude > peakEnvelope
+                    ? detectorAttack
+                    : detectorRelease;
+                const float rmsCoefficient = inputPower > rmsPower
+                    ? rmsAttack
+                    : rmsRelease;
+
+                peakEnvelope += peakCoefficient * (magnitude - peakEnvelope);
+                rmsPower += rmsCoefficient * (inputPower - rmsPower);
+
+                const float detectorLevel = useRmsDetector
+                    ? std::sqrt (std::max (rmsPower, 1.0e-12f))
+                    : peakEnvelope;
+                const float detectorDb = 20.0f
+                    * std::log10 (std::max (detectorLevel, 1.0e-7f));
+                const float overThresholdDb = detectorDb - thresholdDb;
+                float gainReductionDb = 0.0f;
+
+                if (! useSoftKnee)
+                {
+                    if (overThresholdDb > 0.0f)
+                        gainReductionDb = overThresholdDb * compressionSlope;
+                }
+                else if (overThresholdDb >= halfKneeDb)
+                {
+                    gainReductionDb = overThresholdDb * compressionSlope;
+                }
+                else if (overThresholdDb > -halfKneeDb)
+                {
+                    const float kneePosition = overThresholdDb + halfKneeDb;
+                    gainReductionDb = (kneePosition * kneePosition
+                        / (2.0f * kneeWidthDb)) * compressionSlope;
+                }
+
+                const float targetGainDb = -gainReductionDb;
+                const float gainCoefficient = targetGainDb < appliedGainDb
+                    ? gainAttack
+                    : gainRelease;
+                appliedGainDb += gainCoefficient * (targetGainDb - appliedGainDb);
+
+                const float compressed = input
+                    * decibelsToGain (appliedGainDb) * makeupGain;
+                data[i] = input + (compressed - input) * mix;
+            }
+        }
+
+    private:
+        double sampleRate = 48000.0;
+        float peakEnvelope = 0.0f;
+        float rmsPower = 0.0f;
+        float appliedGainDb = 0.0f;
+    };
+
     class StudioCompressor
     {
     public:
@@ -1016,6 +1133,7 @@ struct tc::ToneChain::Impl
         vintageCompressor.prepare (sampleRate, maxBlock);
         vcaCompressor.prepare (sampleRate, maxBlock);
         tubeCompressor.prepare (sampleRate, maxBlock);
+        digitalCompressor.prepare (sampleRate, maxBlock);
         drive.prepare (sampleRate, maxBlock);
         amp.prepare (sampleRate, maxBlock);
         cab.prepare (sampleRate, maxBlock);
@@ -1045,6 +1163,7 @@ struct tc::ToneChain::Impl
         bypassed[(size_t) ToneChain::Block::studioCompressor].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::vcaCompressor].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::tubeCompressor].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::digitalCompressor].store (true, std::memory_order_relaxed);
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
 
         mono.assign ((size_t) maxBlock, 0.0f);
@@ -1060,6 +1179,7 @@ struct tc::ToneChain::Impl
         vintageCompressor.reset();
         vcaCompressor.reset();
         tubeCompressor.reset();
+        digitalCompressor.reset();
         studioCompressor.reset();
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
         drive.reset();
@@ -1121,6 +1241,11 @@ struct tc::ToneChain::Impl
         if (! skipped (ToneChain::Block::tubeCompressor))
             tubeCompressor.process (mono.data(), numSamples, values[52], values[53],
                                     values[54], values[55], values[56], values[57]);
+
+        if (! skipped (ToneChain::Block::digitalCompressor))
+            digitalCompressor.process (mono.data(), numSamples,
+                                       values[58], values[59], values[60], values[61],
+                                       values[62], values[63], values[64], values[65]);
 
         if (! skipped (ToneChain::Block::drive))
             drive.process (mono.data(), numSamples, values[8], values[9], values[10]);
@@ -1193,6 +1318,7 @@ struct tc::ToneChain::Impl
     VintageCompressor vintageCompressor;
     VCACompressor vcaCompressor;
     TubeCompressor tubeCompressor;
+    DigitalCompressor digitalCompressor;
     StudioCompressor studioCompressor;
     Drive drive;
     CleanAmp amp;
@@ -1205,7 +1331,7 @@ struct tc::ToneChain::Impl
     static constexpr float outputTrimDecibels = 9.0f;
 
     /* Indexed by ToneChain::Block. False means the block is in the chain. */
-    std::array<std::atomic<bool>, 13> bypassed {};
+    std::array<std::atomic<bool>, 14> bypassed {};
     std::array<std::atomic<float>, ToneChain::parameterCount> parameterValues {};
     std::atomic<float> studioGainReductionDb { 0.0f };
     // Audio-thread-owned smoothed values; keeps slider movement from zippering.
@@ -1225,7 +1351,8 @@ struct tc::ToneChain::Impl
         48.0f, 35.0f, 22.0f, 36.0f, 10.0f, 100.0f,
         48.0f, 35.0f, 30.0f, 34.0f, 8.0f, 100.0f,
         45.0f, 25.0f, 18.0f, 30.0f, 6.0f, 100.0f,
-        48.0f, 30.0f, 28.0f, 42.0f, 8.0f, 100.0f
+        48.0f, 30.0f, 28.0f, 42.0f, 8.0f, 100.0f,
+        48.0f, 35.0f, 18.0f, 24.0f, 8.0f, 100.0f, 0.0f, 100.0f
     };
 
     std::vector<float> mono;

@@ -118,6 +118,16 @@ const _RigBlock _tubeCompressorBlock = _RigBlock(
   parameterIds: [52, 53, 54, 55, 56, 57],
   labels: ['Threshold', 'Ratio', 'Attack', 'Release', 'Makeup', 'Mix'],
 );
+const _RigBlock _digitalCompressorBlock = _RigBlock(
+  id: 'compressor_digital',
+  name: 'Digital Comp',
+  family: 'Dynamics',
+  icon: Icons.compress_rounded,
+  model: 'Digital Compressor',
+  nativeStage: 13,
+  parameterIds: [58, 59, 60, 61, 62, 63, 64, 65],
+  labels: ['Threshold', 'Ratio', 'Attack', 'Release', 'Makeup', 'Mix', 'Detector', 'Knee'],
+);
 const _RigBlock _driveBlock = _RigBlock(
   id: 'drive',
   name: 'Drive',
@@ -206,6 +216,7 @@ const List<_RigBlock> _initialRig = [
   _vintageCompressorBlock,
   _vcaCompressorBlock,
   _tubeCompressorBlock,
+  _digitalCompressorBlock,
   _driveBlock,
   _ampBlock,
   _cabBlock,
@@ -222,7 +233,7 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _studioCompressorBlock,
     _vcaCompressorBlock,
     _tubeCompressorBlock,
-    _RigBlock(id: 'compressor_digital', name: 'Digital Comp', family: 'Dynamics', icon: Icons.compress_rounded, model: 'Digital Compressor'),
+    _digitalCompressorBlock,
     _gateBlock,
     _RigBlock(id: 'gate_utility', name: 'Utility Gate', family: 'Dynamics', icon: Icons.shield_outlined, model: 'Utility Gate'),
     _RigBlock(id: 'gate_adaptive', name: 'Adaptive Gate', family: 'Dynamics', icon: Icons.shield_outlined, model: 'Adaptive Gate'),
@@ -1184,6 +1195,12 @@ class _BottomParameter extends StatelessWidget {
     if (id == 54) return (2 + value * 0.48).toStringAsFixed(1) + ' ms';
     if (id == 55) return (80 + value * 8.2).round().toString() + ' ms';
     if (id == 56) return (value * 0.12).toStringAsFixed(1) + ' dB';
+    if (id == 58) return (-48 + value * 0.42).toStringAsFixed(1) + ' dB';
+    if (id == 59) return (1 + value * 0.19).toStringAsFixed(1) + ':1';
+    if (id == 60) return (0.1 + value * 0.499).toStringAsFixed(1) + ' ms';
+    if (id == 61) return (10 + value * 9.9).round().toString() + ' ms';
+    if (id == 62) return (value * 0.18).toStringAsFixed(1) + ' dB';
+    if (id == 64 || id == 65) return '';
     if ((id >= 12 && id <= 15) || (id >= 18 && id <= 26)) {
       return ((value - 50) * 0.24).toStringAsFixed(1) + ' dB';
     }
@@ -1211,12 +1228,37 @@ class _BottomParameter extends StatelessWidget {
           ],
         ),
         Expanded(
-          child: Slider(
-            value: value,
-            min: 0,
-            max: 100,
-            onChanged: onChanged,
-          ),
+          child: id == 64 || id == 65
+              ? Center(
+                  child: ToggleButtons(
+                    isSelected: [value < 50, value >= 50],
+                    onPressed: (index) => onChanged(index == 0 ? 0 : 100),
+                    constraints: const BoxConstraints(minWidth: 43, minHeight: 28),
+                    borderRadius: BorderRadius.circular(7),
+                    borderColor: const Color(0x334B6178),
+                    selectedBorderColor: _rigCyan,
+                    selectedColor: _rigText,
+                    color: _rigMuted,
+                    fillColor: _rigCyan.withValues(alpha: 0.16),
+                    textStyle: const TextStyle(fontSize: 8, fontWeight: FontWeight.w800),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: Text(id == 64 ? 'PEAK' : 'HARD'),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: Text(id == 64 ? 'RMS' : 'SOFT'),
+                      ),
+                    ],
+                  ),
+                )
+              : Slider(
+                  value: value,
+                  min: 0,
+                  max: 100,
+                  onChanged: onChanged,
+                ),
         ),
       ],
     );

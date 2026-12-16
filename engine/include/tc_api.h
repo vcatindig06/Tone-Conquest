@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 9
+#define TC_API_VERSION 10
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -68,8 +68,8 @@ int tc_engine_input_channel(void);
  * Call from the UI thread. Returns 0 on success. */
 int tc_engine_set_input_channel(int channel);
 
-/* Thirteen native bypass IDs. Existing IDs 0..11 are unchanged; ID 12 is Tube
- * Compressor (processed after VCA and before Drive in the signal path). */
+/* Fourteen native bypass IDs. Existing IDs 0..12 are unchanged; ID 13 is
+ * Digital Compressor (processed after Tube and before Drive in the signal path). */
 int tc_engine_set_bypass(int block, int bypassed);
 
 /* Parameter identifiers are stable across the C/JNI/Dart boundary.
@@ -94,6 +94,10 @@ int tc_engine_set_bypass(int block, int bypassed);
  * 52 Tube threshold (-42..-6 dB), 53 base ratio (1.25:1..4.75:1),
  * 54 attack (2..50 ms), 55 release (80..900 ms),
  * 56 makeup gain, 57 parallel mix
+ * 58 Digital threshold (-48..-6 dB), 59 ratio (1:1..20:1),
+ * 60 attack (0.1..50 ms), 61 release (10..1000 ms),
+ * 62 makeup gain (0..18 dB), 63 parallel mix,
+ * 64 detector mode (Peak 0 / RMS 100), 65 knee mode (Hard 0 / Soft 100)
  */
 int tc_engine_set_parameter(int parameter, float value);
 

@@ -43,6 +43,7 @@ namespace
         bool studioCompressor = true;
         bool vcaCompressor = true;
         bool tubeCompressor = true;
+        bool digitalCompressor = true;
     };
 
     Render render (const Bypass& bypass)
@@ -55,6 +56,7 @@ namespace
         chain.setBypass (tc::ToneChain::Block::studioCompressor, bypass.studioCompressor);
         chain.setBypass (tc::ToneChain::Block::vcaCompressor, bypass.vcaCompressor);
         chain.setBypass (tc::ToneChain::Block::tubeCompressor, bypass.tubeCompressor);
+        chain.setBypass (tc::ToneChain::Block::digitalCompressor, bypass.digitalCompressor);
         chain.setBypass (tc::ToneChain::Block::delay, bypass.delay);
         chain.setBypass (tc::ToneChain::Block::reverb, bypass.reverb);
         chain.reset();
@@ -78,7 +80,8 @@ namespace
                                 bool enableVintageCompressor = false,
                                 bool enableStudioCompressor = false,
                                 bool enableVcaCompressor = false,
-                                bool enableTubeCompressor = false)
+                                bool enableTubeCompressor = false,
+                                bool enableDigitalCompressor = false)
     {
         tc::ToneChain chain;
         chain.prepare (sampleRate, blockSize);
@@ -87,6 +90,7 @@ namespace
         chain.setBypass (tc::ToneChain::Block::studioCompressor, ! enableStudioCompressor);
         chain.setBypass (tc::ToneChain::Block::vcaCompressor, ! enableVcaCompressor);
         chain.setBypass (tc::ToneChain::Block::tubeCompressor, ! enableTubeCompressor);
+        chain.setBypass (tc::ToneChain::Block::digitalCompressor, ! enableDigitalCompressor);
 
         Render out;
         out.left.assign ((size_t) sampleCount, 0.0f);
@@ -530,6 +534,72 @@ int main()
     if (tubeMixDifference < smallestChange)
     {
         std::printf ("FAIL: Tube parallel mix does not change the sound\n");
+        ++failures;
+    }
+
+    //==========================================================================
+    /* Digital Compressor: both detector modes and both knee curves are tested
+     * independently, along with its six continuous controls and bypass path. */
+    Bypass digitalEnabled;
+    digitalEnabled.gate = true;
+    digitalEnabled.compressor = true;
+    digitalEnabled.vintageCompressor = true;
+    digitalEnabled.studioCompressor = true;
+    digitalEnabled.vcaCompressor = true;
+    digitalEnabled.tubeCompressor = true;
+    digitalEnabled.digitalCompressor = false;
+    digitalEnabled.delay = true;
+    digitalEnabled.reverb = true;
+
+    Bypass digitalBypassed = digitalEnabled;
+    digitalBypassed.digitalCompressor = true;
+
+    const Render digitalOnly = render (digitalEnabled);
+    const Render digitalDry = render (digitalBypassed);
+    const Render digitalReference = renderWithParameter (59, 42.0f, false, false, false, false, true);
+    const Render digitalHighRatio = renderWithParameter (59, 95.0f, false, false, false, false, true);
+    const Render digitalLowThreshold = renderWithParameter (58, 18.0f, false, false, false, false, true);
+    const Render digitalSlowAttack = renderWithParameter (60, 95.0f, false, false, false, false, true);
+    const Render digitalLongRelease = renderWithParameter (61, 95.0f, false, false, false, false, true);
+    const Render digitalHighMakeup = renderWithParameter (62, 85.0f, false, false, false, false, true);
+    const Render digitalParallel = renderWithParameter (63, 45.0f, false, false, false, false, true);
+    const Render digitalRms = renderWithParameter (64, 100.0f, false, false, false, false, true);
+    const Render digitalHardKnee = renderWithParameter (65, 0.0f, false, false, false, false, true);
+
+    const double digitalDifference = differenceRms (digitalOnly, digitalDry);
+    const double digitalNoteLevel = windowRms (digitalOnly, noteFrom, noteTo);
+    const double digitalDryNoteLevel = windowRms (digitalDry, noteFrom, noteTo);
+    const double digitalRatioDifference = differenceRms (digitalReference, digitalHighRatio);
+    const double digitalThresholdDifference = differenceRms (digitalReference, digitalLowThreshold);
+    const double digitalAttackDifference = differenceRms (digitalReference, digitalSlowAttack);
+    const double digitalReleaseDifference = differenceRms (digitalReference, digitalLongRelease);
+    const double digitalMakeupDifference = differenceRms (digitalReference, digitalHighMakeup);
+    const double digitalMixDifference = differenceRms (digitalReference, digitalParallel);
+    const double digitalDetectorDifference = differenceRms (digitalReference, digitalRms);
+    const double digitalKneeDifference = differenceRms (digitalReference, digitalHardKnee);
+
+    std::printf ("Digital compressor: change %.4f, note RMS %.4f vs %.4f; ratio %.4f, threshold %.4f, attack %.4f, release %.4f, makeup %.4f, mix %.4f, detector %.4f, knee %.4f\\n",
+                 digitalDifference, digitalNoteLevel, digitalDryNoteLevel,
+                 digitalRatioDifference, digitalThresholdDifference, digitalAttackDifference,
+                 digitalReleaseDifference, digitalMakeupDifference, digitalMixDifference,
+                 digitalDetectorDifference, digitalKneeDifference);
+
+    if (digitalDifference < smallestChange)
+    {
+        std::printf ("FAIL: the Digital Compressor does not change the sound\\n");
+        ++failures;
+    }
+    if (digitalNoteLevel >= digitalDryNoteLevel * 0.99)
+    {
+        std::printf ("FAIL: the Digital Compressor does not reduce sustained note level\\n");
+        ++failures;
+    }
+    if (digitalRatioDifference < smallestChange || digitalThresholdDifference < smallestChange
+        || digitalAttackDifference < smallestChange || digitalReleaseDifference < smallestChange
+        || digitalMakeupDifference < smallestChange || digitalMixDifference < smallestChange
+        || digitalDetectorDifference < smallestChange || digitalKneeDifference < smallestChange)
+    {
+        std::printf ("FAIL: one or more Digital Compressor controls do not change the render\\n");
         ++failures;
     }
 

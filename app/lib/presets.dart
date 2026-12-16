@@ -88,7 +88,8 @@ class TonePreset {
             schemaVersion.toInt() != 3 &&
             schemaVersion.toInt() != 4 &&
             schemaVersion.toInt() != 5 &&
-            schemaVersion.toInt() != 6)) {
+            schemaVersion.toInt() != 6 &&
+            schemaVersion.toInt() != 7)) {
       throw const FormatException('This preset version is not supported.');
     }
     final sourceVersion = schemaVersion.toInt();
@@ -143,7 +144,7 @@ class TonePreset {
 
   String toJson() {
     return jsonEncode({
-      'schemaVersion': 6,
+      'schemaVersion': 7,
       'name': name,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
@@ -239,14 +240,15 @@ class ToneController extends ChangeNotifier {
       _enabled[id] = id != 'compressor_vintage' &&
           id != 'compressor_studio' &&
           id != 'compressor_vca' &&
-          id != 'compressor_tube';
+          id != 'compressor_tube' &&
+          id != 'compressor_digital';
     }
     for (final id in allVisibleBlockIds) {
       _enabled.putIfAbsent(id, () => true);
     }
   }
 
-  static const int parameterCount = 58;
+  static const int parameterCount = 66;
   static const Set<String> nativeBlockIds = {
     'input',
     'gate',
@@ -255,6 +257,7 @@ class ToneController extends ChangeNotifier {
     'compressor_studio',
     'compressor_vca',
     'compressor_tube',
+    'compressor_digital',
     'drive',
     'amp',
     'cab',
@@ -326,6 +329,14 @@ class ToneController extends ChangeNotifier {
     55: 42, // Tube compressor release
     56: 8, // Tube compressor makeup
     57: 100, // Tube compressor parallel mix
+    58: 48, // Digital compressor threshold
+    59: 35, // Digital compressor ratio
+    60: 18, // Digital compressor attack
+    61: 24, // Digital compressor release
+    62: 8, // Digital compressor makeup gain
+    63: 100, // Digital compressor parallel mix
+    64: 0, // Peak detector (RMS = 100)
+    65: 100, // Soft knee (Hard = 0)
   };
 
   final PresetRepository _repository;
@@ -404,7 +415,7 @@ class ToneController extends ChangeNotifier {
   }
 
   int? _nativeBlockIndex(String block) {
-    const order = ['input', 'gate', 'compressor', 'compressor_vintage', 'drive', 'amp', 'cab', 'compressor_studio', 'eq', 'delay', 'reverb', 'compressor_vca', 'compressor_tube'];
+    const order = ['input', 'gate', 'compressor', 'compressor_vintage', 'drive', 'amp', 'cab', 'compressor_studio', 'eq', 'delay', 'reverb', 'compressor_vca', 'compressor_tube', 'compressor_digital'];
     final index = order.indexOf(block);
     return index < 0 ? null : index;
   }
