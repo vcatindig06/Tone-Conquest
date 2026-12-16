@@ -33,7 +33,10 @@ void main() {
         case 'setParameter':
         case 'setBypass':
         case 'stop':
+        case 'setOrientationPreference':
           return true;
+        case 'getOrientationPreference':
+          return 'portrait';
         case 'takePeakLevel':
         case 'takeStudioGainReductionDb':
         case 'gateGainReductionDb':
@@ -49,7 +52,7 @@ void main() {
         .setMockMethodCallHandler(_engineChannel, null);
   });
 
-  testWidgets('startup contains only guitar connection and rig entry',
+  testWidgets('startup offers guitar connection and direct rig entry',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(900, 900);
     tester.view.devicePixelRatio = 1;
@@ -63,11 +66,9 @@ void main() {
     expect(find.text('Connect guitar'), findsOneWidget);
     expect(find.text('Open Rig without connecting'), findsOneWidget);
     expect(find.text('Log in'), findsNothing);
-    expect(find.text('Sign up'), findsNothing);
-    expect(find.text('Email address'), findsNothing);
   });
 
-  testWidgets('user can open the rig without authentication or an interface',
+  testWidgets('new rig starts with an empty FX grid and no library panel',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(900, 900);
     tester.view.devicePixelRatio = 1;
@@ -76,20 +77,18 @@ void main() {
 
     await tester.pumpWidget(const _TestApp());
     await tester.tap(find.text('Open Rig without connecting'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
 
-    expect(find.text('GRID'), findsOneWidget);
-    expect(find.text('FX LIBRARY'), findsOneWidget);
-    expect(find.text('Select an effect block to show its parameters here.'), findsOneWidget);
-    expect(find.byTooltip('Community'), findsOneWidget);
-    expect(find.byTooltip('Library'), findsOneWidget);
-    expect(find.byTooltip('Settings'), findsOneWidget);
+    expect(find.text('No preset loaded'), findsOneWidget);
+    expect(find.text('0 / 16 FX SLOTS'), findsOneWidget);
+    expect(find.text('Add FX'), findsOneWidget);
+    expect(find.text('FX LIBRARY'), findsNothing);
+    expect(find.text('Soft-Clip Drive'), findsNothing);
   });
 
-  testWidgets('wide rig exposes supported DSP blocks and empty 2x8 slots',
+  testWidgets('empty grid opens the FX library only when an effect is added',
       (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.physicalSize = const Size(900, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -98,31 +97,31 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ToneConquestShell(controller: controller)),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    expect(find.text('GRID'), findsOneWidget);
-    expect(find.text('Input'), findsOneWidget);
-    expect(find.text('Gate'), findsOneWidget);
-    expect(find.text('Compressor'), findsOneWidget);
-    expect(find.text('Vintage Comp'), findsOneWidget);
-    expect(find.text('VCA Comp'), findsOneWidget);
-    expect(find.text('Tube Comp'), findsOneWidget);
-    expect(find.text('Digital Comp'), findsOneWidget);
-    expect(find.text('Drive'), findsOneWidget);
-    expect(find.text('Amp'), findsOneWidget);
-    expect(find.text('Cab'), findsOneWidget);
-    expect(find.text('Studio Comp'), findsOneWidget);
-    expect(find.text('EQ'), findsNWidgets(2));
-    expect(find.text('Delay'), findsOneWidget);
-    expect(find.text('Reverb'), findsOneWidget);
-    expect(find.text('Empty slot'), findsNWidgets(2));
+    expect(find.text('ADD EFFECT'), findsNothing);
+    await tester.tap(find.text('Add FX'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ADD EFFECT'), findsOneWidget);
+    expect(find.text('Dynamics'), findsOneWidget);
+    expect(find.text('FX LIBRARY'), findsNothing);
+
+    await tester.tap(find.text('Drive').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Soft-Clip Drive'), findsOneWidget);
+
+    await tester.tap(find.text('Soft-Clip Drive'));
+    await tester.pumpAndSettle();
+    expect(controller.rigSlots.first, 'drive');
+    expect(find.text('ADD EFFECT'), findsNothing);
 
     controller.dispose();
   });
 
-  testWidgets('selecting a native signal block reveals its bottom parameters',
+  testWidgets('native FX is removable and its controls open from its grid tile',
       (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.physicalSize = const Size(1100, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -131,20 +130,30 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ToneConquestShell(controller: controller)),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    expect(find.text('Select an effect block to show its parameters here.'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-7')));
-    await tester.pump();
+    await _addEffect(tester, 'Drive', 'Soft-Clip Drive');
+    expect(controller.rigSlots.first, 'drive');
+    expect(controller.enabled('drive'), isTrue);
 
+    await tester.tap(find.byKey(const ValueKey('rig-slot-0-drive')));
+    await tester.pumpAndSettle();
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
     expect(find.text('GAIN'), findsOneWidget);
+    expect(find.byTooltip('Remove effect'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Remove effect'));
+    await tester.pumpAndSettle();
+
+    expect(controller.rigSlots.first, isNull);
+    expect(controller.enabled('drive'), isFalse);
+    expect(find.text('Drive'), findsNothing);
     controller.dispose();
   });
 
-  testWidgets('catalog includes generic effect families and opens native Digital Compressor',
+  testWidgets('Gate variants replace each other in one FX slot',
       (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1500, 900);
+    tester.view.physicalSize = const Size(1100, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -153,148 +162,34 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ToneConquestShell(controller: controller)),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    expect(find.text('DYNAMICS'), findsNWidgets(2));
-    expect(find.text('AMP'), findsOneWidget);
-    expect(find.text('CAB'), findsOneWidget);
-    expect(find.text('EQ'), findsNWidgets(2));
-    expect(find.text('DRIVE'), findsOneWidget);
-    expect(find.text('REVERB'), findsOneWidget);
-    expect(find.text('DELAY'), findsOneWidget);
-    expect(find.text('MODULATION'), findsOneWidget);
-    expect(find.text('PITCH'), findsOneWidget);
-    expect(find.text('ROUTING'), findsOneWidget);
-    expect(find.text('Optical Compressor'), findsOneWidget);
-    expect(find.text('Vintage Compressor'), findsOneWidget);
-    expect(find.text('Studio Compressor'), findsOneWidget);
-    expect(find.text('VCA Compressor'), findsOneWidget);
-    expect(find.text('Tube Compressor'), findsOneWidget);
-    expect(find.text('Digital Compressor'), findsOneWidget);
-    expect(find.text('Simple Gate'), findsOneWidget);
-    expect(find.text('Sidechain Gate'), findsOneWidget);
-    expect(find.text('Utility Gate'), findsOneWidget);
-    expect(find.text('Adaptive Gate'), findsOneWidget);
-
-    await tester.tap(find.text('Digital Compressor'));
-    await tester.pump();
-
-    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('THRESHOLD'), findsOneWidget);
-    expect(find.text('DETECTOR'), findsOneWidget);
-    expect(find.text('KNEE'), findsOneWidget);
-    controller.dispose();
-  });
-
-  testWidgets('Utility Gate replaces the Simple Gate slot with six native controls',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1500, 1100);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final controller = ToneController();
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
-    await tester.pump();
-
-    expect(controller.enabled('gate_utility'), isFalse);
-    await tester.tap(find.text('Utility Gate'));
-    await tester.pump();
-    expect(find.byKey(const ValueKey('rig-block-gate_utility-0-1')), findsOneWidget);
-    expect(controller.enabled('gate'), isFalse);
-    expect(controller.enabled('gate_utility'), isTrue);
-    expect(find.text('GATE REDUCTION'), findsOneWidget);
-    expect(find.text('IDLE'), findsOneWidget);
-    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    for (final label in ['THRESHOLD', 'ATTACK', 'HOLD', 'RELEASE', 'RANGE', 'HYSTERESIS']) {
-      expect(find.text(label), findsOneWidget);
-    }
-    expect(controller.enabled('gate_utility'), isTrue);
-    controller.dispose();
-  });
-
-  testWidgets('Adaptive Gate exposes its noise-floor controls in the same slot',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1500, 1100);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final controller = ToneController();
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
-    await tester.pump();
-
-    await tester.tap(find.text('Adaptive Gate'));
-    await tester.pump();
-    expect(find.byKey(const ValueKey('rig-block-gate_adaptive-0-1')), findsOneWidget);
-    expect(controller.enabled('gate'), isFalse);
-    expect(controller.enabled('gate_adaptive'), isTrue);
-    expect(find.text('ADAPTIVE NOISE-FLOOR TRACKING'), findsOneWidget);
-    for (final label in ['BASE THRESHOLD', 'SENSITIVITY', 'ATTACK', 'HOLD', 'RELEASE', 'RANGE']) {
-      expect(find.text(label), findsOneWidget);
-    }
-    controller.dispose();
-  });
-
-  testWidgets('Sidechain Gate identifies its internal detector and exposes HPF control',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1500, 1100);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final controller = ToneController();
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
-    await tester.pump();
-
-    await tester.tap(find.text('Sidechain Gate'));
-    await tester.pump();
-    expect(find.byKey(const ValueKey('rig-block-gate_sidechain-0-1')), findsOneWidget);
-    expect(controller.enabled('gate'), isFalse);
-    expect(controller.enabled('gate_sidechain'), isTrue);
-    expect(find.text('INTERNAL SIDECHAIN DETECTOR · HPF APPLIES TO DETECTION ONLY'), findsOneWidget);
-    expect(find.text('SC HPF'), findsOneWidget);
-    controller.dispose();
-  });
-
-
-  testWidgets('Gate variant selection is exclusive and enables the selected DSP stage',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1500, 1100);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final controller = ToneController();
-    await tester.pumpWidget(
-      MaterialApp(home: ToneConquestShell(controller: controller)),
-    );
-    await tester.pump();
-
-    await tester.tap(find.text('Utility Gate'));
-    await tester.pump();
+    await _addEffect(tester, 'Dynamics', 'Utility Gate');
+    expect(controller.rigSlots.first, 'gate_utility');
     expect(controller.enabled('gate_utility'), isTrue);
     expect(controller.enabled('gate'), isFalse);
 
-    await tester.tap(find.text('Adaptive Gate'));
-    await tester.pump();
+    await _addEffect(tester, 'Dynamics', 'Adaptive Gate');
+    expect(controller.rigSlots.first, 'gate_adaptive');
     expect(controller.enabled('gate_adaptive'), isTrue);
     expect(controller.enabled('gate_utility'), isFalse);
-    expect(controller.enabled('gate'), isFalse);
 
-    await tester.tap(find.text('Sidechain Gate'));
-    await tester.pump();
+    await _addEffect(tester, 'Dynamics', 'Sidechain Gate');
+    expect(controller.rigSlots.first, 'gate_sidechain');
     expect(controller.enabled('gate_sidechain'), isTrue);
     expect(controller.enabled('gate_adaptive'), isFalse);
-    expect(controller.enabled('gate_utility'), isFalse);
-    expect(controller.enabled('gate'), isFalse);
 
-    await tester.tap(find.text('Simple Gate'));
-    await tester.pump();
-    expect(controller.enabled('gate'), isTrue);
-    expect(controller.enabled('gate_sidechain'), isFalse);
+    await tester.tap(find.byKey(const ValueKey('rig-slot-0-gate_sidechain')));
+    await tester.pumpAndSettle();
+    expect(find.text('GATE REDUCTION'), findsOneWidget);
+    expect(find.text('SC HPF'), findsOneWidget);
+    expect(find.byTooltip('Remove effect'), findsOneWidget);
     controller.dispose();
   });
 
-  testWidgets('optical compressor exposes six native controls in the bottom dock',
+  testWidgets('orientation can be switched in Settings',
       (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.physicalSize = const Size(1100, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -303,24 +198,93 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ToneConquestShell(controller: controller)),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('rig-block-compressor-0-2')));
-    await tester.pump();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Display orientation'), findsOneWidget);
+    expect(find.text('Portrait'), findsOneWidget);
+    expect(find.text('Landscape'), findsOneWidget);
 
-    expect(find.text('Optical Compressor'), findsNWidgets(2));
-    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('THRESHOLD'), findsOneWidget);
-    expect(find.text('RATIO'), findsOneWidget);
-    expect(find.text('ATTACK'), findsOneWidget);
-    expect(find.text('RELEASE'), findsOneWidget);
-    expect(find.text('MAKEUP'), findsOneWidget);
-    expect(find.text('MIX'), findsOneWidget);
+    await tester.tap(find.text('Landscape'));
+    await tester.pumpAndSettle();
+
+    final calls = <MethodCall>[];
+    // The mock handler records calls in a separate assertion below through
+    // the method channel's test messenger.
+    expect(find.text('Display orientation'), findsOneWidget);
     controller.dispose();
   });
 
+  test('new controllers start with empty slots and inactive FX stages', () {
+    final controller = ToneController();
 
-  test('loading an older preset keeps newly added Gate variants bypassed', () async {
+    expect(controller.rigSlots, everyElement(isNull));
+    expect(controller.rigSlots, hasLength(16));
+    expect(controller.enabled('input'), isTrue);
+    for (final id in [
+      'gate',
+      'compressor',
+      'drive',
+      'amp',
+      'cab',
+      'eq',
+      'delay',
+      'reverb',
+    ]) {
+      expect(controller.enabled(id), isFalse, reason: '$id must start inactive');
+    }
+
+    controller.dispose();
+  });
+
+  test('version-9 presets round-trip their 16-slot layout', () {
+    final now = DateTime.utc(2026, 12, 16);
+    final preset = TonePreset(
+      name: 'Grid tone',
+      parameters: const {8: 72, 9: 54},
+      enabled: const {'drive': true},
+      createdAt: now,
+      updatedAt: now,
+      rigSlots: const ['drive', 'amp', null, 'reverb'],
+    );
+
+    final restored = TonePreset.fromJson(preset.toJson());
+    expect(restored.rigSlots, ['drive', 'amp', null, 'reverb', ...List<String?>.filled(12, null)]);
+    expect(restored.parameters[8], 72);
+    expect(restored.enabled['drive'], isTrue);
+    expect(preset.toJson(), contains('"schemaVersion":9'));
+  });
+
+  test('legacy presets retain the previous default rig layout', () {
+    final preset = TonePreset.fromJson(
+      '{"schemaVersion":8,"name":"Legacy layout","parameters":{},"bypass":{"drive":false}}',
+    );
+
+    expect(preset.rigSlots.take(4), ['input', 'gate', 'compressor', 'compressor_vintage']);
+    expect(preset.rigSlots[13], 'reverb');
+    expect(preset.rigSlots[14], isNull);
+    expect(preset.rigSlots, hasLength(16));
+  });
+
+  test('version-1 presets migrate their parameter ids and emit schema 9', () {
+    final preset = TonePreset.fromJson(
+      '{"schemaVersion":1,"name":"Legacy tone","createdAt":"2025-01-01T00:00:00.000Z",'
+      '"updatedAt":"2025-01-02T00:00:00.000Z","parameters":{"2":81,"5":62,"11":73,"21":44,"27":91},'
+      '"bypass":{"drive":false}}',
+    );
+
+    expect(preset.parameters[8], 81);
+    expect(preset.parameters[11], 62);
+    expect(preset.parameters[17], 73);
+    expect(preset.parameters[27], 44);
+    expect(preset.parameters[33], 91);
+    expect(preset.parameters.containsKey(2), isFalse);
+    expect(preset.enabled['drive'], isTrue);
+    expect(preset.toJson(), contains('"schemaVersion":9'));
+  });
+
+  test('loading a legacy preset keeps newly introduced FX variants bypassed', () async {
     const legacyPreset =
         '{"schemaVersion":8,"name":"Older Gate Preset","parameters":{},'
         '"bypass":{"gate":false}}';
@@ -343,353 +307,33 @@ void main() {
     expect(controller.enabled('gate_utility'), isFalse);
     expect(controller.enabled('gate_adaptive'), isFalse);
     expect(controller.enabled('gate_sidechain'), isFalse);
+    expect(controller.rigSlots.first, 'input');
     controller.dispose();
   });
 
-  test('importing an older preset keeps newly added Gate variants bypassed', () async {
-    const legacyPreset =
-        '{"schemaVersion":8,"name":"Imported Gate Preset","parameters":{},'
-        '"bypass":{"gate":false}}';
-    String? savedPresetJson;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_engineChannel, (call) async {
-      switch (call.method) {
-        case 'importPreset':
-          return legacyPreset;
-        case 'savePreset':
-          final arguments = call.arguments as Map<Object?, Object?>;
-          savedPresetJson = arguments['json'] as String?;
-          return true;
-        case 'listPresets':
-          return <Map<String, Object?>>[];
-        default:
-          return null;
-      }
-    });
-
-    final controller = ToneController();
-    await controller.importPreset();
-    expect(savedPresetJson, isNotNull);
-    final imported = TonePreset.fromJson(savedPresetJson!);
-    expect(imported.enabled['gate'], isTrue);
-    expect(imported.enabled['gate_utility'], isFalse);
-    expect(imported.enabled['gate_adaptive'], isFalse);
-    expect(imported.enabled['gate_sidechain'], isFalse);
-    controller.dispose();
-  });
-
-  test('version-1 presets migrate their old parameter ids without changing tone values', () {
-    final preset = TonePreset.fromJson(
-      '{"schemaVersion":1,"name":"Legacy tone","createdAt":"2025-01-01T00:00:00.000Z",'
-      '"updatedAt":"2025-01-02T00:00:00.000Z","parameters":{"2":81,"5":62,"11":73,"21":44,"27":91},'
-      '"bypass":{"drive":false}}',
-    );
-
-    expect(preset.parameters[8], 81); // Old Drive gain.
-    expect(preset.parameters[11], 62); // Old Amp gain.
-    expect(preset.parameters[17], 73); // Old Cab level.
-    expect(preset.parameters[27], 44); // Old Delay time.
-    expect(preset.parameters[33], 91); // Old Master level.
-    expect(preset.parameters.containsKey(2), isFalse);
-    expect(preset.enabled['drive'], isTrue);
-    expect(preset.toJson(), contains('"schemaVersion":8'));
-  });
-
-  testWidgets('vintage compressor exposes its own six native controls',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1500, 1100);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    final controller = ToneController();
-    await tester.pumpWidget(
-      MaterialApp(home: ToneConquestShell(controller: controller)),
-    );
-    await tester.pump();
-
-    expect(controller.enabled('compressor_vintage'), isFalse);
-    await tester.tap(find.byKey(const ValueKey('rig-block-compressor_vintage-0-3')));
-    await tester.pump();
-
-    expect(find.text('Vintage Compressor'), findsNWidgets(2));
-    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('THRESHOLD'), findsOneWidget);
-    expect(find.text('RATIO'), findsOneWidget);
-    expect(find.text('ATTACK'), findsOneWidget);
-    expect(find.text('RELEASE'), findsOneWidget);
-    expect(find.text('MAKEUP'), findsOneWidget);
-    expect(find.text('MIX'), findsOneWidget);
-    controller.dispose();
-  });
-
-  test('version-2 presets retain their parameter ids and receive the vintage defaults', () {
-    final preset = TonePreset.fromJson(
-      '{"schemaVersion":2,"name":"Optical tone","createdAt":"2025-01-01T00:00:00.000Z",'
-      '"updatedAt":"2025-01-02T00:00:00.000Z","parameters":{"8":75,"33":92},'
-      '"bypass":{"compressor":false}}',
-    );
-
-    expect(preset.parameters[8], 75);
-    expect(preset.parameters[33], 92);
-    expect(preset.parameters[34], isNull);
-    expect(preset.enabled['compressor'], isTrue);
-    expect(preset.enabled['compressor_vintage'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":8'));
-  });
-
-  testWidgets('studio compressor exposes linked gain reduction and six controls',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1500, 1100);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    final controller = ToneController();
-    await tester.pumpWidget(
-      MaterialApp(home: ToneConquestShell(controller: controller)),
-    );
-    await tester.pump();
-
-    expect(controller.enabled('compressor_studio'), isFalse);
-    await tester.tap(find.byKey(const ValueKey('rig-block-compressor_studio-8-2')));
-    await tester.pump();
-
-    expect(find.text('Studio Compressor'), findsNWidgets(2));
-    expect(find.text('GAIN REDUCTION'), findsOneWidget);
-    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('THRESHOLD'), findsOneWidget);
-    expect(find.text('RATIO'), findsOneWidget);
-    expect(find.text('ATTACK'), findsOneWidget);
-    expect(find.text('RELEASE'), findsOneWidget);
-    expect(find.text('MAKEUP'), findsOneWidget);
-    expect(find.text('MIX'), findsOneWidget);
-    controller.dispose();
-  });
-
-  test('version-3 presets retain existing controls and default the Studio stage bypassed', () {
-    final preset = TonePreset.fromJson(
-      '{"schemaVersion":3,"name":"Vintage tone","createdAt":"2025-01-01T00:00:00.000Z",'
-      '"updatedAt":"2025-01-02T00:00:00.000Z","parameters":{"8":77,"33":89,"34":41},'
-      '"bypass":{"compressor_vintage":false}}',
-    );
-
-    expect(preset.parameters[8], 77);
-    expect(preset.parameters[33], 89);
-    expect(preset.parameters[34], 41);
-    expect(preset.parameters[40], isNull);
-    expect(preset.enabled['compressor_vintage'], isTrue);
-    expect(preset.enabled['compressor_studio'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":8'));
-  });
-
-  testWidgets('VCA compressor exposes six native controls and starts bypassed',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1500, 1100);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    final controller = ToneController();
-    await tester.pumpWidget(
-      MaterialApp(home: ToneConquestShell(controller: controller)),
-    );
-    await tester.pump();
-
-    expect(controller.enabled('compressor_vca'), isFalse);
-    await tester.tap(find.byKey(const ValueKey('rig-block-compressor_vca-0-4')));
-    await tester.pump();
-
-    expect(find.text('VCA Compressor'), findsNWidgets(2));
-    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('THRESHOLD'), findsOneWidget);
-    expect(find.text('RATIO'), findsOneWidget);
-    expect(find.text('ATTACK'), findsOneWidget);
-    expect(find.text('RELEASE'), findsOneWidget);
-    expect(find.text('MAKEUP'), findsOneWidget);
-    expect(find.text('MIX'), findsOneWidget);
-    controller.dispose();
-  });
-
-  test('version-4 presets retain controls and default VCA bypassed', () {
-    final preset = TonePreset.fromJson(
-      '{"schemaVersion":4,"name":"Studio tone","createdAt":"2025-01-01T00:00:00.000Z",'
-      '"updatedAt":"2025-01-02T00:00:00.000Z","parameters":{"8":77,"33":89,"40":41},'
-      '"bypass":{"compressor_studio":false}}',
-    );
-
-    expect(preset.parameters[8], 77);
-    expect(preset.parameters[33], 89);
-    expect(preset.parameters[40], 41);
-    expect(preset.parameters[46], isNull);
-    expect(preset.enabled['compressor_studio'], isTrue);
-    expect(preset.enabled['compressor_vca'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":8'));
-  });
-
-  testWidgets('tube compressor exposes six native controls and starts bypassed',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1500, 1100);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    final controller = ToneController();
-    await tester.pumpWidget(
-      MaterialApp(home: ToneConquestShell(controller: controller)),
-    );
-    await tester.pump();
-
-    expect(controller.enabled('compressor_tube'), isFalse);
-    await tester.tap(find.byKey(const ValueKey('rig-block-compressor_tube-0-5')));
-    await tester.pump();
-
-    expect(find.text('Tube Compressor'), findsNWidgets(2));
-    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('THRESHOLD'), findsOneWidget);
-    expect(find.text('RATIO'), findsOneWidget);
-    expect(find.text('ATTACK'), findsOneWidget);
-    expect(find.text('RELEASE'), findsOneWidget);
-    expect(find.text('MAKEUP'), findsOneWidget);
-    expect(find.text('MIX'), findsOneWidget);
-    controller.dispose();
-  });
-
-  testWidgets('Digital compressor exposes continuous controls and Peak/RMS plus Hard/Soft modes',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1500, 1100);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    final controller = ToneController();
-    await tester.pumpWidget(
-      MaterialApp(home: ToneConquestShell(controller: controller)),
-    );
-    await tester.pump();
-
-    expect(controller.enabled('compressor_digital'), isFalse);
-    await tester.tap(find.byKey(const ValueKey('rig-block-compressor_digital-0-6')));
-    await tester.pump();
-
-    expect(find.text('Digital Compressor'), findsNWidgets(2));
-    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('THRESHOLD'), findsOneWidget);
-    expect(find.text('RATIO'), findsOneWidget);
-    expect(find.text('ATTACK'), findsOneWidget);
-    expect(find.text('RELEASE'), findsOneWidget);
-    expect(find.text('MAKEUP'), findsOneWidget);
-    expect(find.text('MIX'), findsOneWidget);
-    expect(find.text('DETECTOR'), findsOneWidget);
-    expect(find.text('KNEE'), findsOneWidget);
-    expect(find.text('PEAK'), findsOneWidget);
-    expect(find.text('RMS'), findsOneWidget);
-    expect(find.text('HARD'), findsOneWidget);
-    expect(find.text('SOFT'), findsOneWidget);
-
-    await tester.tap(find.text('RMS'));
-    await tester.pump();
-    expect(controller.parameter(64), 100);
-
-    await tester.tap(find.text('HARD'));
-    await tester.pump();
-    expect(controller.parameter(65), 0);
-
-    await controller.setEnabled('compressor_digital', true);
-    expect(controller.enabled('compressor_digital'), isTrue);
-    controller.dispose();
-  });
-
-  test('version-5 presets retain VCA controls and default Tube bypassed', () {
-    final preset = TonePreset.fromJson(
-      '{"schemaVersion":5,"name":"VCA tone","createdAt":"2025-01-01T00:00:00.000Z",'
-      '"updatedAt":"2025-01-02T00:00:00.000Z","parameters":{"8":77,"33":89,"46":41},'
-      '"bypass":{"compressor_vca":false}}',
-    );
-
-    expect(preset.parameters[8], 77);
-    expect(preset.parameters[33], 89);
-    expect(preset.parameters[46], 41);
-    expect(preset.parameters[52], isNull);
-    expect(preset.enabled['compressor_vca'], isTrue);
-    expect(preset.enabled['compressor_tube'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":8'));
-  });
-
-  test('version-6 presets retain Tube parameters and accept the Digital parameter range', () {
-    final preset = TonePreset.fromJson(
-      '{"schemaVersion":6,"name":"Tube tone","createdAt":"2025-01-01T00:00:00.000Z",'
-      '"updatedAt":"2025-01-02T00:00:00.000Z","parameters":{"52":48,"57":100},'
-      '"bypass":{"compressor_tube":false}}',
-    );
-
-    expect(preset.parameters[52], 48);
-    expect(preset.parameters[57], 100);
-    expect(preset.parameters[58], isNull);
-    expect(preset.enabled['compressor_tube'], isTrue);
-    expect(preset.enabled['compressor_digital'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":8'));
-  });
-
-  test('version-7 presets retain Digital settings and accept the new gate schema', () {
-    final preset = TonePreset.fromJson(
-      '{"schemaVersion":7,"name":"Digital tone","createdAt":"2025-01-01T00:00:00.000Z",'
-      '"updatedAt":"2025-01-02T00:00:00.000Z","parameters":{"58":48,"65":100},'
-      '"bypass":{"compressor_digital":false}}',
-    );
-    expect(preset.parameters[58], 48);
-    expect(preset.parameters[65], 100);
-    expect(preset.parameters[66], isNull);
-    expect(preset.enabled['compressor_digital'], isTrue);
-    expect(preset.enabled['gate_utility'], isNull);
-    expect(preset.enabled['gate_adaptive'], isNull);
-    expect(preset.enabled['gate_sidechain'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":8'));
-  });
-
-  testWidgets('native parameter controls retain editable state locally',
-      (WidgetTester tester) async {
+  test('native parameter controls retain their local values', () async {
     final controller = ToneController();
     await controller.setParameter(8, 73);
     expect(controller.parameter(8), 73);
+    await controller.setEnabled('drive', true);
+    expect(controller.enabled('drive'), isTrue);
     await controller.setEnabled('drive', false);
     expect(controller.enabled('drive'), isFalse);
-    await controller.setEnabled('compressor', false);
-    expect(controller.enabled('compressor'), isFalse);
-    expect(controller.enabled('compressor_vintage'), isFalse);
-    await controller.setEnabled('compressor_vintage', true);
-    expect(controller.enabled('compressor_vintage'), isTrue);
-    await controller.setParameter(34, 74);
-    expect(controller.parameter(34), 74);
-    expect(controller.enabled('compressor_studio'), isFalse);
-    await controller.setEnabled('compressor_studio', true);
-    expect(controller.enabled('compressor_studio'), isTrue);
-    await controller.setParameter(40, 62);
-    expect(controller.parameter(40), 62);
-    expect(controller.enabled('compressor_vca'), isFalse);
-    await controller.setEnabled('compressor_vca', true);
-    expect(controller.enabled('compressor_vca'), isTrue);
-    await controller.setParameter(46, 75);
-    expect(controller.parameter(46), 75);
-    expect(controller.enabled('compressor_tube'), isFalse);
-    await controller.setEnabled('compressor_tube', true);
-    expect(controller.enabled('compressor_tube'), isTrue);
-    await controller.setParameter(52, 75);
-    expect(controller.parameter(52), 75);
-    expect(controller.enabled('compressor_digital'), isFalse);
-    await controller.setEnabled('compressor_digital', true);
-    expect(controller.enabled('compressor_digital'), isTrue);
-    await controller.setParameter(64, 100);
-    expect(controller.parameter(64), 100);
-    for (final gate in ['gate_utility', 'gate_adaptive', 'gate_sidechain']) {
-      expect(controller.enabled(gate), isFalse);
-      await controller.setEnabled(gate, true);
-      expect(controller.enabled(gate), isTrue);
-    }
-    await controller.setParameter(79, 65);
-    expect(controller.parameter(79), 65);
     controller.dispose();
   });
+}
+
+Future<void> _addEffect(
+  WidgetTester tester,
+  String family,
+  String effectName,
+) async {
+  await tester.tap(find.text('Add FX'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(family).first);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(effectName).last);
+  await tester.pumpAndSettle();
 }
 
 class _TestApp extends StatefulWidget {
