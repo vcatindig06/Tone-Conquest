@@ -143,6 +143,7 @@ int main()
 
     const Render full = render ({});
     const double fullRms = wholeRms (full);
+    const double smallestChange = fullRms * 0.01;
 
     float peak = 0.0f;
     int badSamples = 0;
@@ -268,7 +269,6 @@ int main()
 
     const double delayDifference = differenceRms (full, noDelay);
     const double reverbDifference = differenceRms (full, noReverb);
-    const double smallestChange = fullRms * 0.01;
 
     std::printf ("delay: change %.4f, reverb: change %.4f, smallest allowed %.4f\n",
                  delayDifference, reverbDifference, smallestChange);
@@ -287,8 +287,8 @@ int main()
 
     //==========================================================================
     /* The UI parameter ids must alter the actual native render. */
-    const Render moreDrive = renderWithParameter (2, 85.0f);
-    const Render bassBoost = renderWithParameter (6, 85.0f);
+    const Render moreDrive = renderWithParameter (8, 85.0f);
+    const Render bassBoost = renderWithParameter (12, 85.0f);
     const double driveParameterChange = differenceRms (full, moreDrive);
     const double ampParameterChange = differenceRms (full, bassBoost);
 
