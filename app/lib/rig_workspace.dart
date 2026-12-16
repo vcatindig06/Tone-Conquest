@@ -323,6 +323,19 @@ const _RigBlock _ironLeadAmpBlock = _RigBlock(
   parameterIds: [11, 12, 13, 14, 15, 16],
   labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Level'],
 );
+const _RigBlock _namAmpBlock = _RigBlock(
+  id: 'amp_nam',
+  name: 'NAM Model',
+  family: 'Amp',
+  icon: Icons.speaker_rounded,
+  model: 'Load a Neural Amp Modeler .nam file',
+  nativeStage: 5,
+  nativeId: 'amp',
+  variantParameterId: 85,
+  variantValue: 4,
+  parameterIds: [110, 111],
+  labels: ['Input Trim', 'Output Trim'],
+);
 const _RigBlock _cabBlock = _RigBlock(
   id: 'cab',
   name: 'Cab',
@@ -774,6 +787,7 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _edgeAmpBlock,
     _copperAmpBlock,
     _ironLeadAmpBlock,
+    _namAmpBlock,
   ],
   'Cab': [
     _silverChimeCabBlock,
@@ -1805,6 +1819,85 @@ class _BottomParameterPanel extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (block!.id == 'amp_nam') ...[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    child: Row(
+                      children: [
+                        Icon(
+                          controller.namModelLoaded
+                              ? Icons.check_circle_rounded
+                              : controller.namModelFailed
+                                  ? Icons.error_outline_rounded
+                                  : Icons.circle_outlined,
+                          color: controller.namModelLoaded
+                              ? _rigTeal
+                              : controller.namModelFailed
+                                  ? Colors.orangeAccent
+                                  : _rigMuted,
+                          size: 13,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            controller.namModelLoading
+                                ? 'PREPARING MODEL…'
+                                : controller.namModelLoaded
+                                    ? controller.namModelName
+                                    : controller.namModelFailed
+                                        ? 'MODEL LOAD FAILED · BUILT-IN AMP ACTIVE'
+                                        : 'BUILT-IN AMP · NO MODEL LOADED',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: _rigMuted,
+                              fontSize: 8,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.25,
+                            ),
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: controller.namModelLoading
+                              ? null
+                              : () { controller.importNamModel(); },
+                          icon: const Icon(Icons.folder_open_rounded, size: 13),
+                          label: const Text('LOAD .NAM'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: _rigCyan,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            minimumSize: const Size(0, 27),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            textStyle: const TextStyle(fontSize: 8, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: controller.namModelLoaded || controller.namModelLoading
+                              ? () { controller.unloadNamModel(); }
+                              : null,
+                          style: TextButton.styleFrom(
+                            foregroundColor: _rigMuted,
+                            padding: const EdgeInsets.symmetric(horizontal: 5),
+                            minimumSize: const Size(0, 27),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            textStyle: const TextStyle(fontSize: 8, fontWeight: FontWeight.w800),
+                          ),
+                          child: const Text('UNLOAD'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (controller.namModelFailed && controller.namModelError.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Text(
+                        controller.namModelError,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.orangeAccent, fontSize: 8),
+                      ),
+                    ),
+                ],
                 if (block!.id == 'compressor_studio') ...[
                   Padding(
                     padding: const EdgeInsets.only(bottom: 5),
@@ -1968,6 +2061,7 @@ class _BottomParameter extends StatelessWidget {
     if (id == 106) return (0.55 + value * 0.0445).toStringAsFixed(2);
     if (id == 107) return (-48 + value * 0.42).toStringAsFixed(1) + ' dB';
     if (id == 108) return (value * 0.12).toStringAsFixed(1) + ' dB';
+    if (id == 110 || id == 111) return ((value - 50) * 0.48).toStringAsFixed(1) + ' dB';
     return value.round().toString() + '%';
   }
 
