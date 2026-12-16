@@ -1782,6 +1782,9 @@ namespace
     class OutputRouting
     {
     public:
+        void prepare (double, int) {}
+        void reset() {}
+
         void process (float* left, float* right, const float* dryLeft,
                       const float* dryRight, int numSamples, float modelValue,
                       float balanceValue, float widthValue, float parallelValue)
