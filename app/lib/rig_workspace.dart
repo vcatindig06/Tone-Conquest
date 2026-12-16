@@ -388,6 +388,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
           // Keep the legacy Simple Gate out of the signal path when an
           // alternative is selected; its gain reduction would mask the variant.
           widget.controller.setEnabled('gate', false);
+          widget.controller.setEnabled(block.id, true);
         }
         setState(() {
           _chain[gateSlot] = block;
@@ -1067,6 +1068,16 @@ class _BottomParameterPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isGateBlock =
+        block?.id == 'gate' || (block?.id.startsWith('gate_') ?? false);
+    final gateReductionDb = controller.gateGainReductionDb.clamp(0.0, 80.0);
+    final gateStatus = !controller.isRunning
+        ? 'IDLE'
+        : !controller.enabled(block?.id ?? '')
+            ? 'BYPASSED'
+            : gateReductionDb < 1.0
+                ? 'OPEN'
+                : 'REDUCING';
     return Container(
       color: _rigDock,
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
@@ -1143,6 +1154,58 @@ class _BottomParameterPanel extends StatelessWidget {
                   ],
                 ),
                 const Divider(height: 10, color: Color(0x1AFFFFFF)),
+                if (isGateBlock)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    child: Row(
+                      children: [
+                        const Text(
+                          'GATE REDUCTION',
+                          style: TextStyle(
+                            color: _rigMuted,
+                            fontSize: 8,
+                            letterSpacing: 0.6,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: gateStatus == 'OPEN' || gateStatus == 'REDUCING'
+                                  ? gateReductionDb / 80.0
+                                  : 0.0,
+                              minHeight: 5,
+                              backgroundColor: const Color(0xFF263345),
+                              color: _rigTeal,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          gateStatus == 'OPEN' || gateStatus == 'REDUCING'
+                              ? '${gateReductionDb.toStringAsFixed(1)} dB'
+                              : '-- dB',
+                          style: const TextStyle(
+                            color: _rigCyan,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          gateStatus,
+                          style: const TextStyle(
+                            color: _rigMuted,
+                            fontSize: 8,
+                            letterSpacing: 0.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (block!.id == 'gate_sidechain') ...[
                   const Padding(
                     padding: EdgeInsets.only(bottom: 5),

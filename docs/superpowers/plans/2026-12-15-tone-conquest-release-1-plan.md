@@ -65,7 +65,12 @@ Goal: every block works alone, then together, in the fixed order.
 Work, in this order (each is one file plus one test):
 
 1. Input gain and meters (`input.cpp`).
-2. Gate with hysteresis (`gate.cpp`).
+2. Gate FX family:
+   - Simple Gate: threshold, hysteresis and a smoothed gain envelope.
+   - Utility Gate: threshold, attack, hold, release, range and adjustable hysteresis.
+   - Adaptive Gate: base threshold plus a slowly tracked noise floor.
+   - Sidechain Gate: internal high-pass detector that does not filter the guitar audio path.
+   - Keep the four variants mutually exclusive in the Rig slot and expose current gate reduction in the parameter dock.
 3. Drive, one overdrive with tone shaping, 2x oversampled (`drive.cpp`).
 4. Built-in clean amp: soft-clipping input stage, bass/mid/treble/presence tone stack, output level (`clean_amp.cpp`).
 5. Cab: true stereo convolution of a mono IR, low cut, high cut (`cab.cpp`).
@@ -78,7 +83,7 @@ Each block takes parameters from a lock-free queue and reports its output level.
 
 Cross-check each block: sine sweep in, look at the output on a plot from the host build. A block that adds a click at a parameter change goes back.
 
-**Checkpoint 2 (phone):** with the default tone (clean amp plus generated IR), a guitar plays clean, and each block's bypass can be heard. Gate cuts hiss at rest. Drive adds grit. EQ bands move the sound. Delay and reverb are audible.
+**Checkpoint 2 (phone):** with the default tone (clean amp plus generated IR), a guitar plays clean, and each block's bypass can be heard. Test each Gate FX variant on plucked notes and inter-note noise; confirm the selected variant opens on a note, closes after the note, and reports reduction in the Rig panel. Drive adds grit. EQ bands move the sound. Delay and reverb are audible.
 
 ## Phase 3 — NAM models
 

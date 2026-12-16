@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 11
+#define TC_API_VERSION 12
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -109,6 +109,9 @@ int tc_engine_set_parameter(int parameter, float value);
 
 /* Peak output level since the previous read, normalized 0..1. */
 float tc_engine_take_peak_level(void);
+
+/* Current Gate FX gain reduction in dB, from 0 to 80. */
+float tc_engine_gate_gain_reduction_db(void);
 
 /* Maximum linked Studio Compressor gain reduction in the current audio block. */
 float tc_engine_take_studio_gain_reduction_db(void);

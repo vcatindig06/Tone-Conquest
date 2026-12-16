@@ -83,6 +83,9 @@ namespace tc
         /* Highest sample seen since the last call, 0 to 1. */
         float takePeakLevel();
 
+        /* Current gate gain reduction in dB, from 0 to 80. */
+        float gateGainReductionDb();
+
         /* Current block's maximum Studio Compressor gain reduction in dB. */
         float takeStudioGainReductionDb();
 
