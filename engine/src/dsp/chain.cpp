@@ -31,6 +31,14 @@ namespace
         return std::pow (10.0f, decibels / 20.0f);
     }
 
+    /* Convert the gate gain cell to a stable 0..80 dB reading, once per block. */
+    inline float gainReductionDecibels (float linearGain)
+    {
+        return std::clamp (
+            -20.0f * std::log10 (std::max (linearGain, 1.0e-4f)),
+            0.0f, 80.0f);
+    }
+
     /* One-pole smoothing coefficient for a time constant in seconds. */
     inline float onePoleCoefficient (double sampleRate, double seconds)
     {
@@ -138,6 +146,11 @@ namespace
             }
         }
 
+        float gainReductionDb() const
+        {
+            return gainReductionDecibels (appliedGain);
+        }
+
     private:
         float envelopeCoefficient = 0.001f;
         float attackCoefficient = 0.01f;
@@ -222,6 +235,11 @@ namespace
                 appliedGain += coefficient * (targetGain - appliedGain);
                 data[i] *= appliedGain;
             }
+        }
+
+        float gainReductionDb() const
+        {
+            return gainReductionDecibels (appliedGain);
         }
 
     private:
@@ -331,6 +349,11 @@ namespace
             }
         }
 
+        float gainReductionDb() const
+        {
+            return gainReductionDecibels (appliedGain);
+        }
+
     private:
         double sampleRate = 48000.0;
         float envelope = 0.0f;
@@ -423,6 +446,11 @@ namespace
                 appliedGain += coefficient * (targetGain - appliedGain);
                 data[i] = input * appliedGain;
             }
+        }
+
+        float gainReductionDb() const
+        {
+            return gainReductionDecibels (appliedGain);
         }
 
     private:
@@ -1458,6 +1486,7 @@ struct tc::ToneChain::Impl
         bypassed[(size_t) ToneChain::Block::adaptiveGate].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::sidechainGate].store (true, std::memory_order_relaxed);
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
+        gateGainReductionDb.store (0.0f, std::memory_order_relaxed);
 
         mono.assign ((size_t) maxBlock, 0.0f);
         reset();
@@ -1478,6 +1507,7 @@ struct tc::ToneChain::Impl
         digitalCompressor.reset();
         studioCompressor.reset();
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
+        gateGainReductionDb.store (0.0f, std::memory_order_relaxed);
         drive.reset();
         amp.reset();
         cab.reset();
@@ -1519,23 +1549,39 @@ struct tc::ToneChain::Impl
             input.process (mono.data(), numSamples);
         }
 
+        float gateReductionDb = 0.0f;
         if (! skipped (ToneChain::Block::gate))
+        {
             gate.process (mono.data(), numSamples, -60.0f + values[1] * 0.5f);
+            gateReductionDb += gate.gainReductionDb();
+        }
 
         if (! skipped (ToneChain::Block::utilityGate))
+        {
             utilityGate.process (mono.data(), numSamples,
                                  values[66], values[67], values[68],
                                  values[69], values[70], values[71]);
+            gateReductionDb += utilityGate.gainReductionDb();
+        }
 
         if (! skipped (ToneChain::Block::adaptiveGate))
+        {
             adaptiveGate.process (mono.data(), numSamples,
                                   values[72], values[73], values[74],
                                   values[75], values[76], values[77]);
+            gateReductionDb += adaptiveGate.gainReductionDb();
+        }
 
         if (! skipped (ToneChain::Block::sidechainGate))
+        {
             sidechainGate.process (mono.data(), numSamples,
                                    values[78], values[79], values[80],
                                    values[81], values[82], values[83]);
+            gateReductionDb += sidechainGate.gainReductionDb();
+        }
+
+        gateGainReductionDb.store (std::clamp (gateReductionDb, 0.0f, 80.0f),
+                                   std::memory_order_relaxed);
 
         if (! skipped (ToneChain::Block::compressor))
             compressor.process (mono.data(), numSamples, values[2], values[3],
@@ -1648,6 +1694,7 @@ struct tc::ToneChain::Impl
     std::array<std::atomic<bool>, 17> bypassed {};
     std::array<std::atomic<float>, ToneChain::parameterCount> parameterValues {};
     std::atomic<float> studioGainReductionDb { 0.0f };
+    std::atomic<float> gateGainReductionDb { 0.0f };
     // Audio-thread-owned smoothed values; keeps slider movement from zippering.
     std::array<float, ToneChain::parameterCount> currentValues {};
     juce::Reverb::Parameters reverbParameters;
@@ -1721,5 +1768,10 @@ namespace tc
     float ToneChain::takeStudioGainReductionDb()
     {
         return impl->studioGainReductionDb.load (std::memory_order_relaxed);
+    }
+
+    float ToneChain::gateGainReductionDb()
+    {
+        return impl->gateGainReductionDb.load (std::memory_order_relaxed);
     }
 }
