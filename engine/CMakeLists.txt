@@ -45,6 +45,45 @@ endif()
 
 add_subdirectory("${juce_SOURCE_DIR}" "${juce_BINARY_DIR}" EXCLUDE_FROM_ALL)
 
+
+// Neural Amp Modeler Core is pinned to an upstream commit so model parsing
+// and DSP behavior are reproducible. Its Eigen submodule is fetched at the
+// gitlink recorded by that commit. AudioDSPTools supplies the upstream
+// Lanczos resampler used to adapt fixed-rate NAM models to the device rate.
+FetchContent_Declare(NAMCore
+    GIT_REPOSITORY https://github.com/sdatkinson/NeuralAmpModelerCore.git
+    GIT_TAG        a17870c3b0dfc0a3a49dc053d6f34d6bd2e7a018
+    GIT_SUBMODULES Dependencies/eigen
+    GIT_SUBMODULES_RECURSE TRUE
+    GIT_SHALLOW    FALSE)
+FetchContent_GetProperties(NAMCore)
+if(NOT namcore_POPULATED)
+    FetchContent_Populate(NAMCore)
+endif()
+
+FetchContent_Declare(AudioDSPTools
+    GIT_REPOSITORY https://github.com/sdatkinson/AudioDSPTools.git
+    GIT_TAG        0827c6c2fc0deced568536142ea86f189e0b98a1
+    GIT_SHALLOW    FALSE)
+FetchContent_GetProperties(AudioDSPTools)
+if(NOT audiodsptools_POPULATED)
+    FetchContent_Populate(AudioDSPTools)
+endif()
+
+file(GLOB TC_NAM_CORE_SOURCES
+    "${namcore_SOURCE_DIR}/NAM/*.cpp"
+    "${namcore_SOURCE_DIR}/NAM/*/*.cpp"
+    "${namcore_SOURCE_DIR}/NAM/*/*/*.cpp")
+
+add_library(tc_nam_core STATIC ${TC_NAM_CORE_SOURCES})
+target_include_directories(tc_nam_core PUBLIC
+    "${namcore_SOURCE_DIR}/NAM"
+    "${namcore_SOURCE_DIR}/Dependencies/eigen"
+    "${namcore_SOURCE_DIR}/Dependencies/nlohmann"
+    "${audiodsptools_SOURCE_DIR}/dsp/ResamplingContainer")
+target_compile_definitions(tc_nam_core PUBLIC NAM_SAMPLE_FLOAT NAM_ENABLE_A2_FAST)
+set_target_properties(tc_nam_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # The JUCE modules this engine uses. juce_audio_devices opens the audio device
 # (Oboe on Android) and needs juce_events; Phase 2 adds the DSP graph on top.
 set(TC_JUCE_MODULES
@@ -103,10 +142,12 @@ if(ANDROID)
     add_library(toneconquest SHARED
         src/engine.cpp
         src/dsp/chain.cpp
+        src/nam/nam_model.cpp
         android/jni_bridge.cpp
         include/tc_api.h)
 
     tc_configure_engine(toneconquest)
+    target_link_libraries(toneconquest PRIVATE tc_nam_core)
 
     # JNI code needs the Android log library.
     target_link_libraries(toneconquest PRIVATE log)
@@ -114,9 +155,11 @@ else()
     add_library(tc_engine STATIC
         src/engine.cpp
         src/dsp/chain.cpp
+        src/nam/nam_model.cpp
         include/tc_api.h)
 
     tc_configure_engine(tc_engine)
+    target_link_libraries(tc_engine PRIVATE tc_nam_core)
 
     # Small host programs, so the engine can be proved on a desktop before a
     # phone is in reach. Not part of the Android build.
