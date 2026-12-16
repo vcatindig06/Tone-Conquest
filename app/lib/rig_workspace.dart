@@ -841,7 +841,7 @@ class RigWorkspaceScreen extends StatefulWidget {
 class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   late final List<_RigBlock?> _chain = [
     ..._initialRig,
-    ...List<_RigBlock?>.filled(3, null),
+    ...List<_RigBlock?>.filled(2, null),
   ];
 
   String _selectedFamily = 'Dynamics';
