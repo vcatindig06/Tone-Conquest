@@ -122,6 +122,38 @@ class EngineChannel {
   }
 
   /// Returns true when the engine stopped.
+  static Future<bool> setBypass(int block, bool bypassed) async {
+    try {
+      return await _channel.invokeMethod<bool>('setBypass', {
+            'block': block,
+            'bypassed': bypassed,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> setParameter(int parameter, double value) async {
+    try {
+      return await _channel.invokeMethod<bool>('setParameter', {
+            'parameter': parameter,
+            'value': value,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<double> takePeakLevel() async {
+    try {
+      return await _channel.invokeMethod<double>('takePeakLevel') ?? 0.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
   static Future<bool> stop() async {
     try {
       return await _channel.invokeMethod<bool>('stop') ?? false;
