@@ -84,7 +84,7 @@ Each block takes parameters from a lock-free queue and reports its output level.
 
 Cross-check each block: sine sweep in, look at the output on a plot from the host build. A block that adds a click at a parameter change goes back.
 
-**Checkpoint 2 (phone):** with the default tone (clean amp plus generated IR), a guitar plays clean, and each block's bypass can be heard. Test each Gate FX variant on plucked notes and inter-note noise; confirm the selected variant opens on a note, closes after the note, and reports reduction in the Rig panel. Drive adds grit. EQ bands move the sound. Delay and reverb are audible.
+**Checkpoint 2 (phone):** with the default tone (clean amp plus generated IR), a guitar plays clean, and each block's bypass can be heard. Test each Gate FX variant on plucked notes and inter-note noise; confirm the selected variant opens on a note, closes after the note, and reports reduction in the Rig panel. Verify the Adaptive and Sidechain detectors on the standard-tuning low-E fundamental (82.41 Hz), preserve its decaying sustain, and close cleanly over pickup hum/noise. Drive adds grit. EQ bands move the sound. Delay and reverb are audible.
 
 ## Phase 3 — NAM models
 
