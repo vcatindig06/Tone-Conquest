@@ -141,8 +141,8 @@ class _RigScreenState extends State<RigScreen> {
                         ),
                         const SizedBox(height: 8),
                         const Text(
-                          'Phase 1: Flutter app with the app id app.toneconquest.\n'
-                          'C++ engine: JUCE 9, a real audio device, one block size.',
+                          'Phase 2: Flutter app with the app id app.toneconquest.\n'
+                          'C++ engine: JUCE 9, a real audio device, the full tone chain.',
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -165,7 +165,11 @@ class _RigScreenState extends State<RigScreen> {
                         const SizedBox(height: 8),
                         const _StatusRow(label: 'Engine library', done: true),
                         _StatusRow(label: 'Audio path', done: audioOpen),
-                        const _StatusRow(label: 'DSP blocks', done: false),
+                        const _StatusRow(label: 'DSP blocks', done: true),
+                        const Text(
+                          'Signal: built-in test tone until input capture arrives',
+                          style: TextStyle(color: _slate2),
+                        ),
                         const _StatusRow(label: 'Rig strip', done: false),
                         const _StatusRow(label: 'Presets', done: false),
                         const _StatusRow(label: 'Tools', done: false),

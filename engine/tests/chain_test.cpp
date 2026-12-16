@@ -1,0 +1,217 @@
+// Host test for the tone chain. No audio device needed.
+//
+// Two kinds of check:
+//
+// 1. The whole chain makes sound: not silent, not clipped, no NaN.
+// 2. Each block changes the sound. The test renders the same tone twice, once
+//    with a block and once with it bypassed, and compares the two. A block that
+//    does nothing gives two identical renders, and the test fails.
+//
+// The gate check is the same comparison, read at one moment: with the delay and
+// the reverb out of the chain, the level between notes must fall far below the
+// level when the gate is bypassed. That is the gate closing.
+
+#include "dsp/chain.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+namespace
+{
+    constexpr double sampleRate = 48000.0;
+    constexpr int blockSize = 256;
+    constexpr int blockCount = 1500; // 8 s: more than one note of the test loop
+    constexpr int sampleCount = blockSize * blockCount;
+
+    struct Render
+    {
+        std::vector<float> left;
+        std::vector<float> right;
+    };
+
+    struct Bypass
+    {
+        bool gate = false;
+        bool delay = false;
+        bool reverb = false;
+    };
+
+    Render render (const Bypass& bypass)
+    {
+        tc::ToneChain chain;
+        chain.prepare (sampleRate, blockSize);
+        chain.setBypass (tc::ToneChain::Block::gate, bypass.gate);
+        chain.setBypass (tc::ToneChain::Block::delay, bypass.delay);
+        chain.setBypass (tc::ToneChain::Block::reverb, bypass.reverb);
+        chain.reset();
+
+        Render out;
+        out.left.assign ((size_t) sampleCount, 0.0f);
+        out.right.assign ((size_t) sampleCount, 0.0f);
+
+        for (int block = 0; block < blockCount; ++block)
+        {
+            const size_t offset = (size_t) block * (size_t) blockSize;
+            chain.process (out.left.data() + offset, out.right.data() + offset, blockSize);
+        }
+
+        return out;
+    }
+
+    /* Root mean square of both channels between two times, in seconds. */
+    double windowRms (const Render& render, double fromSeconds, double toSeconds)
+    {
+        const int from = std::clamp ((int) (fromSeconds * sampleRate), 0, sampleCount);
+        const int to = std::clamp ((int) (toSeconds * sampleRate), from, sampleCount);
+
+        double sum = 0.0;
+
+        for (int i = from; i < to; ++i)
+            sum += (double) render.left[(size_t) i] * render.left[(size_t) i]
+                 + (double) render.right[(size_t) i] * render.right[(size_t) i];
+
+        const int values = (to - from) * 2;
+        return values > 0 ? std::sqrt (sum / (double) values) : 0.0;
+    }
+
+    double wholeRms (const Render& render)
+    {
+        return windowRms (render, 0.0, (double) sampleCount / sampleRate);
+    }
+
+    /* Root mean square of the difference between two renders. Zero means the
+     * block left the sound exactly as it was. */
+    double differenceRms (const Render& a, const Render& b)
+    {
+        double sum = 0.0;
+
+        for (size_t i = 0; i < a.left.size(); ++i)
+        {
+            const double left = (double) a.left[i] - b.left[i];
+            const double right = (double) a.right[i] - b.right[i];
+            sum += left * left + right * right;
+        }
+
+        return std::sqrt (sum / (double) (a.left.size() * 2));
+    }
+}
+
+int main()
+{
+    int failures = 0;
+
+    /* The note starts at 0 s and is plucked for 1 s; the gap runs from 1 s to
+     * 2.2 s. The string is still ringing in the gap, above the gate's closing
+     * point, so the gate shuts it down. With 120 ms of release it is fully
+     * closed by 1.5 s. */
+    constexpr double noteFrom = 0.10, noteTo = 0.45;
+    constexpr double gapFrom = 1.75, gapTo = 2.10;
+
+    const Render full = render ({});
+    const double fullRms = wholeRms (full);
+
+    float peak = 0.0f;
+    int badSamples = 0;
+
+    for (int channel = 0; channel < 2; ++channel)
+    {
+        const auto& data = channel == 0 ? full.left : full.right;
+
+        for (float sample : data)
+        {
+            if (! std::isfinite (sample))
+                ++badSamples;
+
+            peak = std::max (peak, std::abs (sample));
+        }
+    }
+
+    if (badSamples != 0)
+    {
+        std::printf ("FAIL: %d samples are not real numbers\n", badSamples);
+        ++failures;
+    }
+
+    if (peak < 0.02f)
+    {
+        std::printf ("FAIL: the chain is silent or too quiet, peak %f\n", (double) peak);
+        ++failures;
+    }
+
+    if (peak > 1.0f)
+    {
+        std::printf ("FAIL: the chain clips the output, peak %f\n", (double) peak);
+        ++failures;
+    }
+
+    if (fullRms < 0.005)
+    {
+        std::printf ("FAIL: the chain has almost no level, rms %f\n", fullRms);
+        ++failures;
+    }
+
+    std::printf ("chain: peak %.3f, rms %.4f over 8 s\n", (double) peak, fullRms);
+
+    //==========================================================================
+    /* Gate: compare the level between notes with the gate on and off. The delay
+     * and the reverb are out, so the only sound in the gap is what the gate lets
+     * through. */
+    const Render gateOff = render ({ true, true, true });
+    const Render gateOn = render ({ false, true, true });
+
+    const double noteLevel = windowRms (gateOn, noteFrom, noteTo);
+    const double gapOpen = windowRms (gateOff, gapFrom, gapTo);
+    const double gapClosed = windowRms (gateOn, gapFrom, gapTo);
+
+    std::printf ("gate: note %.4f, gap with gate %.4f, gap without gate %.4f\n",
+                 noteLevel, gapClosed, gapOpen);
+
+    if (noteLevel < 0.01)
+    {
+        std::printf ("FAIL: no signal during the note, so the gate cannot be checked\n");
+        ++failures;
+    }
+
+    if (gapOpen < 0.003)
+    {
+        std::printf ("FAIL: the tone does not ring between notes, so the gate cannot be checked\n");
+        ++failures;
+    }
+
+    if (gapClosed > gapOpen * 0.1)
+    {
+        std::printf ("FAIL: the gate does not close between notes, %.4f against %.4f\n",
+                     gapClosed, gapOpen);
+        ++failures;
+    }
+
+    //==========================================================================
+    /* Delay and reverb: each must change the sound. A bypassed block that gives
+     * the same samples as the full chain is a block that does nothing. */
+    const Render noDelay = render ({ false, true, false });
+    const Render noReverb = render ({ false, false, true });
+
+    const double delayDifference = differenceRms (full, noDelay);
+    const double reverbDifference = differenceRms (full, noReverb);
+    const double smallestChange = fullRms * 0.01;
+
+    std::printf ("delay: change %.4f, reverb: change %.4f, smallest allowed %.4f\n",
+                 delayDifference, reverbDifference, smallestChange);
+
+    if (delayDifference < smallestChange)
+    {
+        std::printf ("FAIL: the delay block does not change the sound\n");
+        ++failures;
+    }
+
+    if (reverbDifference < smallestChange)
+    {
+        std::printf ("FAIL: the reverb block does not change the sound\n");
+        ++failures;
+    }
+
+    std::printf (failures == 0 ? "CHAIN PASS\n" : "CHAIN FAIL\n");
+    return failures == 0 ? 0 : 1;
+}

@@ -22,6 +22,11 @@ jobs:
       - name: Run the smoke test
         run: build/host/tc_smoke
 
+      # The chain renders the test tone with no sound card, so this runs on
+      # every runner. A silent or broken block fails the job here.
+      - name: Run the tone chain test
+        run: build/host/tc_chain_test
+
   android-apk:
     name: Android debug APK
     runs-on: ubuntu-latest

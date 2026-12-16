@@ -44,7 +44,7 @@ set(TC_JUCE_MODULES
 # linking a module into a target compiles the module in that target. That is
 # why the module link is PRIVATE: one target compiles JUCE, nothing else does.
 function(tc_configure_engine target)
-    target_include_directories(${target} PUBLIC include)
+    target_include_directories(${target} PUBLIC include PRIVATE src)
 
     foreach(module IN LISTS TC_JUCE_MODULES)
         if(NOT TARGET ${module})
@@ -86,6 +86,7 @@ if(ANDROID)
     # Gradle packages it as libtoneconquest.so inside the APK.
     add_library(toneconquest SHARED
         src/engine.cpp
+        src/dsp/chain.cpp
         android/jni_bridge.cpp
         include/tc_api.h)
 
@@ -96,12 +97,18 @@ if(ANDROID)
 else()
     add_library(tc_engine STATIC
         src/engine.cpp
+        src/dsp/chain.cpp
         include/tc_api.h)
 
     tc_configure_engine(tc_engine)
 
-    # A small host program, so the engine can be proved on a desktop before a
+    # Small host programs, so the engine can be proved on a desktop before a
     # phone is in reach. Not part of the Android build.
     add_executable(tc_smoke tests/smoke_test.cpp)
     target_link_libraries(tc_smoke PRIVATE tc_engine)
+
+    # Renders the tone chain with no audio device, and checks the sound it makes.
+    add_executable(tc_chain_test tests/chain_test.cpp)
+    target_include_directories(tc_chain_test PRIVATE src)
+    target_link_libraries(tc_chain_test PRIVATE tc_engine)
 endif()

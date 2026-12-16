@@ -1,12 +1,14 @@
-/* Tone Conquest engine — Phase 1: a real audio device.
+/* Tone Conquest engine — the audio callback and the chain.
  *
  * tc_engine_start() opens the default output device through JUCE's
- * AudioDeviceManager and adds one audio callback. The callback writes silence
- * for now: the default tone arrives in Phase 2. Phase 1 proves that Start opens
- * a device, the callback runs on the audio thread, and Stop closes the device.
+ * AudioDeviceManager, prepares the tone chain, and adds one audio callback.
+ * The callback runs the chain: input gain, gate, drive, amp, cab, EQ, delay,
+ * reverb. The source is the built-in test tone until input capture arrives, so
+ * Start makes sound with no guitar plugged in.
  */
 
 #include "tc_api.h"
+#include "dsp/chain.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_dsp/juce_dsp.h>
@@ -48,9 +50,10 @@ namespace
         return running;
     }
 
-    /* The audio callback. Release 1 has no DSP yet, so it writes silence. The
-     * buffer is always cleared, because the device reuses it between blocks. */
-    class SilentOutput final : public juce::AudioIODeviceCallback
+    /* The audio callback. The device block can be longer than the chain's
+     * block size, so the callback cuts it into pieces of at most
+     * ToneChain::maxBlockSize. Nothing here allocates. */
+    class ToneChainOutput final : public juce::AudioIODeviceCallback
     {
     public:
         void audioDeviceIOCallbackWithContext (const float* const* /*inputChannelData*/,
@@ -63,13 +66,44 @@ namespace
             for (int channel = 0; channel < numOutputChannels; ++channel)
                 if (outputChannelData[channel] != nullptr)
                     juce::FloatVectorOperations::clear (outputChannelData[channel], numSamples);
+
+            if (numOutputChannels < 1 || outputChannelData[0] == nullptr)
+                return;
+
+            const bool hasRightChannel = numOutputChannels > 1 && outputChannelData[1] != nullptr;
+
+            for (int done = 0; done < numSamples;)
+            {
+                const int chunk = juce::jmin (tc::ToneChain::maxBlockSize, numSamples - done);
+
+                float* left = outputChannelData[0] + done;
+                float* right = hasRightChannel ? outputChannelData[1] + done : rightScratch;
+
+                chain.process (left, right, chunk);
+                done += chunk;
+            }
         }
 
         void audioDeviceAboutToStart (juce::AudioIODevice*) override {}
+
         void audioDeviceStopped() override {}
+
+        void prepare (double sampleRate)
+        {
+            chain.prepare (sampleRate, tc::ToneChain::maxBlockSize);
+        }
+
+        void reset()
+        {
+            chain.reset();
+        }
+
+    private:
+        tc::ToneChain chain;
+        float rightScratch[tc::ToneChain::maxBlockSize] {};
     };
 
-    SilentOutput outputCallback;
+    ToneChainOutput outputCallback;
 }
 
 extern "C"
@@ -111,6 +145,12 @@ extern "C"
 
         deviceName() = device->getName();
         deviceSampleRate() = juce::roundToInt (device->getCurrentSampleRate());
+
+        /* Build every buffer and impulse before the stream starts, on this
+         * thread. The audio callback then only reads and writes memory it
+         * already owns. */
+        outputCallback.prepare (device->getCurrentSampleRate());
+        outputCallback.reset();
         manager->addAudioCallback (&outputCallback);
 
         deviceManager() = std::move (manager);
