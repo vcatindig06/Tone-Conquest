@@ -47,6 +47,7 @@ namespace
         bool utilityGate = true;
         bool adaptiveGate = true;
         bool sidechainGate = true;
+        bool drive = false;
     };
 
     Render render (const Bypass& bypass)
@@ -63,6 +64,7 @@ namespace
         chain.setBypass (tc::ToneChain::Block::utilityGate, bypass.utilityGate);
         chain.setBypass (tc::ToneChain::Block::adaptiveGate, bypass.adaptiveGate);
         chain.setBypass (tc::ToneChain::Block::sidechainGate, bypass.sidechainGate);
+        chain.setBypass (tc::ToneChain::Block::drive, bypass.drive);
         chain.setBypass (tc::ToneChain::Block::delay, bypass.delay);
         chain.setBypass (tc::ToneChain::Block::reverb, bypass.reverb);
         chain.reset();
@@ -928,18 +930,51 @@ int main()
     }
 
     //==========================================================================
-    /* The UI parameter ids must alter the actual native render. */
+    /* The three Drive controls and bypass must all reach the native overdrive. */
     const Render moreDrive = renderWithParameter (8, 85.0f);
+    const Render darkDrive = renderWithParameter (9, 0.0f);
+    const Render brightDrive = renderWithParameter (9, 100.0f);
+    const Render quietDrive = renderWithParameter (10, 0.0f);
+    const Render louderDrive = renderWithParameter (10, 85.0f);
     const Render bassBoost = renderWithParameter (12, 85.0f);
-    const double driveParameterChange = differenceRms (full, moreDrive);
+    Bypass driveBypass;
+    driveBypass.drive = true;
+    const Render noDrive = render (driveBypass);
+
+    const double driveGainChange = differenceRms (full, moreDrive);
+    const double driveToneChange = differenceRms (darkDrive, brightDrive);
+    const double driveLevelChange = differenceRms (full, louderDrive);
+    const double driveMuteChange = differenceRms (full, quietDrive);
+    const double driveBypassChange = differenceRms (full, noDrive);
     const double ampParameterChange = differenceRms (full, bassBoost);
 
-    std::printf ("DSP controls: drive %.4f, amp tone %.4f, smallest allowed %.4f\n",
-                 driveParameterChange, ampParameterChange, smallestChange);
+    std::printf ("DSP controls: Drive gain %.4f, tone %.4f, level %.4f, "
+                 "zero-level %.4f, bypass %.4f, amp tone %.4f; minimum %.4f\n",
+                 driveGainChange, driveToneChange, driveLevelChange,
+                 driveMuteChange, driveBypassChange, ampParameterChange,
+                 smallestChange);
 
-    if (driveParameterChange < smallestChange)
+    if (driveGainChange < smallestChange)
     {
         std::printf ("FAIL: drive gain parameter does not change the sound\n");
+        ++failures;
+    }
+
+    if (driveToneChange < smallestChange)
+    {
+        std::printf ("FAIL: drive tone parameter does not change the sound\n");
+        ++failures;
+    }
+
+    if (driveLevelChange < smallestChange || driveMuteChange < smallestChange)
+    {
+        std::printf ("FAIL: drive level parameter does not change the sound\n");
+        ++failures;
+    }
+
+    if (driveBypassChange < smallestChange)
+    {
+        std::printf ("FAIL: drive bypass does not remove the overdrive stage\n");
         ++failures;
     }
 
