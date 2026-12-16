@@ -2,6 +2,8 @@ package app.toneconquest
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Bundle
+import com.rmsl.juce.Java
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -20,6 +22,14 @@ import io.flutter.plugin.common.MethodChannel
  */
 class MainActivity : FlutterActivity() {
     private var pendingStart: MethodChannel.Result? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // JUCE needs the app Context before its first use, and the audio device
+        // code is its first use. Without this call the device list is read
+        // through null Java class handles, and the app crashes on Start.
+        Java.initialiseJUCE(this)
+        super.onCreate(savedInstanceState)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

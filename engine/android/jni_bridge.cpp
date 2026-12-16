@@ -12,6 +12,13 @@
 
 #include <jni.h>
 
+#if defined (__ANDROID__)
+ #include <android/log.h>
+ #define TC_LOG(...) __android_log_print (ANDROID_LOG_INFO, "ToneConquest", __VA_ARGS__)
+#else
+ #define TC_LOG(...) ((void) 0)
+#endif
+
 /* Declared in engine.cpp. Not part of tc_api.h because only the build check
  * and this bridge need it. */
 extern "C" const char* tc_engine_juce_version(void);
@@ -41,13 +48,17 @@ extern "C"
     JNIEXPORT jint JNICALL
     Java_app_toneconquest_EngineNative_nativeStart (JNIEnv*, jobject)
     {
-        return (jint) tc_engine_start();
+        const jint result = (jint) tc_engine_start();
+        TC_LOG ("engine start with input: %d", (int) result);
+        return result;
     }
 
     JNIEXPORT jint JNICALL
     Java_app_toneconquest_EngineNative_nativeStartOutputOnly (JNIEnv*, jobject)
     {
-        return (jint) tc_engine_start_output_only();
+        const jint result = (jint) tc_engine_start_output_only();
+        TC_LOG ("engine start output only: %d", (int) result);
+        return result;
     }
 
     JNIEXPORT jint JNICALL
