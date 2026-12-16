@@ -1255,7 +1255,15 @@ class _FxLibraryPanel extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
                       child: Row(
                         children: [
-                          Icon(block.icon, color: block.isNative ? _rigTeal : _rigMuted, size: 15),
+                          Icon(
+                            block.icon,
+                            color: block.isNative
+                                ? _rigTeal
+                                : block.layoutAction
+                                    ? _rigCyan
+                                    : _rigMuted,
+                            size: 15,
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Column(
@@ -1268,16 +1276,24 @@ class _FxLibraryPanel extends StatelessWidget {
                                   style: const TextStyle(color: _rigText, fontSize: 9, fontWeight: FontWeight.w600),
                                 ),
                                 if (!block.isNative)
-                                  const Text(
-                                    'CATALOG',
-                                    style: TextStyle(color: _rigMuted, fontSize: 7, letterSpacing: 0.6),
+                                  Text(
+                                    block.layoutAction ? 'LAYOUT' : 'CATALOG',
+                                    style: TextStyle(
+                                      color: block.layoutAction ? _rigCyan : _rigMuted,
+                                      fontSize: 7,
+                                      letterSpacing: 0.6,
+                                    ),
                                   ),
                               ],
                             ),
                           ),
                           Icon(
-                            block.isNative ? Icons.check_circle_outline_rounded : Icons.add_circle_outline_rounded,
-                            color: block.isNative ? _rigTeal : _rigCyan,
+                            block.layoutAction
+                                ? Icons.view_agenda_outlined
+                                : block.isNative
+                                    ? Icons.check_circle_outline_rounded
+                                    : Icons.add_circle_outline_rounded,
+                            color: block.isNative || block.layoutAction ? _rigTeal : _rigCyan,
                             size: 15,
                           ),
                         ],
