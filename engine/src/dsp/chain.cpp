@@ -2025,6 +2025,11 @@ struct tc::ToneChain::Impl
             return bypassed[(size_t) block].load (std::memory_order_relaxed);
         };
 
+        // If amp is bypassed or the model blend is already at the clean amp,
+        // a queued model replacement can be committed immediately.
+        if (skipped (ToneChain::Block::amp) || namModelMix <= 0.0005f)
+            namModel.applyPendingCommand();
+
         std::array<float, ToneChain::parameterCount> values {};
         for (int i = 0; i < ToneChain::parameterCount; ++i)
         {
