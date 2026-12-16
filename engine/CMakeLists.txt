@@ -46,10 +46,10 @@ endif()
 add_subdirectory("${juce_SOURCE_DIR}" "${juce_BINARY_DIR}" EXCLUDE_FROM_ALL)
 
 
-// Neural Amp Modeler Core is pinned to an upstream commit so model parsing
-// and DSP behavior are reproducible. Its Eigen submodule is fetched at the
-// gitlink recorded by that commit. AudioDSPTools supplies the upstream
-// Lanczos resampler used to adapt fixed-rate NAM models to the device rate.
+# Neural Amp Modeler Core is pinned to an upstream commit so model parsing
+# and DSP behavior are reproducible. Its Eigen submodule is fetched at the
+# gitlink recorded by that commit. AudioDSPTools supplies the upstream
+# Lanczos resampler used to adapt fixed-rate NAM models to the device rate.
 FetchContent_Declare(NAMCore
     GIT_REPOSITORY https://github.com/sdatkinson/NeuralAmpModelerCore.git
     GIT_TAG        a17870c3b0dfc0a3a49dc053d6f34d6bd2e7a018
