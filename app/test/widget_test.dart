@@ -212,6 +212,11 @@ void main() {
     await tester.tap(find.text('Landscape'));
     await tester.pumpAndSettle();
 
+    final orientationControl =
+        tester.widget<SegmentedButton<AppOrientation>>(
+      find.byType(SegmentedButton<AppOrientation>),
+    );
+    expect(orientationControl.selected, {AppOrientation.landscape});
     expect(
       _engineCalls.any(
         (call) =>
