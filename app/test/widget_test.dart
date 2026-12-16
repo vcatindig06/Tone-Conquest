@@ -279,7 +279,7 @@ void main() {
     await tester.pump();
 
     expect(controller.enabled('compressor_studio'), isFalse);
-    await tester.tap(find.byKey(const ValueKey('rig-block-compressor_studio-0-8')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-compressor_studio-1-0')));
     await tester.pump();
 
     expect(find.text('Studio Compressor'), findsNWidgets(2));
