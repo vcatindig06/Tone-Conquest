@@ -1314,6 +1314,20 @@ class _BottomParameter extends StatelessWidget {
   String get _displayValue {
     if (id == 0) return ((value - 50) * 0.48).toStringAsFixed(1) + ' dB';
     if (id == 1) return (-60 + value * 0.5).toStringAsFixed(1) + ' dB';
+    if (id == 8) {
+      final gainDb = 20 * math.log(1 + value * 0.075) / math.ln10;
+      return gainDb.toStringAsFixed(1) + ' dB';
+    }
+    if (id == 9) {
+      final cutoffKhz = (1100 + value * 69) / 1000;
+      return cutoffKhz.toStringAsFixed(1) + ' kHz';
+    }
+    if (id == 10) {
+      final outputGain = value / 50 * 0.80;
+      if (outputGain <= 0) return '−∞ dB';
+      final levelDb = 20 * math.log(outputGain) / math.ln10;
+      return levelDb.toStringAsFixed(1) + ' dB';
+    }
     if (id == 2) return (-42 + value * 0.36).toStringAsFixed(1) + ' dB';
     if (id == 3) return (1 + value * 0.09).toStringAsFixed(1) + ':1';
     if (id == 4) return (0.5 + value * 1.495).toStringAsFixed(1) + ' ms';
