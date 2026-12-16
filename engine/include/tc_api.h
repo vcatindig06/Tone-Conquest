@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 12
+#define TC_API_VERSION 13
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -68,8 +68,9 @@ int tc_engine_input_channel(void);
  * Call from the UI thread. Returns 0 on success. */
 int tc_engine_set_input_channel(int channel);
 
-/* Seventeen native bypass IDs. Existing IDs 0..13 are unchanged; IDs 14..16
- * are Utility, Adaptive, and Sidechain Gate alternatives for the Gate slot. */
+/* Twenty native bypass IDs. Existing IDs 0..16 are unchanged; IDs 17..19
+ * are Modulation, Pitch and Routing. */
+
 int tc_engine_set_bypass(int block, int bypassed);
 
 /* Parameter identifiers are stable across the C/JNI/Dart boundary.
@@ -104,6 +105,21 @@ int tc_engine_set_bypass(int block, int bypassed);
  * 74 attack, 75 hold, 76 release, 77 range attenuation (-80..0 dB)
  * 78 Sidechain Gate threshold (-72..-22 dB), 79 internal detector HPF (50..4000 Hz),
  * 80 attack, 81 hold (5..600 ms), 82 release (10..1000 ms), 83 range attenuation (-80..0 dB)
+ * 84 Drive model (0 Soft Clip, 1 Verdant, 2 Gilded, 3 Open Circuit, 4 Redline,
+ *    5 Feral Fuzz, 6 Velvet Sustain, 7 Clean Lift)
+ * 85 Amp voicing (0 Clearroom Clean, 1 Velvet Edge, 2 Copper Stack, 3 Iron Lead)
+ * 86 Cab voicing (0 Silver Chime, 1 Open Stage, 2 Iron Stack)
+ * 87 EQ mode (0 Graphic, 1 Parametric contour, 2 Dynamic, 3 Tone Stack, 4 Vintage)
+ * 88 Reverb voicing (0 Hall, 1 Plate ST, 2 Spring ST, 3 Shimmer, 4 Cloud, 5 Blossom ST)
+ * 89 Delay mode (0 Digital, 1 Analog, 2 Tape, 3 Dual, 4 Slapback)
+ * 90 Modulation mode (0 Chorus, 1 Flanger, 2 Phaser, 3 Tremolo, 4 Vibrato)
+ * 91 Modulation rate (0.08..8 Hz), 92 depth, 93 wet mix
+ * 94 Pitch mode (0 Octave, 1 Chromatic Shift, 2 Sweep)
+ * 95 Pitch shift (-12..+12 semitones), 96 wet mix
+ * 97 Routing mode (0 Stereo Split, 1 Bus Mixer, 2 Parallel Blend)
+ * 98 stereo balance, 99 stereo width, 100 parallel return mix
+ * 104 cab low cut (25..180 Hz), 105 cab high cut (3.5..11 kHz)
+ * 106 EQ Q contour, 107 dynamic EQ threshold (-48..-6 dB), 108 dynamic EQ range (0..12 dB)
  */
 int tc_engine_set_parameter(int parameter, float value);
 
