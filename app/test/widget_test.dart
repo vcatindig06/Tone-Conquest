@@ -372,11 +372,17 @@ Future<void> _addEffect(
   await tester.tap(find.text(family).first);
   await tester.pumpAndSettle();
   final effect = find.text(effectName).last;
+  final effectList = find.byType(ListView).last;
   await tester.scrollUntilVisible(
     effect,
-    180,
-    scrollable: find.byType(Scrollable).last,
+    140,
+    scrollable: find.descendant(
+      of: effectList,
+      matching: find.byType(Scrollable),
+    ).first,
   );
+  await tester.ensureVisible(effect);
+  await tester.pumpAndSettle();
   await tester.tap(effect);
   await tester.pumpAndSettle();
 }
