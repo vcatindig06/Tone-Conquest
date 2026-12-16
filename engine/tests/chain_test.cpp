@@ -232,10 +232,12 @@ int main()
     const double thresholdDifference = differenceRms (full, lowThreshold);
     const double compressedPeak = peakLevel (full);
     const double uncompressedPeak = peakLevel (noCompressor);
+    const double compressedNoteLevel = windowRms (full, noteFrom, noteTo);
+    const double uncompressedNoteLevel = windowRms (noCompressor, noteFrom, noteTo);
 
-    std::printf ("compressor: change %.4f, peak %.3f vs bypass %.3f; ratio %.4f, threshold %.4f\\n",
+    std::printf ("compressor: change %.4f, peak %.3f vs bypass %.3f; note RMS %.4f vs %.4f; ratio %.4f, threshold %.4f\\n",
                  compressorDifference, compressedPeak, uncompressedPeak,
-                 ratioDifference, thresholdDifference);
+                 compressedNoteLevel, uncompressedNoteLevel, ratioDifference, thresholdDifference);
 
     if (compressorDifference < smallestChange)
     {
@@ -243,9 +245,9 @@ int main()
         ++failures;
     }
 
-    if (compressedPeak >= uncompressedPeak * 0.995)
+    if (compressedNoteLevel >= uncompressedNoteLevel * 0.98)
     {
-        std::printf ("FAIL: the compressor does not reduce the test signal peak\\n");
+        std::printf ("FAIL: the compressor does not reduce sustained note level\\n");
         ++failures;
     }
 
