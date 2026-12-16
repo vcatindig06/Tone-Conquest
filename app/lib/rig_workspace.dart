@@ -729,7 +729,9 @@ class _FxLibrarySheetState extends State<_FxLibrarySheet> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  block.name,
+                                  block.model.isEmpty || block.model == block.name
+                                      ? block.family
+                                      : block.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(color: _rigMuted, fontSize: 10),
