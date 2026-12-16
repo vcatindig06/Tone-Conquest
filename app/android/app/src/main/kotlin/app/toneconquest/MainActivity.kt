@@ -14,6 +14,7 @@ import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.Executors
 
 /**
  * Flutter/native boundary for the audio engine and offline preset storage.
@@ -28,6 +29,7 @@ class MainActivity : FlutterActivity() {
     private var pendingExportJson: String? = null
     private var pendingDocumentImport = false
     private var pendingNamModelResult: MethodChannel.Result? = null
+    private val namModelImportExecutor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         Java.initialiseJUCE(this)
@@ -253,6 +255,86 @@ class MainActivity : FlutterActivity() {
         startActivityForResult(intent, REQUEST_EXPORT_PRESET)
     }
 
+
+    // ---------------------------------------------------------------------
+    // NAM model import. Large models are copied on a worker thread into the
+    // app-private models directory. The native engine only receives paths
+    // inside this directory, never arbitrary document-provider paths.
+    // ---------------------------------------------------------------------
+
+    private fun launchNamModelImport(result: MethodChannel.Result) {
+        require(pendingNamModelResult == null && pendingDocumentResult == null) {
+            "A document operation is already open"
+        }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
+                "application/json",
+                "application/octet-stream",
+                "text/plain",
+            ))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        pendingNamModelResult = result
+        startActivityForResult(intent, REQUEST_IMPORT_NAM_MODEL)
+    }
+
+    private fun modelsDirectory(): File {
+        return File(filesDir, "models").apply { if (!exists()) mkdirs() }
+    }
+
+    private fun copyNamModelToPrivateStorage(uri: Uri): String {
+        val displayName = contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (column >= 0) cursor.getString(column) else null
+            } else null
+        } ?: "Imported-model.nam"
+
+        val cleanedName = displayName.substringAfterLast('/')
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .take(120)
+            .ifBlank { "Imported-model.nam" }
+        val extension = cleanedName.substringAfterLast('.', "").lowercase()
+        require(extension == "nam" || extension == "json") {
+            "Choose a .nam model file."
+        }
+
+        val destination = File(modelsDirectory(), "${UUID.randomUUID()}_$cleanedName")
+        try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                destination.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var totalBytes = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        totalBytes += count
+                        require(totalBytes <= MAX_NAM_MODEL_BYTES) {
+                            "NAM model files must be 512 MB or smaller."
+                        }
+                        output.write(buffer, 0, count)
+                    }
+                }
+            } ?: throw IllegalStateException("Could not read the selected NAM model.")
+
+            require(destination.isFile && destination.length() > 0L) {
+                "The selected NAM model is empty."
+            }
+            return destination.canonicalPath
+        } catch (error: Throwable) {
+            destination.delete()
+            throw error
+        }
+    }
+
     @Deprecated("Handled for Android document picker callbacks")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -261,14 +343,28 @@ class MainActivity : FlutterActivity() {
             val namResult = pendingNamModelResult ?: return
             pendingNamModelResult = null
             val uri = data?.data
-            try {
-                if (resultCode != Activity.RESULT_OK || uri == null) {
-                    namResult.success(null)
-                    return
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                namResult.success(null)
+                return
+            }
+
+            namModelImportExecutor.execute {
+                try {
+                    val modelPath = copyNamModelToPrivateStorage(uri)
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) namResult.success(modelPath)
+                    }
+                } catch (error: Throwable) {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            namResult.error(
+                                "nam_model_import_error",
+                                error.message ?: "NAM model import failed",
+                                null,
+                            )
+                        }
+                    }
                 }
-                namResult.success(copyNamModelToPrivateStorage(uri))
-            } catch (error: Throwable) {
-                namResult.error("nam_model_import_error", error.message ?: "NAM model import failed", null)
             }
             return
         }
@@ -322,6 +418,7 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val CHANNEL = "app.toneconquest/engine"
+        const val MAX_NAM_MODEL_BYTES = 512L * 1024L * 1024L
         const val REQUEST_RECORD_AUDIO = 4001
         const val REQUEST_IMPORT_PRESET = 4002
         const val REQUEST_EXPORT_PRESET = 4003
