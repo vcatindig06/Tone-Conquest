@@ -1,10 +1,52 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:tone_conquest/main.dart';
 import 'package:tone_conquest/presets.dart';
 
+const MethodChannel _engineChannel = MethodChannel('app.toneconquest/engine');
+
 void main() {
+  setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_engineChannel, (call) async {
+      switch (call.method) {
+        case 'version':
+          return '0.1.0';
+        case 'apiVersion':
+          return 4;
+        case 'juceVersion':
+          return 'JUCE test';
+        case 'isRunning':
+          return false;
+        case 'audioDeviceName':
+          return '';
+        case 'audioSampleRate':
+          return 0;
+        case 'inputChannels':
+          return 0;
+        case 'inputChannel':
+          return -1;
+        case 'listPresets':
+          return <Map<String, Object?>>[];
+        case 'setParameter':
+        case 'setBypass':
+        case 'stop':
+          return true;
+        case 'takePeakLevel':
+          return 0.0;
+        default:
+          return null;
+      }
+    });
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_engineChannel, null);
+  });
+
   testWidgets('startup contains only guitar connection and rig entry',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(900, 900);
@@ -32,7 +74,8 @@ void main() {
 
     await tester.pumpWidget(const _TestApp());
     await tester.tap(find.text('Open Rig without connecting'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('PEDALBOARD'), findsOneWidget);
     expect(find.text('Signal chain'), findsOneWidget);
