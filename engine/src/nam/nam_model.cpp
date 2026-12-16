@@ -24,6 +24,7 @@
 namespace iplug
 {
     inline constexpr int DEFAULT_BLOCK_SIZE = 256;
+    inline constexpr double PI = 3.14159265358979323846264338327950288;
 }
 namespace dsp
 {
@@ -37,6 +38,8 @@ namespace
     constexpr std::size_t retiredCapacity = 16;
     constexpr float minimumSampleRate = 8000.0f;
     constexpr float maximumSampleRate = 192000.0f;
+
+    class NamProcessor;
 
     // A non-null command value that means "remove the current model".
     NamProcessor* const unloadCommand = reinterpret_cast<NamProcessor*>(static_cast<std::uintptr_t>(1));
@@ -117,7 +120,7 @@ namespace
         const std::string& name() const noexcept { return displayName; }
 
     private:
-        using Resampler = dsp::ResamplingContainer<NAM_SAMPLE, 1, 12, 1>;
+        using Resampler = dsp::ResamplingContainer<NAM_SAMPLE, 1, 12>;
 
         static std::unique_ptr<nam::DSP> createModel(const std::string& path)
         {
