@@ -138,7 +138,7 @@ namespace
         // for the one control being varied.
         chain.setParameter (66, 90.0f);
         chain.setParameter (72, adaptiveBaseThreshold);
-        chain.setParameter (78, 50.0f);
+        chain.setParameter (78, 60.0f);
         chain.setParameter (parameter, value);
 
         // Keep the legacy gate and every other optional processor out of this
@@ -172,7 +172,7 @@ namespace
             const double time = (double) i / sampleRate;
             noise = noise * 1664525u + 1013904223u;
             const float noiseSample = ((float) ((noise >> 9) & 0x7ffffu)
-                / (float) 0x400000u - 1.0f) * 0.0020f;
+                / (float) 0x400000u - 1.0f) * 0.0040f;
             float guitar = 0.0f;
 
             for (double burstStart : burstStarts)
@@ -771,8 +771,8 @@ int main()
 
     //==========================================================================
     /* Sidechain Gate: an internal HPF detector tap while the audio stays full-band. */
-    const Render sidechainGateOnly = renderGateScenario (78, 50.0f, 3);
-    const Render sidechainGateDry = renderGateScenario (78, 50.0f, 0);
+    const Render sidechainGateOnly = renderGateScenario (78, 60.0f, 3);
+    const Render sidechainGateDry = renderGateScenario (78, 60.0f, 0);
     const Render sidechainThreshold = renderGateScenario (78, 88.0f, 3);
     const Render sidechainHpf = renderGateScenario (79, 95.0f, 3);
     const Render sidechainAttack = renderGateScenario (80, 95.0f, 3);

@@ -375,7 +375,7 @@ namespace
             const float attackMs = 0.2f
                 + std::clamp (attackValue, 0.0f, 100.0f) * 0.198f;
             const float holdMs = 5.0f
-                + std::clamp (holdValue, 0.0f, 100.0f) * 2.95f;
+                + std::clamp (holdValue, 0.0f, 100.0f) * 5.95f;
             const float releaseMs = 10.0f
                 + std::clamp (releaseValue, 0.0f, 100.0f) * 9.9f;
             const float rangeDb = -80.0f
@@ -1669,7 +1669,7 @@ struct tc::ToneChain::Impl
         48.0f, 35.0f, 18.0f, 24.0f, 8.0f, 100.0f, 0.0f, 100.0f,
         88.0f, 20.0f, 18.0f, 38.0f, 25.0f, 42.0f,
         90.0f, 60.0f, 22.0f, 18.0f, 42.0f, 30.0f,
-        88.0f, 35.0f, 18.0f, 18.0f, 42.0f, 25.0f
+        60.0f, 35.0f, 18.0f, 18.0f, 42.0f, 25.0f
     };
 
     std::vector<float> mono;

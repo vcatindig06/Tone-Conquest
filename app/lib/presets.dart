@@ -356,7 +356,7 @@ class ToneController extends ChangeNotifier {
     75: 18, // Adaptive Gate hold
     76: 42, // Adaptive Gate release
     77: 30, // Adaptive Gate range attenuation
-    78: 88, // Sidechain Gate threshold
+    78: 60, // Sidechain Gate threshold
     79: 35, // Internal sidechain detector HPF
     80: 18, // Sidechain Gate attack
     81: 18, // Sidechain Gate hold
