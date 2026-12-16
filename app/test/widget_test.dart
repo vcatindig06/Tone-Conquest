@@ -80,9 +80,9 @@ void main() {
     expect(find.text('GRID'), findsOneWidget);
     expect(find.text('FX LIBRARY'), findsOneWidget);
     expect(find.text('Select an effect block to show its parameters here.'), findsOneWidget);
-    expect(find.text('Community'), findsOneWidget);
-    expect(find.text('Library'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.byTooltip('Community'), findsOneWidget);
+    expect(find.byTooltip('Library'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
   });
 
   testWidgets('wide rig exposes supported DSP blocks and empty 2x8 slots',
