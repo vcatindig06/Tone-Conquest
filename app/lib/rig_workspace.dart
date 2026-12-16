@@ -1270,19 +1270,27 @@ class _FxLibraryPanel extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  block.model.isEmpty ? block.name : block.model,
+                                  block.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: _rigText, fontSize: 9, fontWeight: FontWeight.w600),
+                                  style: const TextStyle(color: _rigText, fontSize: 9, fontWeight: FontWeight.w700),
                                 ),
-                                if (!block.isNative)
+                                if (block.model.isNotEmpty)
                                   Text(
-                                    block.layoutAction ? 'LAYOUT' : 'CATALOG',
-                                    style: TextStyle(
-                                      color: block.layoutAction ? _rigCyan : _rigMuted,
-                                      fontSize: 7,
-                                      letterSpacing: 0.6,
-                                    ),
+                                    block.model,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: _rigMuted, fontSize: 7),
+                                  ),
+                                if (block.layoutAction)
+                                  const Text(
+                                    'LAYOUT',
+                                    style: TextStyle(color: _rigCyan, fontSize: 7, letterSpacing: 0.6),
+                                  )
+                                else if (!block.isNative)
+                                  const Text(
+                                    'CATALOG',
+                                    style: TextStyle(color: _rigMuted, fontSize: 7, letterSpacing: 0.6),
                                   ),
                               ],
                             ),
