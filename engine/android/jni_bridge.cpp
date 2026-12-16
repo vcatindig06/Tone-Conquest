@@ -5,7 +5,7 @@
  * each function maps one Kotlin call to one C function.
  *
  * The names below must match the Kotlin class
- * app.toneconquest.tone_conquest.EngineNative.
+ * app.toneconquest.EngineNative.
  */
 
 #include "tc_api.h"
@@ -27,73 +27,73 @@ namespace
 extern "C"
 {
     JNIEXPORT jstring JNICALL
-    Java_app_toneconquest_tone_conquest_EngineNative_nativeVersion (JNIEnv* env, jobject)
+    Java_app_toneconquest_EngineNative_nativeVersion (JNIEnv* env, jobject)
     {
         return toJavaString (env, tc_engine_version());
     }
 
     JNIEXPORT jint JNICALL
-    Java_app_toneconquest_tone_conquest_EngineNative_nativeApiVersion (JNIEnv*, jobject)
+    Java_app_toneconquest_EngineNative_nativeApiVersion (JNIEnv*, jobject)
     {
         return (jint) tc_api_version();
     }
 
     JNIEXPORT jint JNICALL
-    Java_app_toneconquest_tone_conquest_EngineNative_nativeStart (JNIEnv*, jobject)
+    Java_app_toneconquest_EngineNative_nativeStart (JNIEnv*, jobject)
     {
         return (jint) tc_engine_start();
     }
 
     JNIEXPORT jint JNICALL
-    Java_app_toneconquest_tone_conquest_EngineNative_nativeStartOutputOnly (JNIEnv*, jobject)
+    Java_app_toneconquest_EngineNative_nativeStartOutputOnly (JNIEnv*, jobject)
     {
         return (jint) tc_engine_start_output_only();
     }
 
     JNIEXPORT jint JNICALL
-    Java_app_toneconquest_tone_conquest_EngineNative_nativeStop (JNIEnv*, jobject)
+    Java_app_toneconquest_EngineNative_nativeStop (JNIEnv*, jobject)
     {
         return (jint) tc_engine_stop();
     }
 
     JNIEXPORT jint JNICALL
-    Java_app_toneconquest_tone_conquest_EngineNative_nativeIsRunning (JNIEnv*, jobject)
+    Java_app_toneconquest_EngineNative_nativeIsRunning (JNIEnv*, jobject)
     {
         return (jint) tc_engine_is_running();
     }
 
     JNIEXPORT jstring JNICALL
-    Java_app_toneconquest_tone_conquest_EngineNative_nativeJuceVersion (JNIEnv* env, jobject)
+    Java_app_toneconquest_EngineNative_nativeJuceVersion (JNIEnv* env, jobject)
     {
         return toJavaString (env, tc_engine_juce_version());
     }
 
     JNIEXPORT jstring JNICALL
-    Java_app_toneconquest_tone_conquest_EngineNative_nativeAudioDeviceName (JNIEnv* env, jobject)
+    Java_app_toneconquest_EngineNative_nativeAudioDeviceName (JNIEnv* env, jobject)
     {
         return toJavaString (env, tc_engine_audio_device_name());
     }
 
     JNIEXPORT jint JNICALL
-    Java_app_toneconquest_tone_conquest_EngineNative_nativeAudioSampleRate (JNIEnv*, jobject)
+    Java_app_toneconquest_EngineNative_nativeAudioSampleRate (JNIEnv*, jobject)
     {
         return (jint) tc_engine_audio_sample_rate();
     }
 
     JNIEXPORT jint JNICALL
-    Java_app_toneconquest_tone_conquest_EngineNative_nativeInputChannels (JNIEnv*, jobject)
+    Java_app_toneconquest_EngineNative_nativeInputChannels (JNIEnv*, jobject)
     {
         return (jint) tc_engine_input_channels();
     }
 
     JNIEXPORT jint JNICALL
-    Java_app_toneconquest_tone_conquest_EngineNative_nativeInputChannel (JNIEnv*, jobject)
+    Java_app_toneconquest_EngineNative_nativeInputChannel (JNIEnv*, jobject)
     {
         return (jint) tc_engine_input_channel();
     }
 
     JNIEXPORT jint JNICALL
-    Java_app_toneconquest_tone_conquest_EngineNative_nativeSetInputChannel (JNIEnv*, jobject, jint channel)
+    Java_app_toneconquest_EngineNative_nativeSetInputChannel (JNIEnv*, jobject, jint channel)
     {
         return (jint) tc_engine_set_input_channel ((int) channel);
     }

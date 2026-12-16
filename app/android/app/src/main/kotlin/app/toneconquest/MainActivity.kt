@@ -1,4 +1,4 @@
-package app.toneconquest.tone_conquest
+package app.toneconquest
 
 import android.Manifest
 import android.content.pm.PackageManager

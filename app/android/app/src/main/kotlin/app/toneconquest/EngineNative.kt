@@ -1,4 +1,4 @@
-package app.toneconquest.tone_conquest
+package app.toneconquest
 
 /**
  * The Kotlin side of the C++ engine.
