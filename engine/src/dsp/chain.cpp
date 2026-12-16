@@ -1,10 +1,9 @@
 /* Tone Conquest engine — the tone chain.
  *
- * Eight blocks in the order the design fixes. Every block is a small class in
- * this file: the chain is the unit that is prepared, reset and processed, so
- * the blocks have no public surface of their own yet. Parameter changes will
- * arrive through the bridge in a later phase; for now each block holds the
- * values of the default tone.
+ * Nine native blocks in fixed signal order. Every block is a small class in
+ * this file: the chain is the unit that is prepared, reset and processed.
+ * Parameter values arrive through the C/JNI bridge and are consumed from
+ * atomics by the audio callback.
  *
  * Nothing here allocates or locks in process(); all buffers are sized in
  * prepare() on the thread that opens the device.
@@ -704,7 +703,7 @@ struct tc::ToneChain::Impl
     static constexpr float outputTrimDecibels = 12.0f;
 
     /* Indexed by ToneChain::Block. False means the block is in the chain. */
-    std::array<std::atomic<bool>, 8> bypassed {};
+    std::array<std::atomic<bool>, 9> bypassed {};
     std::array<std::atomic<float>, ToneChain::parameterCount> parameterValues {};
     // Audio-thread-owned smoothed values; keeps slider movement from zippering.
     std::array<float, ToneChain::parameterCount> currentValues {};
