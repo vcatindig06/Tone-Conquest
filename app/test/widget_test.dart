@@ -109,7 +109,7 @@ void main() {
     expect(find.byKey(const ValueKey('rig-block-compressor_tube-0-5')), findsOneWidget);
     expect(find.byKey(const ValueKey('rig-block-compressor_digital-0-6')), findsOneWidget);
     expect(find.byKey(const ValueKey('rig-block-drive-0-7')), findsOneWidget);
-    expect(find.text('Amp'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-amp-0-8')), findsOneWidget);
     expect(find.text('Cab'), findsOneWidget);
     expect(find.byKey(const ValueKey('rig-block-compressor_studio-0-10')), findsOneWidget);
     expect(find.text('EQ'), findsOneWidget);
