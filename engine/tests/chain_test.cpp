@@ -61,6 +61,25 @@ namespace
         return out;
     }
 
+    Render renderWithParameter (int parameter, float value)
+    {
+        tc::ToneChain chain;
+        chain.prepare (sampleRate, blockSize);
+        chain.setParameter (parameter, value);
+
+        Render out;
+        out.left.assign ((size_t) sampleCount, 0.0f);
+        out.right.assign ((size_t) sampleCount, 0.0f);
+
+        for (int block = 0; block < blockCount; ++block)
+        {
+            const size_t offset = (size_t) block * (size_t) blockSize;
+            chain.process (nullptr, out.left.data() + offset, out.right.data() + offset, blockSize);
+        }
+
+        return out;
+    }
+
     /* Root mean square of both channels between two times, in seconds. */
     double windowRms (const Render& render, double fromSeconds, double toSeconds)
     {
@@ -214,6 +233,29 @@ int main()
     }
 
     //==========================================================================
+    /* The UI parameter ids must alter the actual native render. */
+    const Render moreDrive = renderWithParameter (2, 85.0f);
+    const Render bassBoost = renderWithParameter (6, 85.0f);
+    const double driveParameterChange = differenceRms (full, moreDrive);
+    const double ampParameterChange = differenceRms (full, bassBoost);
+
+    std::printf ("DSP controls: drive %.4f, amp tone %.4f, smallest allowed %.4f\\n",
+                 driveParameterChange, ampParameterChange, smallestChange);
+
+    if (driveParameterChange < smallestChange)
+    {
+        std::printf ("FAIL: drive gain parameter does not change the sound\\n");
+        ++failures;
+    }
+
+    if (ampParameterChange < smallestChange)
+    {
+        std::printf ("FAIL: amp tone parameter does not change the sound\\n");
+        ++failures;
+    }
+
+    //==========================================================================
+
     /* Input capture: with a device input the chain must use the guitar and not
      * the test tone. A silent input therefore has to give a silent output. */
     {
