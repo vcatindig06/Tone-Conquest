@@ -356,7 +356,7 @@ extern "C"
 
     int tc_engine_load_nam_model(const char* path)
     {
-        if (path == nullptr || path[0] == '\\0' || std::strlen (path) > 4096)
+        if (path == nullptr || path[0] == '\0' || std::strlen (path) > 4096)
             return 1;
         return outputCallback.loadNamModel (path) ? 0 : 1;
     }
