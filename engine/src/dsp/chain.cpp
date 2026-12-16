@@ -346,9 +346,13 @@ namespace
                  * decaying low string from dragging its own threshold upward. */
                 if (! open)
                 {
-                    const float floorCoefficient = power > noiseFloorPower
+                    /* Learn from the same smoothed RMS power signal used
+                     * for threshold decisions, not the instantaneous sample
+                     * power. This keeps asymmetric envelope attack from making
+                     * the detector sit permanently above its learned floor. */
+                    const float floorCoefficient = detectorPower > noiseFloorPower
                         ? floorRise : floorFall;
-                    noiseFloorPower += floorCoefficient * (power - noiseFloorPower);
+                    noiseFloorPower += floorCoefficient * (detectorPower - noiseFloorPower);
                 }
 
                 const float targetGain = open ? 1.0f : closedGain;
