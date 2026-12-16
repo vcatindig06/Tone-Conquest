@@ -128,13 +128,23 @@ const _RigBlock _cabBlock = _RigBlock(
   parameterIds: [17],
   labels: ['Level'],
 );
+const _RigBlock _studioCompressorBlock = _RigBlock(
+  id: 'compressor_studio',
+  name: 'Studio Comp',
+  family: 'Dynamics',
+  icon: Icons.compress_rounded,
+  model: 'Studio Compressor',
+  nativeStage: 7,
+  parameterIds: [40, 41, 42, 43, 44, 45],
+  labels: ['Threshold', 'Ratio', 'Attack', 'Release', 'Makeup', 'Mix'],
+);
 const _RigBlock _eqBlock = _RigBlock(
   id: 'eq',
   name: 'EQ',
   family: 'EQ',
   icon: Icons.graphic_eq_rounded,
   model: 'Nine-Band Graphic',
-  nativeStage: 7,
+  nativeStage: 8,
   parameterIds: [18, 19, 20, 21, 22, 23, 24, 25, 26],
   labels: ['63 Hz', '125 Hz', '250 Hz', '500 Hz', '1 kHz', '2 kHz', '4 kHz', '8 kHz', '12 kHz'],
 );
@@ -144,7 +154,7 @@ const _RigBlock _delayBlock = _RigBlock(
   family: 'Delay',
   icon: Icons.av_timer_rounded,
   model: 'Digital Echo',
-  nativeStage: 8,
+  nativeStage: 9,
   parameterIds: [27, 28, 29],
   labels: ['Time', 'Feedback', 'Mix'],
 );
@@ -154,7 +164,7 @@ const _RigBlock _reverbBlock = _RigBlock(
   family: 'Reverb',
   icon: Icons.water_drop_outlined,
   model: 'Room Reverb',
-  nativeStage: 9,
+  nativeStage: 10,
   parameterIds: [30, 31, 32],
   labels: ['Room', 'Damping', 'Mix'],
 );
@@ -177,6 +187,7 @@ const List<_RigBlock> _initialRig = [
   _driveBlock,
   _ampBlock,
   _cabBlock,
+  _studioCompressorBlock,
   _eqBlock,
   _delayBlock,
   _reverbBlock,
@@ -186,7 +197,7 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
   'Dynamics': [
     _compressorBlock,
     _vintageCompressorBlock,
-    _RigBlock(id: 'compressor_studio', name: 'Studio Comp', family: 'Dynamics', icon: Icons.compress_rounded, model: 'Studio Compressor'),
+    _studioCompressorBlock,
     _RigBlock(id: 'compressor_vca', name: 'VCA Comp', family: 'Dynamics', icon: Icons.compress_rounded, model: 'VCA Compressor'),
     _RigBlock(id: 'compressor_tube', name: 'Tube Comp', family: 'Dynamics', icon: Icons.compress_rounded, model: 'Tube Compressor'),
     _RigBlock(id: 'compressor_digital', name: 'Digital Comp', family: 'Dynamics', icon: Icons.compress_rounded, model: 'Digital Compressor'),
@@ -275,7 +286,7 @@ class RigWorkspaceScreen extends StatefulWidget {
 class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   late final List<_RigBlock?> _chain = [
     ..._initialRig,
-    ...List<_RigBlock?>.filled(6, null),
+    ...List<_RigBlock?>.filled(5, null),
   ];
 
   String _selectedFamily = 'Dynamics';
@@ -1038,6 +1049,36 @@ class _BottomParameterPanel extends StatelessWidget {
                   ],
                 ),
                 const Divider(height: 10, color: Color(0x1AFFFFFF)),
+                if (block!.id == 'compressor_studio') ...[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    child: Row(
+                      children: [
+                        const Text(
+                          'GAIN REDUCTION',
+                          style: TextStyle(color: _rigMuted, fontSize: 8, letterSpacing: 0.7, fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: (controller.studioGainReductionDb / 24).clamp(0.0, 1.0),
+                              minHeight: 5,
+                              backgroundColor: const Color(0xFF263345),
+                              color: _rigTeal,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          controller.studioGainReductionDb.toStringAsFixed(1) + ' dB',
+                          style: const TextStyle(color: _rigCyan, fontSize: 9, fontWeight: FontWeight.w800),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 Expanded(
                   child: block!.isNative
                       ? block!.parameterIds.isEmpty
@@ -1107,6 +1148,11 @@ class _BottomParameter extends StatelessWidget {
     if (id == 35) return (1 + value * 0.07).toStringAsFixed(1) + ':1';
     if (id == 36) return (1 + value * 0.79).toStringAsFixed(1) + ' ms';
     if (id == 37) return (60 + value * 5).round().toString() + ' ms';
+    if (id == 40) return (-42 + value * 0.36).toStringAsFixed(1) + ' dB';
+    if (id == 41) return (1 + value * 0.09).toStringAsFixed(1) + ':1';
+    if (id == 42) return (0.1 + value * 0.799).toStringAsFixed(1) + ' ms';
+    if (id == 43) return (10 + value * 3.9).round().toString() + ' ms';
+    if (id == 44) return (value * 0.12).toStringAsFixed(1) + ' dB';
     if ((id >= 12 && id <= 15) || (id >= 18 && id <= 26)) {
       return ((value - 50) * 0.24).toStringAsFixed(1) + ' dB';
     }

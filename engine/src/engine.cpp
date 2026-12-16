@@ -137,7 +137,7 @@ namespace
 
         void setBypass (int block, bool bypassed)
         {
-            if (block >= 0 && block < 10)
+            if (block >= 0 && block < 11)
                 chain.setBypass (static_cast<tc::ToneChain::Block> (block), bypassed);
         }
 
@@ -149,6 +149,11 @@ namespace
         float takePeakLevel()
         {
             return chain.takePeakLevel();
+        }
+
+        float takeStudioGainReductionDb()
+        {
+            return chain.takeStudioGainReductionDb();
         }
 
     private:
@@ -301,7 +306,7 @@ extern "C"
 
     int tc_engine_set_bypass(int block, int bypassed)
     {
-        if (block < 0 || block >= 10 || (bypassed != 0 && bypassed != 1))
+        if (block < 0 || block >= 11 || (bypassed != 0 && bypassed != 1))
             return 1;
 
         outputCallback.setBypass (block, bypassed == 1);
@@ -321,6 +326,11 @@ extern "C"
     float tc_engine_take_peak_level(void)
     {
         return outputCallback.takePeakLevel();
+    }
+
+    float tc_engine_take_studio_gain_reduction_db(void)
+    {
+        return outputCallback.takeStudioGainReductionDb();
     }
 }
 

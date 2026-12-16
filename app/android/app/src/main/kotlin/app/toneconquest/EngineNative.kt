@@ -29,4 +29,5 @@ object EngineNative {
     external fun nativeSetBypass(block: Int, bypassed: Boolean): Int
     external fun nativeSetParameter(parameter: Int, value: Float): Int
     external fun nativeTakePeakLevel(): Float
+    external fun nativeTakeStudioGainReductionDb(): Float
 }

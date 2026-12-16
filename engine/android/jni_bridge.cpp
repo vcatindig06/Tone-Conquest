@@ -126,4 +126,10 @@ extern "C"
     {
         return (jfloat) tc_engine_take_peak_level();
     }
+
+    JNIEXPORT jfloat JNICALL
+    Java_app_toneconquest_EngineNative_nativeTakeStudioGainReductionDb (JNIEnv*, jobject)
+    {
+        return (jfloat) tc_engine_take_studio_gain_reduction_db();
+    }
 }

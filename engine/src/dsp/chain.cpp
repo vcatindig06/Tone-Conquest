@@ -600,6 +600,121 @@ namespace
     };
 
     //==============================================================================
+    /* Studio VCA-style bus compressor.
+     *
+     * Feed-forward RMS detection uses the louder of the left/right channel
+     * powers as a linked sidechain. One gain computer and one smoothed gain
+     * cell control both channels, so stereo balance is not pulled toward the
+     * louder side. The clean static curve deliberately avoids the Vintage
+     * model's saturation stage.
+     *
+     * The maximum gain reduction in the current audio block is published for
+     * the UI meter. No allocations, locks, or platform calls occur here.
+     */
+    class StudioCompressor
+    {
+    public:
+        void prepare (double newSampleRate, int)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            reset();
+        }
+
+        void reset()
+        {
+            detectorPower = 0.0f;
+            appliedGainDb = 0.0f;
+            blockGainReductionDb = 0.0f;
+        }
+
+        void process (float* left, float* right, int numSamples,
+                      float thresholdValue, float ratioValue,
+                      float attackValue, float releaseValue,
+                      float makeupValue, float mixValue)
+        {
+            const float thresholdDb = -42.0f
+                + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
+            const float ratio = 1.0f
+                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.09f;
+            const float attackMs = 0.1f
+                + std::clamp (attackValue, 0.0f, 100.0f) * 0.799f;
+            const float releaseMs = 10.0f
+                + std::clamp (releaseValue, 0.0f, 100.0f) * 3.9f;
+            const float makeupDb = std::clamp (makeupValue, 0.0f, 100.0f) * 0.12f;
+            const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.01f;
+
+            const float detectorAttack = onePoleCoefficient (sampleRate, attackMs * 0.001);
+            const float detectorRelease = onePoleCoefficient (sampleRate, releaseMs * 0.001);
+            const float gainAttack = onePoleCoefficient (sampleRate, attackMs * 0.0007);
+            const float gainRelease = onePoleCoefficient (sampleRate, releaseMs * 0.001);
+            constexpr float kneeWidthDb = 4.0f;
+            constexpr float halfKneeDb = kneeWidthDb * 0.5f;
+            const float compressionSlope = 1.0f - 1.0f / ratio;
+            const float makeupGain = decibelsToGain (makeupDb);
+            float maximumReductionDb = 0.0f;
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float dryLeft = left[i];
+                const float dryRight = right[i];
+
+                // One linked detector: the louder side drives the common VCA.
+                const float sidechainPeak = std::max (std::abs (dryLeft), std::abs (dryRight));
+                const float inputPower = sidechainPeak * sidechainPeak;
+                const float detectorCoefficient = inputPower > detectorPower
+                    ? detectorAttack
+                    : detectorRelease;
+                detectorPower += detectorCoefficient * (inputPower - detectorPower);
+
+                const float detectorDb = 10.0f
+                    * std::log10 (std::max (detectorPower, 1.0e-12f));
+                const float overThresholdDb = detectorDb - thresholdDb;
+                float gainReductionDb = 0.0f;
+
+                if (overThresholdDb >= halfKneeDb)
+                {
+                    gainReductionDb = overThresholdDb * compressionSlope;
+                }
+                else if (overThresholdDb > -halfKneeDb)
+                {
+                    const float kneePosition = overThresholdDb + halfKneeDb;
+                    gainReductionDb = (kneePosition * kneePosition / (2.0f * kneeWidthDb))
+                                      * compressionSlope;
+                }
+
+                const float targetGainDb = -gainReductionDb;
+                const float gainCoefficient = targetGainDb < appliedGainDb
+                    ? gainAttack
+                    : gainRelease;
+                appliedGainDb += gainCoefficient * (targetGainDb - appliedGainDb);
+
+                const float appliedReductionDb = std::max (0.0f, -appliedGainDb);
+                maximumReductionDb = std::max (maximumReductionDb, appliedReductionDb);
+                const float gain = decibelsToGain (appliedGainDb) * makeupGain;
+                const float wetLeft = dryLeft * gain;
+                const float wetRight = dryRight * gain;
+
+                // Identical gain on both channels preserves the stereo image.
+                left[i] = dryLeft + (wetLeft - dryLeft) * mix;
+                right[i] = dryRight + (wetRight - dryRight) * mix;
+            }
+
+            blockGainReductionDb = maximumReductionDb;
+        }
+
+        float gainReductionDb() const
+        {
+            return blockGainReductionDb;
+        }
+
+    private:
+        double sampleRate = 48000.0;
+        float detectorPower = 0.0f;
+        float appliedGainDb = 0.0f;
+        float blockGainReductionDb = 0.0f;
+    };
+
+    //==============================================================================
     /* Delay: a stereo delay with a small offset between the sides and a low pass
      * in the feedback path, so repeats get darker as they fade. */
     class Delay
@@ -672,6 +787,7 @@ struct tc::ToneChain::Impl
         drive.prepare (sampleRate, maxBlock);
         amp.prepare (sampleRate, maxBlock);
         cab.prepare (sampleRate, maxBlock);
+        studioCompressor.prepare (sampleRate, maxBlock);
         eq.prepare (sampleRate, maxBlock);
         delay.prepare (sampleRate, maxBlock);
 
@@ -692,9 +808,10 @@ struct tc::ToneChain::Impl
             parameterValues[(size_t) i].store (defaults[(size_t) i], std::memory_order_relaxed);
             currentValues[(size_t) i] = defaults[(size_t) i];
         }
-        // Vintage compression is available in the rig but starts bypassed to
-        // preserve the established default tone until the user enables it.
+        // Optional compressors start bypassed so existing tones remain unchanged.
         bypassed[(size_t) ToneChain::Block::vintageCompressor].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::studioCompressor].store (true, std::memory_order_relaxed);
+        studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
 
         mono.assign ((size_t) maxBlock, 0.0f);
         reset();
@@ -707,6 +824,8 @@ struct tc::ToneChain::Impl
         gate.reset();
         compressor.reset();
         vintageCompressor.reset();
+        studioCompressor.reset();
+        studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
         drive.reset();
         amp.reset();
         cab.reset();
@@ -777,6 +896,19 @@ struct tc::ToneChain::Impl
             juce::FloatVectorOperations::multiply (right, cabGain, numSamples);
         }
 
+        if (! skipped (ToneChain::Block::studioCompressor))
+        {
+            studioCompressor.process (left, right, numSamples,
+                                      values[40], values[41], values[42],
+                                      values[43], values[44], values[45]);
+            studioGainReductionDb.store (studioCompressor.gainReductionDb(),
+                                         std::memory_order_relaxed);
+        }
+        else
+        {
+            studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
+        }
+
         if (! skipped (ToneChain::Block::eq))
         {
             std::array<float, Eq::bandCount> eqValues {};
@@ -815,6 +947,7 @@ struct tc::ToneChain::Impl
     Gate gate;
     OpticalCompressor compressor;
     VintageCompressor vintageCompressor;
+    StudioCompressor studioCompressor;
     Drive drive;
     CleanAmp amp;
     Cab cab;
@@ -826,8 +959,9 @@ struct tc::ToneChain::Impl
     static constexpr float outputTrimDecibels = 9.0f;
 
     /* Indexed by ToneChain::Block. False means the block is in the chain. */
-    std::array<std::atomic<bool>, 10> bypassed {};
+    std::array<std::atomic<bool>, 11> bypassed {};
     std::array<std::atomic<float>, ToneChain::parameterCount> parameterValues {};
+    std::atomic<float> studioGainReductionDb { 0.0f };
     // Audio-thread-owned smoothed values; keeps slider movement from zippering.
     std::array<float, ToneChain::parameterCount> currentValues {};
     juce::Reverb::Parameters reverbParameters;
@@ -842,7 +976,8 @@ struct tc::ToneChain::Impl
         32.0f, 30.0f, 20.0f,
         45.0f, 50.0f, 12.0f,
         100.0f,
-        48.0f, 35.0f, 22.0f, 36.0f, 10.0f, 100.0f
+        48.0f, 35.0f, 22.0f, 36.0f, 10.0f, 100.0f,
+        48.0f, 35.0f, 30.0f, 34.0f, 8.0f, 100.0f
     };
 
     std::vector<float> mono;
@@ -889,5 +1024,10 @@ namespace tc
     float ToneChain::takePeakLevel()
     {
         return impl->peak.exchange (0.0f, std::memory_order_relaxed);
+    }
+
+    float ToneChain::takeStudioGainReductionDb()
+    {
+        return impl->studioGainReductionDb.load (std::memory_order_relaxed);
     }
 }

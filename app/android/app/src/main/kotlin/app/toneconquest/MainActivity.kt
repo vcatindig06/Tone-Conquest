@@ -64,6 +64,7 @@ class MainActivity : FlutterActivity() {
                             result.success(EngineNative.nativeSetParameter(parameter, value) == 0)
                         }
                         "takePeakLevel" -> result.success(EngineNative.nativeTakePeakLevel().toDouble())
+                        "takeStudioGainReductionDb" -> result.success(EngineNative.nativeTakeStudioGainReductionDb().toDouble())
 
                         "listPresets" -> result.success(listPresets())
                         "loadPreset" -> result.success(readPreset(requirePresetId(call.argument<String>("id"))))

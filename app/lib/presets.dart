@@ -85,7 +85,8 @@ class TonePreset {
     if (schemaVersion is! num ||
         (schemaVersion.toInt() != 1 &&
             schemaVersion.toInt() != 2 &&
-            schemaVersion.toInt() != 3)) {
+            schemaVersion.toInt() != 3 &&
+            schemaVersion.toInt() != 4)) {
       throw const FormatException('This preset version is not supported.');
     }
     final sourceVersion = schemaVersion.toInt();
@@ -140,7 +141,7 @@ class TonePreset {
 
   String toJson() {
     return jsonEncode({
-      'schemaVersion': 3,
+      'schemaVersion': 4,
       'name': name,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
@@ -233,19 +234,20 @@ class ToneController extends ChangeNotifier {
       : _repository = repository ?? PresetRepository() {
     _parameters.addAll(_defaultParameters);
     for (final id in nativeBlockIds) {
-      _enabled[id] = id != 'compressor_vintage';
+      _enabled[id] = id != 'compressor_vintage' && id != 'compressor_studio';
     }
     for (final id in allVisibleBlockIds) {
       _enabled.putIfAbsent(id, () => true);
     }
   }
 
-  static const int parameterCount = 40;
+  static const int parameterCount = 46;
   static const Set<String> nativeBlockIds = {
     'input',
     'gate',
     'compressor',
     'compressor_vintage',
+    'compressor_studio',
     'drive',
     'amp',
     'cab',
@@ -299,6 +301,12 @@ class ToneController extends ChangeNotifier {
     37: 36, // Vintage compressor release
     38: 10, // Vintage compressor makeup
     39: 100, // Vintage compressor parallel mix
+    40: 48, // Studio compressor threshold
+    41: 35, // Studio compressor ratio
+    42: 30, // Studio compressor attack
+    43: 34, // Studio compressor release
+    44: 8, // Studio compressor makeup
+    45: 100, // Studio compressor parallel mix
   };
 
   final PresetRepository _repository;
@@ -309,6 +317,7 @@ class ToneController extends ChangeNotifier {
   String? _currentPresetId;
   String? _currentPresetName;
   double _peak = 0;
+  double _studioGainReductionDb = 0;
   Timer? _meterTimer;
   bool _meterReadPending = false;
   bool _busy = false;
@@ -318,6 +327,7 @@ class ToneController extends ChangeNotifier {
   String? get currentPresetId => _currentPresetId;
   String? get currentPresetName => _currentPresetName;
   double get peak => _peak;
+  double get studioGainReductionDb => _studioGainReductionDb;
   bool get busy => _busy;
   bool get isRunning => _status?.running ?? false;
 
@@ -375,7 +385,7 @@ class ToneController extends ChangeNotifier {
   }
 
   int? _nativeBlockIndex(String block) {
-    const order = ['input', 'gate', 'compressor', 'compressor_vintage', 'drive', 'amp', 'cab', 'eq', 'delay', 'reverb'];
+    const order = ['input', 'gate', 'compressor', 'compressor_vintage', 'drive', 'amp', 'cab', 'compressor_studio', 'eq', 'delay', 'reverb'];
     final index = order.indexOf(block);
     return index < 0 ? null : index;
   }
@@ -438,9 +448,10 @@ class ToneController extends ChangeNotifier {
       ..addAll(_defaultParameters)
       ..addAll(preset.parameters);
     for (final block in nativeBlockIds) {
-      // Version-1 and version-2 presets predate the Vintage Compressor.
-      // Preserve the historical default: the new block starts bypassed.
-      _enabled[block] = preset.enabled[block] ?? (block != 'compressor_vintage');
+      // Older schemas predate one or both optional compressor stages.
+      // Keep newly introduced processors bypassed when loading those presets.
+      _enabled[block] = preset.enabled[block] ??
+          (block != 'compressor_vintage' && block != 'compressor_studio');
     }
     _currentPresetId = id;
     _currentPresetName = preset.name;
@@ -513,6 +524,8 @@ class ToneController extends ChangeNotifier {
     _meterReadPending = true;
     try {
       _peak = (await EngineChannel.takePeakLevel()).clamp(0, 1).toDouble();
+      _studioGainReductionDb =
+          (await EngineChannel.takeStudioGainReductionDb()).clamp(0, 24).toDouble();
       notifyListeners();
     } finally {
       _meterReadPending = false;

@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 6
+#define TC_API_VERSION 7
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -68,9 +68,9 @@ int tc_engine_input_channel(void);
  * Call from the UI thread. Returns 0 on success. */
 int tc_engine_set_input_channel(int channel);
 
-/* Ten native DSP blocks, in signal order:
+/* Eleven native DSP blocks, in signal order:
  * input, gate, optical compressor, vintage compressor, drive, amp, cab,
- * EQ, delay, reverb. */
+ * studio compressor, EQ, delay, reverb. */
 int tc_engine_set_bypass(int block, int bypassed);
 
 /* Parameter identifiers are stable across the C/JNI/Dart boundary.
@@ -86,12 +86,17 @@ int tc_engine_set_bypass(int block, int bypassed);
  * 30 reverb room, 31 reverb damping, 32 reverb mix
  * 33 master level
  * 34 vintage threshold (-42..-6 dB), 35 ratio, 36 attack, 37 release,
- * 38 makeup gain, 39 parallel mix
+ * 38 vintage makeup gain, 39 vintage parallel mix
+ * 40 studio threshold (-42..-6 dB), 41 ratio, 42 attack, 43 release,
+ * 44 makeup gain, 45 parallel mix
  */
 int tc_engine_set_parameter(int parameter, float value);
 
 /* Peak output level since the previous read, normalized 0..1. */
 float tc_engine_take_peak_level(void);
+
+/* Maximum linked Studio Compressor gain reduction in the current audio block. */
+float tc_engine_take_studio_gain_reduction_db(void);
 
 #ifdef __cplusplus
 }

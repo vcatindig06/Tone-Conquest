@@ -30,6 +30,7 @@ namespace
     {
         std::vector<float> left;
         std::vector<float> right;
+        float maxStudioGainReductionDb = 0.0f;
     };
 
     struct Bypass
@@ -39,6 +40,7 @@ namespace
         bool reverb = false;
         bool compressor = false;
         bool vintageCompressor = true;
+        bool studioCompressor = true;
     };
 
     Render render (const Bypass& bypass)
@@ -48,6 +50,7 @@ namespace
         chain.setBypass (tc::ToneChain::Block::gate, bypass.gate);
         chain.setBypass (tc::ToneChain::Block::compressor, bypass.compressor);
         chain.setBypass (tc::ToneChain::Block::vintageCompressor, bypass.vintageCompressor);
+        chain.setBypass (tc::ToneChain::Block::studioCompressor, bypass.studioCompressor);
         chain.setBypass (tc::ToneChain::Block::delay, bypass.delay);
         chain.setBypass (tc::ToneChain::Block::reverb, bypass.reverb);
         chain.reset();
@@ -60,17 +63,22 @@ namespace
         {
             const size_t offset = (size_t) block * (size_t) blockSize;
             chain.process (nullptr, out.left.data() + offset, out.right.data() + offset, blockSize);
+            out.maxStudioGainReductionDb = std::max (out.maxStudioGainReductionDb,
+                                                     chain.takeStudioGainReductionDb());
         }
 
         return out;
     }
 
-    Render renderWithParameter (int parameter, float value, bool enableVintageCompressor = false)
+    Render renderWithParameter (int parameter, float value,
+                                bool enableVintageCompressor = false,
+                                bool enableStudioCompressor = false)
     {
         tc::ToneChain chain;
         chain.prepare (sampleRate, blockSize);
         chain.setParameter (parameter, value);
         chain.setBypass (tc::ToneChain::Block::vintageCompressor, ! enableVintageCompressor);
+        chain.setBypass (tc::ToneChain::Block::studioCompressor, ! enableStudioCompressor);
 
         Render out;
         out.left.assign ((size_t) sampleCount, 0.0f);
@@ -80,6 +88,8 @@ namespace
         {
             const size_t offset = (size_t) block * (size_t) blockSize;
             chain.process (nullptr, out.left.data() + offset, out.right.data() + offset, blockSize);
+            out.maxStudioGainReductionDb = std::max (out.maxStudioGainReductionDb,
+                                                     chain.takeStudioGainReductionDb());
         }
 
         return out;
@@ -307,6 +317,66 @@ int main()
     if (vintageThresholdDifference < smallestChange)
     {
         std::printf ("FAIL: vintage compressor threshold does not change the sound\\n");
+        ++failures;
+    }
+
+    //==========================================================================
+    /* Studio VCA compressor: it is tested on the post-cab stereo bus, with a
+     * shared detector and a common gain cell for both output channels. */
+    Bypass studioEnabled;
+    studioEnabled.gate = true;
+    studioEnabled.compressor = true;
+    studioEnabled.vintageCompressor = true;
+    studioEnabled.studioCompressor = false;
+    studioEnabled.delay = true;
+    studioEnabled.reverb = true;
+
+    Bypass studioBypassed = studioEnabled;
+    studioBypassed.studioCompressor = true;
+
+    const Render studioOnly = render (studioEnabled);
+    const Render studioDry = render (studioBypassed);
+    const Render studioHighRatio = renderWithParameter (41, 100.0f, false, true);
+    const Render studioLowThreshold = renderWithParameter (40, 15.0f, false, true);
+
+    const double studioDifference = differenceRms (studioOnly, studioDry);
+    const double studioNoteLevel = windowRms (studioOnly, noteFrom, noteTo);
+    const double studioDryNoteLevel = windowRms (studioDry, noteFrom, noteTo);
+    const double studioRatioDifference = differenceRms (studioOnly, studioHighRatio);
+    const double studioThresholdDifference = differenceRms (studioOnly, studioLowThreshold);
+
+    std::printf ("studio compressor: change %.4f, GR %.2f dB, note RMS %.4f vs %.4f; ratio %.4f, threshold %.4f\n",
+                 studioDifference, studioOnly.maxStudioGainReductionDb,
+                 studioNoteLevel, studioDryNoteLevel,
+                 studioRatioDifference, studioThresholdDifference);
+
+    if (studioDifference < smallestChange)
+    {
+        std::printf ("FAIL: the Studio Compressor does not change the sound\n");
+        ++failures;
+    }
+
+    if (studioNoteLevel >= studioDryNoteLevel * 0.98)
+    {
+        std::printf ("FAIL: the Studio Compressor does not reduce sustained note level\n");
+        ++failures;
+    }
+
+    if (studioOnly.maxStudioGainReductionDb < 0.1f)
+    {
+        std::printf ("FAIL: the Studio Compressor gain-reduction meter remains at zero\n");
+        ++failures;
+    }
+
+    if (studioRatioDifference < smallestChange)
+    {
+        std::printf ("FAIL: Studio Compressor ratio does not change the sound\n");
+        ++failures;
+    }
+
+    if (studioThresholdDifference < smallestChange)
+    {
+        std::printf ("FAIL: Studio Compressor threshold does not change the sound\n");
         ++failures;
     }
 
