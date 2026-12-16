@@ -170,6 +170,56 @@ class EngineChannel {
     }
   }
 
+  /// Opens the Android document picker and copies a NAM file into app storage.
+  static Future<String?> pickNamModel() async {
+    try {
+      return await _channel.invokeMethod<String>('pickNamModel');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Queues a model load on the native worker thread.
+  static Future<bool> loadNamModel(String path) async {
+    try {
+      return await _channel.invokeMethod<bool>('loadNamModel', {'path': path}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> unloadNamModel() async {
+    try {
+      await _channel.invokeMethod<void>('unloadNamModel');
+    } catch (_) {
+      // A missing native library leaves the built-in amp available.
+    }
+  }
+
+  static Future<int> namModelStatus() async {
+    try {
+      return await _channel.invokeMethod<int>('namModelStatus') ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  static Future<String> namModelName() async {
+    try {
+      return await _channel.invokeMethod<String>('namModelName') ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  static Future<String> namModelError() async {
+    try {
+      return await _channel.invokeMethod<String>('namModelError') ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
   static Future<bool> stop() async {
     try {
       return await _channel.invokeMethod<bool>('stop') ?? false;
