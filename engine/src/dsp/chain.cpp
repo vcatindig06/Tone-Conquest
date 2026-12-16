@@ -498,7 +498,10 @@ struct tc::ToneChain::Impl
         reverb.setParameters (reverbParameters);
 
         for (int i = 0; i < ToneChain::parameterCount; ++i)
+        {
             parameterValues[(size_t) i].store (defaults[(size_t) i], std::memory_order_relaxed);
+            currentValues[(size_t) i] = defaults[(size_t) i];
+        }
 
         mono.assign ((size_t) maxBlock, 0.0f);
         reset();
@@ -530,7 +533,12 @@ struct tc::ToneChain::Impl
 
         std::array<float, ToneChain::parameterCount> values {};
         for (int i = 0; i < ToneChain::parameterCount; ++i)
-            values[(size_t) i] = parameterValues[(size_t) i].load (std::memory_order_relaxed);
+        {
+            const float target = parameterValues[(size_t) i].load (std::memory_order_relaxed);
+            float& current = currentValues[(size_t) i];
+            current += 0.18f * (target - current);
+            values[(size_t) i] = current;
+        }
 
         /* The guitar fills the chain when the device has an input. Without one
          * the test tone stands in, so the app still makes sound. */
@@ -614,6 +622,8 @@ struct tc::ToneChain::Impl
     /* Indexed by ToneChain::Block. False means the block is in the chain. */
     std::array<std::atomic<bool>, 8> bypassed {};
     std::array<std::atomic<float>, ToneChain::parameterCount> parameterValues {};
+    // Audio-thread-owned smoothed values; keeps slider movement from zippering.
+    std::array<float, ToneChain::parameterCount> currentValues {};
     juce::Reverb::Parameters reverbParameters;
 
     static constexpr std::array<float, ToneChain::parameterCount> defaults {
