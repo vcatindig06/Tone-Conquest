@@ -2,8 +2,8 @@
  *
  * The chain order is fixed by the design:
  *
- *   test tone -> input gain -> gate -> compressor -> drive -> amp -> cab
- *             -> EQ -> delay -> reverb -> out
+ *   test tone -> input gain -> gate -> optical compressor -> vintage compressor
+ *             -> drive -> amp -> cab -> EQ -> delay -> reverb -> out
  *
  * The test tone stands in for the guitar until input capture arrives. The
  * header holds no JUCE types, so a host test can include it without the JUCE
@@ -34,6 +34,7 @@ namespace tc
             inputGain,
             gate,
             compressor,
+            vintageCompressor,
             drive,
             amp,
             cab,
@@ -58,7 +59,7 @@ namespace tc
          * audio callback. No locks or allocations occur in process(). */
         void setBypass (Block block, bool shouldBypass);
         void setParameter (int parameter, float value);
-        static constexpr int parameterCount = 34;
+        static constexpr int parameterCount = 40;
 
         /* Processes numSamples (at most maxBlockSize).
          *
