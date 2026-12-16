@@ -37,6 +37,7 @@ namespace
         bool gate = false;
         bool delay = false;
         bool reverb = false;
+        bool compressor = false;
     };
 
     Render render (const Bypass& bypass)
@@ -44,6 +45,7 @@ namespace
         tc::ToneChain chain;
         chain.prepare (sampleRate, blockSize);
         chain.setBypass (tc::ToneChain::Block::gate, bypass.gate);
+        chain.setBypass (tc::ToneChain::Block::compressor, bypass.compressor);
         chain.setBypass (tc::ToneChain::Block::delay, bypass.delay);
         chain.setBypass (tc::ToneChain::Block::reverb, bypass.reverb);
         chain.reset();
@@ -99,6 +101,16 @@ namespace
     double wholeRms (const Render& render)
     {
         return windowRms (render, 0.0, (double) sampleCount / sampleRate);
+    }
+
+    double peakLevel (const Render& render)
+    {
+        double peak = 0.0;
+        for (float sample : render.left)
+            peak = std::max (peak, (double) std::abs (sample));
+        for (float sample : render.right)
+            peak = std::max (peak, (double) std::abs (sample));
+        return peak;
     }
 
     /* Root mean square of the difference between two renders. Zero means the
@@ -204,6 +216,47 @@ int main()
     {
         std::printf ("FAIL: the gate does not close between notes, %.4f against %.4f\n",
                      gapClosed, gapOpen);
+        ++failures;
+    }
+
+    //==========================================================================
+    /* Compressor: bypassing the block must restore the uncompressed signal,
+     * and the ratio / threshold controls must produce measurable changes. */
+    const Render noCompressor = render ({ false, false, false, true });
+    const Render highRatio = renderWithParameter (3, 100.0f);
+    const Render lowThreshold = renderWithParameter (2, 15.0f);
+
+    const double compressorDifference = differenceRms (full, noCompressor);
+    const double ratioDifference = differenceRms (full, highRatio);
+    const double thresholdDifference = differenceRms (full, lowThreshold);
+    const double compressedPeak = peakLevel (full);
+    const double uncompressedPeak = peakLevel (noCompressor);
+
+    std::printf ("compressor: change %.4f, peak %.3f vs bypass %.3f; ratio %.4f, threshold %.4f\\n",
+                 compressorDifference, compressedPeak, uncompressedPeak,
+                 ratioDifference, thresholdDifference);
+
+    if (compressorDifference < smallestChange)
+    {
+        std::printf ("FAIL: the optical compressor does not change the sound\\n");
+        ++failures;
+    }
+
+    if (compressedPeak >= uncompressedPeak * 0.995)
+    {
+        std::printf ("FAIL: the compressor does not reduce the test signal peak\\n");
+        ++failures;
+    }
+
+    if (ratioDifference < smallestChange)
+    {
+        std::printf ("FAIL: compressor ratio parameter does not change the sound\\n");
+        ++failures;
+    }
+
+    if (thresholdDifference < smallestChange)
+    {
+        std::printf ("FAIL: compressor threshold parameter does not change the sound\\n");
         ++failures;
     }
 
