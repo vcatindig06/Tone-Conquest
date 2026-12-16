@@ -149,6 +149,83 @@ namespace
     };
 
     //==============================================================================
+    /* Optical-style compressor.
+     *
+     * A smoothed peak detector drives a soft-knee static curve. Attack and
+     * release are sample-rate aware, and the wet/dry blend supports parallel
+     * compression. All detector state is owned by the audio thread; process()
+     * does not allocate, lock, or call into the UI.
+     */
+    class OpticalCompressor
+    {
+    public:
+        void prepare (double newSampleRate, int)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            reset();
+        }
+
+        void reset()
+        {
+            envelope = 0.0f;
+        }
+
+        void process (float* data, int numSamples,
+                      float thresholdValue, float ratioValue,
+                      float attackValue, float releaseValue,
+                      float makeupValue, float mixValue)
+        {
+            const float thresholdDb = -36.0f + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
+            const float ratio = 1.0f + std::clamp (ratioValue, 0.0f, 100.0f) * 0.09f;
+            const float attackMs = 0.5f + std::clamp (attackValue, 0.0f, 100.0f) * 1.495f;
+            const float releaseMs = 20.0f + std::clamp (releaseValue, 0.0f, 100.0f) * 4.8f;
+            const float makeupDb = std::clamp (makeupValue, 0.0f, 100.0f) * 0.12f;
+            const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.01f;
+
+            const float attackCoefficient = onePoleCoefficient (sampleRate, attackMs * 0.001);
+            const float releaseCoefficient = onePoleCoefficient (sampleRate, releaseMs * 0.001);
+            constexpr float kneeWidthDb = 6.0f;
+            constexpr float halfKneeDb = kneeWidthDb * 0.5f;
+            const float compressionSlope = 1.0f - 1.0f / ratio;
+            const float makeupGain = decibelsToGain (makeupDb);
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float input = data[i];
+                const float magnitude = std::abs (input);
+                const float detectorCoefficient = magnitude > envelope
+                    ? attackCoefficient
+                    : releaseCoefficient;
+                envelope += detectorCoefficient * (magnitude - envelope);
+
+                const float detectorDb = 20.0f * std::log10 (std::max (envelope, 1.0e-7f));
+                const float overThresholdDb = detectorDb - thresholdDb;
+                float gainReductionDb = 0.0f;
+
+                if (overThresholdDb >= halfKneeDb)
+                {
+                    gainReductionDb = overThresholdDb * compressionSlope;
+                }
+                else if (overThresholdDb > -halfKneeDb)
+                {
+                    const float kneePosition = overThresholdDb + halfKneeDb;
+                    gainReductionDb = (kneePosition * kneePosition / (2.0f * kneeWidthDb))
+                                      * compressionSlope;
+                }
+
+                const float compressed = input
+                    * decibelsToGain (-gainReductionDb)
+                    * makeupGain;
+                data[i] = input + (compressed - input) * mix;
+            }
+        }
+
+    private:
+        double sampleRate = 48000.0;
+        float envelope = 0.0f;
+    };
+
+    //==============================================================================
     /* Overdrive: gain into a soft clip, then a tone low pass. Runs at 2x the
      * device rate so the harmonics the clip makes do not fold back. */
     class Drive
@@ -479,6 +556,7 @@ struct tc::ToneChain::Impl
         tone.prepare (sampleRate);
         input.prepare (sampleRate, maxBlock);
         gate.prepare (sampleRate, maxBlock);
+        compressor.prepare (sampleRate, maxBlock);
         drive.prepare (sampleRate, maxBlock);
         amp.prepare (sampleRate, maxBlock);
         cab.prepare (sampleRate, maxBlock);
@@ -512,6 +590,7 @@ struct tc::ToneChain::Impl
         tone.reset();
         input.reset();
         gate.reset();
+        compressor.reset();
         drive.reset();
         amp.reset();
         cab.reset();
@@ -556,12 +635,16 @@ struct tc::ToneChain::Impl
         if (! skipped (ToneChain::Block::gate))
             gate.process (mono.data(), numSamples, -60.0f + values[1] * 0.5f);
 
+        if (! skipped (ToneChain::Block::compressor))
+            compressor.process (mono.data(), numSamples, values[2], values[3],
+                                values[4], values[5], values[6], values[7]);
+
         if (! skipped (ToneChain::Block::drive))
-            drive.process (mono.data(), numSamples, values[2], values[3], values[4]);
+            drive.process (mono.data(), numSamples, values[8], values[9], values[10]);
 
         if (! skipped (ToneChain::Block::amp))
-            amp.process (mono.data(), numSamples, values[5], values[6], values[7],
-                         values[8], values[9], values[10]);
+            amp.process (mono.data(), numSamples, values[11], values[12], values[13],
+                         values[14], values[15], values[16]);
 
         juce::FloatVectorOperations::copy (left, mono.data(), numSamples);
         juce::FloatVectorOperations::copy (right, mono.data(), numSamples);
@@ -569,7 +652,7 @@ struct tc::ToneChain::Impl
         if (! skipped (ToneChain::Block::cab))
         {
             cab.process (left, right, numSamples);
-            const float cabGain = values[11] / 65.0f;
+            const float cabGain = values[17] / 65.0f;
             juce::FloatVectorOperations::multiply (left, cabGain, numSamples);
             juce::FloatVectorOperations::multiply (right, cabGain, numSamples);
         }
@@ -578,18 +661,18 @@ struct tc::ToneChain::Impl
         {
             std::array<float, Eq::bandCount> eqValues {};
             for (int i = 0; i < Eq::bandCount; ++i)
-                eqValues[(size_t) i] = values[(size_t) (12 + i)];
+                eqValues[(size_t) i] = values[(size_t) (18 + i)];
             eq.process (left, right, numSamples, eqValues);
         }
 
         if (! skipped (ToneChain::Block::delay))
-            delay.process (left, right, numSamples, values[21], values[22], values[23]);
+            delay.process (left, right, numSamples, values[27], values[28], values[29]);
 
         if (! skipped (ToneChain::Block::reverb))
         {
-            reverbParameters.roomSize = values[24] * 0.01f;
-            reverbParameters.damping = values[25] * 0.01f;
-            reverbParameters.wetLevel = values[26] * 0.006f;
+            reverbParameters.roomSize = values[30] * 0.01f;
+            reverbParameters.damping = values[31] * 0.01f;
+            reverbParameters.wetLevel = values[32] * 0.006f;
             reverb.setParameters (reverbParameters);
             reverb.processStereo (left, right, numSamples);
         }
@@ -598,7 +681,7 @@ struct tc::ToneChain::Impl
          * level the amp puts in, so the chain brings it back here. Kept below
          * the point where the default tone clips. */
         const float outputGain = decibelsToGain (outputTrimDecibels)
-                                 * (values[27] / 100.0f);
+                                 * (values[33] / 100.0f);
         juce::FloatVectorOperations::multiply (left, outputGain, numSamples);
         juce::FloatVectorOperations::multiply (right, outputGain, numSamples);
 
@@ -610,6 +693,7 @@ struct tc::ToneChain::Impl
     tc::TestTone tone;
     InputGain input;
     Gate gate;
+    OpticalCompressor compressor;
     Drive drive;
     CleanAmp amp;
     Cab cab;
@@ -627,10 +711,15 @@ struct tc::ToneChain::Impl
     juce::Reverb::Parameters reverbParameters;
 
     static constexpr std::array<float, ToneChain::parameterCount> defaults {
-        50.0f, 70.0f, 10.0f, 50.0f, 50.0f, 20.0f,
-        50.0f, 50.0f, 50.0f, 50.0f, 65.0f, 65.0f,
+        50.0f, 70.0f,
+        50.0f, 35.0f, 15.0f, 35.0f, 12.0f, 100.0f,
+        10.0f, 50.0f, 50.0f,
+        20.0f, 50.0f, 50.0f, 50.0f, 50.0f, 65.0f,
+        65.0f,
         50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f,
-        32.0f, 30.0f, 20.0f, 45.0f, 50.0f, 12.0f, 100.0f
+        32.0f, 30.0f, 20.0f,
+        45.0f, 50.0f, 12.0f,
+        100.0f
     };
 
     std::vector<float> mono;
