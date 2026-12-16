@@ -513,7 +513,7 @@ const _RigBlock _reverbBlock = _RigBlock(
 );
 const _RigBlock _plateReverbBlock = _RigBlock(
   id: 'reverb_plate',
-  name: 'Studio Plate ST',
+  name: 'Silver Plate ST',
   family: 'Reverb',
   icon: Icons.water_drop_outlined,
   model: 'Stereo plate voicing',
@@ -565,7 +565,7 @@ const _RigBlock _cloudReverbBlock = _RigBlock(
 );
 const _RigBlock _blossomReverbBlock = _RigBlock(
   id: 'reverb_blossom',
-  name: 'Blossom ST',
+  name: 'Blooming Stereo',
   family: 'Reverb',
   icon: Icons.water_drop_outlined,
   model: 'Long blooming stereo ambience',
