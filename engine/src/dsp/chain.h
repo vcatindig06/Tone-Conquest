@@ -50,7 +50,10 @@ namespace tc
             digitalCompressor, // Appended to preserve bypass IDs 0..12.
             utilityGate,       // Appended to preserve bypass IDs 0..13.
             adaptiveGate,      // Appended to preserve bypass IDs 0..14.
-            sidechainGate      // Appended to preserve bypass IDs 0..15.
+            sidechainGate,     // Appended to preserve bypass IDs 0..15.
+            modulation,        // Appended to preserve existing bypass IDs 0..16.
+            pitch,
+            routing
         };
 
         ToneChain();
@@ -69,7 +72,7 @@ namespace tc
          * audio callback. No locks or allocations occur in process(). */
         void setBypass (Block block, bool shouldBypass);
         void setParameter (int parameter, float value);
-        static constexpr int parameterCount = 84;
+        static constexpr int parameterCount = 110;
 
         /* Processes numSamples (at most maxBlockSize).
          *
