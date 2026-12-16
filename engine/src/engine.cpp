@@ -19,6 +19,7 @@
 #include <juce_dsp/juce_dsp.h>
 
 #include <atomic>
+#include <cmath>
 #include <memory>
 #include <mutex>
 
@@ -132,6 +133,22 @@ namespace
         {
             chain.reset();
             inputSelector.reset();
+        }
+
+        void setBypass (int block, bool bypassed)
+        {
+            if (block >= 0 && block < 8)
+                chain.setBypass (static_cast<tc::ToneChain::Block> (block), bypassed);
+        }
+
+        void setParameter (int parameter, float value)
+        {
+            chain.setParameter (parameter, value);
+        }
+
+        float takePeakLevel()
+        {
+            return chain.takePeakLevel();
         }
 
     private:
@@ -280,6 +297,30 @@ extern "C"
 
         requestedInputChannel().store (channel, std::memory_order_relaxed);
         return 0;
+    }
+
+    int tc_engine_set_bypass(int block, int bypassed)
+    {
+        if (block < 0 || block >= 8 || (bypassed != 0 && bypassed != 1))
+            return 1;
+
+        outputCallback.setBypass (block, bypassed == 1);
+        return 0;
+    }
+
+    int tc_engine_set_parameter(int parameter, float value)
+    {
+        if (parameter < 0 || parameter >= tc::ToneChain::parameterCount
+            || ! std::isfinite (value) || value < 0.0f || value > 100.0f)
+            return 1;
+
+        outputCallback.setParameter (parameter, value);
+        return 0;
+    }
+
+    float tc_engine_take_peak_level(void)
+    {
+        return outputCallback.takePeakLevel();
     }
 }
 
