@@ -171,7 +171,7 @@ class _StartupScreenState extends State<StartupScreen> {
                             children: [
                               connection,
                               const SizedBox(height: 36),
-                              auth,
+                              const _AuthPanel(),
                             ],
                           ),
                   ),
