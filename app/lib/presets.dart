@@ -417,9 +417,9 @@ class ToneController extends ChangeNotifier {
     98: 50, // Stereo balance
     99: 50, // Stereo width
     100: 65, // Parallel wet return
-    101: 50,
-    102: 50,
-    103: 50,
+    101: 62,
+    102: 60,
+    103: 60,
     104: 40, // Cabinet low cut
     105: 60, // Cabinet high cut
     106: 45, // EQ Q contour
