@@ -58,7 +58,7 @@ namespace tc
          * audio callback. No locks or allocations occur in process(). */
         void setBypass (Block block, bool shouldBypass);
         void setParameter (int parameter, float value);
-        static constexpr int parameterCount = 27;
+        static constexpr int parameterCount = 28;
 
         /* Processes numSamples (at most maxBlockSize).
          *
