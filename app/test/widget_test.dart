@@ -350,12 +350,15 @@ void main() {
     const legacyPreset =
         '{"schemaVersion":8,"name":"Imported Gate Preset","parameters":{},'
         '"bypass":{"gate":false}}';
+    String? savedPresetJson;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_engineChannel, (call) async {
       switch (call.method) {
         case 'importPreset':
           return legacyPreset;
         case 'savePreset':
+          final arguments = call.arguments as Map<Object?, Object?>;
+          savedPresetJson = arguments['json'] as String?;
           return true;
         case 'listPresets':
           return <Map<String, Object?>>[];
@@ -366,9 +369,12 @@ void main() {
 
     final controller = ToneController();
     await controller.importPreset();
-    expect(controller.enabled('gate_utility'), isFalse);
-    expect(controller.enabled('gate_adaptive'), isFalse);
-    expect(controller.enabled('gate_sidechain'), isFalse);
+    expect(savedPresetJson, isNotNull);
+    final imported = TonePreset.fromJson(savedPresetJson!);
+    expect(imported.enabled['gate'], isTrue);
+    expect(imported.enabled['gate_utility'], isFalse);
+    expect(imported.enabled['gate_adaptive'], isFalse);
+    expect(imported.enabled['gate_sidechain'], isFalse);
     controller.dispose();
   });
 
