@@ -893,7 +893,7 @@ class _SignalBlockTile extends StatelessWidget {
           ),
           child: LayoutBuilder(
             builder: (context, tileConstraints) {
-              if (tileConstraints.maxHeight < 112) {
+              if (tileConstraints.maxHeight < 132) {
                 return Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
