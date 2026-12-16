@@ -258,11 +258,11 @@ class ToneController extends ChangeNotifier {
   static const Map<int, double> _defaultParameters = {
     0: 50, // Input gain
     1: 70, // Gate threshold
-    2: 50, // Compressor threshold
-    3: 35, // Compressor ratio
-    4: 15, // Compressor attack
+    2: 45, // Compressor threshold
+    3: 45, // Compressor ratio
+    4: 8, // Compressor attack
     5: 35, // Compressor release
-    6: 12, // Compressor makeup
+    6: 10, // Compressor makeup
     7: 100, // Compressor parallel mix
     8: 10, // Drive gain
     9: 50, // Drive tone
