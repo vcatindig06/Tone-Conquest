@@ -30,7 +30,8 @@ List<DeviceOrientation> _deviceOrientations(AppOrientation orientation) {
 
 Future<void> _setAppOrientation(AppOrientation orientation) async {
   _appOrientation.value = orientation;
-  await SystemChrome.setPreferredOrientations(_deviceOrientations(orientation));
+  final systemUpdate =
+      SystemChrome.setPreferredOrientations(_deviceOrientations(orientation));
   try {
     await _orientationChannel.invokeMethod<bool>(
       'setOrientationPreference',
@@ -41,6 +42,7 @@ Future<void> _setAppOrientation(AppOrientation orientation) async {
   } on PlatformException {
     // Keep the live setting even when persistence is unavailable.
   }
+  await systemUpdate;
 }
 
 Future<void> main() async {
