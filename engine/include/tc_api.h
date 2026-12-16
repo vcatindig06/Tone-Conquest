@@ -75,7 +75,7 @@ int tc_engine_set_bypass(int block, int bypassed);
 /* Parameter identifiers are stable across the C/JNI/Dart boundary.
  * Slider values are normalized 0..100; 50 is neutral for tone controls.
  *  0 input gain, 1 gate threshold
- *  2 compressor threshold, 3 ratio, 4 attack, 5 release,
+ *  2 compressor threshold (-42..-6 dB), 3 ratio, 4 attack, 5 release,
  *  6 makeup gain, 7 parallel mix
  *  8 drive gain, 9 drive tone, 10 drive level
  * 11 amp gain, 12 bass, 13 mid, 14 treble, 15 presence, 16 amp level
