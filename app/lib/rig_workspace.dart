@@ -78,14 +78,24 @@ const _RigBlock _gateBlock = _RigBlock(
   parameterIds: [1],
   labels: ['Threshold'],
 );
+const _RigBlock _compressorBlock = _RigBlock(
+  id: 'compressor',
+  name: 'Compressor',
+  family: 'Dynamics',
+  icon: Icons.compress_rounded,
+  model: 'Optical Compressor',
+  nativeStage: 2,
+  parameterIds: [2, 3, 4, 5, 6, 7],
+  labels: ['Threshold', 'Ratio', 'Attack', 'Release', 'Makeup', 'Mix'],
+);
 const _RigBlock _driveBlock = _RigBlock(
   id: 'drive',
   name: 'Drive',
   family: 'Drive',
   icon: Icons.bolt_rounded,
   model: 'Soft-Clip Drive',
-  nativeStage: 2,
-  parameterIds: [2, 3, 4],
+  nativeStage: 3,
+  parameterIds: [8, 9, 10],
   labels: ['Gain', 'Tone', 'Level'],
 );
 const _RigBlock _ampBlock = _RigBlock(
@@ -94,8 +104,8 @@ const _RigBlock _ampBlock = _RigBlock(
   family: 'Amp',
   icon: Icons.speaker_rounded,
   model: 'Clearroom Clean',
-  nativeStage: 3,
-  parameterIds: [5, 6, 7, 8, 9, 10],
+  nativeStage: 4,
+  parameterIds: [11, 12, 13, 14, 15, 16],
   labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Level'],
 );
 const _RigBlock _cabBlock = _RigBlock(
@@ -104,8 +114,8 @@ const _RigBlock _cabBlock = _RigBlock(
   family: 'Cab',
   icon: Icons.speaker_group_rounded,
   model: 'Generated Cab IR',
-  nativeStage: 4,
-  parameterIds: [11],
+  nativeStage: 5,
+  parameterIds: [17],
   labels: ['Level'],
 );
 const _RigBlock _eqBlock = _RigBlock(
@@ -114,8 +124,8 @@ const _RigBlock _eqBlock = _RigBlock(
   family: 'EQ',
   icon: Icons.graphic_eq_rounded,
   model: 'Nine-Band Graphic',
-  nativeStage: 5,
-  parameterIds: [12, 13, 14, 15, 16, 17, 18, 19, 20],
+  nativeStage: 6,
+  parameterIds: [18, 19, 20, 21, 22, 23, 24, 25, 26],
   labels: ['63 Hz', '125 Hz', '250 Hz', '500 Hz', '1 kHz', '2 kHz', '4 kHz', '8 kHz', '12 kHz'],
 );
 const _RigBlock _delayBlock = _RigBlock(
@@ -124,8 +134,8 @@ const _RigBlock _delayBlock = _RigBlock(
   family: 'Delay',
   icon: Icons.av_timer_rounded,
   model: 'Digital Echo',
-  nativeStage: 6,
-  parameterIds: [21, 22, 23],
+  nativeStage: 7,
+  parameterIds: [27, 28, 29],
   labels: ['Time', 'Feedback', 'Mix'],
 );
 const _RigBlock _reverbBlock = _RigBlock(
@@ -134,8 +144,8 @@ const _RigBlock _reverbBlock = _RigBlock(
   family: 'Reverb',
   icon: Icons.water_drop_outlined,
   model: 'Room Reverb',
-  nativeStage: 7,
-  parameterIds: [24, 25, 26],
+  nativeStage: 8,
+  parameterIds: [30, 31, 32],
   labels: ['Room', 'Damping', 'Mix'],
 );
 const _RigBlock _outputBlock = _RigBlock(
@@ -145,13 +155,14 @@ const _RigBlock _outputBlock = _RigBlock(
   icon: Icons.call_made_rounded,
   model: 'Master Output',
   parameterOnly: true,
-  parameterIds: [27],
+  parameterIds: [33],
   labels: ['Level'],
 );
 
 const List<_RigBlock> _initialRig = [
   _inputBlock,
   _gateBlock,
+  _compressorBlock,
   _driveBlock,
   _ampBlock,
   _cabBlock,
@@ -162,7 +173,7 @@ const List<_RigBlock> _initialRig = [
 
 const Map<String, List<_RigBlock>> _fxCatalog = {
   'Dynamics': [
-    _RigBlock(id: 'compressor_optical', name: 'Optical Comp', family: 'Dynamics', icon: Icons.compress_rounded, model: 'Optical Compressor'),
+    _compressorBlock,
     _RigBlock(id: 'compressor_vintage', name: 'Vintage Comp', family: 'Dynamics', icon: Icons.compress_rounded, model: 'Vintage Compressor'),
     _RigBlock(id: 'compressor_studio', name: 'Studio Comp', family: 'Dynamics', icon: Icons.compress_rounded, model: 'Studio Compressor'),
     _RigBlock(id: 'compressor_vca', name: 'VCA Comp', family: 'Dynamics', icon: Icons.compress_rounded, model: 'VCA Compressor'),
@@ -253,7 +264,7 @@ class RigWorkspaceScreen extends StatefulWidget {
 class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   late final List<_RigBlock?> _chain = [
     ..._initialRig,
-    ...List<_RigBlock?>.filled(8, null),
+    ...List<_RigBlock?>.filled(7, null),
   ];
 
   String _selectedFamily = 'Dynamics';
@@ -279,7 +290,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       }
     }
 
-    var index = _chain.indexWhere((item) => item == null, 8);
+    var index = _chain.indexWhere((item) => item == null, _initialRig.length);
     if (index < 0) index = _chain.indexWhere((item) => item == null);
     if (index < 0) {
       _showRigNotice(context, 'All 16 slots are occupied. Remove a catalog preview block first.');
@@ -1076,10 +1087,15 @@ class _BottomParameter extends StatelessWidget {
   String get _displayValue {
     if (id == 0) return ((value - 50) * 0.48).toStringAsFixed(1) + ' dB';
     if (id == 1) return (-60 + value * 0.5).toStringAsFixed(1) + ' dB';
-    if ((id >= 6 && id <= 9) || (id >= 12 && id <= 20)) {
+    if (id == 2) return (-36 + value * 0.36).toStringAsFixed(1) + ' dB';
+    if (id == 3) return (1 + value * 0.09).toStringAsFixed(1) + ':1';
+    if (id == 4) return (0.5 + value * 1.495).toStringAsFixed(1) + ' ms';
+    if (id == 5) return (20 + value * 4.8).round().toString() + ' ms';
+    if (id == 6) return (value * 0.12).toStringAsFixed(1) + ' dB';
+    if ((id >= 12 && id <= 15) || (id >= 18 && id <= 26)) {
       return ((value - 50) * 0.24).toStringAsFixed(1) + ' dB';
     }
-    if (id == 21) return (40 + value * 9.6).round().toString() + ' ms';
+    if (id == 27) return (40 + value * 9.6).round().toString() + ' ms';
     return value.round().toString() + '%';
   }
 
