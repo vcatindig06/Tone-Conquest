@@ -375,7 +375,7 @@ class ToneController extends ChangeNotifier {
   }
 
   int? _nativeBlockIndex(String block) {
-    const order = ['input', 'gate', 'compressor', 'drive', 'amp', 'cab', 'eq', 'delay', 'reverb'];
+    const order = ['input', 'gate', 'compressor', 'compressor_vintage', 'drive', 'amp', 'cab', 'eq', 'delay', 'reverb'];
     final index = order.indexOf(block);
     return index < 0 ? null : index;
   }
