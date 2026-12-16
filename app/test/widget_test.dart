@@ -15,7 +15,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Connect your guitar'), findsOneWidget);
-    expect(find.text('Log in'), findsOneWidget);
+    expect(find.text('Log in'), findsNWidgets(2));
     expect(find.text('Sign up'), findsOneWidget);
     expect(find.text('Build state'), findsNothing);
     expect(find.text('Rig strip'), findsNothing);
