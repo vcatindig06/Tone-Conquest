@@ -174,7 +174,7 @@ namespace
                       float attackValue, float releaseValue,
                       float makeupValue, float mixValue)
         {
-            const float thresholdDb = -36.0f + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
+            const float thresholdDb = -42.0f + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
             const float ratio = 1.0f + std::clamp (ratioValue, 0.0f, 100.0f) * 0.09f;
             const float attackMs = 0.5f + std::clamp (attackValue, 0.0f, 100.0f) * 1.495f;
             const float releaseMs = 20.0f + std::clamp (releaseValue, 0.0f, 100.0f) * 4.8f;
