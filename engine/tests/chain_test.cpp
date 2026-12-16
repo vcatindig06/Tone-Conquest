@@ -243,7 +243,7 @@ namespace
         {
             /* A low static threshold lets the tracked room/pickup floor set
              * the working point. The gate still has a 3 dB minimum margin. */
-            chain.setParameter (72, 42.0f); // -51 dB base threshold
+            chain.setParameter (72, 44.0f); // -50 dB base threshold
             chain.setParameter (73, 100.0f); // 3 dB noise margin
             chain.setParameter (74, 20.0f); // 4.16 ms gain attack
             chain.setParameter (75, 20.0f); // 64 ms hold
