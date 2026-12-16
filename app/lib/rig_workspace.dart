@@ -514,7 +514,13 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         return LayoutBuilder(
           builder: (context, constraints) {
             final landscape = constraints.maxWidth > constraints.maxHeight;
-            final columns = landscape ? 4 : 2;
+            final columns = !landscape
+                ? 2
+                : constraints.maxWidth >= 1200
+                    ? 8
+                    : constraints.maxWidth >= 900
+                        ? 6
+                        : 4;
 
             return Column(
               children: [
@@ -533,7 +539,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                         crossAxisCount: columns,
                         crossAxisSpacing: 12,
                         mainAxisSpacing: 12,
-                        childAspectRatio: landscape ? 1.55 : 1.38,
+                        childAspectRatio: landscape ? 1.05 : 1.15,
                       ),
                       itemBuilder: (context, index) {
                         final block = chain[index];
