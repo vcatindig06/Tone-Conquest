@@ -30,4 +30,5 @@ object EngineNative {
     external fun nativeSetParameter(parameter: Int, value: Float): Int
     external fun nativeTakePeakLevel(): Float
     external fun nativeTakeStudioGainReductionDb(): Float
+    external fun nativeGateGainReductionDb(): Float
 }
