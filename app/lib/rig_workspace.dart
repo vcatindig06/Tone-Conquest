@@ -1087,7 +1087,7 @@ class _BottomParameter extends StatelessWidget {
   String get _displayValue {
     if (id == 0) return ((value - 50) * 0.48).toStringAsFixed(1) + ' dB';
     if (id == 1) return (-60 + value * 0.5).toStringAsFixed(1) + ' dB';
-    if (id == 2) return (-36 + value * 0.36).toStringAsFixed(1) + ' dB';
+    if (id == 2) return (-42 + value * 0.36).toStringAsFixed(1) + ' dB';
     if (id == 3) return (1 + value * 0.09).toStringAsFixed(1) + ':1';
     if (id == 4) return (0.5 + value * 1.495).toStringAsFixed(1) + ' ms';
     if (id == 5) return (20 + value * 4.8).round().toString() + ' ms';
