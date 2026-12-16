@@ -6,8 +6,8 @@ import 'package:tone_conquest/main.dart';
 void main() {
   testWidgets('startup shows only guitar connection and account access',
       (WidgetTester tester) async {
-    await tester.view.setPhysicalSize(const Size(1000, 900));
-    await tester.view.setDevicePixelRatio(1);
+    tester.view.physicalSize = const Size(1000, 900);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -23,8 +23,8 @@ void main() {
 
   testWidgets('sign-up mode displays password confirmation',
       (WidgetTester tester) async {
-    await tester.view.setPhysicalSize(const Size(1000, 900));
-    await tester.view.setDevicePixelRatio(1);
+    tester.view.physicalSize = const Size(1000, 900);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -38,8 +38,8 @@ void main() {
 
   testWidgets('wide app shell exposes four core destinations and 2x8 rig',
       (WidgetTester tester) async {
-    await tester.view.setPhysicalSize(const Size(1400, 1000));
-    await tester.view.setDevicePixelRatio(1);
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
