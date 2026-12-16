@@ -138,4 +138,45 @@ extern "C"
     {
         return (jfloat) tc_engine_gate_gain_reduction_db();
     }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeLoadNamModel (JNIEnv* env, jobject, jstring path)
+    {
+        if (path == nullptr)
+            return 1;
+        const char* characters = env->GetStringUTFChars (path, nullptr);
+        if (characters == nullptr)
+            return 1;
+        const jint result = (jint) tc_engine_load_nam_model (characters);
+        env->ReleaseStringUTFChars (path, characters);
+        return result;
+    }
+
+    JNIEXPORT void JNICALL
+    Java_app_toneconquest_EngineNative_nativeUnloadNamModel (JNIEnv*, jobject)
+    {
+        tc_engine_unload_nam_model();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeNamModelStatus (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_nam_model_status();
+    }
+
+    JNIEXPORT jstring JNICALL
+    Java_app_toneconquest_EngineNative_nativeNamModelName (JNIEnv* env, jobject)
+    {
+        char name[512] {};
+        tc_engine_copy_nam_model_name (name, (int) sizeof (name));
+        return toJavaString (env, name);
+    }
+
+    JNIEXPORT jstring JNICALL
+    Java_app_toneconquest_EngineNative_nativeNamModelError (JNIEnv* env, jobject)
+    {
+        char message[1024] {};
+        tc_engine_copy_nam_model_error (message, (int) sizeof (message));
+        return toJavaString (env, message);
+    }
 }
