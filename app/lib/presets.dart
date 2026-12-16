@@ -44,6 +44,37 @@ class TonePreset {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  static const Map<int, int> _legacyV1ParameterMap = {
+    0: 0,
+    1: 1,
+    2: 8,
+    3: 9,
+    4: 10,
+    5: 11,
+    6: 12,
+    7: 13,
+    8: 14,
+    9: 15,
+    10: 16,
+    11: 17,
+    12: 18,
+    13: 19,
+    14: 20,
+    15: 21,
+    16: 22,
+    17: 23,
+    18: 24,
+    19: 25,
+    20: 26,
+    21: 27,
+    22: 28,
+    23: 29,
+    24: 30,
+    25: 31,
+    26: 32,
+    27: 33,
+  };
+
   factory TonePreset.fromJson(String raw) {
     final decoded = jsonDecode(raw);
     if (decoded is! Map<String, dynamic>) {
@@ -51,9 +82,11 @@ class TonePreset {
     }
 
     final schemaVersion = decoded['schemaVersion'];
-    if (schemaVersion is! num || schemaVersion.toInt() != 1) {
+    if (schemaVersion is! num ||
+        (schemaVersion.toInt() != 1 && schemaVersion.toInt() != 2)) {
       throw const FormatException('This preset version is not supported.');
     }
+    final sourceVersion = schemaVersion.toInt();
 
     final parametersJson = decoded['parameters'];
     final bypassJson = decoded['bypass'];
@@ -62,10 +95,20 @@ class TonePreset {
 
     if (parametersJson is Map) {
       for (final entry in parametersJson.entries) {
-        final id = int.tryParse(entry.key.toString());
+        final sourceId = int.tryParse(entry.key.toString());
         final value = entry.value;
-        if (id != null && id >= 0 && id < ToneController.parameterCount && value is num) {
-          parameters[id] = value.toDouble().clamp(0, 100).toDouble();
+        if (sourceId == null || value is! num) continue;
+
+        // Version 1 did not contain a compressor. Preserve the old DSP
+        // controls when opening presets saved before the compressor stage
+        // was inserted after the gate.
+        final targetId = sourceVersion == 1
+            ? _legacyV1ParameterMap[sourceId]
+            : sourceId;
+        if (targetId != null &&
+            targetId >= 0 &&
+            targetId < ToneController.parameterCount) {
+          parameters[targetId] = value.toDouble().clamp(0, 100).toDouble();
         }
       }
     }
@@ -95,7 +138,7 @@ class TonePreset {
 
   String toJson() {
     return jsonEncode({
-      'schemaVersion': 1,
+      'schemaVersion': 2,
       'name': name,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
@@ -195,10 +238,11 @@ class ToneController extends ChangeNotifier {
     }
   }
 
-  static const int parameterCount = 28;
+  static const int parameterCount = 34;
   static const Set<String> nativeBlockIds = {
     'input',
     'gate',
+    'compressor',
     'drive',
     'amp',
     'cab',
@@ -212,34 +256,40 @@ class ToneController extends ChangeNotifier {
   };
 
   static const Map<int, double> _defaultParameters = {
-    0: 50,
-    1: 70,
-    2: 10,
-    3: 50,
-    4: 50,
-    5: 20,
-    6: 50,
-    7: 50,
-    8: 50,
-    9: 50,
-    10: 65,
-    11: 65,
+    0: 50, // Input gain
+    1: 70, // Gate threshold
+    2: 50, // Compressor threshold
+    3: 35, // Compressor ratio
+    4: 15, // Compressor attack
+    5: 35, // Compressor release
+    6: 12, // Compressor makeup
+    7: 100, // Compressor parallel mix
+    8: 10, // Drive gain
+    9: 50, // Drive tone
+    10: 50, // Drive level
+    11: 20, // Amp gain
     12: 50,
     13: 50,
     14: 50,
     15: 50,
-    16: 50,
-    17: 50,
+    16: 65, // Amp level
+    17: 65, // Cab level
     18: 50,
     19: 50,
     20: 50,
-    21: 32,
-    22: 30,
-    23: 20,
-    24: 45,
+    21: 50,
+    22: 50,
+    23: 50,
+    24: 50,
     25: 50,
-    26: 12,
-    27: 100,
+    26: 50,
+    27: 32, // Delay time
+    28: 30,
+    29: 20,
+    30: 45, // Reverb room
+    31: 50,
+    32: 12,
+    33: 100, // Master level
   };
 
   final PresetRepository _repository;
@@ -316,7 +366,7 @@ class ToneController extends ChangeNotifier {
   }
 
   int? _nativeBlockIndex(String block) {
-    const order = ['input', 'gate', 'drive', 'amp', 'cab', 'eq', 'delay', 'reverb'];
+    const order = ['input', 'gate', 'compressor', 'drive', 'amp', 'cab', 'eq', 'delay', 'reverb'];
     final index = order.indexOf(block);
     return index < 0 ? null : index;
   }
