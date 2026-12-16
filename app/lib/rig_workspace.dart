@@ -53,7 +53,7 @@ class _RigBlock {
 
   String get controllerId => nativeId ?? id;
   bool get isNative => nativeStage != null || parameterOnly;
-  bool get hasBypass => nativeStage != null;
+  bool get hasBypass => nativeStage != null || nativeId == 'routing';
 }
 
 const List<_FxFamily> _fxFamilies = [
@@ -684,7 +684,8 @@ const _RigBlock _routingBlock = _RigBlock(
   family: 'Routing',
   icon: Icons.account_tree_outlined,
   model: 'Stereo Split',
-  nativeStage: 19,
+  nativeId: 'routing',
+  parameterOnly: true,
   variantParameterId: 97,
   variantValue: 0,
   parameterIds: [98, 99, 100],
@@ -696,8 +697,8 @@ const _busMixerBlock = _RigBlock(
   family: 'Routing',
   icon: Icons.tune_rounded,
   model: 'Stereo balance and width',
-  nativeStage: 19,
   nativeId: 'routing',
+  parameterOnly: true,
   variantParameterId: 97,
   variantValue: 1,
   parameterIds: [98, 99, 100],
@@ -709,8 +710,8 @@ const _parallelBlendBlock = _RigBlock(
   family: 'Routing',
   icon: Icons.account_tree_outlined,
   model: 'Pre-time-FX / wet-return blend',
-  nativeStage: 19,
   nativeId: 'routing',
+  parameterOnly: true,
   variantParameterId: 97,
   variantValue: 2,
   parameterIds: [98, 99, 100],
@@ -729,10 +730,13 @@ const _outputBlock = _RigBlock(
   name: 'Output',
   family: 'Routing',
   icon: Icons.call_made_rounded,
-  model: 'Master Output',
+  model: 'Master Output · Stereo Routing',
+  nativeId: 'routing',
   parameterOnly: true,
-  parameterIds: [33],
-  labels: ['Level'],
+  variantParameterId: 97,
+  variantValue: 0,
+  parameterIds: [33, 98, 99, 100],
+  labels: ['Master Level', 'Balance', 'Width', 'Parallel Mix'],
 );
 
 const List<_RigBlock> _initialRig = [
@@ -859,6 +863,19 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 
   void _addBlock(_RigBlock block) {
+    // Routing is a master/output stage, not another insert slot in the 2x8 chain.
+    if (block.controllerId == 'routing') {
+      if (block.variantParameterId != null) {
+        widget.controller.setParameter(
+          block.variantParameterId!,
+          block.variantValue,
+        );
+      }
+      widget.controller.setEnabled('routing', true);
+      setState(() => _selectedSlot = -1);
+      return;
+    }
+
     if (block.layoutAction) {
       setState(() => _singleRowLayout = !_singleRowLayout);
       _showRigNotice(
