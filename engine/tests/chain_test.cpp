@@ -243,7 +243,7 @@ namespace
         {
             /* A low static threshold lets the tracked room/pickup floor set
              * the working point. The gate still has a 3 dB minimum margin. */
-            chain.setParameter (72, 44.0f); // -50 dB base threshold
+            chain.setParameter (72, 60.0f); // -42 dB warm-up threshold
             chain.setParameter (73, 100.0f); // 3 dB noise margin
             chain.setParameter (74, 20.0f); // 4.16 ms gain attack
             chain.setParameter (75, 20.0f); // 64 ms hold
@@ -263,8 +263,18 @@ namespace
         Render out;
         out.left.assign (source.size(), 0.0f);
         out.right.assign (source.size(), 0.0f);
+        bool adaptiveFloorCalibrated = false;
         for (size_t offset = 0; offset < source.size(); offset += (size_t) blockSize)
         {
+            /* Let the background-only signal train the floor, then lower the
+             * base threshold below that noise level to exercise adaptation. */
+            if (gateVariant == 2 && ! adaptiveFloorCalibrated
+                && offset >= (size_t) sampleRate)
+            {
+                chain.setParameter (72, 42.0f); // -51 dB, below ambient noise
+                adaptiveFloorCalibrated = true;
+            }
+
             const int count = (int) std::min ((size_t) blockSize, source.size() - offset);
             chain.process (source.data() + offset, out.left.data() + offset,
                            out.right.data() + offset, count);
@@ -274,9 +284,9 @@ namespace
 
     std::vector<float> makeLowESignal()
     {
-        constexpr double durationSeconds = 4.0;
-        constexpr double noteStart = 1.0;
-        constexpr double noteEnd = 2.6;
+        constexpr double durationSeconds = 4.2;
+        constexpr double noteStart = 1.2;
+        constexpr double noteEnd = 2.8;
         constexpr double lowEHertz = 82.41; // Standard-tuning low E
         constexpr double twoPi = 6.28318530717958647692;
         std::vector<float> source ((size_t) (durationSeconds * sampleRate), 0.0f);
@@ -296,7 +306,7 @@ namespace
             if (time >= noteStart && time < noteEnd)
             {
                 const float attack = (float) std::min (1.0, localTime / 0.025);
-                const float decay = (float) std::exp (-0.18 * localTime);
+                const float decay = (float) std::exp (-0.8 * localTime);
                 const float amplitude = 0.075f * attack * decay;
                 guitar = amplitude
                     * std::sin ((float) (twoPi * lowEHertz * localTime));
@@ -1207,30 +1217,37 @@ int main()
 
 
     //==========================================================================
-    /* Guitar-specific Adaptive Gate check: learn a pickup/noise floor before
-     * the note, keep the sustained 82 Hz low E open, then close over the same
-     * floor after the note ends. */
+        /* Guitar-specific Adaptive Gate check: train on pickup/hum noise, lower
+     * the fixed threshold below that noise, preserve a decaying low-E note,
+     * then close cleanly when the note ends. */
     {
         const auto lowESignal = makeLowESignal();
         const Render dry = renderGuitarGateSignal (lowESignal, 0);
         const Render adaptive = renderGuitarGateSignal (lowESignal, 2);
 
-        const double sustainedDry = windowRms (dry, 1.10, 2.50);
-        const double sustainedGated = windowRms (adaptive, 1.10, 2.50);
-        const double lateDry = windowRms (dry, 2.20, 2.50);
-        const double lateGated = windowRms (adaptive, 2.20, 2.50);
-        const double gapDry = windowRms (dry, 3.50, 3.90);
-        const double gapGated = windowRms (adaptive, 3.50, 3.90);
+        const double preNoiseDry = windowRms (dry, 1.05, 1.15);
+        const double preNoiseGated = windowRms (adaptive, 1.05, 1.15);
+        const double sustainedDry = windowRms (dry, 1.30, 2.70);
+        const double sustainedGated = windowRms (adaptive, 1.30, 2.70);
+        const double lateDry = windowRms (dry, 2.40, 2.70);
+        const double lateGated = windowRms (adaptive, 2.40, 2.70);
+        const double gapDry = windowRms (dry, 3.70, 4.10);
+        const double gapGated = windowRms (adaptive, 3.70, 4.10);
 
-        std::printf ("Adaptive low E: sustain %.4f vs %.4f, late %.4f vs %.4f, "
-                     "noise gap %.4f vs %.4f\n",
-                     sustainedGated, sustainedDry, lateGated, lateDry,
-                     gapGated, gapDry);
+        std::printf ("Adaptive low E: pre-noise %.4f vs %.4f, sustain %.4f vs %.4f, "
+                     "late %.4f vs %.4f, noise gap %.4f vs %.4f\n",
+                     preNoiseGated, preNoiseDry, sustainedGated, sustainedDry,
+                     lateGated, lateDry, gapGated, gapDry);
 
+        if (preNoiseGated > preNoiseDry * 0.25)
+        {
+            std::printf ("FAIL: Adaptive Gate opens on learned pickup noise after threshold is lowered\n");
+            ++failures;
+        }
         if (sustainedGated < sustainedDry * 0.85
             || lateGated < lateDry * 0.85)
         {
-            std::printf ("FAIL: Adaptive Gate closes too early on a sustained low-E note\n");
+            std::printf ("FAIL: Adaptive Gate closes too early on a decaying low-E note\n");
             ++failures;
         }
         if (gapGated > gapDry * 0.25)
@@ -1247,8 +1264,8 @@ int main()
         const auto lowESignal = makeLowESignal();
         const Render dry = renderGuitarGateSignal (lowESignal, 0);
         const Render sidechain = renderGuitarGateSignal (lowESignal, 3);
-        const double dryNote = windowRms (dry, 1.10, 2.50);
-        const double gatedNote = windowRms (sidechain, 1.10, 2.50);
+        const double dryNote = windowRms (dry, 1.30, 2.70);
+        const double gatedNote = windowRms (sidechain, 1.30, 2.70);
         std::printf ("Sidechain low E: %.4f vs %.4f\n", gatedNote, dryNote);
 
         if (gatedNote < dryNote * 0.80)
