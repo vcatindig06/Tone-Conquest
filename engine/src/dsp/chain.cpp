@@ -920,7 +920,8 @@ namespace
             toneState = 0.0f;
         }
 
-        void process (float* data, int numSamples, float gainValue, float toneValue, float levelValue)
+        void process (float* data, int numSamples, float gainValue, float toneValue,
+                      float levelValue, float modelValue)
         {
             float* channels[1] = { data };
             juce::dsp::AudioBlock<float> block (channels, 1, (size_t) numSamples);
@@ -928,17 +929,53 @@ namespace
             float* samples = upsampled.getChannelPointer (0);
             const int count = (int) upsampled.getNumSamples();
 
-            const float preGain = 1.0f + std::clamp (gainValue, 0.0f, 100.0f) * 0.075f;
-            const float cutoff = 1100.0f + std::clamp (toneValue, 0.0f, 100.0f) * 69.0f;
+            const int model = (int) std::lround (std::clamp (modelValue, 0.0f, 7.0f));
+            float preGain = 1.0f + std::clamp (gainValue, 0.0f, 100.0f) * 0.075f;
+            float cutoff = 1100.0f + std::clamp (toneValue, 0.0f, 100.0f) * 69.0f;
+            float blend = 1.0f;
+            if (model == 1) { preGain *= 1.18f; cutoff *= 0.78f; }          // Verdant OD
+            else if (model == 2) { preGain *= 0.92f; blend = 0.62f; }      // Gilded Drive
+            else if (model == 3) { preGain *= 1.42f; cutoff *= 0.90f; }    // Open Circuit
+            else if (model == 4) { preGain *= 2.1f; cutoff *= 0.62f; }    // Redline
+            else if (model == 5) { preGain *= 3.2f; cutoff *= 0.48f; }    // Feral Fuzz
+            else if (model == 6) { preGain *= 4.0f; cutoff *= 0.56f; }    // Velvet Sustain
+            else if (model == 7) { preGain = 1.0f + std::clamp (gainValue, 0.0f, 100.0f) * 0.095f; blend = 0.0f; } // Clean lift
+
             const float alpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi
                                                         * cutoff / (sampleRate * 2.0)));
             const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 50.0f * 0.80f;
+            const float bias = model == 3 ? 0.16f : 0.0f;
 
             for (int i = 0; i < count; ++i)
             {
-                const float clipped = std::tanh (samples[i] * preGain);
+                const float input = samples[i];
+                float clipped = input;
+                if (model == 4)
+                    clipped = std::clamp (input * preGain * 1.35f, -0.78f, 0.78f);
+                else if (model == 5 || model == 6)
+                {
+                    const float driven = input * preGain;
+                    const float fuzz = std::copysign (
+                        std::pow (std::min (1.0f, std::abs (driven)), model == 5 ? 0.62f : 0.48f),
+                        driven);
+                    clipped = std::tanh (fuzz * (model == 6 ? 1.8f : 1.35f));
+                }
+                else if (model == 7)
+                    clipped = input * preGain;
+                else if (model == 3)
+                    clipped = (std::tanh (input * preGain + bias)
+                               - std::tanh (bias)) / (1.0f - std::tanh (bias));
+                else
+                    clipped = std::tanh (input * preGain);
+
+                if (model == 2)
+                    clipped = input * (1.0f - blend) + clipped * blend;
+
                 toneState += alpha * (clipped - toneState);
-                samples[i] = toneState * outputGain;
+                float shaped = toneState;
+                if (model == 1)
+                    shaped = 0.78f * toneState + 0.22f * (clipped - toneState) * 1.7f;
+                samples[i] = shaped * outputGain;
             }
 
             oversampling->processSamplesDown (block);
@@ -976,7 +1013,8 @@ namespace
 
         void process (float* data, int numSamples,
                       float gainValue, float bassValue, float midValue,
-                      float trebleValue, float presenceValue, float levelValue)
+                      float trebleValue, float presenceValue, float levelValue,
+                      float modelValue)
         {
             float* channels[1] = { data };
             juce::dsp::AudioBlock<float> block (channels, 1, (size_t) numSamples);
@@ -994,16 +1032,27 @@ namespace
                 return decibelsToGain ((std::clamp (value, 0.0f, 100.0f) - 50.0f) * 0.24f);
             };
 
-            const float bassGain = dbGain (bassValue);
-            const float midGain = dbGain (midValue);
-            const float trebleGain = dbGain (trebleValue);
-            const float presenceGain = dbGain (presenceValue);
-            const float inputGain = 0.8f + std::clamp (gainValue, 0.0f, 100.0f) * 0.04f;
-            const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 65.0f;
+            const int model = (int) std::lround (std::clamp (modelValue, 0.0f, 3.0f));
+            float bassGain = dbGain (bassValue);
+            float midGain = dbGain (midValue);
+            float trebleGain = dbGain (trebleValue);
+            float presenceGain = dbGain (presenceValue);
+            float inputGain = 0.8f + std::clamp (gainValue, 0.0f, 100.0f) * 0.04f;
+            float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 65.0f;
+            if (model == 1) { inputGain *= 1.28f; midGain *= 1.08f; }   // Velvet Edge
+            else if (model == 2) { inputGain *= 1.75f; bassGain *= 0.9f; trebleGain *= 0.94f; } // Copper Stack
+            else if (model == 3) { inputGain *= 2.35f; midGain *= 1.22f; presenceGain *= 1.2f; outputGain *= 0.82f; } // Iron Lead
 
             for (int i = 0; i < count; ++i)
             {
-                const float driven = std::tanh (samples[i] * inputGain);
+                const float input = samples[i];
+                const float driven = model == 0
+                    ? std::tanh (input * inputGain)
+                    : model == 1
+                        ? std::tanh (input * inputGain * 1.06f)
+                        : model == 2
+                            ? std::tanh (input * inputGain * 1.22f)
+                            : std::tanh (input * inputGain * 1.38f);
                 low120 += a120 * (driven - low120);
                 mid750 += a750 * (driven - mid750);
                 high6000 += a6000 * (driven - high6000);
@@ -1076,20 +1125,55 @@ namespace
 
             juce::dsp::ProcessSpec spec { sampleRate, (juce::uint32) maxBlockSize, 2 };
             convolution.prepare (spec);
+            rate = sampleRate;
+            lowCutState.fill (0.0f);
+            highCutState.fill (0.0f);
         }
 
-        void reset() { convolution.reset(); }
+        void reset()
+        {
+            convolution.reset();
+            lowCutState.fill (0.0f);
+            highCutState.fill (0.0f);
+        }
 
-        void process (float* left, float* right, int numSamples)
+        void process (float* left, float* right, int numSamples,
+                      float modelValue, float lowCutValue, float highCutValue)
         {
             float* channels[2] = { left, right };
             juce::dsp::AudioBlock<float> block (channels, 2, (size_t) numSamples);
             juce::dsp::ProcessContextReplacing<float> context (block);
             convolution.process (context);
+
+            const int model = (int) std::lround (std::clamp (modelValue, 0.0f, 2.0f));
+            float lowHz = 25.0f + std::clamp (lowCutValue, 0.0f, 100.0f) * 1.55f;
+            float highHz = 3500.0f + std::clamp (highCutValue, 0.0f, 100.0f) * 75.0f;
+            if (model == 0) { lowHz = std::max (lowHz, 75.0f); highHz = std::max (highHz, 8500.0f); }
+            else if (model == 1) { lowHz = std::max (25.0f, lowHz * 0.78f); highHz = std::max (highHz, 7600.0f); }
+            else { lowHz = std::max (lowHz, 85.0f); highHz = std::min (highHz, 6500.0f); }
+
+            const float lowAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * lowHz / rate));
+            const float highAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * highHz / rate));
+            for (int channel = 0; channel < 2; ++channel)
+            {
+                float* samples = channels[channel];
+                float& lowState = lowCutState[(size_t) channel];
+                float& highState = highCutState[(size_t) channel];
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    lowState += lowAlpha * (samples[i] - lowState);
+                    const float highPassed = samples[i] - lowState;
+                    highState += highAlpha * (highPassed - highState);
+                    samples[i] = highState;
+                }
+            }
         }
 
     private:
         juce::dsp::Convolution convolution;
+        double rate = 48000.0;
+        std::array<float, 2> lowCutState {};
+        std::array<float, 2> highCutState {};
     };
 
     //==============================================================================
@@ -1114,20 +1198,32 @@ namespace
         {
             for (auto& channel : states)
                 channel.fill (0.0f);
+            for (auto& channel : dynamicEnvelopes)
+                channel.fill (0.0f);
         }
 
         void process (float* left, float* right, int numSamples,
-                      const std::array<float, bandCount>& values)
+                      const std::array<float, bandCount>& values,
+                      float modeValue, float qValue, float dynamicThresholdValue,
+                      float dynamicRangeValue)
         {
             float* channels[2] = { left, right };
             std::array<float, bandCount> gains {};
+            const int mode = (int) std::lround (std::clamp (modeValue, 0.0f, 4.0f));
+            const float q = 0.55f + std::clamp (qValue, 0.0f, 100.0f) * 0.0445f;
+            const float dynamicThresholdDb = -48.0f + std::clamp (dynamicThresholdValue, 0.0f, 100.0f) * 0.42f;
+            const float dynamicRangeDb = std::clamp (dynamicRangeValue, 0.0f, 100.0f) * 0.12f;
+            const float dynamicAttack = onePoleCoefficient (sampleRate, 0.008);
             for (int band = 0; band < bandCount; ++band)
-                gains[(size_t) band] = decibelsToGain (
-                    (std::clamp (values[(size_t) band], 0.0f, 100.0f) - 50.0f) * 0.24f);
+            {
+                const float db = (std::clamp (values[(size_t) band], 0.0f, 100.0f) - 50.0f) * 0.24f;
+                gains[(size_t) band] = decibelsToGain (db);
+            }
 
             for (int channel = 0; channel < 2; ++channel)
             {
                 auto& channelStates = states[(size_t) channel];
+                auto& envelopes = dynamicEnvelopes[(size_t) channel];
                 float* samples = channels[channel];
 
                 for (int i = 0; i < numSamples; ++i)
@@ -1140,12 +1236,40 @@ namespace
                     {
                         float& state = channelStates[(size_t) band];
                         state += alpha[(size_t) band] * (input - state);
-                        const float component = state - previous;
-                        output += component * gains[(size_t) band];
+                        float component = state - previous;
                         previous = state;
+
+                        float bandGain = gains[(size_t) band];
+                        if (mode == 1) // Parametric contour: Q narrows the per-band correction.
+                            bandGain = 1.0f + (bandGain - 1.0f) * q;
+                        else if (mode == 2) // Dynamic contour: reduce only bands that cross the detector threshold.
+                        {
+                            float& envelope = envelopes[(size_t) band];
+                            envelope += dynamicAttack * (std::abs (component) - envelope);
+                            const float levelDb = 20.0f * std::log10 (std::max (envelope, 1.0e-7f));
+                            const float reductionDb = std::clamp (levelDb - dynamicThresholdDb,
+                                                                 0.0f, dynamicRangeDb);
+                            bandGain *= decibelsToGain (-reductionDb);
+                        }
+                        else if (mode == 3) // Classic three-control tone stack.
+                        {
+                            if (band < 3) bandGain = gains[0];
+                            else if (band < 6) bandGain = gains[4];
+                            else bandGain = gains[8];
+                        }
+                        else if (mode == 4) // Broad vintage shelves with softened upper bands.
+                        {
+                            const float neighbour = band == 0 ? gains[1]
+                                : band == bandCount - 1 ? gains[band - 1]
+                                : 0.5f * (gains[(size_t) band - 1] + gains[(size_t) band + 1]);
+                            bandGain = 0.72f * bandGain + 0.28f * neighbour;
+                        }
+
+                        output += component * bandGain;
                     }
 
-                    output += (input - previous) * gains[bandCount - 1];
+                    const float finalBand = input - previous;
+                    output += finalBand * gains[bandCount - 1];
                     samples[i] = output;
                 }
             }
@@ -1158,6 +1282,7 @@ namespace
         double sampleRate = 48000.0;
         std::array<float, bandCount> alpha {};
         std::array<std::array<float, bandCount>, 2> states {};
+        std::array<std::array<float, bandCount>, 2> dynamicEnvelopes {};
     };
 
     //==============================================================================
@@ -1415,13 +1540,21 @@ namespace
         }
 
         void process (float* left, float* right, int numSamples,
-                      float timeValue, float feedbackValue, float mixValue)
+                      float timeValue, float feedbackValue, float mixValue,
+                      float modelValue)
         {
-            const float timeSeconds = 0.04f + std::clamp (timeValue, 0.0f, 100.0f) * 0.0096f;
-            const float delayLeft = (float) (sampleRate * timeSeconds);
-            const float delayRight = delayLeft * 1.18f;
-            const float feedback = std::clamp (feedbackValue, 0.0f, 100.0f) * 0.0085f;
+            const int model = (int) std::lround (std::clamp (modelValue, 0.0f, 4.0f));
+            float timeSeconds = 0.04f + std::clamp (timeValue, 0.0f, 100.0f) * 0.0096f;
+            float feedback = std::clamp (feedbackValue, 0.0f, 100.0f) * 0.0085f;
             const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.006f;
+            if (model == 1) feedback *= 0.92f;                     // Analog: shorter, darker repeats.
+            else if (model == 2) feedback *= 0.96f;                // Tape: saturated and softened.
+            else if (model == 3) feedback = std::min (0.78f, feedback * 1.12f);
+            else if (model == 4) { timeSeconds = 0.085f + std::clamp (timeValue, 0.0f, 100.0f) * 0.00055f; feedback = std::min (feedback, 0.16f); }
+
+            const float delayLeft = (float) (sampleRate * timeSeconds);
+            const float delayRight = delayLeft * (model == 3 ? 1.47f : model == 4 ? 1.08f : 1.18f);
+            const float dampCoefficient = model == 0 ? 0.35f : model == 1 ? 0.20f : model == 2 ? 0.12f : 0.30f;
 
             for (int i = 0; i < numSamples; ++i)
             {
@@ -1429,10 +1562,11 @@ namespace
                 const float dryRight = right[i];
                 float wetLeft = line.popSample (0, delayLeft);
                 float wetRight = line.popSample (1, delayRight);
-                dampLeft += 0.35f * (wetLeft - dampLeft);
-                dampRight += 0.35f * (wetRight - dampRight);
+                dampLeft += dampCoefficient * (wetLeft - dampLeft);
+                dampRight += dampCoefficient * (wetRight - dampRight);
                 wetLeft = dampLeft;
                 wetRight = dampRight;
+                if (model == 2) { wetLeft = std::tanh (wetLeft * 1.45f) / 1.45f; wetRight = std::tanh (wetRight * 1.45f) / 1.45f; }
 
                 line.pushSample (0, dryLeft + wetLeft * feedback);
                 line.pushSample (1, dryRight + wetRight * feedback);
@@ -1447,6 +1581,275 @@ namespace
         float dampLeft = 0.0f;
         float dampRight = 0.0f;
     };
+
+    //==============================================================================
+    /* Modulation family: chorus, flanger, phaser, tremolo and vibrato share one
+     * preallocated stereo processor. Delay buffers are allocated only in prepare(). */
+    class Modulation
+    {
+    public:
+        void prepare (double newSampleRate, int)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            const size_t capacity = (size_t) std::ceil (sampleRate * 0.06) + 8;
+            for (auto& buffer : delayBuffers) buffer.assign (capacity, 0.0f);
+            reset();
+        }
+
+        void reset()
+        {
+            for (auto& buffer : delayBuffers) std::fill (buffer.begin(), buffer.end(), 0.0f);
+            writeIndex = 0;
+            phase = 0.0;
+            allpassState = {};
+        }
+
+        void process (float* left, float* right, int numSamples,
+                      float modelValue, float rateValue, float depthValue, float mixValue)
+        {
+            const int model = (int) std::lround (std::clamp (modelValue, 0.0f, 4.0f));
+            const float rate = 0.08f + std::clamp (rateValue, 0.0f, 100.0f) * 0.0792f;
+            const float depth = std::clamp (depthValue, 0.0f, 100.0f) * 0.01f;
+            const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.01f;
+            const size_t capacity = delayBuffers[0].size();
+            if (capacity < 4) return;
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float dryL = left[i], dryR = right[i];
+                const float lfoL = (float) std::sin (2.0 * juce::MathConstants<double>::pi * phase);
+                const float phaseR = phase + 0.25;
+                const float lfoR = (float) std::sin (2.0 * juce::MathConstants<double>::pi
+                                                    * (phaseR >= 1.0 ? phaseR - 1.0 : phaseR));
+                float wetL = dryL, wetR = dryR;
+
+                if (model == 2) // Four cascaded all-pass stages produce the phaser sweep.
+                {
+                    const float coefficientL = 0.20f + 0.72f * (0.5f + 0.5f * lfoL) * depth;
+                    const float coefficientR = 0.20f + 0.72f * (0.5f + 0.5f * lfoR) * depth;
+                    wetL = allpass (dryL, 0, coefficientL);
+                    wetR = allpass (dryR, 1, coefficientR);
+                }
+                else if (model == 3) // Tremolo is amplitude modulation, not a delay effect.
+                {
+                    const float gainL = 1.0f - depth * 0.72f * (0.5f + 0.5f * lfoL);
+                    const float gainR = 1.0f - depth * 0.72f * (0.5f + 0.5f * lfoR);
+                    wetL = dryL * gainL;
+                    wetR = dryR * gainR;
+                }
+                else
+                {
+                    const float baseMs = model == 1 ? 2.2f : model == 4 ? 5.0f : 12.0f;
+                    const float swingMs = model == 1 ? 2.8f : model == 4 ? 4.0f : 10.0f;
+                    const float delayL = (baseMs + swingMs * depth * (0.5f + 0.5f * lfoL)) * (float) sampleRate * 0.001f;
+                    const float delayR = (baseMs + swingMs * depth * (0.5f + 0.5f * lfoR)) * (float) sampleRate * 0.001f;
+                    delayBuffers[0][writeIndex] = dryL;
+                    delayBuffers[1][writeIndex] = dryR;
+                    wetL = readDelay (delayBuffers[0], delayL);
+                    wetR = readDelay (delayBuffers[1], delayR);
+                }
+
+                if (model == 3)
+                {
+                    left[i] = dryL * (1.0f - mix) + wetL * mix;
+                    right[i] = dryR * (1.0f - mix) + wetR * mix;
+                }
+                else if (model == 4) // Vibrato is pitch modulation: mix controls dry/wet.
+                {
+                    left[i] = dryL * (1.0f - mix) + wetL * mix;
+                    right[i] = dryR * (1.0f - mix) + wetR * mix;
+                }
+                else
+                {
+                    left[i] = dryL * (1.0f - mix) + wetL * mix;
+                    right[i] = dryR * (1.0f - mix) + wetR * mix;
+                }
+
+                writeIndex = (writeIndex + 1) % capacity;
+                phase += (double) rate / sampleRate;
+                if (phase >= 1.0) phase -= 1.0;
+            }
+        }
+
+    private:
+        float readDelay (const std::vector<float>& buffer, float delaySamples) const
+        {
+            const double position = (double) writeIndex - (double) delaySamples;
+            double wrapped = position;
+            while (wrapped < 0.0) wrapped += (double) buffer.size();
+            while (wrapped >= (double) buffer.size()) wrapped -= (double) buffer.size();
+            const size_t first = (size_t) wrapped;
+            const size_t second = (first + 1) % buffer.size();
+            const float fraction = (float) (wrapped - (double) first);
+            return buffer[first] + (buffer[second] - buffer[first]) * fraction;
+        }
+
+        float allpass (float input, int channel, float coefficient)
+        {
+            float output = input;
+            for (int stage = 0; stage < 4; ++stage)
+            {
+                float& state = allpassState[(size_t) channel][(size_t) stage];
+                const float next = -coefficient * output + state;
+                state = output + coefficient * next;
+                output = next;
+            }
+            return output;
+        }
+
+        double sampleRate = 48000.0;
+        std::array<std::vector<float>, 2> delayBuffers;
+        std::array<std::array<float, 4>, 2> allpassState {};
+        size_t writeIndex = 0;
+        double phase = 0.0;
+    };
+
+    //==============================================================================
+    /* Granular dual-head shifter. Two Hann-crossfaded read heads move through a
+     * preallocated ring buffer at a semitone ratio; no allocation occurs in process(). */
+    class PitchShifter
+    {
+    public:
+        void prepare (double newSampleRate, int)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            buffer.assign ((size_t) (sampleRate * 0.25) + 8, 0.0f);
+            reset();
+        }
+
+        void reset()
+        {
+            std::fill (buffer.begin(), buffer.end(), 0.0f);
+            writeIndex = 0;
+            phase = 0.0;
+        }
+
+        void process (float* data, int numSamples, float semitoneValue,
+                      float mixValue, float modelValue)
+        {
+            const int model = (int) std::lround (std::clamp (modelValue, 0.0f, 2.0f));
+            float semitones = -12.0f + std::clamp (semitoneValue, 0.0f, 100.0f) * 0.24f;
+            if (model == 0 && std::abs (semitones) < 2.0f) semitones = 12.0f;
+            const double ratio = std::pow (2.0, (double) semitones / 12.0);
+            const double grainSeconds = 0.12;
+            const double span = grainSeconds * std::abs (1.0 - ratio);
+            const double baseDelay = 0.025;
+            const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.01f;
+            const double phaseStep = 1.0 / (grainSeconds * sampleRate);
+            if (buffer.size() < 8) return;
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float input = data[i];
+                buffer[writeIndex] = input;
+                double p1 = phase;
+                double p2 = phase + 0.5;
+                if (p2 >= 1.0) p2 -= 1.0;
+                const double delay1 = baseDelay + (ratio >= 1.0 ? span * (1.0 - p1) : span * p1);
+                const double delay2 = baseDelay + (ratio >= 1.0 ? span * (1.0 - p2) : span * p2);
+                const float w1 = (float) (0.5 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * p1));
+                const float w2 = 1.0f - w1;
+                const float shifted = read (delay1) * w1 + read (delay2) * w2;
+                data[i] = input * (1.0f - mix) + shifted * mix;
+
+                writeIndex = (writeIndex + 1) % buffer.size();
+                phase += phaseStep;
+                if (phase >= 1.0) phase -= 1.0;
+            }
+        }
+
+    private:
+        float read (double delaySeconds) const
+        {
+            double position = (double) writeIndex - delaySeconds * sampleRate;
+            while (position < 0.0) position += (double) buffer.size();
+            while (position >= (double) buffer.size()) position -= (double) buffer.size();
+            const size_t first = (size_t) position;
+            const size_t second = (first + 1) % buffer.size();
+            const float fraction = (float) (position - (double) first);
+            return buffer[first] + (buffer[second] - buffer[first]) * fraction;
+        }
+
+        double sampleRate = 48000.0;
+        std::vector<float> buffer;
+        size_t writeIndex = 0;
+        double phase = 0.0;
+    };
+
+    //==============================================================================
+    /* Output routing: stereo width, balance/mono blend, and a post-FX parallel
+     * blend against the prepared pre-delay/reverb tap. */
+    class OutputRouting
+    {
+    public:
+        void process (float* left, float* right, const float* dryLeft,
+                      const float* dryRight, int numSamples, float modelValue,
+                      float balanceValue, float widthValue, float parallelValue)
+        {
+            const int model = (int) std::lround (std::clamp (modelValue, 0.0f, 2.0f));
+            const float width = std::clamp (widthValue, 0.0f, 100.0f) * 0.02f;
+            if (model == 0) // Stereo Split: mid/side width.
+            {
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    const float mid = 0.5f * (left[i] + right[i]);
+                    const float side = 0.5f * (left[i] - right[i]) * width;
+                    left[i] = mid + side;
+                    right[i] = mid - side;
+                }
+            }
+            else if (model == 1) // Bus Mixer: balance plus mono/stereo width.
+            {
+                const float balance = (std::clamp (balanceValue, 0.0f, 100.0f) - 50.0f) * 0.02f;
+                const float angle = (balance + 1.0f) * juce::MathConstants<float>::pi * 0.25f;
+                const float gainL = std::sqrt (2.0f) * std::cos (angle);
+                const float gainR = std::sqrt (2.0f) * std::sin (angle);
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    const float mid = 0.5f * (left[i] + right[i]);
+                    const float side = 0.5f * (left[i] - right[i]) * width;
+                    left[i] = (mid + side) * gainL;
+                    right[i] = (mid - side) * gainR;
+                }
+            }
+            else // Parallel Blend: blend the pre-time-FX tap with the wet return.
+            {
+                const float wet = std::clamp (parallelValue, 0.0f, 100.0f) * 0.01f;
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    left[i] = dryLeft[i] * (1.0f - wet) + left[i] * wet;
+                    right[i] = dryRight[i] * (1.0f - wet) + right[i] * wet;
+                }
+            }
+        }
+    };
+
+    //==============================================================================
+    /* Fixed safety limiter: instant peak containment and a smoothed release. */
+    class OutputLimiter
+    {
+    public:
+        void prepare (double newSampleRate) { release = onePoleCoefficient (newSampleRate, 0.08); reset(); }
+        void reset() { gain = 1.0f; }
+        void process (float* left, float* right, int numSamples)
+        {
+            constexpr float ceiling = 0.8912509f; // -1 dBFS
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float peak = std::max (std::abs (left[i]), std::abs (right[i]));
+                const float target = peak > ceiling ? ceiling / peak : 1.0f;
+                if (target < gain) gain = target;
+                else gain += release * (1.0f - gain);
+                if (peak * gain > ceiling) gain = ceiling / peak;
+                left[i] *= gain;
+                right[i] *= gain;
+            }
+        }
+    private:
+        float release = 0.001f;
+        float gain = 1.0f;
+    };
+
 }
 
 //==============================================================================
@@ -1474,6 +1877,12 @@ struct tc::ToneChain::Impl
         studioCompressor.prepare (sampleRate, maxBlock);
         eq.prepare (sampleRate, maxBlock);
         delay.prepare (sampleRate, maxBlock);
+        modulation.prepare (sampleRate, maxBlock);
+        pitchShifter.prepare (sampleRate, maxBlock);
+        routing.prepare (sampleRate, maxBlock);
+        limiter.prepare (sampleRate);
+        routingDryLeft.assign ((size_t) maxBlock, 0.0f);
+        routingDryRight.assign ((size_t) maxBlock, 0.0f);
 
         reverb.setSampleRate (sampleRate);
 
@@ -1501,6 +1910,9 @@ struct tc::ToneChain::Impl
         bypassed[(size_t) ToneChain::Block::utilityGate].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::adaptiveGate].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::sidechainGate].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::modulation].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::pitch].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::routing].store (true, std::memory_order_relaxed);
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
         gateGainReductionDb.store (0.0f, std::memory_order_relaxed);
 
@@ -1529,7 +1941,14 @@ struct tc::ToneChain::Impl
         cab.reset();
         eq.reset();
         delay.reset();
+        modulation.reset();
+        pitchShifter.reset();
+        routing.reset();
+        limiter.reset();
+        std::fill (routingDryLeft.begin(), routingDryLeft.end(), 0.0f);
+        std::fill (routingDryRight.begin(), routingDryRight.end(), 0.0f);
         reverb.reset();
+        shimmerEnvelope.fill (0.0f);
         peak.store (0.0f, std::memory_order_relaxed);
     }
 
@@ -1621,18 +2040,21 @@ struct tc::ToneChain::Impl
                                        values[62], values[63], values[64], values[65]);
 
         if (! skipped (ToneChain::Block::drive))
-            drive.process (mono.data(), numSamples, values[8], values[9], values[10]);
+            drive.process (mono.data(), numSamples, values[8], values[9], values[10], values[84]);
 
         if (! skipped (ToneChain::Block::amp))
             amp.process (mono.data(), numSamples, values[11], values[12], values[13],
-                         values[14], values[15], values[16]);
+                         values[14], values[15], values[16], values[85]);
+
+        if (! skipped (ToneChain::Block::pitch))
+            pitchShifter.process (mono.data(), numSamples, values[95], values[96], values[94]);
 
         juce::FloatVectorOperations::copy (left, mono.data(), numSamples);
         juce::FloatVectorOperations::copy (right, mono.data(), numSamples);
 
         if (! skipped (ToneChain::Block::cab))
         {
-            cab.process (left, right, numSamples);
+            cab.process (left, right, numSamples, values[86], values[104], values[105]);
             const float cabGain = values[17] / 65.0f;
             juce::FloatVectorOperations::multiply (left, cabGain, numSamples);
             juce::FloatVectorOperations::multiply (right, cabGain, numSamples);
@@ -1656,20 +2078,62 @@ struct tc::ToneChain::Impl
             std::array<float, Eq::bandCount> eqValues {};
             for (int i = 0; i < Eq::bandCount; ++i)
                 eqValues[(size_t) i] = values[(size_t) (18 + i)];
-            eq.process (left, right, numSamples, eqValues);
+            eq.process (left, right, numSamples, eqValues,
+                        values[87], values[106], values[107], values[108]);
         }
 
+        /* Save the parallel dry tap after cab and EQ but before modulation and
+         * ambience. Buffers are sized in prepare(), never here. */
+        juce::FloatVectorOperations::copy (routingDryLeft.data(), left, numSamples);
+        juce::FloatVectorOperations::copy (routingDryRight.data(), right, numSamples);
+
+        if (! skipped (ToneChain::Block::modulation))
+            modulation.process (left, right, numSamples, values[90], values[91],
+                                values[92], values[93]);
+
         if (! skipped (ToneChain::Block::delay))
-            delay.process (left, right, numSamples, values[27], values[28], values[29]);
+            delay.process (left, right, numSamples, values[27], values[28],
+                           values[29], values[89]);
 
         if (! skipped (ToneChain::Block::reverb))
         {
-            reverbParameters.roomSize = values[30] * 0.01f;
-            reverbParameters.damping = values[31] * 0.01f;
+            const int reverbMode = (int) std::lround (std::clamp (values[88], 0.0f, 5.0f));
+            float room = values[30] * 0.01f;
+            float damping = values[31] * 0.01f;
+            float width = 1.0f;
+            if (reverbMode == 0) { room = std::max (room, 0.68f); damping = std::min (damping, 0.42f); }
+            else if (reverbMode == 1) { room = std::max (room, 0.60f); damping = std::min (damping, 0.52f); }
+            else if (reverbMode == 2) { room = std::min (room, 0.58f); damping = std::max (damping, 0.62f); width = 0.72f; }
+            else if (reverbMode == 3) { room = std::max (room, 0.88f); damping = std::min (damping, 0.22f); }
+            else if (reverbMode == 4) { room = std::max (room, 0.96f); damping = std::min (damping, 0.18f); width = 1.0f; }
+            else { room = std::max (room, 0.90f); damping = std::min (damping, 0.30f); width = 0.92f; }
+
+            reverbParameters.roomSize = std::clamp (room, 0.1f, 0.98f);
+            reverbParameters.damping = std::clamp (damping, 0.05f, 0.95f);
             reverbParameters.wetLevel = values[32] * 0.006f;
+            reverbParameters.dryLevel = 0.5f;
+            reverbParameters.width = width;
+            reverbParameters.freezeMode = 0.0f;
             reverb.setParameters (reverbParameters);
+
+            /* Full-wave harmonic excitation adds a restrained octave-rich tail
+             * for the shimmer voicing; the dry path remains substantially intact. */
+            if (reverbMode == 3)
+            {
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    shimmerEnvelope[0] += 0.025f * (std::abs (left[i]) - shimmerEnvelope[0]);
+                    shimmerEnvelope[1] += 0.025f * (std::abs (right[i]) - shimmerEnvelope[1]);
+                    left[i] += 0.12f * (std::abs (left[i]) - shimmerEnvelope[0]);
+                    right[i] += 0.12f * (std::abs (right[i]) - shimmerEnvelope[1]);
+                }
+            }
             reverb.processStereo (left, right, numSamples);
         }
+
+        if (! skipped (ToneChain::Block::routing))
+            routing.process (left, right, routingDryLeft.data(), routingDryRight.data(),
+                             numSamples, values[97], values[98], values[99], values[100]);
 
         /* Make-up gain. The cab normalises its impulse, which costs most of the
          * level the amp puts in, so the chain brings it back here. Kept below
@@ -1678,6 +2142,7 @@ struct tc::ToneChain::Impl
                                  * (values[33] / 100.0f);
         juce::FloatVectorOperations::multiply (left, outputGain, numSamples);
         juce::FloatVectorOperations::multiply (right, outputGain, numSamples);
+        limiter.process (left, right, numSamples);
 
         const float blockPeak = std::max (peakOf (left, numSamples), peakOf (right, numSamples));
         peak.store (std::max (peak.load (std::memory_order_relaxed), blockPeak),
@@ -1701,13 +2166,19 @@ struct tc::ToneChain::Impl
     Cab cab;
     Eq eq;
     Delay delay;
+    Modulation modulation;
+    PitchShifter pitchShifter;
+    OutputRouting routing;
+    OutputLimiter limiter;
+    std::vector<float> routingDryLeft, routingDryRight;
+    std::array<float, 2> shimmerEnvelope {};
     juce::Reverb reverb;
 
     // Reserve output headroom for the optical compressor's makeup gain.
     static constexpr float outputTrimDecibels = 9.0f;
 
     /* Indexed by ToneChain::Block. False means the block is in the chain. */
-    std::array<std::atomic<bool>, 17> bypassed {};
+    std::array<std::atomic<bool>, 20> bypassed {};
     std::array<std::atomic<float>, ToneChain::parameterCount> parameterValues {};
     std::atomic<float> studioGainReductionDb { 0.0f };
     std::atomic<float> gateGainReductionDb { 0.0f };
