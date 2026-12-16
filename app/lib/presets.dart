@@ -513,7 +513,7 @@ class ToneController extends ChangeNotifier {
       final status = await EngineChannel.namModelStatus();
       final name = await EngineChannel.namModelName();
       final error = await EngineChannel.namModelError();
-      _namModelStatus = status.clamp(0, 3);
+      _namModelStatus = status.clamp(0, 3).toInt();
       _namModelName = name;
       _namModelError = error;
       notifyListeners();
