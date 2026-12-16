@@ -26,4 +26,7 @@ object EngineNative {
     external fun nativeInputChannels(): Int
     external fun nativeInputChannel(): Int
     external fun nativeSetInputChannel(channel: Int): Int
+    external fun nativeSetBypass(block: Int, bypassed: Boolean): Int
+    external fun nativeSetParameter(parameter: Int, value: Float): Int
+    external fun nativeTakePeakLevel(): Float
 }
