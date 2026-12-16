@@ -31,4 +31,10 @@ object EngineNative {
     external fun nativeTakePeakLevel(): Float
     external fun nativeTakeStudioGainReductionDb(): Float
     external fun nativeGateGainReductionDb(): Float
+
+    external fun nativeLoadNamModel(path: String): Int
+    external fun nativeUnloadNamModel()
+    external fun nativeNamModelStatus(): Int
+    external fun nativeNamModelName(): String
+    external fun nativeNamModelError(): String
 }
