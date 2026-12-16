@@ -15,7 +15,7 @@ void main() {
         case 'version':
           return '0.1.0';
         case 'apiVersion':
-          return 8;
+          return 9;
         case 'juceVersion':
           return 'JUCE test';
         case 'isRunning':
@@ -105,6 +105,7 @@ void main() {
     expect(find.text('Compressor'), findsOneWidget);
     expect(find.text('Vintage Comp'), findsOneWidget);
     expect(find.text('VCA Comp'), findsOneWidget);
+    expect(find.text('Tube Comp'), findsOneWidget);
     expect(find.text('Drive'), findsOneWidget);
     expect(find.text('Amp'), findsOneWidget);
     expect(find.text('Cab'), findsOneWidget);
@@ -112,7 +113,7 @@ void main() {
     expect(find.text('EQ'), findsNWidgets(2));
     expect(find.text('Delay'), findsOneWidget);
     expect(find.text('Reverb'), findsOneWidget);
-    expect(find.text('Empty slot'), findsNWidgets(4));
+    expect(find.text('Empty slot'), findsNWidgets(3));
 
     controller.dispose();
   });
@@ -131,7 +132,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Select an effect block to show its parameters here.'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-5')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-6')));
     await tester.pump();
 
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
@@ -166,11 +167,12 @@ void main() {
     expect(find.text('Vintage Compressor'), findsOneWidget);
     expect(find.text('Studio Compressor'), findsOneWidget);
     expect(find.text('VCA Compressor'), findsOneWidget);
+    expect(find.text('Tube Compressor'), findsOneWidget);
     expect(find.text('Digital Compressor'), findsOneWidget);
     expect(find.text('Simple Gate'), findsOneWidget);
     expect(find.text('Sidechain Gate'), findsOneWidget);
 
-    await tester.tap(find.text('Tube Compressor'));
+    await tester.tap(find.text('Digital Compressor'));
     await tester.pump();
 
     expect(find.text('CATALOG PREVIEW · DSP NOT CONNECTED'), findsOneWidget);
@@ -219,7 +221,7 @@ void main() {
     expect(preset.parameters[33], 91); // Old Master level.
     expect(preset.parameters.containsKey(2), isFalse);
     expect(preset.enabled['drive'], isTrue);
-    expect(preset.toJson(), contains('"schemaVersion":5'));
+    expect(preset.toJson(), contains('"schemaVersion":6'));
   });
 
   testWidgets('vintage compressor exposes its own six native controls',
@@ -262,7 +264,7 @@ void main() {
     expect(preset.parameters[34], isNull);
     expect(preset.enabled['compressor'], isTrue);
     expect(preset.enabled['compressor_vintage'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":5'));
+    expect(preset.toJson(), contains('"schemaVersion":6'));
   });
 
   testWidgets('studio compressor exposes linked gain reduction and six controls',
@@ -279,7 +281,7 @@ void main() {
     await tester.pump();
 
     expect(controller.enabled('compressor_studio'), isFalse);
-    await tester.tap(find.byKey(const ValueKey('rig-block-compressor_studio-8-0')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-compressor_studio-8-1')));
     await tester.pump();
 
     expect(find.text('Studio Compressor'), findsNWidgets(2));
@@ -307,7 +309,7 @@ void main() {
     expect(preset.parameters[40], isNull);
     expect(preset.enabled['compressor_vintage'], isTrue);
     expect(preset.enabled['compressor_studio'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":5'));
+    expect(preset.toJson(), contains('"schemaVersion":6'));
   });
 
   testWidgets('VCA compressor exposes six native controls and starts bypassed',
@@ -351,7 +353,51 @@ void main() {
     expect(preset.parameters[46], isNull);
     expect(preset.enabled['compressor_studio'], isTrue);
     expect(preset.enabled['compressor_vca'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":5'));
+    expect(preset.toJson(), contains('"schemaVersion":6'));
+  });
+
+  testWidgets('tube compressor exposes six native controls and starts bypassed',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+
+    expect(controller.enabled('compressor_tube'), isFalse);
+    await tester.tap(find.byKey(const ValueKey('rig-block-compressor_tube-0-5')));
+    await tester.pump();
+
+    expect(find.text('Tube Compressor'), findsNWidgets(2));
+    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
+    expect(find.text('THRESHOLD'), findsOneWidget);
+    expect(find.text('RATIO'), findsOneWidget);
+    expect(find.text('ATTACK'), findsOneWidget);
+    expect(find.text('RELEASE'), findsOneWidget);
+    expect(find.text('MAKEUP'), findsOneWidget);
+    expect(find.text('MIX'), findsOneWidget);
+    controller.dispose();
+  });
+
+  test('version-5 presets retain VCA controls and default Tube bypassed', () {
+    final preset = TonePreset.fromJson(
+      '{"schemaVersion":5,"name":"VCA tone","createdAt":"2025-01-01T00:00:00.000Z",'
+      '"updatedAt":"2025-01-02T00:00:00.000Z","parameters":{"8":77,"33":89,"46":41},'
+      '"bypass":{"compressor_vca":false}}',
+    );
+
+    expect(preset.parameters[8], 77);
+    expect(preset.parameters[33], 89);
+    expect(preset.parameters[46], 41);
+    expect(preset.parameters[52], isNull);
+    expect(preset.enabled['compressor_vca'], isTrue);
+    expect(preset.enabled['compressor_tube'], isNull);
+    expect(preset.toJson(), contains('"schemaVersion":6'));
   });
 
   testWidgets('native parameter controls retain editable state locally',
@@ -378,6 +424,11 @@ void main() {
     expect(controller.enabled('compressor_vca'), isTrue);
     await controller.setParameter(46, 75);
     expect(controller.parameter(46), 75);
+    expect(controller.enabled('compressor_tube'), isFalse);
+    await controller.setEnabled('compressor_tube', true);
+    expect(controller.enabled('compressor_tube'), isTrue);
+    await controller.setParameter(52, 75);
+    expect(controller.parameter(52), 75);
     controller.dispose();
   });
 }

@@ -42,6 +42,7 @@ namespace
         bool vintageCompressor = true;
         bool studioCompressor = true;
         bool vcaCompressor = true;
+        bool tubeCompressor = true;
     };
 
     Render render (const Bypass& bypass)
@@ -53,6 +54,7 @@ namespace
         chain.setBypass (tc::ToneChain::Block::vintageCompressor, bypass.vintageCompressor);
         chain.setBypass (tc::ToneChain::Block::studioCompressor, bypass.studioCompressor);
         chain.setBypass (tc::ToneChain::Block::vcaCompressor, bypass.vcaCompressor);
+        chain.setBypass (tc::ToneChain::Block::tubeCompressor, bypass.tubeCompressor);
         chain.setBypass (tc::ToneChain::Block::delay, bypass.delay);
         chain.setBypass (tc::ToneChain::Block::reverb, bypass.reverb);
         chain.reset();
@@ -75,7 +77,8 @@ namespace
     Render renderWithParameter (int parameter, float value,
                                 bool enableVintageCompressor = false,
                                 bool enableStudioCompressor = false,
-                                bool enableVcaCompressor = false)
+                                bool enableVcaCompressor = false,
+                                bool enableTubeCompressor = false)
     {
         tc::ToneChain chain;
         chain.prepare (sampleRate, blockSize);
@@ -83,6 +86,7 @@ namespace
         chain.setBypass (tc::ToneChain::Block::vintageCompressor, ! enableVintageCompressor);
         chain.setBypass (tc::ToneChain::Block::studioCompressor, ! enableStudioCompressor);
         chain.setBypass (tc::ToneChain::Block::vcaCompressor, ! enableVcaCompressor);
+        chain.setBypass (tc::ToneChain::Block::tubeCompressor, ! enableTubeCompressor);
 
         Render out;
         out.left.assign ((size_t) sampleCount, 0.0f);
@@ -444,6 +448,88 @@ int main()
     if (vcaAttackDifference < smallestChange)
     {
         std::printf ("FAIL: VCA attack control does not change the transient response\n");
+        ++failures;
+    }
+
+    //==========================================================================
+    /* Tube Compressor: the variable-ratio curve, programme-dependent recovery
+     * and asymmetric tube-style saturation are exercised independently of the
+     * Optical, Vintage, Studio and VCA compressor stages. */
+    Bypass tubeEnabled;
+    tubeEnabled.gate = true;
+    tubeEnabled.compressor = true;
+    tubeEnabled.vintageCompressor = true;
+    tubeEnabled.studioCompressor = true;
+    tubeEnabled.vcaCompressor = true;
+    tubeEnabled.tubeCompressor = false;
+    tubeEnabled.delay = true;
+    tubeEnabled.reverb = true;
+
+    Bypass tubeBypassed = tubeEnabled;
+    tubeBypassed.tubeCompressor = true;
+
+    const Render tubeOnly = render (tubeEnabled);
+    const Render tubeDry = render (tubeBypassed);
+    const Render tubeReference = renderWithParameter (53, 30.0f, false, false, false, true);
+    const Render tubeHighRatio = renderWithParameter (53, 95.0f, false, false, false, true);
+    const Render tubeLowThreshold = renderWithParameter (52, 15.0f, false, false, false, true);
+    const Render tubeSlowAttack = renderWithParameter (54, 95.0f, false, false, false, true);
+    const Render tubeHighMakeup = renderWithParameter (56, 85.0f, false, false, false, true);
+    const Render tubeParallel = renderWithParameter (57, 45.0f, false, false, false, true);
+
+    const double tubeDifference = differenceRms (tubeOnly, tubeDry);
+    const double tubeNoteLevel = windowRms (tubeOnly, noteFrom, noteTo);
+    const double tubeDryNoteLevel = windowRms (tubeDry, noteFrom, noteTo);
+    const double tubeRatioDifference = differenceRms (tubeReference, tubeHighRatio);
+    const double tubeThresholdDifference = differenceRms (tubeReference, tubeLowThreshold);
+    const double tubeAttackDifference = differenceRms (tubeReference, tubeSlowAttack);
+    const double tubeMakeupDifference = differenceRms (tubeReference, tubeHighMakeup);
+    const double tubeMixDifference = differenceRms (tubeReference, tubeParallel);
+
+    std::printf ("Tube compressor: change %.4f, note RMS %.4f vs %.4f; ratio %.4f, threshold %.4f, attack %.4f, makeup %.4f, mix %.4f\n",
+                 tubeDifference, tubeNoteLevel, tubeDryNoteLevel,
+                 tubeRatioDifference, tubeThresholdDifference, tubeAttackDifference,
+                 tubeMakeupDifference, tubeMixDifference);
+
+    if (tubeDifference < smallestChange)
+    {
+        std::printf ("FAIL: the Tube Compressor does not change the sound\n");
+        ++failures;
+    }
+
+    if (tubeNoteLevel >= tubeDryNoteLevel * 0.99)
+    {
+        std::printf ("FAIL: the Tube Compressor does not reduce sustained note level\n");
+        ++failures;
+    }
+
+    if (tubeRatioDifference < smallestChange)
+    {
+        std::printf ("FAIL: Tube ratio does not change the sound\n");
+        ++failures;
+    }
+
+    if (tubeThresholdDifference < smallestChange)
+    {
+        std::printf ("FAIL: Tube threshold does not change the sound\n");
+        ++failures;
+    }
+
+    if (tubeAttackDifference < smallestChange)
+    {
+        std::printf ("FAIL: Tube attack does not change the sound\n");
+        ++failures;
+    }
+
+    if (tubeMakeupDifference < smallestChange)
+    {
+        std::printf ("FAIL: Tube makeup does not change the sound\n");
+        ++failures;
+    }
+
+    if (tubeMixDifference < smallestChange)
+    {
+        std::printf ("FAIL: Tube parallel mix does not change the sound\n");
         ++failures;
     }
 

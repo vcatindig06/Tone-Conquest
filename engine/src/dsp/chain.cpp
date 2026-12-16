@@ -1,6 +1,6 @@
 /* Tone Conquest engine — the tone chain.
  *
- * Twelve native processing blocks in fixed signal order. Every block is a small class in
+ * Thirteen native processing blocks in fixed signal order. Every block is a small class in
  * this file: the chain is the unit that is prepared, reset and processed.
  * Parameter values arrive through the C/JNI bridge and are consumed from
  * atomics by the audio callback.
@@ -432,6 +432,137 @@ namespace
     private:
         double sampleRate = 48000.0;
         float peakEnvelope = 0.0f;
+        float appliedGainDb = 0.0f;
+    };
+
+    //==============================================================================
+    /* Tube-style variable-mu-inspired compressor.
+     *
+     * The ratio rises gradually with the amount of signal above threshold,
+     * rather than switching to one fixed ratio. Fast and slow RMS paths are
+     * blended for programme-dependent recovery: short peaks return faster,
+     * while sustained notes release more gently.
+     *
+     * A zero-centred asymmetric transfer adds restrained even-order harmonic
+     * content. Subtracting the transfer's zero-input bias keeps silence at
+     * zero, and normalising its small-signal slope avoids a needless level jump.
+     * This is an original DSP model, not a circuit emulation of a specific unit.
+     */
+    class TubeCompressor
+    {
+    public:
+        void prepare (double newSampleRate, int)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            reset();
+        }
+
+        void reset()
+        {
+            fastPower = 0.0f;
+            slowPower = 0.0f;
+            appliedGainDb = 0.0f;
+        }
+
+        void process (float* data, int numSamples,
+                      float thresholdValue, float ratioValue,
+                      float attackValue, float releaseValue,
+                      float makeupValue, float mixValue)
+        {
+            const float thresholdDb = -42.0f
+                + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
+            const float baseRatio = 1.25f
+                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.035f;
+            const float attackMs = 2.0f
+                + std::clamp (attackValue, 0.0f, 100.0f) * 0.48f;
+            const float releaseMs = 80.0f
+                + std::clamp (releaseValue, 0.0f, 100.0f) * 8.2f;
+            const float makeupGain = decibelsToGain (
+                std::clamp (makeupValue, 0.0f, 100.0f) * 0.12f);
+            const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.01f;
+
+            const float detectorAttack = onePoleCoefficient (sampleRate, attackMs * 0.001);
+            const float fastRelease = onePoleCoefficient (sampleRate, releaseMs * 0.00055);
+            const float slowRelease = onePoleCoefficient (sampleRate, releaseMs * 0.0018);
+            const float slowAttack = onePoleCoefficient (sampleRate, 0.080);
+            const float gainAttack = onePoleCoefficient (sampleRate, attackMs * 0.0008);
+            constexpr float kneeWidthDb = 8.0f;
+            constexpr float halfKneeDb = kneeWidthDb * 0.5f;
+            constexpr float tubeBias = 0.045f;
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float input = data[i];
+                const float inputPower = input * input;
+
+                const float fastCoefficient = inputPower > fastPower
+                    ? detectorAttack
+                    : fastRelease;
+                const float slowCoefficient = inputPower > slowPower
+                    ? slowAttack
+                    : slowRelease;
+
+                fastPower += fastCoefficient * (inputPower - fastPower);
+                slowPower += slowCoefficient * (inputPower - slowPower);
+
+                const float detectorPower = std::max (
+                    0.68f * fastPower + 0.32f * slowPower, 1.0e-12f);
+                const float detectorDb = 10.0f * std::log10 (detectorPower);
+                const float overThresholdDb = detectorDb - thresholdDb;
+
+                // A variable-mu-inspired curve: ratio increases as the signal
+                // moves further above threshold, remaining smooth at the knee.
+                const float programmeOverDb = std::clamp (overThresholdDb, 0.0f, 16.0f);
+                const float ratio = baseRatio + programmeOverDb * 0.075f;
+                const float compressionSlope = 1.0f - 1.0f / ratio;
+                float gainReductionDb = 0.0f;
+
+                if (overThresholdDb >= halfKneeDb)
+                {
+                    gainReductionDb = overThresholdDb * compressionSlope;
+                }
+                else if (overThresholdDb > -halfKneeDb)
+                {
+                    const float kneePosition = overThresholdDb + halfKneeDb;
+                    gainReductionDb = (kneePosition * kneePosition
+                                       / (2.0f * kneeWidthDb)) * compressionSlope;
+                }
+
+                const float targetGainDb = -gainReductionDb;
+
+                // The slow/fast ratio estimates programme density. Sustained
+                // energy lengthens release; isolated peaks recover more quickly.
+                const float programmeDensity = std::clamp (
+                    slowPower / std::max (fastPower, 1.0e-12f), 0.0f, 1.0f);
+                const float programReleaseMs = releaseMs
+                    * (0.70f + 0.90f * programmeDensity);
+                const float gainRelease = onePoleCoefficient (
+                    sampleRate, programReleaseMs * 0.001);
+                const float gainCoefficient = targetGainDb < appliedGainDb
+                    ? gainAttack
+                    : gainRelease;
+                appliedGainDb += gainCoefficient * (targetGainDb - appliedGainDb);
+
+                const float reduction = std::clamp (-appliedGainDb / 18.0f, 0.0f, 1.0f);
+                const float saturationDrive = 1.05f + reduction * 0.65f;
+                const float biasOutput = std::tanh (tubeBias * saturationDrive);
+                const float smallSignalSlope = std::max (
+                    saturationDrive * (1.0f - biasOutput * biasOutput), 1.0e-4f);
+
+                const float compressed = input
+                    * decibelsToGain (appliedGainDb) * makeupGain;
+                const float saturated = (std::tanh (
+                    (compressed + tubeBias) * saturationDrive) - biasOutput)
+                    / smallSignalSlope;
+
+                data[i] = input + (saturated - input) * mix;
+            }
+        }
+
+    private:
+        double sampleRate = 48000.0;
+        float fastPower = 0.0f;
+        float slowPower = 0.0f;
         float appliedGainDb = 0.0f;
     };
 
@@ -884,6 +1015,7 @@ struct tc::ToneChain::Impl
         compressor.prepare (sampleRate, maxBlock);
         vintageCompressor.prepare (sampleRate, maxBlock);
         vcaCompressor.prepare (sampleRate, maxBlock);
+        tubeCompressor.prepare (sampleRate, maxBlock);
         drive.prepare (sampleRate, maxBlock);
         amp.prepare (sampleRate, maxBlock);
         cab.prepare (sampleRate, maxBlock);
@@ -912,6 +1044,7 @@ struct tc::ToneChain::Impl
         bypassed[(size_t) ToneChain::Block::vintageCompressor].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::studioCompressor].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::vcaCompressor].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::tubeCompressor].store (true, std::memory_order_relaxed);
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
 
         mono.assign ((size_t) maxBlock, 0.0f);
@@ -926,6 +1059,7 @@ struct tc::ToneChain::Impl
         compressor.reset();
         vintageCompressor.reset();
         vcaCompressor.reset();
+        tubeCompressor.reset();
         studioCompressor.reset();
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
         drive.reset();
@@ -983,6 +1117,10 @@ struct tc::ToneChain::Impl
         if (! skipped (ToneChain::Block::vcaCompressor))
             vcaCompressor.process (mono.data(), numSamples, values[46], values[47],
                                    values[48], values[49], values[50], values[51]);
+
+        if (! skipped (ToneChain::Block::tubeCompressor))
+            tubeCompressor.process (mono.data(), numSamples, values[52], values[53],
+                                    values[54], values[55], values[56], values[57]);
 
         if (! skipped (ToneChain::Block::drive))
             drive.process (mono.data(), numSamples, values[8], values[9], values[10]);
@@ -1054,6 +1192,7 @@ struct tc::ToneChain::Impl
     OpticalCompressor compressor;
     VintageCompressor vintageCompressor;
     VCACompressor vcaCompressor;
+    TubeCompressor tubeCompressor;
     StudioCompressor studioCompressor;
     Drive drive;
     CleanAmp amp;
@@ -1066,7 +1205,7 @@ struct tc::ToneChain::Impl
     static constexpr float outputTrimDecibels = 9.0f;
 
     /* Indexed by ToneChain::Block. False means the block is in the chain. */
-    std::array<std::atomic<bool>, 12> bypassed {};
+    std::array<std::atomic<bool>, 13> bypassed {};
     std::array<std::atomic<float>, ToneChain::parameterCount> parameterValues {};
     std::atomic<float> studioGainReductionDb { 0.0f };
     // Audio-thread-owned smoothed values; keeps slider movement from zippering.
@@ -1085,7 +1224,8 @@ struct tc::ToneChain::Impl
         100.0f,
         48.0f, 35.0f, 22.0f, 36.0f, 10.0f, 100.0f,
         48.0f, 35.0f, 30.0f, 34.0f, 8.0f, 100.0f,
-        45.0f, 25.0f, 18.0f, 30.0f, 6.0f, 100.0f
+        45.0f, 25.0f, 18.0f, 30.0f, 6.0f, 100.0f,
+        48.0f, 30.0f, 28.0f, 42.0f, 8.0f, 100.0f
     };
 
     std::vector<float> mono;
