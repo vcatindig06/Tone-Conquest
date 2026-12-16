@@ -16,12 +16,50 @@ const String _legalNote =
     'Tone Conquest is not affiliated with or endorsed by any amplifier, pedal, '
     'or software maker named in its model metadata.';
 
+enum AppOrientation { portrait, landscape }
+
+const MethodChannel _orientationChannel = MethodChannel('app.toneconquest/engine');
+final ValueNotifier<AppOrientation> _appOrientation =
+    ValueNotifier<AppOrientation>(AppOrientation.portrait);
+
+List<DeviceOrientation> _deviceOrientations(AppOrientation orientation) {
+  return orientation == AppOrientation.portrait
+      ? const [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]
+      : const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight];
+}
+
+Future<void> _setAppOrientation(AppOrientation orientation) async {
+  _appOrientation.value = orientation;
+  await SystemChrome.setPreferredOrientations(_deviceOrientations(orientation));
+  try {
+    await _orientationChannel.invokeMethod<bool>(
+      'setOrientationPreference',
+      {'orientation': orientation.name},
+    );
+  } on MissingPluginException {
+    // Non-Android preview hosts can still apply the live orientation.
+  } on PlatformException {
+    // Keep the live setting even when persistence is unavailable.
+  }
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setPreferredOrientations(const [
-    DeviceOrientation.landscapeLeft,
-    DeviceOrientation.landscapeRight,
-  ]);
+  var orientation = AppOrientation.portrait;
+  try {
+    final saved = await _orientationChannel.invokeMethod<String>(
+      'getOrientationPreference',
+    );
+    if (saved == AppOrientation.landscape.name) {
+      orientation = AppOrientation.landscape;
+    }
+  } on MissingPluginException {
+    // Portrait is the default on hosts without the Android preference bridge.
+  } on PlatformException {
+    // Portrait remains the safe default if preferences cannot be read.
+  }
+  _appOrientation.value = orientation;
+  await SystemChrome.setPreferredOrientations(_deviceOrientations(orientation));
   runApp(const ToneConquestApp());
 }
 
@@ -921,6 +959,58 @@ class SettingsScreen extends StatelessWidget {
             children: [
               const _SectionHeading(eyebrow: 'PREFERENCES', title: 'Settings'),
               const SizedBox(height: 18),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.screen_rotation_alt_rounded, color: _cyan),
+                          SizedBox(width: 10),
+                          Text(
+                            'Display orientation',
+                            style: TextStyle(
+                              color: _white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      ValueListenableBuilder<AppOrientation>(
+                        valueListenable: _appOrientation,
+                        builder: (context, orientation, _) {
+                          return SegmentedButton<AppOrientation>(
+                            showSelectedIcon: false,
+                            segments: const [
+                              ButtonSegment(
+                                value: AppOrientation.portrait,
+                                icon: Icon(Icons.stay_current_portrait_rounded),
+                                label: Text('Portrait'),
+                              ),
+                              ButtonSegment(
+                                value: AppOrientation.landscape,
+                                icon: Icon(Icons.stay_current_landscape_rounded),
+                                label: Text('Landscape'),
+                              ),
+                            ],
+                            selected: {orientation},
+                            onSelectionChanged: (selection) {
+                              if (selection.isNotEmpty) {
+                                _setAppOrientation(selection.first);
+                              }
+                            },
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(18),
