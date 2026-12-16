@@ -711,7 +711,7 @@ struct tc::ToneChain::Impl
 
     static constexpr std::array<float, ToneChain::parameterCount> defaults {
         50.0f, 70.0f,
-        50.0f, 35.0f, 15.0f, 35.0f, 12.0f, 100.0f,
+        45.0f, 45.0f, 8.0f, 35.0f, 10.0f, 100.0f,
         10.0f, 50.0f, 50.0f,
         20.0f, 50.0f, 50.0f, 50.0f, 50.0f, 65.0f,
         65.0f,
