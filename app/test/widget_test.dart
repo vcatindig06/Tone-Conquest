@@ -103,7 +103,7 @@ void main() {
     expect(find.text('GRID'), findsOneWidget);
     expect(find.text('Input'), findsOneWidget);
     expect(find.byKey(const ValueKey('rig-block-gate-0-1')), findsOneWidget);
-    expect(find.text('Compressor'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-compressor-0-2')), findsOneWidget);
     expect(find.text('Vintage Comp'), findsOneWidget);
     expect(find.text('VCA Comp'), findsOneWidget);
     expect(find.text('Tube Comp'), findsOneWidget);
@@ -172,10 +172,10 @@ void main() {
     expect(find.text('VCA Compressor'), findsOneWidget);
     expect(find.text('Tube Compressor'), findsOneWidget);
     expect(find.text('Digital Compressor'), findsOneWidget);
-    expect(find.text('Simple Gate'), findsOneWidget);
-    expect(find.text('Sidechain Gate'), findsOneWidget);
-    expect(find.text('Utility Gate'), findsOneWidget);
-    expect(find.text('Adaptive Gate'), findsOneWidget);
+    expect(find.byKey(const ValueKey('fx-catalog-item-gate')), findsOneWidget);
+    expect(find.byKey(const ValueKey('fx-catalog-item-gate_sidechain')), findsOneWidget);
+    expect(find.byKey(const ValueKey('fx-catalog-item-gate_utility')), findsOneWidget);
+    expect(find.byKey(const ValueKey('fx-catalog-item-gate_adaptive')), findsOneWidget);
 
     await tester.tap(find.text('Digital Compressor'));
     await tester.pump();
