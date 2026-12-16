@@ -301,7 +301,7 @@ extern "C"
 
     int tc_engine_set_bypass(int block, int bypassed)
     {
-        if (block < 0 || block >= 8 || (bypassed != 0 && bypassed != 1))
+        if (block < 0 || block >= 9 || (bypassed != 0 && bypassed != 1))
             return 1;
 
         outputCallback.setBypass (block, bypassed == 1);
