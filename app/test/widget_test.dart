@@ -15,7 +15,7 @@ void main() {
         case 'version':
           return '0.1.0';
         case 'apiVersion':
-          return 12;
+          return 13;
         case 'juceVersion':
           return 'JUCE test';
         case 'isRunning':
@@ -183,6 +183,45 @@ void main() {
     expect(find.text('THRESHOLD'), findsOneWidget);
     expect(find.text('DETECTOR'), findsOneWidget);
     expect(find.text('KNEE'), findsOneWidget);
+    controller.dispose();
+  });
+
+  testWidgets('routing modes use the master OUT node and single-row is a layout action',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+
+    expect(find.text('Empty slot'), findsNWidgets(2));
+    await tester.tap(find.text('ROUTING'));
+    await tester.pump();
+
+    await tester.tap(find.text('Stereo Split'));
+    await tester.pump();
+    expect(controller.enabled('routing'), isTrue);
+    expect(controller.parameter(97), 0);
+    expect(find.text('MASTER LEVEL'), findsOneWidget);
+    expect(find.text('BALANCE'), findsOneWidget);
+    expect(find.text('WIDTH'), findsOneWidget);
+    expect(find.text('PARALLEL MIX'), findsOneWidget);
+    expect(find.text('Empty slot'), findsNWidgets(2));
+
+    await tester.tap(find.text('Stereo balance and width'));
+    await tester.pump();
+    expect(controller.parameter(97), 1);
+
+    await tester.tap(find.text('Change the rig layout to one row'));
+    await tester.pump();
+    expect(find.text('ROW 2'), findsNothing);
+    expect(find.text('IN 1'), findsOneWidget);
+
     controller.dispose();
   });
 
