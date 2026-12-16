@@ -6,11 +6,14 @@ import 'package:tone_conquest/main.dart';
 import 'package:tone_conquest/presets.dart';
 
 const MethodChannel _engineChannel = MethodChannel('app.toneconquest/engine');
+final List<MethodCall> _engineCalls = [];
 
 void main() {
   setUp(() {
+    _engineCalls.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_engineChannel, (call) async {
+      _engineCalls.add(call);
       switch (call.method) {
         case 'version':
           return '0.1.0';
@@ -209,9 +212,14 @@ void main() {
     await tester.tap(find.text('Landscape'));
     await tester.pumpAndSettle();
 
-    final calls = <MethodCall>[];
-    // The mock handler records calls in a separate assertion below through
-    // the method channel's test messenger.
+    expect(
+      _engineCalls.any(
+        (call) =>
+            call.method == 'setOrientationPreference' &&
+            (call.arguments as Map<Object?, Object?>)['orientation'] == 'landscape',
+      ),
+      isTrue,
+    );
     expect(find.text('Display orientation'), findsOneWidget);
     controller.dispose();
   });
