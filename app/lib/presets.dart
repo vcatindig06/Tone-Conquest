@@ -245,7 +245,7 @@ class ToneController extends ChangeNotifier {
     }
   }
 
-  static const int parameterCount = 84;
+  static const int parameterCount = 110;
   static const Set<String> _optionalBlocksDisabledWhenMissing = {
     'compressor_vintage',
     'compressor_studio',
@@ -255,6 +255,9 @@ class ToneController extends ChangeNotifier {
     'gate_utility',
     'gate_adaptive',
     'gate_sidechain',
+    'modulation',
+    'pitch',
+    'routing',
   };
   static const List<String> _gateBlockIds = [
     'gate',
@@ -303,6 +306,9 @@ class ToneController extends ChangeNotifier {
     'eq',
     'delay',
     'reverb',
+    'modulation',
+    'pitch',
+    'routing',
   };
   static const Set<String> allVisibleBlockIds = {
     ...nativeBlockIds,
@@ -394,6 +400,32 @@ class ToneController extends ChangeNotifier {
     81: 18, // Sidechain Gate hold
     82: 42, // Sidechain Gate release
     83: 25, // Sidechain Gate range attenuation
+    84: 0, // Drive voicing
+    85: 0, // Amp voicing
+    86: 1, // Cab voicing
+    87: 0, // EQ mode
+    88: 0, // Reverb voicing
+    89: 0, // Delay mode
+    90: 0, // Modulation mode
+    91: 20, // Modulation rate
+    92: 25, // Modulation depth
+    93: 25, // Modulation mix
+    94: 0, // Pitch mode
+    95: 100, // Pitch shift
+    96: 100, // Pitch mix
+    97: 0, // Output routing mode
+    98: 50, // Stereo balance
+    99: 50, // Stereo width
+    100: 65, // Parallel wet return
+    101: 50,
+    102: 50,
+    103: 50,
+    104: 40, // Cabinet low cut
+    105: 60, // Cabinet high cut
+    106: 45, // EQ Q contour
+    107: 55, // Dynamic EQ threshold
+    108: 30, // Dynamic EQ range
+    109: 50,
   };
 
   final PresetRepository _repository;
@@ -474,7 +506,7 @@ class ToneController extends ChangeNotifier {
   }
 
   int? _nativeBlockIndex(String block) {
-    const order = ['input', 'gate', 'compressor', 'compressor_vintage', 'drive', 'amp', 'cab', 'compressor_studio', 'eq', 'delay', 'reverb', 'compressor_vca', 'compressor_tube', 'compressor_digital', 'gate_utility', 'gate_adaptive', 'gate_sidechain'];
+    const order = ['input', 'gate', 'compressor', 'compressor_vintage', 'drive', 'amp', 'cab', 'compressor_studio', 'eq', 'delay', 'reverb', 'compressor_vca', 'compressor_tube', 'compressor_digital', 'gate_utility', 'gate_adaptive', 'gate_sidechain', 'modulation', 'pitch', 'routing'];
     final index = order.indexOf(block);
     return index < 0 ? null : index;
   }
