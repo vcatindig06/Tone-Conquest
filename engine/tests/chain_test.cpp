@@ -17,6 +17,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <thread>
+#include <chrono>
+#include <limits>
 #include <vector>
 
 namespace
@@ -25,6 +30,72 @@ namespace
     constexpr int blockSize = 256;
     constexpr int blockCount = 1500; // 8 s: more than one note of the test loop
     constexpr int sampleCount = blockSize * blockCount;
+
+    std::filesystem::path writeNamFixture(bool corrupt)
+    {
+        const auto unique = std::chrono::steady_clock::now().time_since_epoch().count();
+        const auto path = std::filesystem::temp_directory_path()
+            / ("tone_conquest_nam_" + std::to_string(unique)
+               + (corrupt ? "_bad.nam" : "_linear.nam"));
+        std::ofstream file(path, std::ios::binary);
+        if (corrupt)
+            file << "{ this is not valid NAM JSON";
+        else
+            file << R"({
+              "version": "0.7.0",
+              "architecture": "Linear",
+              "config": {
+                "receptive_field": 1,
+                "bias": false,
+                "in_channels": 1,
+                "out_channels": 1,
+                "implementation": "direct"
+              },
+              "weights": [1.0],
+              "sample_rate": 48000.0
+            })";
+        file.close();
+        return path;
+    }
+
+    bool waitForNamStatus(tc::ToneChain& chain, int expected, int timeoutMs = 5000)
+    {
+        const auto deadline = std::chrono::steady_clock::now()
+            + std::chrono::milliseconds(timeoutMs);
+        while (std::chrono::steady_clock::now() < deadline)
+        {
+            if (chain.namModelStatus() == expected)
+                return true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return chain.namModelStatus() == expected;
+    }
+
+    float renderNamTestTone(tc::ToneChain& chain, int blocks)
+    {
+        std::vector<float> input((size_t) blockSize);
+        std::vector<float> left((size_t) blockSize, 0.0f);
+        std::vector<float> right((size_t) blockSize, 0.0f);
+        float peak = 0.0f;
+        int sample = 0;
+        constexpr double pi = 3.14159265358979323846264338327950288;
+        for (int block = 0; block < blocks; ++block)
+        {
+            for (int i = 0; i < blockSize; ++i, ++sample)
+                input[(size_t) i] = 0.2f * std::sin(
+                    2.0 * pi * 440.0 * (double) sample / sampleRate);
+
+            chain.process(input.data(), left.data(), right.data(), blockSize);
+            for (int i = 0; i < blockSize; ++i)
+            {
+                peak = std::max(peak, std::max(std::abs(left[(size_t) i]),
+                                               std::abs(right[(size_t) i])));
+                if (!std::isfinite(left[(size_t) i]) || !std::isfinite(right[(size_t) i]))
+                    return std::numeric_limits<float>::quiet_NaN();
+            }
+        }
+        return peak;
+    }
 
     struct Render
     {
@@ -1455,5 +1526,73 @@ int main()
     }
 
     std::printf (failures == 0 ? "CHAIN PASS\n" : "CHAIN FAIL\n");
+
+    //==========================================================================
+    /* NAM loading is asynchronous. A minimal valid Linear .nam proves file
+     * parsing, model preparation and audio-thread activation; a corrupt file
+     * must leave the built-in clean amp producing finite audio. */
+    {
+        const auto validPath = writeNamFixture(false);
+        const auto corruptPath = writeNamFixture(true);
+
+        tc::ToneChain chain;
+        chain.prepare(sampleRate, blockSize);
+        for (int stage = 0; stage < 20; ++stage)
+            chain.setBypass(static_cast<tc::ToneChain::Block>(stage), stage != 5);
+        chain.setParameter(85, 4.0f); // NAM Model amp mode
+        chain.setParameter(110, 50.0f); // 0 dB input trim
+        chain.setParameter(111, 50.0f); // 0 dB output trim
+
+        if (!chain.loadNamModel(validPath.string().c_str()))
+        {
+            std::printf("FAIL: NAM model request was rejected\n");
+            ++failures;
+        }
+        else if (!waitForNamStatus(chain, 2))
+        {
+            std::printf("FAIL: valid NAM model did not reach loaded status (status %d)\n",
+                        chain.namModelStatus());
+            ++failures;
+        }
+        else
+        {
+            const float modelPeak = renderNamTestTone(chain, 48);
+            std::printf("NAM identity model peak: %.5f\n", modelPeak);
+            if (!std::isfinite(modelPeak) || modelPeak < 0.05f || modelPeak > 1.0f)
+            {
+                std::printf("FAIL: loaded NAM model did not render valid audio\n");
+                ++failures;
+            }
+
+            if (!chain.loadNamModel(corruptPath.string().c_str())
+                || !waitForNamStatus(chain, 3))
+            {
+                std::printf("FAIL: corrupt NAM file did not report a load error\n");
+                ++failures;
+            }
+            else
+            {
+                const float fallbackPeak = renderNamTestTone(chain, 48);
+                std::printf("NAM corrupt-file fallback peak: %.5f\n", fallbackPeak);
+                if (!std::isfinite(fallbackPeak) || fallbackPeak < 0.01f || fallbackPeak > 1.0f)
+                {
+                    std::printf("FAIL: built-in amp fallback did not remain audible and finite\n");
+                    ++failures;
+                }
+                char error[256] {};
+                chain.copyNamModelError(error, (int) sizeof(error));
+                if (error[0] == '\0')
+                {
+                    std::printf("FAIL: corrupt NAM file did not expose a diagnostic\n");
+                    ++failures;
+                }
+            }
+        }
+
+        std::error_code ignored;
+        std::filesystem::remove(validPath, ignored);
+        std::filesystem::remove(corruptPath, ignored);
+    }
+
     return failures == 0 ? 0 : 1;
 }
