@@ -88,13 +88,23 @@ const _RigBlock _compressorBlock = _RigBlock(
   parameterIds: [2, 3, 4, 5, 6, 7],
   labels: ['Threshold', 'Ratio', 'Attack', 'Release', 'Makeup', 'Mix'],
 );
+const _RigBlock _vintageCompressorBlock = _RigBlock(
+  id: 'compressor_vintage',
+  name: 'Vintage Comp',
+  family: 'Dynamics',
+  icon: Icons.compress_rounded,
+  model: 'Vintage Compressor',
+  nativeStage: 3,
+  parameterIds: [34, 35, 36, 37, 38, 39],
+  labels: ['Threshold', 'Ratio', 'Attack', 'Release', 'Makeup', 'Mix'],
+);
 const _RigBlock _driveBlock = _RigBlock(
   id: 'drive',
   name: 'Drive',
   family: 'Drive',
   icon: Icons.bolt_rounded,
   model: 'Soft-Clip Drive',
-  nativeStage: 3,
+  nativeStage: 4,
   parameterIds: [8, 9, 10],
   labels: ['Gain', 'Tone', 'Level'],
 );
@@ -104,7 +114,7 @@ const _RigBlock _ampBlock = _RigBlock(
   family: 'Amp',
   icon: Icons.speaker_rounded,
   model: 'Clearroom Clean',
-  nativeStage: 4,
+  nativeStage: 5,
   parameterIds: [11, 12, 13, 14, 15, 16],
   labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Level'],
 );
@@ -114,7 +124,7 @@ const _RigBlock _cabBlock = _RigBlock(
   family: 'Cab',
   icon: Icons.speaker_group_rounded,
   model: 'Generated Cab IR',
-  nativeStage: 5,
+  nativeStage: 6,
   parameterIds: [17],
   labels: ['Level'],
 );
@@ -124,7 +134,7 @@ const _RigBlock _eqBlock = _RigBlock(
   family: 'EQ',
   icon: Icons.graphic_eq_rounded,
   model: 'Nine-Band Graphic',
-  nativeStage: 6,
+  nativeStage: 7,
   parameterIds: [18, 19, 20, 21, 22, 23, 24, 25, 26],
   labels: ['63 Hz', '125 Hz', '250 Hz', '500 Hz', '1 kHz', '2 kHz', '4 kHz', '8 kHz', '12 kHz'],
 );
@@ -134,7 +144,7 @@ const _RigBlock _delayBlock = _RigBlock(
   family: 'Delay',
   icon: Icons.av_timer_rounded,
   model: 'Digital Echo',
-  nativeStage: 7,
+  nativeStage: 8,
   parameterIds: [27, 28, 29],
   labels: ['Time', 'Feedback', 'Mix'],
 );
@@ -144,7 +154,7 @@ const _RigBlock _reverbBlock = _RigBlock(
   family: 'Reverb',
   icon: Icons.water_drop_outlined,
   model: 'Room Reverb',
-  nativeStage: 8,
+  nativeStage: 9,
   parameterIds: [30, 31, 32],
   labels: ['Room', 'Damping', 'Mix'],
 );
@@ -163,6 +173,7 @@ const List<_RigBlock> _initialRig = [
   _inputBlock,
   _gateBlock,
   _compressorBlock,
+  _vintageCompressorBlock,
   _driveBlock,
   _ampBlock,
   _cabBlock,
@@ -174,7 +185,7 @@ const List<_RigBlock> _initialRig = [
 const Map<String, List<_RigBlock>> _fxCatalog = {
   'Dynamics': [
     _compressorBlock,
-    _RigBlock(id: 'compressor_vintage', name: 'Vintage Comp', family: 'Dynamics', icon: Icons.compress_rounded, model: 'Vintage Compressor'),
+    _vintageCompressorBlock,
     _RigBlock(id: 'compressor_studio', name: 'Studio Comp', family: 'Dynamics', icon: Icons.compress_rounded, model: 'Studio Compressor'),
     _RigBlock(id: 'compressor_vca', name: 'VCA Comp', family: 'Dynamics', icon: Icons.compress_rounded, model: 'VCA Compressor'),
     _RigBlock(id: 'compressor_tube', name: 'Tube Comp', family: 'Dynamics', icon: Icons.compress_rounded, model: 'Tube Compressor'),
@@ -264,7 +275,7 @@ class RigWorkspaceScreen extends StatefulWidget {
 class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   late final List<_RigBlock?> _chain = [
     ..._initialRig,
-    ...List<_RigBlock?>.filled(7, null),
+    ...List<_RigBlock?>.filled(6, null),
   ];
 
   String _selectedFamily = 'Dynamics';
@@ -1091,7 +1102,11 @@ class _BottomParameter extends StatelessWidget {
     if (id == 3) return (1 + value * 0.09).toStringAsFixed(1) + ':1';
     if (id == 4) return (0.5 + value * 1.495).toStringAsFixed(1) + ' ms';
     if (id == 5) return (20 + value * 4.8).round().toString() + ' ms';
-    if (id == 6) return (value * 0.12).toStringAsFixed(1) + ' dB';
+    if (id == 6 || id == 38) return (value * 0.12).toStringAsFixed(1) + ' dB';
+    if (id == 34) return (-42 + value * 0.36).toStringAsFixed(1) + ' dB';
+    if (id == 35) return (1 + value * 0.07).toStringAsFixed(1) + ':1';
+    if (id == 36) return (1 + value * 0.79).toStringAsFixed(1) + ' ms';
+    if (id == 37) return (60 + value * 5).round().toString() + ' ms';
     if ((id >= 12 && id <= 15) || (id >= 18 && id <= 26)) {
       return ((value - 50) * 0.24).toStringAsFixed(1) + ' dB';
     }
