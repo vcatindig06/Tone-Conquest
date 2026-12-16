@@ -1238,9 +1238,6 @@ namespace
                     {
                         const float gainDb = (std::clamp (
                             values[(size_t) gainBands[band]], 0.0f, 100.0f) - 50.0f) * 0.24f;
-                        if (std::abs (gainDb) < 0.001f)
-                            continue;
-
                         const float omega = 2.0f * juce::MathConstants<float>::pi
                             * centres[band] / (float) sampleRate;
                         const float cosine = std::cos (omega);
