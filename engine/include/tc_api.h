@@ -72,15 +72,16 @@ int tc_engine_set_input_channel(int channel);
  * input, gate, drive, amp, cab, EQ, delay, reverb. */
 int tc_engine_set_bypass(int block, int bypassed);
 
-/* Parameter identifiers are stable across the C/JNI/Dart boundary:
- *  0 input gain dB (-24..24)
- *  1 gate threshold dB (-60..-10)
+/* Parameter identifiers are stable across the C/JNI/Dart boundary.
+ * Slider values are normalized 0..100; 50 is the neutral value for tone
+ * controls and input gain maps to -24..+24 dB.
+ *  0 input gain
  *  2 drive gain (0..100), 3 drive tone (0..100), 4 drive level (0..100)
  *  5 amp gain (0..100), 6 bass, 7 mid, 8 treble, 9 presence (0..100),
  * 10 amp level (0..100), 11 cab level (0..100)
  * 12..20 nine EQ bands (0..100)
  * 21 delay time (0..100), 22 delay feedback (0..100), 23 delay mix (0..100)
- * 24 reverb room (0..100), 25 reverb damping (0..100), 26 reverb mix (0..100)
+ * 24 reverb room, 25 reverb damping, 26 reverb mix, 27 master level
  */
 int tc_engine_set_parameter(int parameter, float value);
 
