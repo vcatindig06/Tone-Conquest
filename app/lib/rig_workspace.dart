@@ -1399,26 +1399,27 @@ class _SignalChainRow extends StatelessWidget {
                     Positioned.fill(
                       child: CustomPaint(
                         painter: _SignalWirePainter(
-                          width: _boardWidth,
+                          width: boardWidth,
                           height: _tileHeight,
                           tileWidth: _tileWidth,
                           gap: _gap,
+                          columns: columns,
                         ),
                       ),
                     ),
                     Row(
                       children: [
-                        for (var i = 0; i < 8; i++) ...[
+                        for (var i = 0; i < columns; i++) ...[
                           _SignalBlockTile(
                             key: ValueKey('rig-block-' + (blocks[i]?.id ?? 'empty') + '-' + rowOffset.toString() + '-' + i.toString()),
                             block: blocks[i],
                             selected: selectedSlot == rowOffset + i,
                             enabled: blocks[i]?.hasBypass == true
-                                ? controller.enabled(blocks[i]!.id)
+                                ? controller.enabled(blocks[i]!.controllerId)
                                 : false,
                             onTap: () => onSlotTap(rowOffset + i),
                           ),
-                          if (i != 7) const SizedBox(width: _gap),
+                          if (i != columns - 1) const SizedBox(width: _gap),
                         ],
                       ],
                     ),
