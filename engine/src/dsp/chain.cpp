@@ -1669,6 +1669,11 @@ namespace
                                                     * (phaseR >= 1.0 ? phaseR - 1.0 : phaseR));
                 float wetL = dryL, wetR = dryR;
 
+                /* Keep the delay history warm in every mode so switching
+                 * between chorus/flanger/vibrato and phaser/tremolo is clean. */
+                delayBuffers[0][writeIndex] = dryL;
+                delayBuffers[1][writeIndex] = dryR;
+
                 if (model == 2) // Four cascaded all-pass stages produce the phaser sweep.
                 {
                     const float coefficientL = 0.20f + 0.72f * (0.5f + 0.5f * lfoL) * depth;
@@ -1689,8 +1694,6 @@ namespace
                     const float swingMs = model == 1 ? 2.8f : model == 4 ? 4.0f : 10.0f;
                     const float delayL = (baseMs + swingMs * depth * (0.5f + 0.5f * lfoL)) * (float) sampleRate * 0.001f;
                     const float delayR = (baseMs + swingMs * depth * (0.5f + 0.5f * lfoR)) * (float) sampleRate * 0.001f;
-                    delayBuffers[0][writeIndex] = dryL;
-                    delayBuffers[1][writeIndex] = dryR;
                     wetL = readDelay (delayBuffers[0], delayL);
                     wetR = readDelay (delayBuffers[1], delayR);
                 }
