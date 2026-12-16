@@ -27,7 +27,23 @@ FetchContent_Declare(JUCE
     GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
     GIT_TAG        9.0.7
     GIT_SHALLOW    TRUE)
-FetchContent_MakeAvailable(JUCE)
+
+# Fetch JUCE by hand so its module-source glob can be patched before it is
+# added. JUCE finds module sources with file(GLOB_RECURSE ... CONFIGURE_DEPENDS),
+# which leaves a stamp ninja reads as always stale on a cold build, so ninja
+# re-runs CMake forever and stops with "manifest 'build.ninja' still dirty
+# after 100 tries". Dropping CONFIGURE_DEPENDS removes that stamp.
+FetchContent_GetProperties(JUCE)
+if(NOT juce_POPULATED)
+    FetchContent_Populate(JUCE)
+
+    set(_juce_module_support "${juce_SOURCE_DIR}/extras/Build/CMake/JUCEModuleSupport.cmake")
+    file(READ "${_juce_module_support}" _juce_module_support_contents)
+    string(REPLACE "CONFIGURE_DEPENDS " "" _juce_module_support_contents "${_juce_module_support_contents}")
+    file(WRITE "${_juce_module_support}" "${_juce_module_support_contents}")
+endif()
+
+add_subdirectory("${juce_SOURCE_DIR}" "${juce_BINARY_DIR}" EXCLUDE_FROM_ALL)
 
 # The JUCE modules this engine uses. juce_audio_devices opens the audio device
 # (Oboe on Android) and needs juce_events; Phase 2 adds the DSP graph on top.
