@@ -1185,6 +1185,7 @@ class _FxLibraryPanel extends StatelessWidget {
                 return Tooltip(
                   message: family.name,
                   child: Material(
+                    key: ValueKey('fx-family-${family.name}'),
                     color: selected ? _rigCyan.withValues(alpha: 0.16) : _rigCard,
                     borderRadius: BorderRadius.circular(8),
                     child: InkWell(
@@ -1246,6 +1247,7 @@ class _FxLibraryPanel extends StatelessWidget {
               itemBuilder: (context, index) {
                 final block = variants[index];
                 return Material(
+                  key: ValueKey('fx-catalog-item-${block.id}'),
                   color: _rigCard,
                   borderRadius: BorderRadius.circular(8),
                   child: InkWell(
