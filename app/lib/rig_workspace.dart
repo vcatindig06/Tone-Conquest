@@ -539,7 +539,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                         crossAxisCount: columns,
                         crossAxisSpacing: 12,
                         mainAxisSpacing: 12,
-                        childAspectRatio: landscape ? 1.05 : 1.15,
+                        childAspectRatio: landscape ? 0.95 : 1.15,
                       ),
                       itemBuilder: (context, index) {
                         final block = chain[index];
