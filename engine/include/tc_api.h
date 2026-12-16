@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 13
+#define TC_API_VERSION 14
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -124,8 +124,27 @@ int tc_engine_set_bypass(int block, int bypassed);
  * 104 cab low cut (25..180 Hz), 105 cab high cut (3.5..11 kHz)
  * 106 shared parametric EQ Q (0.55..5), 107 dynamic EQ threshold (-48..-6 dB),
  * 108 dynamic EQ range (0..12 dB)
+ * 110 NAM model input trim (-24..+24 dB), 111 NAM model output trim (-24..+24 dB)
  */
 int tc_engine_set_parameter(int parameter, float value);
+
+/* Load a .nam file from an app-private absolute path. Parsing, sample-rate
+ * setup and prewarming run asynchronously on the engine worker. The active
+ * model is replaced at an audio block boundary. Returns 0 when the request
+ * was accepted; query tc_engine_nam_model_status() for the final result. */
+int tc_engine_load_nam_model(const char* path);
+
+/* Request unloading the current model. The amp returns to its built-in clean
+ * voicing through a short transition. */
+void tc_engine_unload_nam_model(void);
+
+/* 0 unloaded, 1 loading, 2 loaded, 3 error. */
+int tc_engine_nam_model_status(void);
+
+/* Copy the current model name or last load error to the caller's buffer.
+ * Both functions null-terminate when capacity is positive. */
+void tc_engine_copy_nam_model_name(char* destination, int capacity);
+void tc_engine_copy_nam_model_error(char* destination, int capacity);
 
 /* Peak output level since the previous read, normalized 0..1. */
 float tc_engine_take_peak_level(void);
