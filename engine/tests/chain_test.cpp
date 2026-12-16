@@ -38,6 +38,7 @@ namespace
         bool delay = false;
         bool reverb = false;
         bool compressor = false;
+        bool vintageCompressor = true;
     };
 
     Render render (const Bypass& bypass)
@@ -46,6 +47,7 @@ namespace
         chain.prepare (sampleRate, blockSize);
         chain.setBypass (tc::ToneChain::Block::gate, bypass.gate);
         chain.setBypass (tc::ToneChain::Block::compressor, bypass.compressor);
+        chain.setBypass (tc::ToneChain::Block::vintageCompressor, bypass.vintageCompressor);
         chain.setBypass (tc::ToneChain::Block::delay, bypass.delay);
         chain.setBypass (tc::ToneChain::Block::reverb, bypass.reverb);
         chain.reset();
@@ -63,11 +65,12 @@ namespace
         return out;
     }
 
-    Render renderWithParameter (int parameter, float value)
+    Render renderWithParameter (int parameter, float value, bool enableVintageCompressor = false)
     {
         tc::ToneChain chain;
         chain.prepare (sampleRate, blockSize);
         chain.setParameter (parameter, value);
+        chain.setBypass (tc::ToneChain::Block::vintageCompressor, ! enableVintageCompressor);
 
         Render out;
         out.left.assign ((size_t) sampleCount, 0.0f);
@@ -260,6 +263,50 @@ int main()
     if (thresholdDifference < smallestChange)
     {
         std::printf ("FAIL: compressor threshold parameter does not change the sound\\n");
+        ++failures;
+    }
+
+    //==========================================================================
+    /* Vintage Compressor: exercise it independently of the optical model.
+     * Its RMS detector, program-dependent release and saturating gain cell
+     * must change the render, reduce sustained note level, and respond to
+     * threshold and ratio controls. */
+    const Render vintageOnly = render ({ false, true, true, true, false });
+    const Render vintageBypassed = render ({ false, true, true, true, true });
+    const Render vintageHighRatio = renderWithParameter (35, 100.0f, true);
+    const Render vintageLowThreshold = renderWithParameter (34, 15.0f, true);
+
+    const double vintageDifference = differenceRms (vintageOnly, vintageBypassed);
+    const double vintageNoteLevel = windowRms (vintageOnly, noteFrom, noteTo);
+    const double vintageDryNoteLevel = windowRms (vintageBypassed, noteFrom, noteTo);
+    const double vintageRatioDifference = differenceRms (vintageOnly, vintageHighRatio);
+    const double vintageThresholdDifference = differenceRms (vintageOnly, vintageLowThreshold);
+
+    std::printf ("vintage compressor: change %.4f, note RMS %.4f vs %.4f; ratio %.4f, threshold %.4f\\n",
+                 vintageDifference, vintageNoteLevel, vintageDryNoteLevel,
+                 vintageRatioDifference, vintageThresholdDifference);
+
+    if (vintageDifference < smallestChange)
+    {
+        std::printf ("FAIL: the vintage compressor does not change the sound\\n");
+        ++failures;
+    }
+
+    if (vintageNoteLevel >= vintageDryNoteLevel * 0.98)
+    {
+        std::printf ("FAIL: the vintage compressor does not reduce sustained note level\\n");
+        ++failures;
+    }
+
+    if (vintageRatioDifference < smallestChange)
+    {
+        std::printf ("FAIL: vintage compressor ratio does not change the sound\\n");
+        ++failures;
+    }
+
+    if (vintageThresholdDifference < smallestChange)
+    {
+        std::printf ("FAIL: vintage compressor threshold does not change the sound\\n");
         ++failures;
     }
 
