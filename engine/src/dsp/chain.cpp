@@ -1,6 +1,6 @@
 /* Tone Conquest engine — the tone chain.
  *
- * Nine native blocks in fixed signal order. Every block is a small class in
+ * Ten native blocks in fixed signal order. Every block is a small class in
  * this file: the chain is the unit that is prepared, reset and processed.
  * Parameter values arrive through the C/JNI bridge and are consumed from
  * atomics by the audio callback.
