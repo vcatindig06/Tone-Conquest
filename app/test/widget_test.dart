@@ -147,7 +147,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('DYNAMICS'), findsOneWidget);
+    expect(find.text('DYNAMICS'), findsNWidgets(2));
     expect(find.text('AMP'), findsOneWidget);
     expect(find.text('CAB'), findsOneWidget);
     expect(find.text('EQ'), findsOneWidget);
