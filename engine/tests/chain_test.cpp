@@ -133,7 +133,12 @@ namespace
     {
         tc::ToneChain chain;
         chain.prepare (sampleRate, blockSize);
+        // Keep each variant at the same detector baseline for every comparison.
+        // The target parameter below overrides its corresponding default only
+        // for the one control being varied.
+        chain.setParameter (66, 100.0f);
         chain.setParameter (72, adaptiveBaseThreshold);
+        chain.setParameter (78, 50.0f);
         chain.setParameter (parameter, value);
 
         // Keep the legacy gate and every other optional processor out of this
