@@ -100,7 +100,7 @@ void main() {
     expect(find.text('Effect slots'), findsOneWidget);
     expect(find.text('Input'), findsOneWidget);
     expect(find.text('Gate'), findsOneWidget);
-    expect(find.text('Drive'), findsOneWidget);
+    expect(find.text('Drive'), findsNWidgets(2));
     expect(find.text('Amp'), findsOneWidget);
     expect(find.text('Cab'), findsOneWidget);
     expect(find.text('EQ'), findsOneWidget);
