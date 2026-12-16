@@ -371,9 +371,9 @@ Future<void> _addEffect(
   await tester.pumpAndSettle();
   await tester.tap(find.text(family).first);
   await tester.pumpAndSettle();
-  final effect = find.text(effectName).last;
+  final effect = find.text(effectName);
   final effectList = find.byType(ListView).last;
-  final effectListScrollable = find.ancestor(
+  final effectListScrollable = find.descendant(
     of: effectList,
     matching: find.byType(Scrollable),
   ).first;
