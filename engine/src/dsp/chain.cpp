@@ -183,7 +183,7 @@ namespace
             const float cutoff = 1100.0f + std::clamp (toneValue, 0.0f, 100.0f) * 69.0f;
             const float alpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi
                                                         * cutoff / (sampleRate * 2.0)));
-            const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 50.0f;
+            const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 50.0f * 0.80f;
 
             for (int i = 0; i < count; ++i)
             {
