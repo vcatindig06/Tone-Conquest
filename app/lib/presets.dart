@@ -425,6 +425,7 @@ class ToneController extends ChangeNotifier {
   final PresetRepository _repository;
   final Map<int, double> _parameters = {};
   final Map<String, bool> _enabled = {};
+  final List<String?> _rigSlots = List<String?>.filled(16, null);
   List<PresetSummary> _presets = [];
   EngineStatus? _status;
   String? _currentPresetId;
