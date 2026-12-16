@@ -14,10 +14,11 @@ const Color _rigCyan = Color(0xFF38BDF8);
 const Color _rigTeal = Color(0xFF50ACB8);
 
 class _FxFamily {
-  const _FxFamily(this.name, this.icon);
+  const _FxFamily(this.name, this.icon, this.accent);
 
   final String name;
   final IconData icon;
+  final Color accent;
 }
 
 class _RigBlock {
@@ -48,16 +49,16 @@ class _RigBlock {
 }
 
 const List<_FxFamily> _fxFamilies = [
-  _FxFamily('Dynamics', Icons.compress_rounded),
-  _FxFamily('Amp', Icons.speaker_rounded),
-  _FxFamily('Cab', Icons.speaker_group_rounded),
-  _FxFamily('EQ', Icons.graphic_eq_rounded),
-  _FxFamily('Drive', Icons.bolt_rounded),
-  _FxFamily('Reverb', Icons.water_drop_outlined),
-  _FxFamily('Delay', Icons.av_timer_rounded),
-  _FxFamily('Modulation', Icons.waves_rounded),
-  _FxFamily('Pitch', Icons.swap_horiz_rounded),
-  _FxFamily('Routing', Icons.alt_route_rounded),
+  _FxFamily('Dynamics', Icons.compress_rounded, Color(0xFFE6A84E)),
+  _FxFamily('Amp', Icons.speaker_rounded, Color(0xFFD88C58)),
+  _FxFamily('Cab', Icons.speaker_group_rounded, Color(0xFFB97855)),
+  _FxFamily('EQ', Icons.graphic_eq_rounded, Color(0xFF44B8D5)),
+  _FxFamily('Drive', Icons.bolt_rounded, Color(0xFFEF785F)),
+  _FxFamily('Reverb', Icons.water_drop_outlined, Color(0xFF54B2A5)),
+  _FxFamily('Delay', Icons.av_timer_rounded, Color(0xFF6498DC)),
+  _FxFamily('Modulation', Icons.waves_rounded, Color(0xFF8A9BD5)),
+  _FxFamily('Pitch', Icons.swap_horiz_rounded, Color(0xFFC18AD0)),
+  _FxFamily('Routing', Icons.alt_route_rounded, Color(0xFF91A6B8)),
 ];
 
 const _RigBlock _inputBlock = _RigBlock(
