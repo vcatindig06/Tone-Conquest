@@ -213,11 +213,106 @@ namespace
         return out;
     }
 
+
+    Render renderGuitarGateSignal (const std::vector<float>& source, int gateVariant)
+    {
+        tc::ToneChain chain;
+        chain.prepare (sampleRate, blockSize);
+
+        /* Isolate the selected gate. The rest of the processing chain is
+         * bypassed so the measurement is about detector/gain-cell behavior. */
+        chain.setBypass (tc::ToneChain::Block::inputGain, true);
+        chain.setBypass (tc::ToneChain::Block::gate, true);
+        chain.setBypass (tc::ToneChain::Block::compressor, true);
+        chain.setBypass (tc::ToneChain::Block::vintageCompressor, true);
+        chain.setBypass (tc::ToneChain::Block::studioCompressor, true);
+        chain.setBypass (tc::ToneChain::Block::vcaCompressor, true);
+        chain.setBypass (tc::ToneChain::Block::tubeCompressor, true);
+        chain.setBypass (tc::ToneChain::Block::digitalCompressor, true);
+        chain.setBypass (tc::ToneChain::Block::utilityGate, true);
+        chain.setBypass (tc::ToneChain::Block::adaptiveGate, gateVariant != 2);
+        chain.setBypass (tc::ToneChain::Block::sidechainGate, gateVariant != 3);
+        chain.setBypass (tc::ToneChain::Block::drive, true);
+        chain.setBypass (tc::ToneChain::Block::amp, true);
+        chain.setBypass (tc::ToneChain::Block::cab, true);
+        chain.setBypass (tc::ToneChain::Block::eq, true);
+        chain.setBypass (tc::ToneChain::Block::delay, true);
+        chain.setBypass (tc::ToneChain::Block::reverb, true);
+
+        if (gateVariant == 2)
+        {
+            /* A low static threshold lets the tracked room/pickup floor set
+             * the working point. The gate still has a 3 dB minimum margin. */
+            chain.setParameter (72, 42.0f); // -51 dB base threshold
+            chain.setParameter (73, 100.0f); // 3 dB noise margin
+            chain.setParameter (74, 20.0f); // 4.16 ms gain attack
+            chain.setParameter (75, 20.0f); // 64 ms hold
+            chain.setParameter (76, 45.0f); // 230 ms release
+            chain.setParameter (77, 0.0f); // -80 dB closed range
+        }
+        else if (gateVariant == 3)
+        {
+            chain.setParameter (78, 60.0f); // -42 dB threshold
+            chain.setParameter (79, 35.0f); // default 220 Hz sidechain HPF
+            chain.setParameter (80, 20.0f);
+            chain.setParameter (81, 20.0f);
+            chain.setParameter (82, 45.0f);
+            chain.setParameter (83, 0.0f);
+        }
+
+        Render out;
+        out.left.assign (source.size(), 0.0f);
+        out.right.assign (source.size(), 0.0f);
+        for (size_t offset = 0; offset < source.size(); offset += (size_t) blockSize)
+        {
+            const int count = (int) std::min ((size_t) blockSize, source.size() - offset);
+            chain.process (source.data() + offset, out.left.data() + offset,
+                           out.right.data() + offset, count);
+        }
+        return out;
+    }
+
+    std::vector<float> makeLowESignal()
+    {
+        constexpr double durationSeconds = 4.0;
+        constexpr double noteStart = 1.0;
+        constexpr double noteEnd = 2.6;
+        constexpr double lowEHertz = 82.41; // Standard-tuning low E
+        constexpr double twoPi = 6.28318530717958647692;
+        std::vector<float> source ((size_t) (durationSeconds * sampleRate), 0.0f);
+        std::uint32_t noise = 0x1eaf82u;
+
+        for (size_t i = 0; i < source.size(); ++i)
+        {
+            const double time = (double) i / sampleRate;
+            noise = noise * 1664525u + 1013904223u;
+            const float noiseSample = ((float) ((noise >> 9) & 0x7ffffu)
+                / (float) 0x400000u - 1.0f) * 0.0030f;
+            const float hum = 0.0015f
+                * std::sin ((float) (twoPi * 60.0 * time));
+            float guitar = 0.0f;
+
+            const double localTime = time - noteStart;
+            if (time >= noteStart && time < noteEnd)
+            {
+                const float attack = (float) std::min (1.0, localTime / 0.025);
+                const float decay = (float) std::exp (-0.18 * localTime);
+                const float amplitude = 0.075f * attack * decay;
+                guitar = amplitude
+                    * std::sin ((float) (twoPi * lowEHertz * localTime));
+            }
+
+            source[i] = noiseSample + hum + guitar;
+        }
+        return source;
+    }
+
     /* Root mean square of both channels between two times, in seconds. */
     double windowRms (const Render& render, double fromSeconds, double toSeconds)
     {
         const int from = std::clamp ((int) (fromSeconds * sampleRate), 0, sampleCount);
-        const int to = std::clamp ((int) (toSeconds * sampleRate), from, sampleCount);
+        const int availableSamples = (int) std::min (render.left.size(), render.right.size());
+        const int to = std::clamp ((int) (toSeconds * sampleRate), from, availableSamples);
 
         double sum = 0.0;
 
@@ -1106,6 +1201,59 @@ int main()
         if (bypassedReductionDb > 0.1f)
         {
             std::printf ("FAIL: gate meter remains active after the gate is bypassed\n");
+            ++failures;
+        }
+    }
+
+
+    //==========================================================================
+    /* Guitar-specific Adaptive Gate check: learn a pickup/noise floor before
+     * the note, keep the sustained 82 Hz low E open, then close over the same
+     * floor after the note ends. */
+    {
+        const auto lowESignal = makeLowESignal();
+        const Render dry = renderGuitarGateSignal (lowESignal, 0);
+        const Render adaptive = renderGuitarGateSignal (lowESignal, 2);
+
+        const double sustainedDry = windowRms (dry, 1.10, 2.50);
+        const double sustainedGated = windowRms (adaptive, 1.10, 2.50);
+        const double lateDry = windowRms (dry, 2.20, 2.50);
+        const double lateGated = windowRms (adaptive, 2.20, 2.50);
+        const double gapDry = windowRms (dry, 3.50, 3.90);
+        const double gapGated = windowRms (adaptive, 3.50, 3.90);
+
+        std::printf ("Adaptive low E: sustain %.4f vs %.4f, late %.4f vs %.4f, "
+                     "noise gap %.4f vs %.4f\n",
+                     sustainedGated, sustainedDry, lateGated, lateDry,
+                     gapGated, gapDry);
+
+        if (sustainedGated < sustainedDry * 0.85
+            || lateGated < lateDry * 0.85)
+        {
+            std::printf ("FAIL: Adaptive Gate closes too early on a sustained low-E note\n");
+            ++failures;
+        }
+        if (gapGated > gapDry * 0.25)
+        {
+            std::printf ("FAIL: Adaptive Gate does not close back down to the learned noise floor\n");
+            ++failures;
+        }
+    }
+
+    //==========================================================================
+    /* Sidechain Gate check: its default internal HPF must still detect the
+     * standard low-E fundamental while the audio path remains full-band. */
+    {
+        const auto lowESignal = makeLowESignal();
+        const Render dry = renderGuitarGateSignal (lowESignal, 0);
+        const Render sidechain = renderGuitarGateSignal (lowESignal, 3);
+        const double dryNote = windowRms (dry, 1.10, 2.50);
+        const double gatedNote = windowRms (sidechain, 1.10, 2.50);
+        std::printf ("Sidechain low E: %.4f vs %.4f\n", gatedNote, dryNote);
+
+        if (gatedNote < dryNote * 0.80)
+        {
+            std::printf ("FAIL: Sidechain detector misses or attenuates the low-E fundamental\n");
             ++failures;
         }
     }
