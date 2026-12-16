@@ -150,7 +150,7 @@ void main() {
     expect(find.text('DYNAMICS'), findsNWidgets(2));
     expect(find.text('AMP'), findsOneWidget);
     expect(find.text('CAB'), findsOneWidget);
-    expect(find.text('EQ'), findsOneWidget);
+    expect(find.text('EQ'), findsNWidgets(2));
     expect(find.text('DRIVE'), findsOneWidget);
     expect(find.text('REVERB'), findsOneWidget);
     expect(find.text('DELAY'), findsOneWidget);
