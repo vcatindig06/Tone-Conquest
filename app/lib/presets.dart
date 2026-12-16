@@ -83,7 +83,9 @@ class TonePreset {
 
     final schemaVersion = decoded['schemaVersion'];
     if (schemaVersion is! num ||
-        (schemaVersion.toInt() != 1 && schemaVersion.toInt() != 2)) {
+        (schemaVersion.toInt() != 1 &&
+            schemaVersion.toInt() != 2 &&
+            schemaVersion.toInt() != 3)) {
       throw const FormatException('This preset version is not supported.');
     }
     final sourceVersion = schemaVersion.toInt();
@@ -138,7 +140,7 @@ class TonePreset {
 
   String toJson() {
     return jsonEncode({
-      'schemaVersion': 2,
+      'schemaVersion': 3,
       'name': name,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
@@ -231,18 +233,19 @@ class ToneController extends ChangeNotifier {
       : _repository = repository ?? PresetRepository() {
     _parameters.addAll(_defaultParameters);
     for (final id in nativeBlockIds) {
-      _enabled[id] = true;
+      _enabled[id] = id != 'compressor_vintage';
     }
     for (final id in allVisibleBlockIds) {
       _enabled.putIfAbsent(id, () => true);
     }
   }
 
-  static const int parameterCount = 34;
+  static const int parameterCount = 40;
   static const Set<String> nativeBlockIds = {
     'input',
     'gate',
     'compressor',
+    'compressor_vintage',
     'drive',
     'amp',
     'cab',
@@ -290,6 +293,12 @@ class ToneController extends ChangeNotifier {
     31: 50,
     32: 12,
     33: 100, // Master level
+    34: 48, // Vintage compressor threshold
+    35: 35, // Vintage compressor ratio
+    36: 22, // Vintage compressor attack
+    37: 36, // Vintage compressor release
+    38: 10, // Vintage compressor makeup
+    39: 100, // Vintage compressor parallel mix
   };
 
   final PresetRepository _repository;
@@ -429,7 +438,9 @@ class ToneController extends ChangeNotifier {
       ..addAll(_defaultParameters)
       ..addAll(preset.parameters);
     for (final block in nativeBlockIds) {
-      _enabled[block] = preset.enabled[block] ?? true;
+      // Version-1 and version-2 presets predate the Vintage Compressor.
+      // Preserve the historical default: the new block starts bypassed.
+      _enabled[block] = preset.enabled[block] ?? (block != 'compressor_vintage');
     }
     _currentPresetId = id;
     _currentPresetName = preset.name;
