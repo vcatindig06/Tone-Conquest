@@ -76,6 +76,8 @@ namespace
 
         void reset() { gain.reset(); }
 
+        void setGainDecibels (float decibels) { gain.setGainDecibels (decibels); }
+
         void process (float* data, int numSamples)
         {
             float* channels[1] = { data };
@@ -110,9 +112,9 @@ namespace
             open = false;
         }
 
-        void process (float* data, int numSamples)
+        void process (float* data, int numSamples, float thresholdDb)
         {
-            const float openThreshold = decibelsToGain (-25.0f);
+            const float openThreshold = decibelsToGain (std::clamp (thresholdDb, -60.0f, -10.0f));
             const float closeThreshold = openThreshold * 0.5f;
 
             for (int i = 0; i < numSamples; ++i)
@@ -152,16 +154,13 @@ namespace
     class Drive
     {
     public:
-        void prepare (double sampleRate, int maxBlockSize)
+        void prepare (double newSampleRate, int maxBlockSize)
         {
+            sampleRate = newSampleRate;
             oversampling = std::make_unique<juce::dsp::Oversampling<float>> (
                 1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
             oversampling->initProcessing ((size_t) maxBlockSize);
-
-            toneFilter.reset();
-            toneFilter.coefficients = juce::dsp::IIR::Coefficients<float>::makeLowPass (
-                sampleRate * 2.0, 4200.0);
-
+            toneState = 0.0f;
             reset();
         }
 
@@ -169,35 +168,37 @@ namespace
         {
             if (oversampling != nullptr)
                 oversampling->reset();
-
-            toneFilter.reset();
+            toneState = 0.0f;
         }
 
-        void process (float* data, int numSamples)
+        void process (float* data, int numSamples, float gainValue, float toneValue, float levelValue)
         {
             float* channels[1] = { data };
             juce::dsp::AudioBlock<float> block (channels, 1, (size_t) numSamples);
             auto upsampled = oversampling->processSamplesUp (block);
-
             float* samples = upsampled.getChannelPointer (0);
-            const int upsampledCount = (int) upsampled.getNumSamples();
+            const int count = (int) upsampled.getNumSamples();
 
-            for (int i = 0; i < upsampledCount; ++i)
-                samples[i] = std::tanh (samples[i] * preGain) * outputTrim;
+            const float preGain = 1.0f + std::clamp (gainValue, 0.0f, 100.0f) * 0.075f;
+            const float cutoff = 1100.0f + std::clamp (toneValue, 0.0f, 100.0f) * 69.0f;
+            const float alpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi
+                                                        * cutoff / (sampleRate * 2.0)));
+            const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 50.0f;
 
-            processFilter (toneFilter, samples, upsampledCount);
+            for (int i = 0; i < count; ++i)
+            {
+                const float clipped = std::tanh (samples[i] * preGain);
+                toneState += alpha * (clipped - toneState);
+                samples[i] = toneState * outputGain;
+            }
 
             oversampling->processSamplesDown (block);
         }
 
     private:
-        /* Gentle by default: the default tone is clean, and the drive is there
-         * for the player who turns it up. */
-        static constexpr float preGain = 1.8f;
-        static constexpr float outputTrim = 0.82f;
-
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
-        juce::dsp::IIR::Filter<float> toneFilter;
+        double sampleRate = 48000.0;
+        float toneState = 0.0f;
     };
 
     //==============================================================================
@@ -207,25 +208,13 @@ namespace
     class CleanAmp
     {
     public:
-        void prepare (double sampleRate, int maxBlockSize)
+        void prepare (double newSampleRate, int maxBlockSize)
         {
+            sampleRate = newSampleRate;
             oversampling = std::make_unique<juce::dsp::Oversampling<float>> (
                 1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
             oversampling->initProcessing ((size_t) maxBlockSize);
-
-            const double oversampledRate = sampleRate * 2.0;
-
-            bass.coefficients = juce::dsp::IIR::Coefficients<float>::makeLowShelf (
-                oversampledRate, 120.0, 0.7, decibelsToGain (0.0f));
-            mid.coefficients = juce::dsp::IIR::Coefficients<float>::makePeakFilter (
-                oversampledRate, 750.0, 0.9, decibelsToGain (0.0f));
-            treble.coefficients = juce::dsp::IIR::Coefficients<float>::makeHighShelf (
-                oversampledRate, 3000.0, 0.7, decibelsToGain (0.0f));
-            presence.coefficients = juce::dsp::IIR::Coefficients<float>::makePeakFilter (
-                oversampledRate, 6000.0, 0.8, decibelsToGain (0.0f));
-            dcBlock.coefficients = juce::dsp::IIR::Coefficients<float>::makeHighPass (
-                oversampledRate, 20.0);
-
+            low120 = mid750 = high6000 = 0.0f;
             reset();
         }
 
@@ -233,41 +222,59 @@ namespace
         {
             if (oversampling != nullptr)
                 oversampling->reset();
-
-            bass.reset();
-            mid.reset();
-            treble.reset();
-            presence.reset();
-            dcBlock.reset();
+            low120 = mid750 = high6000 = 0.0f;
         }
 
-        void process (float* data, int numSamples)
+        void process (float* data, int numSamples,
+                      float gainValue, float bassValue, float midValue,
+                      float trebleValue, float presenceValue, float levelValue)
         {
             float* channels[1] = { data };
             juce::dsp::AudioBlock<float> block (channels, 1, (size_t) numSamples);
             auto upsampled = oversampling->processSamplesUp (block);
-
             float* samples = upsampled.getChannelPointer (0);
-            const int upsampledCount = (int) upsampled.getNumSamples();
+            const int count = (int) upsampled.getNumSamples();
 
-            for (int i = 0; i < upsampledCount; ++i)
-                samples[i] = std::tanh (samples[i] * inputGain) * outputTrim;
+            const double rate = sampleRate * 2.0;
+            const float a120 = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 120.0 / rate));
+            const float a750 = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 750.0 / rate));
+            const float a6000 = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 6000.0 / rate));
 
-            processFilter (dcBlock, samples, upsampledCount);
-            processFilter (bass, samples, upsampledCount);
-            processFilter (mid, samples, upsampledCount);
-            processFilter (treble, samples, upsampledCount);
-            processFilter (presence, samples, upsampledCount);
+            const auto dbGain = [] (float value)
+            {
+                return decibelsToGain ((std::clamp (value, 0.0f, 100.0f) - 50.0f) * 0.24f);
+            };
+
+            const float bassGain = dbGain (bassValue);
+            const float midGain = dbGain (midValue);
+            const float trebleGain = dbGain (trebleValue);
+            const float presenceGain = dbGain (presenceValue);
+            const float inputGain = 0.8f + std::clamp (gainValue, 0.0f, 100.0f) * 0.04f;
+            const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 65.0f;
+
+            for (int i = 0; i < count; ++i)
+            {
+                const float driven = std::tanh (samples[i] * inputGain);
+                low120 += a120 * (driven - low120);
+                mid750 += a750 * (driven - mid750);
+                high6000 += a6000 * (driven - high6000);
+
+                const float lowBand = low120;
+                const float midBand = mid750 - low120;
+                const float trebleBand = high6000 - mid750;
+                const float presenceBand = driven - high6000;
+                samples[i] = (lowBand * bassGain + midBand * midGain
+                              + trebleBand * trebleGain + presenceBand * presenceGain)
+                             * 0.85f * outputGain;
+            }
 
             oversampling->processSamplesDown (block);
         }
 
     private:
-        static constexpr float inputGain = 1.6f;
-        static constexpr float outputTrim = 0.85f;
-
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
-        juce::dsp::IIR::Filter<float> bass, mid, treble, presence, dcBlock;
+        double sampleRate = 48000.0;
+        float low120 = 0.0f, mid750 = 0.0f, high6000 = 0.0f;
     };
 
     //==============================================================================
@@ -343,67 +350,65 @@ namespace
     class Eq
     {
     public:
-        void prepare (double sampleRate, int)
+        static constexpr int bandCount = 9;
+
+        void prepare (double newSampleRate, int)
         {
-            bandHertz[0] = 63.0f;
-            bandHertz[1] = 125.0f;
-            bandHertz[2] = 250.0f;
-            bandHertz[3] = 500.0f;
-            bandHertz[4] = 1000.0f;
-            bandHertz[5] = 2000.0f;
-            bandHertz[6] = 4000.0f;
-            bandHertz[7] = 8000.0f;
-            bandHertz[8] = 12000.0f;
-
-            for (int channel = 0; channel < 2; ++channel)
-            {
-                highPass[channel].coefficients =
-                    juce::dsp::IIR::Coefficients<float>::makeHighPass (sampleRate, 60.0);
-                lowPass[channel].coefficients =
-                    juce::dsp::IIR::Coefficients<float>::makeLowPass (sampleRate, 10000.0);
-
-                for (int band = 0; band < 9; ++band)
-                    bands[band][channel].coefficients =
-                        juce::dsp::IIR::Coefficients<float>::makePeakFilter (
-                            sampleRate, bandHertz[band], 0.9f, decibelsToGain (0.0f));
-            }
-
+            sampleRate = newSampleRate;
+            for (int band = 0; band < bandCount; ++band)
+                alpha[(size_t) band] = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi
+                                                               * frequencies[(size_t) band] / sampleRate));
             reset();
         }
 
         void reset()
         {
-            for (int channel = 0; channel < 2; ++channel)
-            {
-                highPass[channel].reset();
-                lowPass[channel].reset();
-
-                for (auto& band : bands)
-                    band[channel].reset();
-            }
+            for (auto& channel : states)
+                channel.fill (0.0f);
         }
 
-        void process (float* left, float* right, int numSamples)
+        void process (float* left, float* right, int numSamples,
+                      const std::array<float, bandCount>& values)
         {
             float* channels[2] = { left, right };
+            std::array<float, bandCount> gains {};
+            for (int band = 0; band < bandCount; ++band)
+                gains[(size_t) band] = decibelsToGain (
+                    (std::clamp (values[(size_t) band], 0.0f, 100.0f) - 50.0f) * 0.24f);
 
             for (int channel = 0; channel < 2; ++channel)
             {
+                auto& channelStates = states[(size_t) channel];
                 float* samples = channels[channel];
 
-                processFilter (highPass[channel], samples, numSamples);
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    const float input = samples[i];
+                    float previous = 0.0f;
+                    float output = 0.0f;
 
-                for (auto& band : bands)
-                    processFilter (band[channel], samples, numSamples);
+                    for (int band = 0; band < bandCount; ++band)
+                    {
+                        float& state = channelStates[(size_t) band];
+                        state += alpha[(size_t) band] * (input - state);
+                        const float component = state - previous;
+                        output += component * gains[(size_t) band];
+                        previous = state;
+                    }
 
-                processFilter (lowPass[channel], samples, numSamples);
+                    output += (input - previous) * gains[bandCount - 1];
+                    samples[i] = output;
+                }
             }
         }
 
     private:
-        float bandHertz[9] {};
-        juce::dsp::IIR::Filter<float> highPass[2], lowPass[2];
-        juce::dsp::IIR::Filter<float> bands[9][2];
+        static constexpr std::array<float, bandCount> frequencies {
+            63.0f, 125.0f, 250.0f, 500.0f, 1000.0f, 2000.0f, 4000.0f, 8000.0f, 12000.0f
+        };
+        double sampleRate = 48000.0;
+        std::array<float, bandCount> alpha {};
+        std::array<std::array<float, bandCount>, 2> states {};
     };
 
     //==============================================================================
@@ -415,14 +420,9 @@ namespace
         void prepare (double newSampleRate, int)
         {
             sampleRate = newSampleRate;
-
             line.setMaximumDelayInSamples ((int) (sampleRate * 2.0));
             juce::dsp::ProcessSpec spec { sampleRate, (juce::uint32) 1, 2 };
             line.prepare (spec);
-
-            delayLeft = sampleRate * timeSeconds;
-            delayRight = delayLeft * (1.0 + spread);
-
             reset();
         }
 
@@ -433,17 +433,21 @@ namespace
             dampRight = 0.0f;
         }
 
-        void process (float* left, float* right, int numSamples)
+        void process (float* left, float* right, int numSamples,
+                      float timeValue, float feedbackValue, float mixValue)
         {
+            const float timeSeconds = 0.04f + std::clamp (timeValue, 0.0f, 100.0f) * 0.0096f;
+            const float delayLeft = (float) (sampleRate * timeSeconds);
+            const float delayRight = delayLeft * 1.18f;
+            const float feedback = std::clamp (feedbackValue, 0.0f, 100.0f) * 0.0085f;
+            const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.006f;
+
             for (int i = 0; i < numSamples; ++i)
             {
                 const float dryLeft = left[i];
                 const float dryRight = right[i];
-
                 float wetLeft = line.popSample (0, delayLeft);
                 float wetRight = line.popSample (1, delayRight);
-
-                /* Low pass in the feedback path: 3 kHz. */
                 dampLeft += 0.35f * (wetLeft - dampLeft);
                 dampRight += 0.35f * (wetRight - dampRight);
                 wetLeft = dampLeft;
@@ -451,22 +455,14 @@ namespace
 
                 line.pushSample (0, dryLeft + wetLeft * feedback);
                 line.pushSample (1, dryRight + wetRight * feedback);
-
                 left[i] = dryLeft * (1.0f - mix) + wetLeft * mix;
                 right[i] = dryRight * (1.0f - mix) + wetRight * mix;
             }
         }
 
     private:
-        static constexpr float timeSeconds = 0.35f;
-        static constexpr float feedback = 0.28f;
-        static constexpr float mix = 0.18f;
-        static constexpr float spread = 0.18f;
-
         juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> line { 2 };
         double sampleRate = 48000.0;
-        float delayLeft = 0.0f;
-        float delayRight = 0.0f;
         float dampLeft = 0.0f;
         float dampRight = 0.0f;
     };
@@ -498,7 +494,11 @@ struct tc::ToneChain::Impl
         parameters.dryLevel = 0.5f;
         parameters.width = 1.0f;
         parameters.freezeMode = 0.0f;
-        reverb.setParameters (parameters);
+        reverbParameters = parameters;
+        reverb.setParameters (reverbParameters);
+
+        for (int i = 0; i < ToneChain::parameterCount; ++i)
+            parameterValues[(size_t) i].store (defaults[(size_t) i], std::memory_order_relaxed);
 
         mono.assign ((size_t) maxBlock, 0.0f);
         reset();
@@ -525,8 +525,12 @@ struct tc::ToneChain::Impl
 
         const auto skipped = [this] (ToneChain::Block block)
         {
-            return bypassed[(size_t) block];
+            return bypassed[(size_t) block].load (std::memory_order_relaxed);
         };
+
+        std::array<float, ToneChain::parameterCount> values {};
+        for (int i = 0; i < ToneChain::parameterCount; ++i)
+            values[(size_t) i] = parameterValues[(size_t) i].load (std::memory_order_relaxed);
 
         /* The guitar fills the chain when the device has an input. Without one
          * the test tone stands in, so the app still makes sound. */
@@ -536,36 +540,57 @@ struct tc::ToneChain::Impl
             tone.render (mono.data(), numSamples);
 
         if (! skipped (ToneChain::Block::inputGain))
+        {
+            input.setGainDecibels ((values[0] - 50.0f) * 0.48f);
             input.process (mono.data(), numSamples);
+        }
 
         if (! skipped (ToneChain::Block::gate))
-            gate.process (mono.data(), numSamples);
+            gate.process (mono.data(), numSamples, -60.0f + values[1] * 0.5f);
 
         if (! skipped (ToneChain::Block::drive))
-            drive.process (mono.data(), numSamples);
+            drive.process (mono.data(), numSamples, values[2], values[3], values[4]);
 
         if (! skipped (ToneChain::Block::amp))
-            amp.process (mono.data(), numSamples);
+            amp.process (mono.data(), numSamples, values[5], values[6], values[7],
+                         values[8], values[9], values[10]);
 
         juce::FloatVectorOperations::copy (left, mono.data(), numSamples);
         juce::FloatVectorOperations::copy (right, mono.data(), numSamples);
 
         if (! skipped (ToneChain::Block::cab))
+        {
             cab.process (left, right, numSamples);
+            const float cabGain = values[11] / 65.0f;
+            juce::FloatVectorOperations::multiply (left, cabGain, numSamples);
+            juce::FloatVectorOperations::multiply (right, cabGain, numSamples);
+        }
 
         if (! skipped (ToneChain::Block::eq))
-            eq.process (left, right, numSamples);
+        {
+            std::array<float, Eq::bandCount> eqValues {};
+            for (int i = 0; i < Eq::bandCount; ++i)
+                eqValues[(size_t) i] = values[(size_t) (12 + i)];
+            eq.process (left, right, numSamples, eqValues);
+        }
 
         if (! skipped (ToneChain::Block::delay))
-            delay.process (left, right, numSamples);
+            delay.process (left, right, numSamples, values[21], values[22], values[23]);
 
         if (! skipped (ToneChain::Block::reverb))
+        {
+            reverbParameters.roomSize = values[24] * 0.01f;
+            reverbParameters.damping = values[25] * 0.01f;
+            reverbParameters.wetLevel = values[26] * 0.006f;
+            reverb.setParameters (reverbParameters);
             reverb.processStereo (left, right, numSamples);
+        }
 
         /* Make-up gain. The cab normalises its impulse, which costs most of the
          * level the amp puts in, so the chain brings it back here. Kept below
          * the point where the default tone clips. */
-        const float outputGain = decibelsToGain (outputTrimDecibels);
+        const float outputGain = decibelsToGain (outputTrimDecibels)
+                                 * (values[27] / 65.0f);
         juce::FloatVectorOperations::multiply (left, outputGain, numSamples);
         juce::FloatVectorOperations::multiply (right, outputGain, numSamples);
 
@@ -587,7 +612,16 @@ struct tc::ToneChain::Impl
     static constexpr float outputTrimDecibels = 12.0f;
 
     /* Indexed by ToneChain::Block. False means the block is in the chain. */
-    std::array<bool, 8> bypassed {};
+    std::array<std::atomic<bool>, 8> bypassed {};
+    std::array<std::atomic<float>, ToneChain::parameterCount> parameterValues {};
+    juce::Reverb::Parameters reverbParameters;
+
+    static constexpr std::array<float, ToneChain::parameterCount> defaults {
+        50.0f, 70.0f, 10.0f, 50.0f, 50.0f, 20.0f,
+        50.0f, 50.0f, 50.0f, 50.0f, 65.0f, 65.0f,
+        50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f,
+        32.0f, 30.0f, 20.0f, 45.0f, 50.0f, 12.0f, 65.0f
+    };
 
     std::vector<float> mono;
     std::atomic<float> peak { 0.0f };
@@ -619,7 +653,15 @@ namespace tc
 
     void ToneChain::setBypass (Block block, bool shouldBypass)
     {
-        impl->bypassed[(size_t) block] = shouldBypass;
+        impl->bypassed[(size_t) block].store (shouldBypass, std::memory_order_relaxed);
+    }
+
+    void ToneChain::setParameter (int parameter, float value)
+    {
+        if (parameter < 0 || parameter >= parameterCount || ! std::isfinite (value))
+            return;
+
+        impl->parameterValues[(size_t) parameter].store (value, std::memory_order_relaxed);
     }
 
     float ToneChain::takePeakLevel()
