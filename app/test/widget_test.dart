@@ -109,13 +109,13 @@ void main() {
     expect(find.byKey(const ValueKey('rig-block-compressor_tube-0-5')), findsOneWidget);
     expect(find.byKey(const ValueKey('rig-block-compressor_digital-0-6')), findsOneWidget);
     expect(find.byKey(const ValueKey('rig-block-drive-0-7')), findsOneWidget);
-    expect(find.byKey(const ValueKey('rig-block-amp-0-8')), findsOneWidget);
-    expect(find.text('Cab'), findsOneWidget);
-    expect(find.byKey(const ValueKey('rig-block-compressor_studio-0-10')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-amp-8-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-cab-8-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-compressor_studio-8-2')), findsOneWidget);
     expect(find.text('EQ'), findsOneWidget);
-    expect(find.text('9-Band EQ'), findsOneWidget);
-    expect(find.text('Delay'), findsOneWidget);
-    expect(find.text('Reverb'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-eq-8-3')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-delay-8-4')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-reverb-8-5')), findsOneWidget);
     expect(find.text('Empty slot'), findsNWidgets(2));
 
     controller.dispose();
