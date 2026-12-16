@@ -1287,7 +1287,7 @@ class _BottomParameter extends StatelessWidget {
     if (id == 70 || id == 77 || id == 83) return (-80 + value * 0.8).toStringAsFixed(1) + ' dB';
     if (id == 71) return (2 + value * 0.18).toStringAsFixed(1) + ' dB';
     if (id == 73) return value.round().toString() + '%';
-    if (id == 79) return (50 * math.pow(30, value / 100)).round().toString() + ' Hz';
+    if (id == 79) return (50 * math.pow(80, value / 100)).round().toString() + ' Hz';
     if ((id >= 12 && id <= 15) || (id >= 18 && id <= 26)) {
       return ((value - 50) * 0.24).toStringAsFixed(1) + ' dB';
     }

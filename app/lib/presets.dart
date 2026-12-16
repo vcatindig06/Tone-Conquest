@@ -344,19 +344,19 @@ class ToneController extends ChangeNotifier {
     63: 100, // Digital compressor parallel mix
     64: 0, // Peak detector (RMS = 100)
     65: 100, // Soft knee (Hard = 0)
-    66: 42, // Utility Gate threshold
+    66: 70, // Utility Gate threshold
     67: 20, // Utility Gate attack
     68: 18, // Utility Gate hold
     69: 38, // Utility Gate release
     70: 25, // Utility Gate range attenuation
     71: 42, // Utility Gate hysteresis
-    72: 40, // Adaptive Gate base threshold
+    72: 64, // Adaptive Gate base threshold
     73: 60, // Adaptive Gate sensitivity
     74: 22, // Adaptive Gate attack
     75: 18, // Adaptive Gate hold
     76: 42, // Adaptive Gate release
     77: 30, // Adaptive Gate range attenuation
-    78: 40, // Sidechain Gate threshold
+    78: 70, // Sidechain Gate threshold
     79: 35, // Internal sidechain detector HPF
     80: 18, // Sidechain Gate attack
     81: 18, // Sidechain Gate hold

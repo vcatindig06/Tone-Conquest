@@ -369,7 +369,7 @@ namespace
             const float thresholdDb = -72.0f
                 + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.5f;
             const float normalizedHpf = std::clamp (highPassValue, 0.0f, 100.0f) * 0.01f;
-            const float cutoffHz = 50.0f * std::pow (30.0f, normalizedHpf);
+            const float cutoffHz = 50.0f * std::pow (80.0f, normalizedHpf);
             const float hpfCoefficient = (float) (1.0
                 - std::exp (-2.0 * 3.14159265358979323846 * cutoffHz / sampleRate));
             const float attackMs = 0.2f
@@ -1667,9 +1667,9 @@ struct tc::ToneChain::Impl
         45.0f, 25.0f, 18.0f, 30.0f, 6.0f, 100.0f,
         48.0f, 30.0f, 28.0f, 42.0f, 8.0f, 100.0f,
         48.0f, 35.0f, 18.0f, 24.0f, 8.0f, 100.0f, 0.0f, 100.0f,
-        42.0f, 20.0f, 18.0f, 38.0f, 25.0f, 42.0f,
-        40.0f, 60.0f, 22.0f, 18.0f, 42.0f, 30.0f,
-        40.0f, 35.0f, 18.0f, 18.0f, 42.0f, 25.0f
+        70.0f, 20.0f, 18.0f, 38.0f, 25.0f, 42.0f,
+        64.0f, 60.0f, 22.0f, 18.0f, 42.0f, 30.0f,
+        70.0f, 35.0f, 18.0f, 18.0f, 42.0f, 25.0f
     };
 
     std::vector<float> mono;

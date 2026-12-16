@@ -102,7 +102,7 @@ int tc_engine_set_bypass(int block, int bypassed);
  * 69 release, 70 range attenuation (-80..0 dB), 71 hysteresis (2..20 dB)
  * 72 Adaptive Gate base threshold (-72..-22 dB), 73 sensitivity,
  * 74 attack, 75 hold, 76 release, 77 range attenuation (-80..0 dB)
- * 78 Sidechain Gate threshold (-72..-22 dB), 79 internal detector HPF (50..1500 Hz),
+ * 78 Sidechain Gate threshold (-72..-22 dB), 79 internal detector HPF (50..4000 Hz),
  * 80 attack, 81 hold, 82 release, 83 range attenuation (-80..0 dB)
  */
 int tc_engine_set_parameter(int parameter, float value);
