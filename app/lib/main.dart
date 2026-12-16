@@ -558,7 +558,7 @@ class _Sidebar extends StatelessWidget {
               const Padding(
                 padding: EdgeInsets.only(bottom: 16),
                 child: Text(
-                  'ANDROID · LANDSCAPE',
+                  'ANDROID APP',
                   style: TextStyle(color: _slate2, fontSize: 8, letterSpacing: 0.8),
                 ),
               ),
