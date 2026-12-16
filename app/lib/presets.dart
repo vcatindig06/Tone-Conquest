@@ -36,6 +36,7 @@ class TonePreset {
     required this.enabled,
     required this.createdAt,
     required this.updatedAt,
+    this.rigSlots = const <String?>[],
   });
 
   final String name;
@@ -43,6 +44,14 @@ class TonePreset {
   final Map<String, bool> enabled;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final List<String?> rigSlots;
+
+  static const List<String?> _legacyDefaultRigSlots = [
+    'input', 'gate', 'compressor', 'compressor_vintage',
+    'compressor_vca', 'compressor_tube', 'compressor_digital',
+    'drive', 'amp', 'cab', 'compressor_studio', 'eq',
+    'delay', 'reverb', null, null,
+  ];
 
   static const Map<int, int> _legacyV1ParameterMap = {
     0: 0,
@@ -90,13 +99,25 @@ class TonePreset {
             schemaVersion.toInt() != 5 &&
             schemaVersion.toInt() != 6 &&
             schemaVersion.toInt() != 7 &&
-            schemaVersion.toInt() != 8)) {
+            schemaVersion.toInt() != 8 &&
+            schemaVersion.toInt() != 9)) {
       throw const FormatException('This preset version is not supported.');
     }
     final sourceVersion = schemaVersion.toInt();
 
     final parametersJson = decoded['parameters'];
     final bypassJson = decoded['bypass'];
+    final rigSlotsJson = decoded['rigSlots'];
+    final rigSlots = sourceVersion >= 9
+        ? List<String?>.generate(
+            16,
+            (index) => rigSlotsJson is List &&
+                    index < rigSlotsJson.length &&
+                    rigSlotsJson[index] is String
+                ? rigSlotsJson[index] as String
+                : null,
+          )
+        : List<String?>.from(_legacyDefaultRigSlots);
     final parameters = <int, double>{};
     final enabled = <String, bool>{};
 
@@ -140,13 +161,15 @@ class TonePreset {
       enabled: enabled,
       createdAt: created ?? DateTime.now(),
       updatedAt: updated ?? DateTime.now(),
+      rigSlots: rigSlots,
     );
   }
 
   String toJson() {
     return jsonEncode({
-      'schemaVersion': 8,
+      'schemaVersion': 9,
       'name': name,
+      'rigSlots': rigSlots,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
       'parameters': {
@@ -167,6 +190,7 @@ class TonePreset {
       enabled: Map<String, bool>.from(enabled),
       createdAt: createdAt,
       updatedAt: updatedAt ?? DateTime.now(),
+      rigSlots: List<String?>.from(rigSlots),
     );
   }
 }
@@ -238,7 +262,9 @@ class ToneController extends ChangeNotifier {
       : _repository = repository ?? PresetRepository() {
     _parameters.addAll(_defaultParameters);
     for (final id in nativeBlockIds) {
-      _enabled[id] = _defaultEnabledForPresetBlock(id);
+      // An empty rig starts with no processing blocks active. Input trim is
+      // retained as the neutral front-end stage; FX are enabled when added.
+      _enabled[id] = id == 'input';
     }
     for (final id in allVisibleBlockIds) {
       _enabled.putIfAbsent(id, () => true);
@@ -399,6 +425,7 @@ class ToneController extends ChangeNotifier {
   final PresetRepository _repository;
   final Map<int, double> _parameters = {};
   final Map<String, bool> _enabled = {};
+  final List<String?> _rigSlots = List<String?>.filled(16, null, growable: true);
   List<PresetSummary> _presets = [];
   EngineStatus? _status;
   String? _currentPresetId;
@@ -412,6 +439,7 @@ class ToneController extends ChangeNotifier {
 
   EngineStatus? get status => _status;
   List<PresetSummary> get presets => List.unmodifiable(_presets);
+  List<String?> get rigSlots => List.unmodifiable(_rigSlots);
   String? get currentPresetId => _currentPresetId;
   String? get currentPresetName => _currentPresetName;
   double get peak => _peak;
@@ -463,6 +491,17 @@ class ToneController extends ChangeNotifier {
     await EngineChannel.setParameter(id, normalized);
   }
 
+  void setRigSlots(List<String?> slots) {
+    final normalized = List<String?>.filled(16, null);
+    for (var index = 0; index < slots.length && index < normalized.length; index++) {
+      normalized[index] = slots[index];
+    }
+    _rigSlots
+      ..clear()
+      ..addAll(normalized);
+    notifyListeners();
+  }
+
   Future<void> setEnabled(String block, bool value) async {
     if (!allVisibleBlockIds.contains(block)) return;
     _enabled[block] = value;
@@ -512,6 +551,7 @@ class ToneController extends ChangeNotifier {
       },
       createdAt: now,
       updatedAt: now,
+      rigSlots: List<String?>.from(_rigSlots),
     );
   }
 
@@ -545,6 +585,12 @@ class ToneController extends ChangeNotifier {
     _enabled.addAll(_normalizeGateSelection({
       for (final id in _gateBlockIds) id: _enabled[id] ?? false,
     }));
+    _rigSlots
+      ..clear()
+      ..addAll(List<String?>.generate(
+        16,
+        (index) => index < preset.rigSlots.length ? preset.rigSlots[index] : null,
+      ));
     _currentPresetId = id;
     _currentPresetName = preset.name;
     await syncControls();
@@ -588,6 +634,10 @@ class ToneController extends ChangeNotifier {
       }),
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
+      rigSlots: List<String?>.generate(
+        16,
+        (index) => index < imported.rigSlots.length ? imported.rigSlots[index] : null,
+      ),
     );
     await _repository.save(id, imported.name, normalized.toJson());
     await loadPresets();
