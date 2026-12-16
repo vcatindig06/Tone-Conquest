@@ -373,13 +373,14 @@ Future<void> _addEffect(
   await tester.pumpAndSettle();
   final effect = find.text(effectName).last;
   final effectList = find.byType(ListView).last;
+  final effectListScrollable = find.ancestor(
+    of: effectList,
+    matching: find.byType(Scrollable),
+  ).first;
   await tester.scrollUntilVisible(
     effect,
     140,
-    scrollable: find.descendant(
-      of: effectList,
-      matching: find.byType(Scrollable),
-    ).first,
+    scrollable: effectListScrollable,
   );
   await tester.ensureVisible(effect);
   await tester.pumpAndSettle();
