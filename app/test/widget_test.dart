@@ -89,6 +89,32 @@ void main() {
     expect(find.text('Soft-Clip Drive'), findsNothing);
   });
 
+  testWidgets('FX grid adapts columns for portrait and wide landscape',
+      (WidgetTester tester) async {
+    final controller = ToneController();
+
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    var grid = tester.widget<GridView>(find.byType(GridView).first);
+    var delegate = grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+    expect(delegate.crossAxisCount, 8);
+
+    tester.view.physicalSize = const Size(900, 1200);
+    await tester.pumpAndSettle();
+    grid = tester.widget<GridView>(find.byType(GridView).first);
+    delegate = grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+    expect(delegate.crossAxisCount, 2);
+
+    controller.dispose();
+  });
+
   testWidgets('empty grid opens the FX library only when an effect is added',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(900, 900);
