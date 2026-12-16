@@ -72,19 +72,22 @@ Work, in this order (each is one file plus one test):
    - Sidechain Gate: RMS detector behind an internal high-pass tap; the filter remains detector-only and must still trigger reliably on the standard-tuning low-E fundamental.
    - Keep the four variants mutually exclusive in the Rig slot and expose current gate reduction in the parameter dock.
    - Guitar calibration: verify 82.41 Hz low-E sustain, pickup hum/noise rejection, and automatic closure after the note ends.
-3. Drive, one overdrive with tone shaping, 2x oversampled (`drive.cpp`).
-4. Built-in clean amp: soft-clipping input stage, bass/mid/treble/presence tone stack, output level (`clean_amp.cpp`).
-5. Cab: true stereo convolution of a mono IR, low cut, high cut (`cab.cpp`).
-6. EQ: 9-band graphic plus low-pass and high-pass (`eq.cpp`).
-7. Delay with stereo spread and tap time (`delay.cpp`).
-8. Reverb, one algorithm (`reverb.cpp`).
-9. Output limiter and level (`output.cpp`).
+3. Drive family: one oversampled processor with selectable clean boost, transparent, mid-focused, asymmetric, hard-clip, and fuzz voicings. Gain, tone, and level remain continuous controls.
+4. Amp voicings: clean, edge-of-breakup, overdriven, and lead. These are original, brand-neutral circuit-inspired voicings with gain, four-band tone shaping, and level.
+5. Cab voicings: three brand-neutral cabinet responses, using the generated impulse and per-voicing low/high cuts. The IR is still a single mono source.
+6. EQ family: graphic, parametric-contour, dynamic-contour, tone-stack, and vintage-contour modes over the native multi-band processor.
+7. Delay family: digital, analog-style, tape-style, dual stereo, and slapback timing/feedback modes.
+8. Reverb family: hall, plate-style stereo, spring-style stereo, shimmer-style, cloud, and blooming stereo voicings on the algorithmic reverb core.
+9. Modulation family: chorus, flanger, phaser, tremolo, and vibrato.
+10. Pitch family: octave, chromatic shift, and expression-style sweep using a granular dual-head shifter.
+11. Routing: stereo width/split, bus balance/mix, parallel dry/wet blend, and a one-row/two-row rig presentation option. The current audio graph remains a fixed serial chain; true independent parallel lanes and arbitrary split/merge routing are deferred.
+12. Fixed output limiter with a -1 dBFS ceiling and master output level.
 
 Each block takes parameters from a lock-free queue and reports its output level. The cab needs the generated IR, so write `tools/make_ir.cpp` in this phase: it renders a short cabinet-style impulse to `app/assets/ir/tone_conquest_default.wav`. Same input, same file, every run.
 
 Cross-check each block: sine sweep in, look at the output on a plot from the host build. A block that adds a click at a parameter change goes back.
 
-**Checkpoint 2 (phone):** with the default tone (clean amp plus generated IR), a guitar plays clean, and each block's bypass can be heard. Test each Gate FX variant on plucked notes and inter-note noise; confirm the selected variant opens on a note, closes after the note, and reports reduction in the Rig panel. Verify the Adaptive and Sidechain detectors on the standard-tuning low-E fundamental (82.41 Hz), preserve its decaying sustain, and close cleanly over pickup hum/noise. Sweep Drive Gain, Tone, and Level independently; verify its bypass removes the added saturation and parameter moves remain click-free. EQ bands move the sound. Delay and reverb are audible.
+**Checkpoint 2 (phone):** verify all six compressor processors and all four gate variants; confirm the gate variants switch exclusively and report reduction. Verify Adaptive and Sidechain on standard low-E (82.41 Hz), retaining its decay and closing over pickup hum. Switch through all eight Drive voicings and test Gain/Tone/Level. Switch all four amp and three cab voicings, then all five EQ modes. Audition all five delay modes and six reverb voicings. Verify chorus/flanger/phaser/tremolo/vibrato, octave/chromatic/sweep pitch, stereo width/balance/parallel blend, and the fixed output limiter. Confirm every native stage bypass is audible, parameter changes do not click, and single-row/two-row layout retains all 16 visible slots.
 
 ## Phase 3 — NAM models
 
@@ -200,7 +203,7 @@ Work:
 
 ## What this plan does not cover
 
-- The 2x8 grid, MIDI, Windows, iOS, transpose, Doubler: release 2 and later, per the design doc.
+- Arbitrary reorderable 2x8 graph, independent parallel lanes, true split/merge routing, MIDI, Windows, iOS, and advanced pitch/time-stretch algorithms remain later-release work. The current single-row option is only a presentation mode over the existing fixed chain.
 - Store listing and paid work: release 1 is free, so no store work.
 - Sound quality beyond "correct": tone taste needs your ears, and I cannot hear audio in this machine. Each checkpoint puts that judgement on your phone.
 
