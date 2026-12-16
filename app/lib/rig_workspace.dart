@@ -393,8 +393,8 @@ const _RigBlock _parametricEqBlock = _RigBlock(
   nativeId: 'eq',
   variantParameterId: 87,
   variantValue: 1,
-  parameterIds: [18, 19, 20, 21, 22, 23, 24, 25, 26, 106],
-  labels: ['63 Hz', '125 Hz', '250 Hz', '500 Hz', '1 kHz', '2 kHz', '4 kHz', '8 kHz', '12 kHz', 'Q'],
+  parameterIds: [18, 22, 26, 106],
+  labels: ['250 Hz Gain', '1 kHz Gain', '4 kHz Gain', 'Q'],
 );
 const _RigBlock _dynamicEqBlock = _RigBlock(
   id: 'eq_dynamic',
