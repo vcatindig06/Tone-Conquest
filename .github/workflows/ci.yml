@@ -1,8 +1,10 @@
 name: CI
 
-# Runs on every push to main, and on demand from the Actions tab.
+# Validate feature branches, pull requests targeting main, and on-demand runs.
 on:
   push:
+    branches: [main, "**"]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
