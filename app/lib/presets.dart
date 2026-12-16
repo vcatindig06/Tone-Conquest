@@ -238,14 +238,7 @@ class ToneController extends ChangeNotifier {
       : _repository = repository ?? PresetRepository() {
     _parameters.addAll(_defaultParameters);
     for (final id in nativeBlockIds) {
-      _enabled[id] = id != 'compressor_vintage' &&
-          id != 'compressor_studio' &&
-          id != 'compressor_vca' &&
-          id != 'compressor_tube' &&
-          id != 'compressor_digital' &&
-          id != 'gate_utility' &&
-          id != 'gate_adaptive' &&
-          id != 'gate_sidechain';
+      _enabled[id] = _defaultEnabledForPresetBlock(id);
     }
     for (final id in allVisibleBlockIds) {
       _enabled.putIfAbsent(id, () => true);
@@ -253,6 +246,45 @@ class ToneController extends ChangeNotifier {
   }
 
   static const int parameterCount = 84;
+  static const Set<String> _optionalBlocksDisabledWhenMissing = {
+    'compressor_vintage',
+    'compressor_studio',
+    'compressor_vca',
+    'compressor_tube',
+    'compressor_digital',
+    'gate_utility',
+    'gate_adaptive',
+    'gate_sidechain',
+  };
+  static const List<String> _gateBlockIds = [
+    'gate',
+    'gate_utility',
+    'gate_adaptive',
+    'gate_sidechain',
+  ];
+
+  static bool _defaultEnabledForPresetBlock(String block) =>
+      !_optionalBlocksDisabledWhenMissing.contains(block);
+
+  static Map<String, bool> _normalizeGateSelection(
+    Map<String, bool> enabled,
+  ) {
+    final normalized = Map<String, bool>.from(enabled);
+    String? selectedGate;
+    for (final id in _gateBlockIds) {
+      if (normalized[id] == true) {
+        selectedGate = id;
+        break;
+      }
+    }
+    if (selectedGate != null) {
+      for (final id in _gateBlockIds) {
+        normalized[id] = id == selectedGate;
+      }
+    }
+    return normalized;
+  }
+
   static const Set<String> nativeBlockIds = {
     'input',
     'gate',
@@ -373,6 +405,7 @@ class ToneController extends ChangeNotifier {
   String? _currentPresetName;
   double _peak = 0;
   double _studioGainReductionDb = 0;
+  double _gateGainReductionDb = 0;
   Timer? _meterTimer;
   bool _meterReadPending = false;
   bool _busy = false;
@@ -383,6 +416,7 @@ class ToneController extends ChangeNotifier {
   String? get currentPresetName => _currentPresetName;
   double get peak => _peak;
   double get studioGainReductionDb => _studioGainReductionDb;
+  double get gateGainReductionDb => _gateGainReductionDb;
   bool get busy => _busy;
   bool get isRunning => _status?.running ?? false;
 
@@ -505,12 +539,12 @@ class ToneController extends ChangeNotifier {
     for (final block in nativeBlockIds) {
       // Older schemas predate one or both optional compressor stages.
       // Keep newly introduced processors bypassed when loading those presets.
-      _enabled[block] = preset.enabled[block] ??
-          (block != 'compressor_vintage' &&
-              block != 'compressor_studio' &&
-              block != 'compressor_vca' &&
-              block != 'compressor_tube');
+      _enabled[block] =
+          preset.enabled[block] ?? _defaultEnabledForPresetBlock(block);
     }
+    _enabled.addAll(_normalizeGateSelection({
+      for (final id in _gateBlockIds) id: _enabled[id] ?? false,
+    }));
     _currentPresetId = id;
     _currentPresetName = preset.name;
     await syncControls();
@@ -547,10 +581,11 @@ class ToneController extends ChangeNotifier {
         ..._defaultParameters,
         ...imported.parameters,
       },
-      enabled: {
+      enabled: _normalizeGateSelection({
         for (final block in nativeBlockIds)
-          block: imported.enabled[block] ?? true,
-      },
+          block: imported.enabled[block] ??
+              _defaultEnabledForPresetBlock(block),
+      }),
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
     );
@@ -584,6 +619,8 @@ class ToneController extends ChangeNotifier {
       _peak = (await EngineChannel.takePeakLevel()).clamp(0, 1).toDouble();
       _studioGainReductionDb =
           (await EngineChannel.takeStudioGainReductionDb()).clamp(0, 24).toDouble();
+      _gateGainReductionDb =
+          (await EngineChannel.gateGainReductionDb()).clamp(0, 80).toDouble();
       notifyListeners();
     } finally {
       _meterReadPending = false;
