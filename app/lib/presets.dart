@@ -334,7 +334,13 @@ class ToneController extends ChangeNotifier {
   }
 
   Future<void> loadPresets() async {
-    _presets = await _repository.list();
+    try {
+      _presets = await _repository.list();
+    } on MissingPluginException {
+      // Keeps widget tests and non-Android preview hosts usable. The Android
+      // application registers the repository methods in MainActivity.
+      _presets = [];
+    }
     notifyListeners();
   }
 
