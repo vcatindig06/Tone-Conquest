@@ -521,7 +521,7 @@ class _FxLibraryPanel extends StatelessWidget {
                             const SizedBox(width: 4),
                             Expanded(
                               child: Text(
-                                family.name,
+                                family.name.toUpperCase(),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -889,7 +889,7 @@ class _SignalBlockTile extends StatelessWidget {
                     children: [
                       Icon(Icons.add_rounded, color: _rigMuted, size: 19),
                       SizedBox(height: 3),
-                      Text('EMPTY', style: TextStyle(color: _rigMuted, fontSize: 8, letterSpacing: 0.5)),
+                      Text('Empty slot', style: TextStyle(color: _rigMuted, fontSize: 8, letterSpacing: 0.1)),
                     ],
                   )
                 : Column(
