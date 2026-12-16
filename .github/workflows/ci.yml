@@ -50,6 +50,15 @@ jobs:
             "ndk;27.2.12479018" \
             "cmake;3.22.1"
 
+      # Fail early on a bad Dart change, before the slow APK build.
+      - name: Analyze the Dart code
+        working-directory: app
+        run: flutter analyze
+
+      - name: Run the Dart tests
+        working-directory: app
+        run: flutter test
+
       - name: Build the debug APK
         working-directory: app
         run: flutter build apk --debug
