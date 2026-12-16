@@ -706,13 +706,13 @@ int main()
 
     //==========================================================================
     /* Utility Gate: threshold crossing, attack, hold, release, attenuation and hysteresis. */
-    const Render utilityGateOnly = renderGateScenario (66, 88.0f, 1);
-    const Render utilityGateDry = renderGateScenario (66, 88.0f, 0);
-    const Render utilityThreshold = renderGateScenario (66, 98.0f, 1);
+    const Render utilityGateOnly = renderGateScenario (66, 100.0f, 1);
+    const Render utilityGateDry = renderGateScenario (66, 100.0f, 0);
+    const Render utilityThreshold = renderGateScenario (66, 90.0f, 1);
     const Render utilityAttack = renderGateScenario (67, 95.0f, 1);
     const Render utilityHold = renderGateScenario (68, 95.0f, 1);
     const Render utilityRelease = renderGateScenario (69, 95.0f, 1);
-    const Render utilityRange = renderGateScenario (70, 0.0f, 1);
+    const Render utilityRange = renderGateScenario (70, 100.0f, 1);
     const Render utilityHysteresis = renderGateScenario (71, 0.0f, 1);
     const double utilityDifference = differenceRms (utilityGateOnly, utilityGateDry);
     const double utilityThresholdChange = differenceRms (utilityGateOnly, utilityThreshold);
@@ -743,7 +743,7 @@ int main()
     const Render adaptiveAttack = renderGateScenario (74, 95.0f, 2, 55.0f);
     const Render adaptiveHold = renderGateScenario (75, 95.0f, 2, 55.0f);
     const Render adaptiveRelease = renderGateScenario (76, 95.0f, 2, 55.0f);
-    const Render adaptiveRange = renderGateScenario (77, 0.0f, 2, 55.0f);
+    const Render adaptiveRange = renderGateScenario (77, 100.0f, 2, 55.0f);
     const double adaptiveDifference = differenceRms (adaptiveGateOnly, adaptiveGateDry);
     const double adaptiveThresholdChange = differenceRms (adaptiveGateOnly, adaptiveThreshold);
     const double adaptiveSensitivityChange = differenceRms (adaptiveGateOnly, adaptiveSensitivity);
@@ -766,14 +766,14 @@ int main()
 
     //==========================================================================
     /* Sidechain Gate: an internal HPF detector tap while the audio stays full-band. */
-    const Render sidechainGateOnly = renderGateScenario (78, 88.0f, 3);
-    const Render sidechainGateDry = renderGateScenario (78, 88.0f, 0);
-    const Render sidechainThreshold = renderGateScenario (78, 98.0f, 3);
+    const Render sidechainGateOnly = renderGateScenario (78, 50.0f, 3);
+    const Render sidechainGateDry = renderGateScenario (78, 50.0f, 0);
+    const Render sidechainThreshold = renderGateScenario (78, 88.0f, 3);
     const Render sidechainHpf = renderGateScenario (79, 95.0f, 3);
     const Render sidechainAttack = renderGateScenario (80, 95.0f, 3);
     const Render sidechainHold = renderGateScenario (81, 95.0f, 3);
     const Render sidechainRelease = renderGateScenario (82, 95.0f, 3);
-    const Render sidechainRange = renderGateScenario (83, 0.0f, 3);
+    const Render sidechainRange = renderGateScenario (83, 100.0f, 3);
     const double sidechainDifference = differenceRms (sidechainGateOnly, sidechainGateDry);
     const double sidechainThresholdChange = differenceRms (sidechainGateOnly, sidechainThreshold);
     const double sidechainHpfChange = differenceRms (sidechainGateOnly, sidechainHpf);
