@@ -141,7 +141,6 @@ class _StartupScreenState extends State<StartupScreen> {
             connecting: _connecting,
             onPressed: _toggleConnection,
           );
-          final auth = const _AuthPanel();
 
           return SafeArea(
             child: SingleChildScrollView(
@@ -164,7 +163,7 @@ class _StartupScreenState extends State<StartupScreen> {
                             children: [
                               Expanded(flex: 6, child: connection),
                               const SizedBox(width: 64),
-                              const SizedBox(width: 410, child: auth),
+                              const SizedBox(width: 410, child: _AuthPanel()),
                             ],
                           )
                         : Column(
