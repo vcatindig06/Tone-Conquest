@@ -72,7 +72,14 @@ namespace tc
          * audio callback. No locks or allocations occur in process(). */
         void setBypass (Block block, bool shouldBypass);
         void setParameter (int parameter, float value);
-        static constexpr int parameterCount = 110;
+
+        // NAM file loading is asynchronous; audio uses a prepared model only.
+        bool loadNamModel (const char* path);
+        void unloadNamModel();
+        int namModelStatus() const;
+        void copyNamModelName (char* destination, int capacity) const;
+        void copyNamModelError (char* destination, int capacity) const;
+        static constexpr int parameterCount = 112;
 
         /* Processes numSamples (at most maxBlockSize).
          *
