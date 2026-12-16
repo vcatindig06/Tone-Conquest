@@ -107,7 +107,7 @@ int tc_engine_set_bypass(int block, int bypassed);
  * 80 attack, 81 hold (5..600 ms), 82 release (10..1000 ms), 83 range attenuation (-80..0 dB)
  * 84 Drive model (0 Soft Clip, 1 Verdant, 2 Gilded, 3 Open Circuit, 4 Redline,
  *    5 Feral Fuzz, 6 Velvet Sustain, 7 Clean Lift)
- * 85 Amp voicing (0 Clearroom Clean, 1 Velvet Edge, 2 Copper Stack, 3 Iron Lead)
+ * 85 Amp voicing (0 Fender Clean, 1 Fender Edge, 2 Vox Overdriven, 3 Marshall Lead, 4 NAM Model)
  * 86 Cab voicing (0 Silver Chime, 1 Open Stage, 2 Iron Stack)
  * 87 EQ mode (0 Graphic, 1 Parametric contour, 2 Dynamic, 3 Tone Stack, 4 Vintage)
  * 88 Reverb voicing (0 Hall, 1 Plate ST, 2 Spring ST, 3 Shimmer, 4 Cloud, 5 Blossom ST)
