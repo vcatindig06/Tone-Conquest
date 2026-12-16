@@ -72,7 +72,9 @@ int main()
 
     /* Parameter IDs 84..109 are the added FX selectors and controls. */
     if (tc_engine_set_parameter (109, 50.0f) != 0
-        || tc_engine_set_parameter (110, 50.0f) == 0)
+        || tc_engine_set_parameter (110, 50.0f) != 0
+        || tc_engine_set_parameter (111, 50.0f) != 0
+        || tc_engine_set_parameter (112, 50.0f) == 0)
     {
         std::printf ("FAIL: C API parameter range does not match TC parameter count\n");
         ++failures;
