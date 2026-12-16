@@ -1050,6 +1050,66 @@ int main()
         selector.setChannel (-1);
     }
 
+
+    //==========================================================================
+    /* Gate telemetry follows the audible gain cell: open on a guitar note,
+     * close after silence, and clear immediately when the stage is bypassed. */
+    {
+        tc::ToneChain chain;
+        chain.prepare (sampleRate, blockSize);
+        chain.reset();
+
+        std::vector<float> input ((size_t) blockSize, 0.0f);
+        std::vector<float> left ((size_t) blockSize, 0.0f);
+        std::vector<float> right ((size_t) blockSize, 0.0f);
+        const double step = 2.0 * 3.14159265358979323846 * 110.0 / sampleRate;
+        double phase = 0.0;
+
+        for (int block = 0; block < 100; ++block)
+        {
+            for (int i = 0; i < blockSize; ++i)
+            {
+                input[(size_t) i] = 0.20f * (float) std::sin (phase);
+                phase += step;
+            }
+            chain.process (input.data(), left.data(), right.data(), blockSize);
+        }
+
+        const float openReductionDb = chain.gateGainReductionDb();
+
+        std::fill (input.begin(), input.end(), 0.0f);
+        for (int block = 0; block < 250; ++block)
+            chain.process (input.data(), left.data(), right.data(), blockSize);
+
+        const float closedReductionDb = chain.gateGainReductionDb();
+
+        chain.setBypass (tc::ToneChain::Block::gate, true);
+        std::fill (input.begin(), input.end(), 0.20f);
+        for (int block = 0; block < 2; ++block)
+            chain.process (input.data(), left.data(), right.data(), blockSize);
+        const float bypassedReductionDb = chain.gateGainReductionDb();
+
+        std::printf ("gate meter: open %.1f dB, closed %.1f dB, bypassed %.1f dB\\n",
+                     (double) openReductionDb, (double) closedReductionDb,
+                     (double) bypassedReductionDb);
+
+        if (openReductionDb > 2.0f)
+        {
+            std::printf ("FAIL: gate meter does not show the note opening\\n");
+            ++failures;
+        }
+        if (closedReductionDb < 25.0f)
+        {
+            std::printf ("FAIL: gate meter does not show attenuation after the note\\n");
+            ++failures;
+        }
+        if (bypassedReductionDb > 0.1f)
+        {
+            std::printf ("FAIL: gate meter remains active after the gate is bypassed\\n");
+            ++failures;
+        }
+    }
+
     std::printf (failures == 0 ? "CHAIN PASS\n" : "CHAIN FAIL\n");
     return failures == 0 ? 0 : 1;
 }
