@@ -44,6 +44,9 @@ namespace
         bool vcaCompressor = true;
         bool tubeCompressor = true;
         bool digitalCompressor = true;
+        bool utilityGate = true;
+        bool adaptiveGate = true;
+        bool sidechainGate = true;
     };
 
     Render render (const Bypass& bypass)
@@ -57,6 +60,9 @@ namespace
         chain.setBypass (tc::ToneChain::Block::vcaCompressor, bypass.vcaCompressor);
         chain.setBypass (tc::ToneChain::Block::tubeCompressor, bypass.tubeCompressor);
         chain.setBypass (tc::ToneChain::Block::digitalCompressor, bypass.digitalCompressor);
+        chain.setBypass (tc::ToneChain::Block::utilityGate, bypass.utilityGate);
+        chain.setBypass (tc::ToneChain::Block::adaptiveGate, bypass.adaptiveGate);
+        chain.setBypass (tc::ToneChain::Block::sidechainGate, bypass.sidechainGate);
         chain.setBypass (tc::ToneChain::Block::delay, bypass.delay);
         chain.setBypass (tc::ToneChain::Block::reverb, bypass.reverb);
         chain.reset();
@@ -81,7 +87,10 @@ namespace
                                 bool enableStudioCompressor = false,
                                 bool enableVcaCompressor = false,
                                 bool enableTubeCompressor = false,
-                                bool enableDigitalCompressor = false)
+                                bool enableDigitalCompressor = false,
+                                bool enableUtilityGate = false,
+                                bool enableAdaptiveGate = false,
+                                bool enableSidechainGate = false)
     {
         tc::ToneChain chain;
         chain.prepare (sampleRate, blockSize);
@@ -91,6 +100,9 @@ namespace
         chain.setBypass (tc::ToneChain::Block::vcaCompressor, ! enableVcaCompressor);
         chain.setBypass (tc::ToneChain::Block::tubeCompressor, ! enableTubeCompressor);
         chain.setBypass (tc::ToneChain::Block::digitalCompressor, ! enableDigitalCompressor);
+        chain.setBypass (tc::ToneChain::Block::utilityGate, ! enableUtilityGate);
+        chain.setBypass (tc::ToneChain::Block::adaptiveGate, ! enableAdaptiveGate);
+        chain.setBypass (tc::ToneChain::Block::sidechainGate, ! enableSidechainGate);
 
         Render out;
         out.left.assign ((size_t) sampleCount, 0.0f);
@@ -600,6 +612,96 @@ int main()
         || digitalDetectorDifference < smallestChange || digitalKneeDifference < smallestChange)
     {
         std::printf ("FAIL: one or more Digital Compressor controls do not change the render\\n");
+        ++failures;
+    }
+
+    //==========================================================================
+    /* Utility Gate: hysteresis, hold, range and timing all affect the signal. */
+    const Render utilityGateOnly = renderWithParameter (66, 42.0f, false, false, false, false, false, true);
+    const Render utilityGateDry = renderWithParameter (66, 42.0f);
+    const Render utilityThreshold = renderWithParameter (66, 88.0f, false, false, false, false, false, true);
+    const Render utilityAttack = renderWithParameter (67, 95.0f, false, false, false, false, false, true);
+    const Render utilityHold = renderWithParameter (68, 95.0f, false, false, false, false, false, true);
+    const Render utilityRelease = renderWithParameter (69, 95.0f, false, false, false, false, false, true);
+    const Render utilityRange = renderWithParameter (70, 85.0f, false, false, false, false, false, true);
+    const Render utilityHysteresis = renderWithParameter (71, 95.0f, false, false, false, false, false, true);
+    const double utilityDifference = differenceRms (utilityGateOnly, utilityGateDry);
+    const double utilityThresholdChange = differenceRms (utilityGateOnly, utilityThreshold);
+    const double utilityAttackChange = differenceRms (utilityGateOnly, utilityAttack);
+    const double utilityHoldChange = differenceRms (utilityGateOnly, utilityHold);
+    const double utilityReleaseChange = differenceRms (utilityGateOnly, utilityRelease);
+    const double utilityRangeChange = differenceRms (utilityGateOnly, utilityRange);
+    const double utilityHysteresisChange = differenceRms (utilityGateOnly, utilityHysteresis);
+    std::printf ("Utility Gate: change %.4f; threshold %.4f, attack %.4f, hold %.4f, release %.4f, range %.4f, hysteresis %.4f\\n",
+                 utilityDifference, utilityThresholdChange, utilityAttackChange,
+                 utilityHoldChange, utilityReleaseChange, utilityRangeChange,
+                 utilityHysteresisChange);
+    if (utilityDifference < smallestChange || utilityThresholdChange < smallestChange
+        || utilityAttackChange < smallestChange || utilityHoldChange < smallestChange
+        || utilityReleaseChange < smallestChange || utilityRangeChange < smallestChange
+        || utilityHysteresisChange < smallestChange)
+    {
+        std::printf ("FAIL: Utility Gate or one of its controls is not affecting the render\\n");
+        ++failures;
+    }
+
+    //==========================================================================
+    /* Adaptive Gate: tests the noise-floor threshold and its six controls. */
+    const Render adaptiveGateOnly = renderWithParameter (72, 40.0f, false, false, false, false, false, false, true);
+    const Render adaptiveGateDry = renderWithParameter (72, 40.0f);
+    const Render adaptiveThreshold = renderWithParameter (72, 88.0f, false, false, false, false, false, false, true);
+    const Render adaptiveSensitivity = renderWithParameter (73, 5.0f, false, false, false, false, false, false, true);
+    const Render adaptiveAttack = renderWithParameter (74, 95.0f, false, false, false, false, false, false, true);
+    const Render adaptiveHold = renderWithParameter (75, 95.0f, false, false, false, false, false, false, true);
+    const Render adaptiveRelease = renderWithParameter (76, 95.0f, false, false, false, false, false, false, true);
+    const Render adaptiveRange = renderWithParameter (77, 85.0f, false, false, false, false, false, false, true);
+    const double adaptiveDifference = differenceRms (adaptiveGateOnly, adaptiveGateDry);
+    const double adaptiveThresholdChange = differenceRms (adaptiveGateOnly, adaptiveThreshold);
+    const double adaptiveSensitivityChange = differenceRms (adaptiveGateOnly, adaptiveSensitivity);
+    const double adaptiveAttackChange = differenceRms (adaptiveGateOnly, adaptiveAttack);
+    const double adaptiveHoldChange = differenceRms (adaptiveGateOnly, adaptiveHold);
+    const double adaptiveReleaseChange = differenceRms (adaptiveGateOnly, adaptiveRelease);
+    const double adaptiveRangeChange = differenceRms (adaptiveGateOnly, adaptiveRange);
+    std::printf ("Adaptive Gate: change %.4f; threshold %.4f, sensitivity %.4f, attack %.4f, hold %.4f, release %.4f, range %.4f\\n",
+                 adaptiveDifference, adaptiveThresholdChange, adaptiveSensitivityChange,
+                 adaptiveAttackChange, adaptiveHoldChange, adaptiveReleaseChange,
+                 adaptiveRangeChange);
+    if (adaptiveDifference < smallestChange || adaptiveThresholdChange < smallestChange
+        || adaptiveSensitivityChange < smallestChange || adaptiveAttackChange < smallestChange
+        || adaptiveHoldChange < smallestChange || adaptiveReleaseChange < smallestChange
+        || adaptiveRangeChange < smallestChange)
+    {
+        std::printf ("FAIL: Adaptive Gate or one of its controls is not affecting the render\\n");
+        ++failures;
+    }
+
+    //==========================================================================
+    /* Sidechain Gate uses an internal HPF detector tap, not an external input. */
+    const Render sidechainGateOnly = renderWithParameter (78, 40.0f, false, false, false, false, false, false, false, true);
+    const Render sidechainGateDry = renderWithParameter (78, 40.0f);
+    const Render sidechainThreshold = renderWithParameter (78, 88.0f, false, false, false, false, false, false, false, true);
+    const Render sidechainHpf = renderWithParameter (79, 95.0f, false, false, false, false, false, false, false, true);
+    const Render sidechainAttack = renderWithParameter (80, 95.0f, false, false, false, false, false, false, false, true);
+    const Render sidechainHold = renderWithParameter (81, 95.0f, false, false, false, false, false, false, false, true);
+    const Render sidechainRelease = renderWithParameter (82, 95.0f, false, false, false, false, false, false, false, true);
+    const Render sidechainRange = renderWithParameter (83, 85.0f, false, false, false, false, false, false, false, true);
+    const double sidechainDifference = differenceRms (sidechainGateOnly, sidechainGateDry);
+    const double sidechainThresholdChange = differenceRms (sidechainGateOnly, sidechainThreshold);
+    const double sidechainHpfChange = differenceRms (sidechainGateOnly, sidechainHpf);
+    const double sidechainAttackChange = differenceRms (sidechainGateOnly, sidechainAttack);
+    const double sidechainHoldChange = differenceRms (sidechainGateOnly, sidechainHold);
+    const double sidechainReleaseChange = differenceRms (sidechainGateOnly, sidechainRelease);
+    const double sidechainRangeChange = differenceRms (sidechainGateOnly, sidechainRange);
+    std::printf ("Sidechain Gate: change %.4f; threshold %.4f, HPF %.4f, attack %.4f, hold %.4f, release %.4f, range %.4f\\n",
+                 sidechainDifference, sidechainThresholdChange, sidechainHpfChange,
+                 sidechainAttackChange, sidechainHoldChange, sidechainReleaseChange,
+                 sidechainRangeChange);
+    if (sidechainDifference < smallestChange || sidechainThresholdChange < smallestChange
+        || sidechainHpfChange < smallestChange || sidechainAttackChange < smallestChange
+        || sidechainHoldChange < smallestChange || sidechainReleaseChange < smallestChange
+        || sidechainRangeChange < smallestChange)
+    {
+        std::printf ("FAIL: Sidechain Gate or one of its controls is not affecting the render\\n");
         ++failures;
     }
 

@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 10
+#define TC_API_VERSION 11
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -68,8 +68,8 @@ int tc_engine_input_channel(void);
  * Call from the UI thread. Returns 0 on success. */
 int tc_engine_set_input_channel(int channel);
 
-/* Fourteen native bypass IDs. Existing IDs 0..12 are unchanged; ID 13 is
- * Digital Compressor (processed after Tube and before Drive in the signal path). */
+/* Seventeen native bypass IDs. Existing IDs 0..13 are unchanged; IDs 14..16
+ * are Utility, Adaptive, and Sidechain Gate alternatives for the Gate slot. */
 int tc_engine_set_bypass(int block, int bypassed);
 
 /* Parameter identifiers are stable across the C/JNI/Dart boundary.
@@ -98,6 +98,12 @@ int tc_engine_set_bypass(int block, int bypassed);
  * 60 attack (0.1..50 ms), 61 release (10..1000 ms),
  * 62 makeup gain (0..18 dB), 63 parallel mix,
  * 64 detector mode (Peak 0 / RMS 100), 65 knee mode (Hard 0 / Soft 100)
+ * 66 Utility Gate threshold (-72..-22 dB), 67 attack, 68 hold,
+ * 69 release, 70 range attenuation (-80..0 dB), 71 hysteresis (2..20 dB)
+ * 72 Adaptive Gate base threshold (-72..-22 dB), 73 sensitivity,
+ * 74 attack, 75 hold, 76 release, 77 range attenuation (-80..0 dB)
+ * 78 Sidechain Gate threshold (-72..-22 dB), 79 internal detector HPF (50..1500 Hz),
+ * 80 attack, 81 hold, 82 release, 83 range attenuation (-80..0 dB)
  */
 int tc_engine_set_parameter(int parameter, float value);
 

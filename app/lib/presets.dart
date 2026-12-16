@@ -89,7 +89,8 @@ class TonePreset {
             schemaVersion.toInt() != 4 &&
             schemaVersion.toInt() != 5 &&
             schemaVersion.toInt() != 6 &&
-            schemaVersion.toInt() != 7)) {
+            schemaVersion.toInt() != 7 &&
+            schemaVersion.toInt() != 8)) {
       throw const FormatException('This preset version is not supported.');
     }
     final sourceVersion = schemaVersion.toInt();
@@ -144,7 +145,7 @@ class TonePreset {
 
   String toJson() {
     return jsonEncode({
-      'schemaVersion': 7,
+      'schemaVersion': 8,
       'name': name,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
@@ -241,14 +242,17 @@ class ToneController extends ChangeNotifier {
           id != 'compressor_studio' &&
           id != 'compressor_vca' &&
           id != 'compressor_tube' &&
-          id != 'compressor_digital';
+          id != 'compressor_digital' &&
+          id != 'gate_utility' &&
+          id != 'gate_adaptive' &&
+          id != 'gate_sidechain';
     }
     for (final id in allVisibleBlockIds) {
       _enabled.putIfAbsent(id, () => true);
     }
   }
 
-  static const int parameterCount = 66;
+  static const int parameterCount = 84;
   static const Set<String> nativeBlockIds = {
     'input',
     'gate',
@@ -258,6 +262,9 @@ class ToneController extends ChangeNotifier {
     'compressor_vca',
     'compressor_tube',
     'compressor_digital',
+    'gate_utility',
+    'gate_adaptive',
+    'gate_sidechain',
     'drive',
     'amp',
     'cab',
@@ -337,6 +344,24 @@ class ToneController extends ChangeNotifier {
     63: 100, // Digital compressor parallel mix
     64: 0, // Peak detector (RMS = 100)
     65: 100, // Soft knee (Hard = 0)
+    66: 42, // Utility Gate threshold
+    67: 20, // Utility Gate attack
+    68: 18, // Utility Gate hold
+    69: 38, // Utility Gate release
+    70: 25, // Utility Gate range attenuation
+    71: 42, // Utility Gate hysteresis
+    72: 40, // Adaptive Gate base threshold
+    73: 60, // Adaptive Gate sensitivity
+    74: 22, // Adaptive Gate attack
+    75: 18, // Adaptive Gate hold
+    76: 42, // Adaptive Gate release
+    77: 30, // Adaptive Gate range attenuation
+    78: 40, // Sidechain Gate threshold
+    79: 35, // Internal sidechain detector HPF
+    80: 18, // Sidechain Gate attack
+    81: 18, // Sidechain Gate hold
+    82: 42, // Sidechain Gate release
+    83: 25, // Sidechain Gate range attenuation
   };
 
   final PresetRepository _repository;
@@ -415,7 +440,7 @@ class ToneController extends ChangeNotifier {
   }
 
   int? _nativeBlockIndex(String block) {
-    const order = ['input', 'gate', 'compressor', 'compressor_vintage', 'drive', 'amp', 'cab', 'compressor_studio', 'eq', 'delay', 'reverb', 'compressor_vca', 'compressor_tube', 'compressor_digital'];
+    const order = ['input', 'gate', 'compressor', 'compressor_vintage', 'drive', 'amp', 'cab', 'compressor_studio', 'eq', 'delay', 'reverb', 'compressor_vca', 'compressor_tube', 'compressor_digital', 'gate_utility', 'gate_adaptive', 'gate_sidechain'];
     final index = order.indexOf(block);
     return index < 0 ? null : index;
   }

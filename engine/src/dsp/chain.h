@@ -4,7 +4,8 @@
  *
  *   test tone -> input gain -> gate -> optical compressor -> vintage compressor
  *             -> VCA compressor -> Tube compressor -> Digital compressor
- *             -> drive -> amp -> cab
+ *             -> Utility / Adaptive / Sidechain gate alternatives (selectable)
+ *             -> optical compressor ... -> drive -> amp -> cab
  *             -> studio compressor -> EQ -> delay -> reverb -> out
  *
  * The test tone stands in for the guitar until input capture arrives. The
@@ -46,7 +47,10 @@ namespace tc
             reverb,
             vcaCompressor, // Appended to preserve bypass IDs 0..10.
             tubeCompressor, // Appended to preserve bypass IDs 0..11.
-            digitalCompressor // Appended to preserve bypass IDs 0..12.
+            digitalCompressor, // Appended to preserve bypass IDs 0..12.
+            utilityGate,       // Appended to preserve bypass IDs 0..13.
+            adaptiveGate,      // Appended to preserve bypass IDs 0..14.
+            sidechainGate      // Appended to preserve bypass IDs 0..15.
         };
 
         ToneChain();
@@ -65,7 +69,7 @@ namespace tc
          * audio callback. No locks or allocations occur in process(). */
         void setBypass (Block block, bool shouldBypass);
         void setParameter (int parameter, float value);
-        static constexpr int parameterCount = 66;
+        static constexpr int parameterCount = 84;
 
         /* Processes numSamples (at most maxBlockSize).
          *

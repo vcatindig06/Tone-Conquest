@@ -15,7 +15,7 @@ void main() {
         case 'version':
           return '0.1.0';
         case 'apiVersion':
-          return 10;
+          return 11;
         case 'juceVersion':
           return 'JUCE test';
         case 'isRunning':
@@ -172,6 +172,8 @@ void main() {
     expect(find.text('Digital Compressor'), findsOneWidget);
     expect(find.text('Simple Gate'), findsOneWidget);
     expect(find.text('Sidechain Gate'), findsOneWidget);
+    expect(find.text('Utility Gate'), findsOneWidget);
+    expect(find.text('Adaptive Gate'), findsOneWidget);
 
     await tester.tap(find.text('Digital Compressor'));
     await tester.pump();
@@ -180,6 +182,67 @@ void main() {
     expect(find.text('THRESHOLD'), findsOneWidget);
     expect(find.text('DETECTOR'), findsOneWidget);
     expect(find.text('KNEE'), findsOneWidget);
+    controller.dispose();
+  });
+
+  testWidgets('Utility Gate replaces the Simple Gate slot with six native controls',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pump();
+
+    expect(controller.enabled('gate_utility'), isFalse);
+    await tester.tap(find.text('Utility Gate'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('rig-block-gate_utility-0-1')), findsOneWidget);
+    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
+    for (final label in ['THRESHOLD', 'ATTACK', 'HOLD', 'RELEASE', 'RANGE', 'HYSTERESIS']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    await controller.setEnabled('gate_utility', true);
+    expect(controller.enabled('gate_utility'), isTrue);
+    controller.dispose();
+  });
+
+  testWidgets('Adaptive Gate exposes its noise-floor controls in the same slot',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pump();
+
+    await tester.tap(find.text('Adaptive Gate'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('rig-block-gate_adaptive-0-1')), findsOneWidget);
+    expect(find.text('ADAPTIVE NOISE-FLOOR TRACKING'), findsOneWidget);
+    for (final label in ['BASE THRESHOLD', 'SENSITIVITY', 'ATTACK', 'HOLD', 'RELEASE', 'RANGE']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    controller.dispose();
+  });
+
+  testWidgets('Sidechain Gate identifies its internal detector and exposes HPF control',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pump();
+
+    await tester.tap(find.text('Sidechain Gate'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('rig-block-gate_sidechain-0-1')), findsOneWidget);
+    expect(find.text('INTERNAL SIDECHAIN DETECTOR · HPF APPLIES TO DETECTION ONLY'), findsOneWidget);
+    expect(find.text('SC HPF'), findsOneWidget);
     controller.dispose();
   });
 
@@ -224,7 +287,7 @@ void main() {
     expect(preset.parameters[33], 91); // Old Master level.
     expect(preset.parameters.containsKey(2), isFalse);
     expect(preset.enabled['drive'], isTrue);
-    expect(preset.toJson(), contains('"schemaVersion":7'));
+    expect(preset.toJson(), contains('"schemaVersion":8'));
   });
 
   testWidgets('vintage compressor exposes its own six native controls',
@@ -267,7 +330,7 @@ void main() {
     expect(preset.parameters[34], isNull);
     expect(preset.enabled['compressor'], isTrue);
     expect(preset.enabled['compressor_vintage'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":7'));
+    expect(preset.toJson(), contains('"schemaVersion":8'));
   });
 
   testWidgets('studio compressor exposes linked gain reduction and six controls',
@@ -312,7 +375,7 @@ void main() {
     expect(preset.parameters[40], isNull);
     expect(preset.enabled['compressor_vintage'], isTrue);
     expect(preset.enabled['compressor_studio'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":7'));
+    expect(preset.toJson(), contains('"schemaVersion":8'));
   });
 
   testWidgets('VCA compressor exposes six native controls and starts bypassed',
@@ -356,7 +419,7 @@ void main() {
     expect(preset.parameters[46], isNull);
     expect(preset.enabled['compressor_studio'], isTrue);
     expect(preset.enabled['compressor_vca'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":7'));
+    expect(preset.toJson(), contains('"schemaVersion":8'));
   });
 
   testWidgets('tube compressor exposes six native controls and starts bypassed',
@@ -445,7 +508,7 @@ void main() {
     expect(preset.parameters[52], isNull);
     expect(preset.enabled['compressor_vca'], isTrue);
     expect(preset.enabled['compressor_tube'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":7'));
+    expect(preset.toJson(), contains('"schemaVersion":8'));
   });
 
   test('version-6 presets retain Tube parameters and accept the Digital parameter range', () {
@@ -460,7 +523,23 @@ void main() {
     expect(preset.parameters[58], isNull);
     expect(preset.enabled['compressor_tube'], isTrue);
     expect(preset.enabled['compressor_digital'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":7'));
+    expect(preset.toJson(), contains('"schemaVersion":8'));
+  });
+
+  test('version-7 presets retain Digital settings and accept the new gate schema', () {
+    final preset = TonePreset.fromJson(
+      '{"schemaVersion":7,"name":"Digital tone","createdAt":"2025-01-01T00:00:00.000Z",'
+      '"updatedAt":"2025-01-02T00:00:00.000Z","parameters":{"58":48,"65":100},'
+      '"bypass":{"compressor_digital":false}}',
+    );
+    expect(preset.parameters[58], 48);
+    expect(preset.parameters[65], 100);
+    expect(preset.parameters[66], isNull);
+    expect(preset.enabled['compressor_digital'], isTrue);
+    expect(preset.enabled['gate_utility'], isNull);
+    expect(preset.enabled['gate_adaptive'], isNull);
+    expect(preset.enabled['gate_sidechain'], isNull);
+    expect(preset.toJson(), contains('"schemaVersion":8'));
   });
 
   testWidgets('native parameter controls retain editable state locally',
@@ -497,6 +576,13 @@ void main() {
     expect(controller.enabled('compressor_digital'), isTrue);
     await controller.setParameter(64, 100);
     expect(controller.parameter(64), 100);
+    for (final gate in ['gate_utility', 'gate_adaptive', 'gate_sidechain']) {
+      expect(controller.enabled(gate), isFalse);
+      await controller.setEnabled(gate, true);
+      expect(controller.enabled(gate), isTrue);
+    }
+    await controller.setParameter(79, 65);
+    expect(controller.parameter(79), 65);
     controller.dispose();
   });
 }

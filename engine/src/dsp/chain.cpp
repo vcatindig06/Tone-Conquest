@@ -148,6 +148,293 @@ namespace
     };
 
     //==============================================================================
+    /* Utility Gate: conventional peak detector with user-set hysteresis and hold.
+     * Range sets maximum attenuation rather than forcing an abrupt hard mute. */
+    class UtilityGate
+    {
+    public:
+        void prepare (double newSampleRate, int)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            reset();
+        }
+
+        void reset()
+        {
+            envelope = 0.0f;
+            appliedGain = 0.0f;
+            holdSamplesRemaining = 0;
+            open = false;
+        }
+
+        void process (float* data, int numSamples,
+                      float thresholdValue, float attackValue, float holdValue,
+                      float releaseValue, float rangeValue, float hysteresisValue)
+        {
+            const float thresholdDb = -72.0f
+                + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.5f;
+            const float attackMs = 0.2f
+                + std::clamp (attackValue, 0.0f, 100.0f) * 0.198f;
+            const float holdMs = 5.0f
+                + std::clamp (holdValue, 0.0f, 100.0f) * 2.95f;
+            const float releaseMs = 10.0f
+                + std::clamp (releaseValue, 0.0f, 100.0f) * 4.9f;
+            const float rangeDb = -80.0f
+                + std::clamp (rangeValue, 0.0f, 100.0f) * 0.8f;
+            const float hysteresisDb = 2.0f
+                + std::clamp (hysteresisValue, 0.0f, 100.0f) * 0.18f;
+
+            const float detectorAttack = onePoleCoefficient (sampleRate, 0.0005);
+            const float detectorRelease = onePoleCoefficient (sampleRate, 0.025);
+            const float gainAttack = onePoleCoefficient (sampleRate, attackMs * 0.001);
+            const float gainRelease = onePoleCoefficient (sampleRate, releaseMs * 0.001);
+            const int holdSamples = (int) (holdMs * 0.001 * sampleRate);
+            const float closeThresholdDb = thresholdDb - hysteresisDb;
+            const float closedGain = decibelsToGain (rangeDb);
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float magnitude = std::abs (data[i]);
+                const float detectorCoefficient = magnitude > envelope
+                    ? detectorAttack : detectorRelease;
+                envelope += detectorCoefficient * (magnitude - envelope);
+                const float detectorDb = 20.0f
+                    * std::log10 (std::max (envelope, 1.0e-7f));
+
+                if (! open && detectorDb >= thresholdDb)
+                {
+                    open = true;
+                    holdSamplesRemaining = holdSamples;
+                }
+                else if (open)
+                {
+                    if (detectorDb >= closeThresholdDb)
+                        holdSamplesRemaining = holdSamples;
+                    else if (holdSamplesRemaining > 0)
+                        --holdSamplesRemaining;
+                    else
+                        open = false;
+                }
+
+                const float targetGain = open ? 1.0f : closedGain;
+                const float coefficient = targetGain > appliedGain
+                    ? gainAttack : gainRelease;
+                appliedGain += coefficient * (targetGain - appliedGain);
+                data[i] *= appliedGain;
+            }
+        }
+
+    private:
+        double sampleRate = 48000.0;
+        float envelope = 0.0f;
+        float appliedGain = 0.0f;
+        int holdSamplesRemaining = 0;
+        bool open = false;
+    };
+
+    //==============================================================================
+    /* Adaptive Gate: slow RMS noise-floor estimate while closed.
+     * Sensitivity controls the level margin above the measured floor. Floor
+     * tracking rises faster than it falls and freezes on a clearly open note. */
+    class AdaptiveGate
+    {
+    public:
+        void prepare (double newSampleRate, int)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            reset();
+        }
+
+        void reset()
+        {
+            envelope = 0.0f;
+            noiseFloorPower = 1.0e-8f;
+            appliedGain = 0.0f;
+            holdSamplesRemaining = 0;
+            open = false;
+        }
+
+        void process (float* data, int numSamples,
+                      float baseThresholdValue, float sensitivityValue,
+                      float attackValue, float holdValue,
+                      float releaseValue, float rangeValue)
+        {
+            const float baseThresholdDb = -72.0f
+                + std::clamp (baseThresholdValue, 0.0f, 100.0f) * 0.5f;
+            const float noiseMarginDb = 18.0f
+                - std::clamp (sensitivityValue, 0.0f, 100.0f) * 0.15f;
+            const float attackMs = 0.2f
+                + std::clamp (attackValue, 0.0f, 100.0f) * 0.198f;
+            const float holdMs = 5.0f
+                + std::clamp (holdValue, 0.0f, 100.0f) * 2.95f;
+            const float releaseMs = 10.0f
+                + std::clamp (releaseValue, 0.0f, 100.0f) * 4.9f;
+            const float rangeDb = -80.0f
+                + std::clamp (rangeValue, 0.0f, 100.0f) * 0.8f;
+
+            const float detectorAttack = onePoleCoefficient (sampleRate, 0.001);
+            const float detectorRelease = onePoleCoefficient (sampleRate, 0.035);
+            const float floorRise = onePoleCoefficient (sampleRate, 0.045);
+            const float floorFall = onePoleCoefficient (sampleRate, 0.8);
+            const float gainAttack = onePoleCoefficient (sampleRate, attackMs * 0.001);
+            const float gainRelease = onePoleCoefficient (sampleRate, releaseMs * 0.001);
+            const int holdSamples = (int) (holdMs * 0.001 * sampleRate);
+            const float closedGain = decibelsToGain (rangeDb);
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float input = data[i];
+                const float power = input * input;
+                const float magnitude = std::abs (input);
+                const float detectorCoefficient = magnitude > envelope
+                    ? detectorAttack : detectorRelease;
+                envelope += detectorCoefficient * (magnitude - envelope);
+                const float detectorDb = 20.0f
+                    * std::log10 (std::max (envelope, 1.0e-7f));
+
+                const float currentFloorDb = 10.0f
+                    * std::log10 (std::max (noiseFloorPower, 1.0e-12f));
+                if (! open || detectorDb < currentFloorDb + noiseMarginDb + 4.0f)
+                {
+                    const float floorCoefficient = power > noiseFloorPower
+                        ? floorRise : floorFall;
+                    noiseFloorPower += floorCoefficient * (power - noiseFloorPower);
+                }
+
+                const float noiseFloorDb = 10.0f
+                    * std::log10 (std::max (noiseFloorPower, 1.0e-12f));
+                const float effectiveThresholdDb = std::clamp (
+                    std::max (baseThresholdDb, noiseFloorDb + noiseMarginDb),
+                    -72.0f, -12.0f);
+                const float closeThresholdDb = effectiveThresholdDb - 5.0f;
+
+                if (! open && detectorDb >= effectiveThresholdDb)
+                {
+                    open = true;
+                    holdSamplesRemaining = holdSamples;
+                }
+                else if (open)
+                {
+                    if (detectorDb >= closeThresholdDb)
+                        holdSamplesRemaining = holdSamples;
+                    else if (holdSamplesRemaining > 0)
+                        --holdSamplesRemaining;
+                    else
+                        open = false;
+                }
+
+                const float targetGain = open ? 1.0f : closedGain;
+                const float coefficient = targetGain > appliedGain
+                    ? gainAttack : gainRelease;
+                appliedGain += coefficient * (targetGain - appliedGain);
+                data[i] = input * appliedGain;
+            }
+        }
+
+    private:
+        double sampleRate = 48000.0;
+        float envelope = 0.0f;
+        float noiseFloorPower = 1.0e-8f;
+        float appliedGain = 0.0f;
+        int holdSamplesRemaining = 0;
+        bool open = false;
+    };
+
+    //==============================================================================
+    /* Sidechain Gate: internal high-pass detector tap, independent from the
+     * full-band audio path. This does not yet expose an external sidechain input. */
+    class SidechainGate
+    {
+    public:
+        void prepare (double newSampleRate, int)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            reset();
+        }
+
+        void reset()
+        {
+            lowpassState = 0.0f;
+            detectorEnvelope = 0.0f;
+            appliedGain = 0.0f;
+            holdSamplesRemaining = 0;
+            open = false;
+        }
+
+        void process (float* data, int numSamples,
+                      float thresholdValue, float highPassValue,
+                      float attackValue, float holdValue,
+                      float releaseValue, float rangeValue)
+        {
+            const float thresholdDb = -72.0f
+                + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.5f;
+            const float normalizedHpf = std::clamp (highPassValue, 0.0f, 100.0f) * 0.01f;
+            const float cutoffHz = 50.0f * std::pow (30.0f, normalizedHpf);
+            const float hpfCoefficient = (float) (1.0
+                - std::exp (-2.0 * 3.14159265358979323846 * cutoffHz / sampleRate));
+            const float attackMs = 0.2f
+                + std::clamp (attackValue, 0.0f, 100.0f) * 0.198f;
+            const float holdMs = 5.0f
+                + std::clamp (holdValue, 0.0f, 100.0f) * 2.95f;
+            const float releaseMs = 10.0f
+                + std::clamp (releaseValue, 0.0f, 100.0f) * 4.9f;
+            const float rangeDb = -80.0f
+                + std::clamp (rangeValue, 0.0f, 100.0f) * 0.8f;
+
+            const float detectorAttack = onePoleCoefficient (sampleRate, 0.0008);
+            const float detectorRelease = onePoleCoefficient (sampleRate, 0.03);
+            const float gainAttack = onePoleCoefficient (sampleRate, attackMs * 0.001);
+            const float gainRelease = onePoleCoefficient (sampleRate, releaseMs * 0.001);
+            const int holdSamples = (int) (holdMs * 0.001 * sampleRate);
+            const float closeThresholdDb = thresholdDb - 5.0f;
+            const float closedGain = decibelsToGain (rangeDb);
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float input = data[i];
+                lowpassState += hpfCoefficient * (input - lowpassState);
+                const float sidechainSample = input - lowpassState;
+                const float magnitude = std::abs (sidechainSample);
+                const float detectorCoefficient = magnitude > detectorEnvelope
+                    ? detectorAttack : detectorRelease;
+                detectorEnvelope += detectorCoefficient
+                    * (magnitude - detectorEnvelope);
+                const float detectorDb = 20.0f
+                    * std::log10 (std::max (detectorEnvelope, 1.0e-7f));
+
+                if (! open && detectorDb >= thresholdDb)
+                {
+                    open = true;
+                    holdSamplesRemaining = holdSamples;
+                }
+                else if (open)
+                {
+                    if (detectorDb >= closeThresholdDb)
+                        holdSamplesRemaining = holdSamples;
+                    else if (holdSamplesRemaining > 0)
+                        --holdSamplesRemaining;
+                    else
+                        open = false;
+                }
+
+                const float targetGain = open ? 1.0f : closedGain;
+                const float coefficient = targetGain > appliedGain
+                    ? gainAttack : gainRelease;
+                appliedGain += coefficient * (targetGain - appliedGain);
+                data[i] = input * appliedGain;
+            }
+        }
+
+    private:
+        double sampleRate = 48000.0;
+        float lowpassState = 0.0f;
+        float detectorEnvelope = 0.0f;
+        float appliedGain = 0.0f;
+        int holdSamplesRemaining = 0;
+        bool open = false;
+    };
+
+    //==============================================================================
     /* Optical-style compressor.
      *
      * A smoothed peak detector drives a soft-knee static curve. Attack and
@@ -1129,6 +1416,9 @@ struct tc::ToneChain::Impl
         tone.prepare (sampleRate);
         input.prepare (sampleRate, maxBlock);
         gate.prepare (sampleRate, maxBlock);
+        utilityGate.prepare (sampleRate, maxBlock);
+        adaptiveGate.prepare (sampleRate, maxBlock);
+        sidechainGate.prepare (sampleRate, maxBlock);
         compressor.prepare (sampleRate, maxBlock);
         vintageCompressor.prepare (sampleRate, maxBlock);
         vcaCompressor.prepare (sampleRate, maxBlock);
@@ -1164,6 +1454,9 @@ struct tc::ToneChain::Impl
         bypassed[(size_t) ToneChain::Block::vcaCompressor].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::tubeCompressor].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::digitalCompressor].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::utilityGate].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::adaptiveGate].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::sidechainGate].store (true, std::memory_order_relaxed);
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
 
         mono.assign ((size_t) maxBlock, 0.0f);
@@ -1175,6 +1468,9 @@ struct tc::ToneChain::Impl
         tone.reset();
         input.reset();
         gate.reset();
+        utilityGate.reset();
+        adaptiveGate.reset();
+        sidechainGate.reset();
         compressor.reset();
         vintageCompressor.reset();
         vcaCompressor.reset();
@@ -1225,6 +1521,21 @@ struct tc::ToneChain::Impl
 
         if (! skipped (ToneChain::Block::gate))
             gate.process (mono.data(), numSamples, -60.0f + values[1] * 0.5f);
+
+        if (! skipped (ToneChain::Block::utilityGate))
+            utilityGate.process (mono.data(), numSamples,
+                                 values[66], values[67], values[68],
+                                 values[69], values[70], values[71]);
+
+        if (! skipped (ToneChain::Block::adaptiveGate))
+            adaptiveGate.process (mono.data(), numSamples,
+                                  values[72], values[73], values[74],
+                                  values[75], values[76], values[77]);
+
+        if (! skipped (ToneChain::Block::sidechainGate))
+            sidechainGate.process (mono.data(), numSamples,
+                                   values[78], values[79], values[80],
+                                   values[81], values[82], values[83]);
 
         if (! skipped (ToneChain::Block::compressor))
             compressor.process (mono.data(), numSamples, values[2], values[3],
@@ -1314,6 +1625,9 @@ struct tc::ToneChain::Impl
     tc::TestTone tone;
     InputGain input;
     Gate gate;
+    UtilityGate utilityGate;
+    AdaptiveGate adaptiveGate;
+    SidechainGate sidechainGate;
     OpticalCompressor compressor;
     VintageCompressor vintageCompressor;
     VCACompressor vcaCompressor;
@@ -1331,7 +1645,7 @@ struct tc::ToneChain::Impl
     static constexpr float outputTrimDecibels = 9.0f;
 
     /* Indexed by ToneChain::Block. False means the block is in the chain. */
-    std::array<std::atomic<bool>, 14> bypassed {};
+    std::array<std::atomic<bool>, 17> bypassed {};
     std::array<std::atomic<float>, ToneChain::parameterCount> parameterValues {};
     std::atomic<float> studioGainReductionDb { 0.0f };
     // Audio-thread-owned smoothed values; keeps slider movement from zippering.
@@ -1352,7 +1666,10 @@ struct tc::ToneChain::Impl
         48.0f, 35.0f, 30.0f, 34.0f, 8.0f, 100.0f,
         45.0f, 25.0f, 18.0f, 30.0f, 6.0f, 100.0f,
         48.0f, 30.0f, 28.0f, 42.0f, 8.0f, 100.0f,
-        48.0f, 35.0f, 18.0f, 24.0f, 8.0f, 100.0f, 0.0f, 100.0f
+        48.0f, 35.0f, 18.0f, 24.0f, 8.0f, 100.0f, 0.0f, 100.0f,
+        42.0f, 20.0f, 18.0f, 38.0f, 25.0f, 42.0f,
+        40.0f, 60.0f, 22.0f, 18.0f, 42.0f, 30.0f,
+        40.0f, 35.0f, 18.0f, 18.0f, 42.0f, 25.0f
     };
 
     std::vector<float> mono;

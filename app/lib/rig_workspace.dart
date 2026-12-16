@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'presets.dart';
@@ -77,6 +79,36 @@ const _RigBlock _gateBlock = _RigBlock(
   nativeStage: 1,
   parameterIds: [1],
   labels: ['Threshold'],
+);
+const _RigBlock _utilityGateBlock = _RigBlock(
+  id: 'gate_utility',
+  name: 'Utility Gate',
+  family: 'Dynamics',
+  icon: Icons.shield_outlined,
+  model: 'Utility Gate',
+  nativeStage: 14,
+  parameterIds: [66, 67, 68, 69, 70, 71],
+  labels: ['Threshold', 'Attack', 'Hold', 'Release', 'Range', 'Hysteresis'],
+);
+const _RigBlock _adaptiveGateBlock = _RigBlock(
+  id: 'gate_adaptive',
+  name: 'Adaptive Gate',
+  family: 'Dynamics',
+  icon: Icons.shield_outlined,
+  model: 'Adaptive Gate',
+  nativeStage: 15,
+  parameterIds: [72, 73, 74, 75, 76, 77],
+  labels: ['Base Threshold', 'Sensitivity', 'Attack', 'Hold', 'Release', 'Range'],
+);
+const _RigBlock _sidechainGateBlock = _RigBlock(
+  id: 'gate_sidechain',
+  name: 'Sidechain Gate',
+  family: 'Dynamics',
+  icon: Icons.shield_outlined,
+  model: 'Sidechain Gate',
+  nativeStage: 16,
+  parameterIds: [78, 79, 80, 81, 82, 83],
+  labels: ['Threshold', 'SC HPF', 'Attack', 'Hold', 'Release', 'Range'],
 );
 const _RigBlock _compressorBlock = _RigBlock(
   id: 'compressor',
@@ -235,9 +267,9 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _tubeCompressorBlock,
     _digitalCompressorBlock,
     _gateBlock,
-    _RigBlock(id: 'gate_utility', name: 'Utility Gate', family: 'Dynamics', icon: Icons.shield_outlined, model: 'Utility Gate'),
-    _RigBlock(id: 'gate_adaptive', name: 'Adaptive Gate', family: 'Dynamics', icon: Icons.shield_outlined, model: 'Adaptive Gate'),
-    _RigBlock(id: 'gate_sidechain', name: 'Sidechain Gate', family: 'Dynamics', icon: Icons.shield_outlined, model: 'Sidechain Gate'),
+    _utilityGateBlock,
+    _adaptiveGateBlock,
+    _sidechainGateBlock,
   ],
   'Amp': [
     _ampBlock,
@@ -336,6 +368,21 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 
   void _addBlock(_RigBlock block) {
+    // Gate variants are alternatives in the existing Gate slot. Selecting one
+    // swaps the active gate without consuming another position in the 2x8 grid.
+    final isGateChoice = block.id == 'gate' || block.id.startsWith('gate_');
+    if (isGateChoice) {
+      final gateSlot = _chain.indexWhere((item) =>
+          item?.id == 'gate' || (item?.id.startsWith('gate_') ?? false));
+      if (gateSlot >= 0) {
+        setState(() {
+          _chain[gateSlot] = block;
+          _selectedSlot = gateSlot;
+        });
+        return;
+      }
+    }
+
     final nativeStage = block.nativeStage;
     if (nativeStage != null) {
       final existing = _chain.indexWhere((item) => item?.nativeStage == nativeStage);
@@ -1082,6 +1129,24 @@ class _BottomParameterPanel extends StatelessWidget {
                   ],
                 ),
                 const Divider(height: 10, color: Color(0x1AFFFFFF)),
+                if (block!.id == 'gate_sidechain') ...[
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 5),
+                    child: Text(
+                      'INTERNAL SIDECHAIN DETECTOR · HPF APPLIES TO DETECTION ONLY',
+                      style: TextStyle(color: _rigMuted, fontSize: 8, letterSpacing: 0.4, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+                if (block!.id == 'gate_adaptive') ...[
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 5),
+                    child: Text(
+                      'ADAPTIVE NOISE-FLOOR TRACKING',
+                      style: TextStyle(color: _rigMuted, fontSize: 8, letterSpacing: 0.4, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
                 if (block!.id == 'compressor_studio') ...[
                   Padding(
                     padding: const EdgeInsets.only(bottom: 5),
@@ -1201,6 +1266,14 @@ class _BottomParameter extends StatelessWidget {
     if (id == 61) return (10 + value * 9.9).round().toString() + ' ms';
     if (id == 62) return (value * 0.18).toStringAsFixed(1) + ' dB';
     if (id == 64 || id == 65) return '';
+    if (id == 66 || id == 72 || id == 78) return (-72 + value * 0.5).toStringAsFixed(1) + ' dB';
+    if (id == 67 || id == 74 || id == 80) return (0.2 + value * 0.198).toStringAsFixed(1) + ' ms';
+    if (id == 68 || id == 75 || id == 81) return (5 + value * 2.95).round().toString() + ' ms';
+    if (id == 69 || id == 76 || id == 82) return (10 + value * 4.9).round().toString() + ' ms';
+    if (id == 70 || id == 77 || id == 83) return (-80 + value * 0.8).toStringAsFixed(1) + ' dB';
+    if (id == 71) return (2 + value * 0.18).toStringAsFixed(1) + ' dB';
+    if (id == 73) return value.round().toString() + '%';
+    if (id == 79) return (50 * math.pow(30, value / 100)).round().toString() + ' Hz';
     if ((id >= 12 && id <= 15) || (id >= 18 && id <= 26)) {
       return ((value - 50) * 0.24).toStringAsFixed(1) + ' dB';
     }
