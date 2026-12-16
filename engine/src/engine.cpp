@@ -137,7 +137,7 @@ namespace
 
         void setBypass (int block, bool bypassed)
         {
-            if (block >= 0 && block < 17)
+            if (block >= 0 && block < 20)
                 chain.setBypass (static_cast<tc::ToneChain::Block> (block), bypassed);
         }
 
