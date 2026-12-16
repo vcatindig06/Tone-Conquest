@@ -141,7 +141,7 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('catalog includes generic effect families and labels unbuilt DSP as preview',
+  testWidgets('catalog includes generic effect families and opens native Digital Compressor',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 900);
     tester.view.devicePixelRatio = 1;
@@ -176,8 +176,10 @@ void main() {
     await tester.tap(find.text('Digital Compressor'));
     await tester.pump();
 
-    expect(find.text('CATALOG PREVIEW · DSP NOT CONNECTED'), findsOneWidget);
-    expect(find.text('This effect is in the block catalog. Its audio-processing module has not been implemented in the native engine yet.'), findsOneWidget);
+    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
+    expect(find.text('THRESHOLD'), findsOneWidget);
+    expect(find.text('DETECTOR'), findsOneWidget);
+    expect(find.text('KNEE'), findsOneWidget);
     controller.dispose();
   });
 
