@@ -414,28 +414,45 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 1100;
     return Container(
-      width: 70,
+      width: compact ? 70 : 188,
       color: const Color(0xFF080D15),
       child: SafeArea(
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 12, 8, 18),
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: _cyan.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: _cyan.withValues(alpha: 0.3)),
-                ),
-                child: const Icon(Icons.graphic_eq_rounded, color: _cyan),
-              ),
+              padding: EdgeInsets.fromLTRB(compact ? 8 : 16, 12, compact ? 8 : 16, 18),
+              child: compact
+                  ? Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: _cyan.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: _cyan.withValues(alpha: 0.3)),
+                      ),
+                      child: const Icon(Icons.graphic_eq_rounded, color: _cyan),
+                    )
+                  : const Row(
+                      children: [
+                        Icon(Icons.graphic_eq_rounded, color: _cyan, size: 26),
+                        SizedBox(width: 10),
+                        Text(
+                          'TONE CONQUEST',
+                          style: TextStyle(
+                            color: _white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.9,
+                          ),
+                        ),
+                      ],
+                    ),
             ),
             for (var i = 0; i < _items.length; i++)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10, vertical: 3),
                 child: Tooltip(
                   message: _items[i].$1,
                   child: Material(
@@ -447,12 +464,47 @@ class _Sidebar extends StatelessWidget {
                       onTap: () => onSelected(i),
                       borderRadius: BorderRadius.circular(11),
                       child: SizedBox(
-                        width: 52,
-                        height: 48,
-                        child: Icon(
-                          _items[i].$2,
-                          color: selectedIndex == i ? _cyan : _slate2,
-                          size: 22,
+                        height: 46,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
+                          child: compact
+                              ? Center(
+                                  child: Icon(
+                                    _items[i].$2,
+                                    color: selectedIndex == i ? _cyan : _slate2,
+                                    size: 22,
+                                  ),
+                                )
+                              : Row(
+                                  children: [
+                                    Icon(
+                                      _items[i].$2,
+                                      color: selectedIndex == i ? _cyan : _slate2,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 11),
+                                    Text(
+                                      _items[i].$1,
+                                      style: TextStyle(
+                                        color: selectedIndex == i ? _white : _slate2,
+                                        fontSize: 12,
+                                        fontWeight: selectedIndex == i
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    if (selectedIndex == i)
+                                      Container(
+                                        width: 5,
+                                        height: 5,
+                                        decoration: const BoxDecoration(
+                                          color: _cyan,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                  ],
+                                ),
                         ),
                       ),
                     ),
@@ -460,6 +512,14 @@ class _Sidebar extends StatelessWidget {
                 ),
               ),
             const Spacer(),
+            if (!compact)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 16),
+                child: Text(
+                  'ANDROID · LANDSCAPE',
+                  style: TextStyle(color: _slate2, fontSize: 8, letterSpacing: 0.8),
+                ),
+              ),
           ],
         ),
       ),
