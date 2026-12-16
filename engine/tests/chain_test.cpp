@@ -128,6 +128,86 @@ namespace
             gateVariant == 1, gateVariant == 2, gateVariant == 3, true);
     }
 
+    Render renderGateScenario (int parameter, float value, int gateVariant,
+                               float adaptiveBaseThreshold = 55.0f)
+    {
+        tc::ToneChain chain;
+        chain.prepare (sampleRate, blockSize);
+        chain.setParameter (72, adaptiveBaseThreshold);
+        chain.setParameter (parameter, value);
+
+        // Keep the legacy gate and every other optional processor out of this
+        // render so the selected gate is the only dynamics stage being measured.
+        chain.setBypass (tc::ToneChain::Block::gate, true);
+        chain.setBypass (tc::ToneChain::Block::compressor, true);
+        chain.setBypass (tc::ToneChain::Block::vintageCompressor, true);
+        chain.setBypass (tc::ToneChain::Block::studioCompressor, true);
+        chain.setBypass (tc::ToneChain::Block::vcaCompressor, true);
+        chain.setBypass (tc::ToneChain::Block::tubeCompressor, true);
+        chain.setBypass (tc::ToneChain::Block::digitalCompressor, true);
+        chain.setBypass (tc::ToneChain::Block::utilityGate, gateVariant != 1);
+        chain.setBypass (tc::ToneChain::Block::adaptiveGate, gateVariant != 2);
+        chain.setBypass (tc::ToneChain::Block::sidechainGate, gateVariant != 3);
+        chain.setBypass (tc::ToneChain::Block::drive, true);
+        chain.setBypass (tc::ToneChain::Block::amp, true);
+        chain.setBypass (tc::ToneChain::Block::cab, true);
+        chain.setBypass (tc::ToneChain::Block::eq, true);
+        chain.setBypass (tc::ToneChain::Block::delay, true);
+        chain.setBypass (tc::ToneChain::Block::reverb, true);
+
+        // Deterministic plucked-string bursts over a low-level noise floor.
+        // The partials extend above 4 kHz so Sidechain HPF selection is audible.
+        std::vector<float> source ((size_t) sampleCount, 0.0f);
+        std::uint32_t noise = 0x51deca7u;
+        const double burstStarts[] = { 0.25, 2.25, 4.25, 6.25 };
+        constexpr double twoPi = 6.28318530717958647692;
+
+        for (int i = 0; i < sampleCount; ++i)
+        {
+            const double time = (double) i / sampleRate;
+            noise = noise * 1664525u + 1013904223u;
+            const float noiseSample = ((float) ((noise >> 9) & 0x7ffffu)
+                / (float) 0x400000u - 1.0f) * 0.0020f;
+            float guitar = 0.0f;
+
+            for (double burstStart : burstStarts)
+            {
+                const double localTime = time - burstStart;
+                if (localTime >= 0.0 && localTime < 0.85)
+                {
+                    const float attackRamp = (float) std::min (1.0, localTime * 120.0);
+                    const float envelope = 0.22f * attackRamp
+                        * (float) std::exp (-2.0 * localTime);
+                    const double phase = twoPi * localTime;
+                    const float harmonics =
+                        0.10f * std::sin ((float) (phase * 110.0))
+                        + 0.08f * std::sin ((float) (phase * 220.0))
+                        + 0.07f * std::sin ((float) (phase * 440.0))
+                        + 0.06f * std::sin ((float) (phase * 880.0))
+                        + 0.05f * std::sin ((float) (phase * 1760.0))
+                        + 0.045f * std::sin ((float) (phase * 3520.0))
+                        + 0.04f * std::sin ((float) (phase * 5280.0));
+                    guitar = envelope * harmonics;
+                    break;
+                }
+            }
+
+            source[(size_t) i] = guitar + noiseSample;
+        }
+
+        Render out;
+        out.left.assign ((size_t) sampleCount, 0.0f);
+        out.right.assign ((size_t) sampleCount, 0.0f);
+
+        for (int block = 0; block < blockCount; ++block)
+        {
+            const size_t offset = (size_t) block * (size_t) blockSize;
+            chain.process (source.data() + offset, out.left.data() + offset,
+                           out.right.data() + offset, blockSize);
+        }
+        return out;
+    }
+
     /* Root mean square of both channels between two times, in seconds. */
     double windowRms (const Render& render, double fromSeconds, double toSeconds)
     {
@@ -625,15 +705,15 @@ int main()
     }
 
     //==========================================================================
-    /* Utility Gate: hysteresis, hold, range and timing all affect the signal. */
-    const Render utilityGateOnly = renderWithGate (66, 88.0f, 1);
-    const Render utilityGateDry = renderWithGate (66, 88.0f, 0);
-    const Render utilityThreshold = renderWithGate (66, 98.0f, 1);
-    const Render utilityAttack = renderWithGate (67, 95.0f, 1);
-    const Render utilityHold = renderWithGate (68, 95.0f, 1);
-    const Render utilityRelease = renderWithGate (69, 95.0f, 1);
-    const Render utilityRange = renderWithGate (70, 0.0f, 1);
-    const Render utilityHysteresis = renderWithGate (71, 0.0f, 1);
+    /* Utility Gate: threshold crossing, attack, hold, release, attenuation and hysteresis. */
+    const Render utilityGateOnly = renderGateScenario (66, 88.0f, 1);
+    const Render utilityGateDry = renderGateScenario (66, 88.0f, 0);
+    const Render utilityThreshold = renderGateScenario (66, 98.0f, 1);
+    const Render utilityAttack = renderGateScenario (67, 95.0f, 1);
+    const Render utilityHold = renderGateScenario (68, 95.0f, 1);
+    const Render utilityRelease = renderGateScenario (69, 95.0f, 1);
+    const Render utilityRange = renderGateScenario (70, 0.0f, 1);
+    const Render utilityHysteresis = renderGateScenario (71, 0.0f, 1);
     const double utilityDifference = differenceRms (utilityGateOnly, utilityGateDry);
     const double utilityThresholdChange = differenceRms (utilityGateOnly, utilityThreshold);
     const double utilityAttackChange = differenceRms (utilityGateOnly, utilityAttack);
@@ -655,15 +735,15 @@ int main()
     }
 
     //==========================================================================
-    /* Adaptive Gate: tests the noise-floor threshold and its six controls. */
-    const Render adaptiveGateOnly = renderWithGate (72, 90.0f, 2);
-    const Render adaptiveGateDry = renderWithGate (72, 90.0f, 0);
-    const Render adaptiveThreshold = renderWithGate (72, 98.0f, 2);
-    const Render adaptiveSensitivity = renderWithGate (73, 5.0f, 2);
-    const Render adaptiveAttack = renderWithGate (74, 95.0f, 2);
-    const Render adaptiveHold = renderWithGate (75, 95.0f, 2);
-    const Render adaptiveRelease = renderWithGate (76, 95.0f, 2);
-    const Render adaptiveRange = renderWithGate (77, 0.0f, 2);
+    /* Adaptive Gate: a noise-floor margin and its six exposed controls. */
+    const Render adaptiveGateOnly = renderGateScenario (72, 55.0f, 2, 55.0f);
+    const Render adaptiveGateDry = renderGateScenario (72, 55.0f, 0, 55.0f);
+    const Render adaptiveThreshold = renderGateScenario (72, 90.0f, 2, 55.0f);
+    const Render adaptiveSensitivity = renderGateScenario (73, 5.0f, 2, 55.0f);
+    const Render adaptiveAttack = renderGateScenario (74, 95.0f, 2, 55.0f);
+    const Render adaptiveHold = renderGateScenario (75, 95.0f, 2, 55.0f);
+    const Render adaptiveRelease = renderGateScenario (76, 95.0f, 2, 55.0f);
+    const Render adaptiveRange = renderGateScenario (77, 0.0f, 2, 55.0f);
     const double adaptiveDifference = differenceRms (adaptiveGateOnly, adaptiveGateDry);
     const double adaptiveThresholdChange = differenceRms (adaptiveGateOnly, adaptiveThreshold);
     const double adaptiveSensitivityChange = differenceRms (adaptiveGateOnly, adaptiveSensitivity);
@@ -685,15 +765,15 @@ int main()
     }
 
     //==========================================================================
-    /* Sidechain Gate uses an internal HPF detector tap, not an external input. */
-    const Render sidechainGateOnly = renderWithGate (78, 88.0f, 3);
-    const Render sidechainGateDry = renderWithGate (78, 88.0f, 0);
-    const Render sidechainThreshold = renderWithGate (78, 98.0f, 3);
-    const Render sidechainHpf = renderWithGate (79, 95.0f, 3);
-    const Render sidechainAttack = renderWithGate (80, 95.0f, 3);
-    const Render sidechainHold = renderWithGate (81, 95.0f, 3);
-    const Render sidechainRelease = renderWithGate (82, 95.0f, 3);
-    const Render sidechainRange = renderWithGate (83, 0.0f, 3);
+    /* Sidechain Gate: an internal HPF detector tap while the audio stays full-band. */
+    const Render sidechainGateOnly = renderGateScenario (78, 88.0f, 3);
+    const Render sidechainGateDry = renderGateScenario (78, 88.0f, 0);
+    const Render sidechainThreshold = renderGateScenario (78, 98.0f, 3);
+    const Render sidechainHpf = renderGateScenario (79, 95.0f, 3);
+    const Render sidechainAttack = renderGateScenario (80, 95.0f, 3);
+    const Render sidechainHold = renderGateScenario (81, 95.0f, 3);
+    const Render sidechainRelease = renderGateScenario (82, 95.0f, 3);
+    const Render sidechainRange = renderGateScenario (83, 0.0f, 3);
     const double sidechainDifference = differenceRms (sidechainGateOnly, sidechainGateDry);
     const double sidechainThresholdChange = differenceRms (sidechainGateOnly, sidechainThreshold);
     const double sidechainHpfChange = differenceRms (sidechainGateOnly, sidechainHpf);
