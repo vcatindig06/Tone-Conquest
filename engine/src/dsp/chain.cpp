@@ -1208,7 +1208,8 @@ namespace
         void process (float* left, float* right, int numSamples,
                       const std::array<float, bandCount>& values,
                       float modeValue, float qValue, float dynamicThresholdValue,
-                      float dynamicRangeValue)
+                      float dynamicRangeValue, float lowFrequencyValue,
+                      float midFrequencyValue, float highFrequencyValue)
         {
             float* channels[2] = { left, right };
             std::array<float, bandCount> gains {};
@@ -1228,7 +1229,11 @@ namespace
              * coefficients are calculated in-place with no allocation. */
             if (mode == 1)
             {
-                constexpr float centres[3] = { 250.0f, 1000.0f, 4000.0f };
+                const float centres[3] = {
+                    60.0f * std::pow (10.0f, std::clamp (lowFrequencyValue, 0.0f, 100.0f) * 0.01f),
+                    250.0f * std::pow (10.0f, std::clamp (midFrequencyValue, 0.0f, 100.0f) * 0.01f),
+                    1000.0f * std::pow (10.0f, std::clamp (highFrequencyValue, 0.0f, 100.0f) * 0.01f)
+                };
                 constexpr int gainBands[3] = { 0, 4, 8 };
                 for (int channel = 0; channel < 2; ++channel)
                 {
@@ -2131,7 +2136,8 @@ struct tc::ToneChain::Impl
             for (int i = 0; i < Eq::bandCount; ++i)
                 eqValues[(size_t) i] = values[(size_t) (18 + i)];
             eq.process (left, right, numSamples, eqValues,
-                        values[87], values[106], values[107], values[108]);
+                        values[87], values[106], values[107], values[108],
+                        values[101], values[102], values[103]);
         }
 
         /* Save the parallel dry tap after cab and EQ but before modulation and
@@ -2258,8 +2264,8 @@ struct tc::ToneChain::Impl
         60.0f, 35.0f, 18.0f, 18.0f, 42.0f, 25.0f,
         0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f,
         0.0f, 20.0f, 25.0f, 25.0f, 0.0f, 100.0f,
-        100.0f, 0.0f, 50.0f, 50.0f, 65.0f, 50.0f,
-        50.0f, 50.0f, 40.0f, 60.0f, 45.0f, 55.0f,
+        100.0f, 0.0f, 50.0f, 50.0f, 65.0f, 62.0f,
+        60.0f, 60.0f, 40.0f, 60.0f, 45.0f, 55.0f,
         30.0f, 50.0f
     };
 
