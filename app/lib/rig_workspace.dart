@@ -891,108 +891,166 @@ class _SignalBlockTile extends StatelessWidget {
                 ? [BoxShadow(color: accent.withValues(alpha: 0.12), blurRadius: 16)]
                 : const [],
           ),
-          child: filled
-              ? Column(
+          child: LayoutBuilder(
+            builder: (context, tileConstraints) {
+              if (tileConstraints.maxHeight < 112) {
+                return Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Row(
-                      children: [
-                        Text(
+                    if (filled)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
                           'FX ${index + 1}',
                           style: TextStyle(
-                            color: accent.withValues(alpha: 0.9),
-                            fontSize: 8,
+                            color: accent,
+                            fontSize: 7,
                             fontWeight: FontWeight.w900,
-                            letterSpacing: 0.9,
+                            letterSpacing: 0.7,
                           ),
                         ),
-                        const Spacer(),
-                        if (block!.isNative)
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: accent,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                      ],
-                    ),
+                      ),
                     const Spacer(),
                     _FxCategoryArtwork(
-                      family: block!.family,
+                      family: filled ? block!.family : 'Add',
                       accent: accent,
-                      size: 52,
+                      size: 34,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 5),
                     Text(
-                      block!.name,
+                      filled ? block!.name : 'ADD FX',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: _rigText,
-                        fontSize: 13,
+                        fontSize: 10,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 2),
                     Text(
-                      block!.model.isEmpty ? block!.family : block!.model,
+                      filled
+                          ? (block!.isNative ? 'NATIVE DSP' : 'CATALOG PREVIEW')
+                          : 'Tap to browse',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: _rigMuted, fontSize: 9),
-                    ),
-                    const Spacer(),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          block!.isNative ? Icons.circle : Icons.remove_red_eye_outlined,
-                          size: 6,
-                          color: accent,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          block!.isNative ? 'NATIVE DSP' : 'CATALOG PREVIEW',
-                          style: TextStyle(
-                            color: accent,
-                            fontSize: 8,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.55,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                )
-              : Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _FxCategoryArtwork(
-                      family: 'Add',
-                      accent: accent,
-                      size: 54,
-                    ),
-                    const SizedBox(height: 9),
-                    const Text(
-                      'ADD FX',
                       style: TextStyle(
-                        color: _rigText,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1,
+                        color: filled ? accent : _rigMuted,
+                        fontSize: 7,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    const Text(
-                      'Tap to browse effects',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: _rigMuted, fontSize: 9),
-                    ),
+                    const Spacer(),
                   ],
-                ),
+                );
+              }
+
+              return filled
+                  ? Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              'FX ${index + 1}',
+                              style: TextStyle(
+                                color: accent.withValues(alpha: 0.9),
+                                fontSize: 8,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.9,
+                              ),
+                            ),
+                            const Spacer(),
+                            if (block!.isNative)
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: accent,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const Spacer(),
+                        _FxCategoryArtwork(
+                          family: block!.family,
+                          accent: accent,
+                          size: 52,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          block!.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: _rigText,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          block!.model.isEmpty ? block!.family : block!.model,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: _rigMuted, fontSize: 9),
+                        ),
+                        const Spacer(),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              block!.isNative ? Icons.circle : Icons.remove_red_eye_outlined,
+                              size: 6,
+                              color: accent,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              block!.isNative ? 'NATIVE DSP' : 'CATALOG PREVIEW',
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: 8,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.55,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    )
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _FxCategoryArtwork(
+                          family: 'Add',
+                          accent: accent,
+                          size: 54,
+                        ),
+                        const SizedBox(height: 9),
+                        const Text(
+                          'ADD FX',
+                          style: TextStyle(
+                            color: _rigText,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        const Text(
+                          'Tap to browse effects',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: _rigMuted, fontSize: 9),
+                        ),
+                      ],
+                    );
+            },
+          ),
         ),
       ),
     );
