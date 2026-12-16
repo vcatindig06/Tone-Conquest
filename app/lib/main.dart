@@ -771,9 +771,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                               ],
                             ),
                           ),
-                          const Text(
-                            'BYPASS',
-                            style: TextStyle(
+                          Text(
+                            controller.enabled(selected.id) ? 'ACTIVE' : 'BYPASSED',
+                            style: const TextStyle(
                               color: _slate2,
                               fontSize: 10,
                               letterSpacing: 1,
