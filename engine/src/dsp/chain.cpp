@@ -700,7 +700,8 @@ struct tc::ToneChain::Impl
     Delay delay;
     juce::Reverb reverb;
 
-    static constexpr float outputTrimDecibels = 12.0f;
+    // Reserve output headroom for the optical compressor's makeup gain.
+    static constexpr float outputTrimDecibels = 9.0f;
 
     /* Indexed by ToneChain::Block. False means the block is in the chain. */
     std::array<std::atomic<bool>, 9> bypassed {};
