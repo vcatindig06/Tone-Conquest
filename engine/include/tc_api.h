@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 5
+#define TC_API_VERSION 6
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -68,14 +68,15 @@ int tc_engine_input_channel(void);
  * Call from the UI thread. Returns 0 on success. */
 int tc_engine_set_input_channel(int channel);
 
-/* Nine active DSP blocks, in signal order:
- * input, gate, optical compressor, drive, amp, cab, EQ, delay, reverb. */
+/* Ten native DSP blocks, in signal order:
+ * input, gate, optical compressor, vintage compressor, drive, amp, cab,
+ * EQ, delay, reverb. */
 int tc_engine_set_bypass(int block, int bypassed);
 
 /* Parameter identifiers are stable across the C/JNI/Dart boundary.
  * Slider values are normalized 0..100; 50 is neutral for tone controls.
  *  0 input gain, 1 gate threshold
- *  2 compressor threshold (-42..-6 dB), 3 ratio, 4 attack, 5 release,
+ *  2 optical threshold (-42..-6 dB), 3 ratio, 4 attack, 5 release,
  *  6 makeup gain, 7 parallel mix
  *  8 drive gain, 9 drive tone, 10 drive level
  * 11 amp gain, 12 bass, 13 mid, 14 treble, 15 presence, 16 amp level
@@ -84,6 +85,8 @@ int tc_engine_set_bypass(int block, int bypassed);
  * 27 delay time, 28 delay feedback, 29 delay mix
  * 30 reverb room, 31 reverb damping, 32 reverb mix
  * 33 master level
+ * 34 vintage threshold (-42..-6 dB), 35 ratio, 36 attack, 37 release,
+ * 38 makeup gain, 39 parallel mix
  */
 int tc_engine_set_parameter(int parameter, float value);
 
