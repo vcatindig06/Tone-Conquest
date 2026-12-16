@@ -377,7 +377,7 @@ namespace
             const float holdMs = 5.0f
                 + std::clamp (holdValue, 0.0f, 100.0f) * 2.95f;
             const float releaseMs = 10.0f
-                + std::clamp (releaseValue, 0.0f, 100.0f) * 4.9f;
+                + std::clamp (releaseValue, 0.0f, 100.0f) * 9.9f;
             const float rangeDb = -80.0f
                 + std::clamp (rangeValue, 0.0f, 100.0f) * 0.8f;
 

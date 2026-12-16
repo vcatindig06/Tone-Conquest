@@ -777,7 +777,7 @@ int main()
     const Render sidechainHpf = renderGateScenario (79, 95.0f, 3);
     const Render sidechainAttack = renderGateScenario (80, 95.0f, 3);
     const Render sidechainHold = renderGateScenario (81, 95.0f, 3);
-    const Render sidechainRelease = renderGateScenario (82, 95.0f, 3);
+    const Render sidechainRelease = renderGateScenario (82, 0.0f, 3);
     const Render sidechainRange = renderGateScenario (83, 100.0f, 3);
     const double sidechainDifference = differenceRms (sidechainGateOnly, sidechainGateDry);
     const double sidechainThresholdChange = differenceRms (sidechainGateOnly, sidechainThreshold);
