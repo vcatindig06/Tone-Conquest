@@ -598,7 +598,7 @@ struct tc::ToneChain::Impl
          * level the amp puts in, so the chain brings it back here. Kept below
          * the point where the default tone clips. */
         const float outputGain = decibelsToGain (outputTrimDecibels)
-                                 * (values[27] / 65.0f);
+                                 * (values[27] / 100.0f);
         juce::FloatVectorOperations::multiply (left, outputGain, numSamples);
         juce::FloatVectorOperations::multiply (right, outputGain, numSamples);
 
@@ -630,7 +630,7 @@ struct tc::ToneChain::Impl
         50.0f, 70.0f, 10.0f, 50.0f, 50.0f, 20.0f,
         50.0f, 50.0f, 50.0f, 50.0f, 65.0f, 65.0f,
         50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f,
-        32.0f, 30.0f, 20.0f, 45.0f, 50.0f, 12.0f, 65.0f
+        32.0f, 30.0f, 20.0f, 45.0f, 50.0f, 12.0f, 100.0f
     };
 
     std::vector<float> mono;
