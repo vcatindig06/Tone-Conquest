@@ -393,8 +393,8 @@ const _RigBlock _parametricEqBlock = _RigBlock(
   nativeId: 'eq',
   variantParameterId: 87,
   variantValue: 1,
-  parameterIds: [18, 22, 26, 106],
-  labels: ['250 Hz Gain', '1 kHz Gain', '4 kHz Gain', 'Q'],
+  parameterIds: [101, 18, 102, 22, 103, 26, 106],
+  labels: ['Low Freq', 'Low Gain', 'Mid Freq', 'Mid Gain', 'High Freq', 'High Gain', 'Q'],
 );
 const _RigBlock _dynamicEqBlock = _RigBlock(
   id: 'eq_dynamic',
@@ -1950,6 +1950,9 @@ class _BottomParameter extends StatelessWidget {
       return pan == 0 ? 'CENTER' : pan < 0 ? 'L${pan.abs()}%' : 'R${pan}%';
     }
     if (id == 99) return (value * 2).round().toString() + '%';
+    if (id == 101) return (60 * math.pow(10, value / 100)).round().toString() + ' Hz';
+    if (id == 102) return (250 * math.pow(10, value / 100)).round().toString() + ' Hz';
+    if (id == 103) return (1000 * math.pow(10, value / 100)).round().toString() + ' Hz';
     if (id == 104) return (25 + value * 1.55).round().toString() + ' Hz';
     if (id == 105) return (3500 + value * 75).round().toString() + ' Hz';
     if (id == 106) return (0.55 + value * 0.0445).toStringAsFixed(2);
