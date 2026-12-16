@@ -52,6 +52,32 @@ int main()
         ++failures;
     }
 
+    /* The new modulation, pitch, and routing stages are exposed through
+     * the same public C API as the original 17 stages. Validate the upper IDs
+     * before an audio device is opened, and reject the first out-of-range ID. */
+    for (int block = 17; block <= 19; ++block)
+    {
+        if (tc_engine_set_bypass (block, 1) != 0
+            || tc_engine_set_bypass (block, 0) != 0)
+        {
+            std::printf ("FAIL: C API rejected native bypass stage %d\n", block);
+            ++failures;
+        }
+    }
+    if (tc_engine_set_bypass (20, 1) == 0)
+    {
+        std::printf ("FAIL: C API accepted bypass stage 20 outside the 20-stage chain\n");
+        ++failures;
+    }
+
+    /* Parameter IDs 84..109 are the added FX selectors and controls. */
+    if (tc_engine_set_parameter (109, 50.0f) != 0
+        || tc_engine_set_parameter (110, 50.0f) == 0)
+    {
+        std::printf ("FAIL: C API parameter range does not match TC parameter count\n");
+        ++failures;
+    }
+
     const int started = tc_engine_start();
     const int running = tc_engine_is_running();
 
