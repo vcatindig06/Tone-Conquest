@@ -65,7 +65,7 @@ namespace
 
             if (resample)
             {
-                resampler = std::make_unique<ResamplingContainer>();
+                resampler = std::make_unique<Resampler>();
                 resampler->Reset(hostSampleRate, maxBlockSize);
                 const int modelBlockSize = std::max(
                     1, static_cast<int>(std::ceil(
