@@ -1156,14 +1156,10 @@ class _BottomParameterPanel extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 29,
-                      height: 29,
-                      decoration: BoxDecoration(
-                        color: _rigCyan.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(block!.icon, color: _rigCyan, size: 17),
+                    _FxCategoryArtwork(
+                      family: block!.family,
+                      accent: _familyAccent(block!.family),
+                      size: 36,
                     ),
                     const SizedBox(width: 9),
                     Expanded(
@@ -1200,14 +1196,14 @@ class _BottomParameterPanel extends StatelessWidget {
                         activeTrackColor: _rigCyan,
                         onChanged: (value) => controller.setEnabled(block!.id, value),
                       ),
-                    ] else if (!block!.isNative) ...[
+                    ],
+                    if (onRemove != null)
                       IconButton(
-                        tooltip: 'Remove preview block',
+                        tooltip: 'Remove effect',
                         onPressed: onRemove,
-                        icon: const Icon(Icons.delete_outline_rounded, color: _rigMuted, size: 18),
+                        icon: const Icon(Icons.delete_outline_rounded, color: _rigMuted, size: 20),
                         visualDensity: VisualDensity.compact,
                       ),
-                    ],
                   ],
                 ),
                 const Divider(height: 10, color: Color(0x1AFFFFFF)),
