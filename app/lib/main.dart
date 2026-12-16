@@ -669,7 +669,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: SizedBox(
-                          width: 8 * 109 + 7 * 8,
+                          width: 8 * (109 + 8),
                           child: Column(
                             children: [
                               Row(
