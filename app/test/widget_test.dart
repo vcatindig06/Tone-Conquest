@@ -133,7 +133,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ADD EFFECT'), findsOneWidget);
-    expect(find.text('Dynamics'), findsOneWidget);
+    expect(find.text('Dynamics'), findsNWidgets(2));
     expect(find.text('FX LIBRARY'), findsNothing);
 
     await tester.tap(find.text('Drive').first);
