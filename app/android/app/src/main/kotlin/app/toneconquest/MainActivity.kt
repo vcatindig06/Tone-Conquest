@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.Bundle
 import com.rmsl.juce.Java
 import io.flutter.embedding.android.FlutterActivity
@@ -26,6 +27,7 @@ class MainActivity : FlutterActivity() {
     private var pendingDocumentResult: MethodChannel.Result? = null
     private var pendingExportJson: String? = null
     private var pendingDocumentImport = false
+    private var pendingNamModelResult: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         Java.initialiseJUCE(this)
@@ -66,6 +68,23 @@ class MainActivity : FlutterActivity() {
                         "takePeakLevel" -> result.success(EngineNative.nativeTakePeakLevel().toDouble())
                         "takeStudioGainReductionDb" -> result.success(EngineNative.nativeTakeStudioGainReductionDb().toDouble())
                         "gateGainReductionDb" -> result.success(EngineNative.nativeGateGainReductionDb().toDouble())
+                        "pickNamModel" -> launchNamModelImport(result)
+                        "loadNamModel" -> {
+                            val path = call.argument<String>("path") ?: ""
+                            val modelFile = File(path).canonicalFile
+                            val modelsRoot = modelsDirectory().canonicalFile
+                            require(modelFile.path.startsWith(modelsRoot.path + File.separator) && modelFile.isFile) {
+                                "Select a NAM model from the app's imported models folder."
+                            }
+                            result.success(EngineNative.nativeLoadNamModel(modelFile.path) == 0)
+                        }
+                        "unloadNamModel" -> {
+                            EngineNative.nativeUnloadNamModel()
+                            result.success(true)
+                        }
+                        "namModelStatus" -> result.success(EngineNative.nativeNamModelStatus())
+                        "namModelName" -> result.success(EngineNative.nativeNamModelName())
+                        "namModelError" -> result.success(EngineNative.nativeNamModelError())
 
                         "listPresets" -> result.success(listPresets())
                         "loadPreset" -> result.success(readPreset(requirePresetId(call.argument<String>("id"))))
@@ -237,6 +256,23 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Handled for Android document picker callbacks")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == REQUEST_IMPORT_NAM_MODEL) {
+            val namResult = pendingNamModelResult ?: return
+            pendingNamModelResult = null
+            val uri = data?.data
+            try {
+                if (resultCode != Activity.RESULT_OK || uri == null) {
+                    namResult.success(null)
+                    return
+                }
+                namResult.success(copyNamModelToPrivateStorage(uri))
+            } catch (error: Throwable) {
+                namResult.error("nam_model_import_error", error.message ?: "NAM model import failed", null)
+            }
+            return
+        }
+
         if (requestCode != REQUEST_IMPORT_PRESET && requestCode != REQUEST_EXPORT_PRESET) return
 
         val result = pendingDocumentResult ?: return
@@ -289,6 +325,7 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_RECORD_AUDIO = 4001
         const val REQUEST_IMPORT_PRESET = 4002
         const val REQUEST_EXPORT_PRESET = 4003
+        const val REQUEST_IMPORT_NAM_MODEL = 4004
         val ID_PATTERN = Regex("^[A-Za-z0-9_-]{1,80}$")
     }
 }
