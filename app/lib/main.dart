@@ -436,15 +436,19 @@ class _Sidebar extends StatelessWidget {
                     )
                   : const Row(
                       children: [
-                        Icon(Icons.graphic_eq_rounded, color: _cyan, size: 26),
-                        SizedBox(width: 10),
-                        Text(
-                          'TONE CONQUEST',
-                          style: TextStyle(
-                            color: _white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.9,
+                        Icon(Icons.graphic_eq_rounded, color: _cyan, size: 24),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'TONE CONQUEST',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: _white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.5,
+                            ),
                           ),
                         ),
                       ],
