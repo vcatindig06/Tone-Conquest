@@ -1,5 +1,8 @@
-// Host smoke test for the engine skeleton. Phase 0 only.
-// The host build is the first proof that the engine compiles and links.
+// Host smoke test for the engine. Phase 1: the audio device path.
+//
+// The host build is the first proof that the engine compiles and links. It has
+// no sound card on the build machines, so start may fail here. The test then
+// checks that a failure leaves the engine stopped, and does not fail the run.
 
 #include "tc_api.h"
 
@@ -30,15 +33,65 @@ int main()
         ++failures;
     }
 
-    if (tc_engine_start() != 0 || tc_engine_is_running() != 1)
+    if (std::strlen(tc_engine_audio_device_name()) != 0)
     {
-        std::printf("FAIL: engine did not start\n");
+        std::printf("FAIL: engine names a device before start\n");
         ++failures;
+    }
+
+    if (tc_engine_audio_sample_rate() != 0)
+    {
+        std::printf("FAIL: engine reports a sample rate before start\n");
+        ++failures;
+    }
+
+    const int started = tc_engine_start();
+    const int running = tc_engine_is_running();
+
+    if (started == 0)
+    {
+        if (running != 1)
+        {
+            std::printf("FAIL: start reported success but the engine is stopped\n");
+            ++failures;
+        }
+
+        if (std::strlen(tc_engine_audio_device_name()) == 0)
+        {
+            std::printf("FAIL: engine started but names no audio device\n");
+            ++failures;
+        }
+
+        if (tc_engine_audio_sample_rate() <= 0)
+        {
+            std::printf("FAIL: engine started but reports sample rate %d\n",
+                        tc_engine_audio_sample_rate());
+            ++failures;
+        }
+
+        std::printf("audio device: %s at %d Hz\n",
+                    tc_engine_audio_device_name(), tc_engine_audio_sample_rate());
+    }
+    else
+    {
+        if (running != 0)
+        {
+            std::printf("FAIL: start failed but the engine reports running\n");
+            ++failures;
+        }
+
+        std::printf("audio device: none on this machine, start reported failure\n");
     }
 
     if (tc_engine_stop() != 0 || tc_engine_is_running() != 0)
     {
         std::printf("FAIL: engine did not stop\n");
+        ++failures;
+    }
+
+    if (tc_engine_audio_sample_rate() != 0)
+    {
+        std::printf("FAIL: sample rate left set after stop\n");
         ++failures;
     }
 

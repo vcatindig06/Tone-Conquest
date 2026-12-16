@@ -8,6 +8,8 @@ class EngineStatus {
     required this.apiVersion,
     required this.juceVersion,
     required this.running,
+    required this.deviceName,
+    required this.sampleRate,
   });
 
   /// False when the native library could not be reached (for example in a
@@ -26,12 +28,23 @@ class EngineStatus {
   /// True while tc_engine_is_running() returns 1.
   final bool running;
 
+  /// The open output device, or empty when the engine is stopped.
+  final String deviceName;
+
+  /// Sample rate of the open device in Hz, or 0 when the engine is stopped.
+  final int sampleRate;
+
+  /// True when the device is open and its audio callback runs.
+  bool get audioOpen => running && sampleRate > 0;
+
   static const EngineStatus unreachable = EngineStatus(
     available: false,
     version: '',
     apiVersion: 0,
     juceVersion: '',
     running: false,
+    deviceName: '',
+    sampleRate: 0,
   );
 }
 
@@ -50,6 +63,10 @@ class EngineChannel {
       final apiVersion = await _channel.invokeMethod<int>('apiVersion') ?? 0;
       final juceVersion = await _channel.invokeMethod<String>('juceVersion') ?? '';
       final running = await _channel.invokeMethod<bool>('isRunning') ?? false;
+      final deviceName =
+          await _channel.invokeMethod<String>('audioDeviceName') ?? '';
+      final sampleRate =
+          await _channel.invokeMethod<int>('audioSampleRate') ?? 0;
 
       return EngineStatus(
         available: true,
@@ -57,13 +74,15 @@ class EngineChannel {
         apiVersion: apiVersion,
         juceVersion: juceVersion,
         running: running,
+        deviceName: deviceName,
+        sampleRate: sampleRate,
       );
     } catch (_) {
       return EngineStatus.unreachable;
     }
   }
 
-  /// Returns true when the engine started.
+  /// Returns true when the engine started and its audio device is open.
   static Future<bool> start() async {
     try {
       return await _channel.invokeMethod<bool>('start') ?? false;

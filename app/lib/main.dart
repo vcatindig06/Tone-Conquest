@@ -100,6 +100,7 @@ class _RigScreenState extends State<RigScreen> {
   @override
   Widget build(BuildContext context) {
     final status = _status;
+    final audioOpen = status?.audioOpen ?? false;
 
     return Scaffold(
       body: SafeArea(
@@ -140,8 +141,8 @@ class _RigScreenState extends State<RigScreen> {
                         ),
                         const SizedBox(height: 8),
                         const Text(
-                          'Phase 0: Flutter app with the app id app.toneconquest.\n'
-                          'C++ engine: JUCE 9, one sample rate, one block size.',
+                          'Phase 1: Flutter app with the app id app.toneconquest.\n'
+                          'C++ engine: JUCE 9, a real audio device, one block size.',
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -154,8 +155,16 @@ class _RigScreenState extends State<RigScreen> {
                           style: const TextStyle(color: Color(0xFFE2E8F0)),
                         ),
                         const SizedBox(height: 8),
+                        Text(
+                          audioOpen
+                              ? 'Audio device: ${status!.deviceName} at '
+                                  '${status.sampleRate} Hz'
+                              : 'Audio device: not open',
+                          style: const TextStyle(color: Color(0xFFE2E8F0)),
+                        ),
+                        const SizedBox(height: 8),
                         const _StatusRow(label: 'Engine library', done: true),
-                        const _StatusRow(label: 'Audio path', done: false),
+                        _StatusRow(label: 'Audio path', done: audioOpen),
                         const _StatusRow(label: 'DSP blocks', done: false),
                         const _StatusRow(label: 'Rig strip', done: false),
                         const _StatusRow(label: 'Presets', done: false),
@@ -164,16 +173,14 @@ class _RigScreenState extends State<RigScreen> {
                         Row(
                           children: [
                             Icon(
-                              (status?.running ?? false)
+                              audioOpen
                                   ? Icons.play_circle_outline
                                   : Icons.stop_circle_outlined,
                               size: 18,
-                              color: (status?.running ?? false) ? _teal : _slate2,
+                              color: audioOpen ? _teal : _slate2,
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              (status?.running ?? false) ? 'Engine running' : 'Engine stopped',
-                            ),
+                            Text(audioOpen ? 'Engine running' : 'Engine stopped'),
                           ],
                         ),
                         const SizedBox(height: 8),

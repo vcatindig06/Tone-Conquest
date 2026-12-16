@@ -25,6 +25,8 @@ class MainActivity : FlutterActivity() {
                         "start" -> result.success(EngineNative.nativeStart() == 0)
                         "stop" -> result.success(EngineNative.nativeStop() == 0)
                         "isRunning" -> result.success(EngineNative.nativeIsRunning() == 1)
+                        "audioDeviceName" -> result.success(EngineNative.nativeAudioDeviceName())
+                        "audioSampleRate" -> result.success(EngineNative.nativeAudioSampleRate())
                         else -> result.notImplemented()
                     }
                 } catch (error: Throwable) {

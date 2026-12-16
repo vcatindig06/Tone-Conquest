@@ -29,11 +29,13 @@ FetchContent_Declare(JUCE
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(JUCE)
 
-# The JUCE modules this engine uses. Phase 1 adds juce_audio_devices (Oboe on
-# Android); Phase 2 adds the DSP graph on top of these.
+# The JUCE modules this engine uses. juce_audio_devices opens the audio device
+# (Oboe on Android) and needs juce_events; Phase 2 adds the DSP graph on top.
 set(TC_JUCE_MODULES
     juce_core
+    juce_events
     juce_audio_basics
+    juce_audio_devices
     juce_audio_formats
     juce_dsp)
 
@@ -57,6 +59,14 @@ function(tc_configure_engine target)
     # leave libcurl out. This must be PRIVATE: the definition is only needed
     # where the JUCE sources are compiled.
     target_compile_definitions(${target} PRIVATE JUCE_USE_CURL=0)
+
+    # Linux builds of juce_audio_devices include <alsa/asoundlib.h> and link
+    # libasound. Neither is installed on the build machines, and no Linux
+    # desktop release is planned, so the ALSA backend stays out of the build.
+    # Android and Windows are not affected.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_compile_definitions(${target} PRIVATE JUCE_ALSA=0)
+    endif()
 
     # JUCE_MODULES_ONLY skips JUCE's own helper targets, so the recommended-flag
     # targets (juce::juce_recommended_*) do not exist. Set the warnings here.

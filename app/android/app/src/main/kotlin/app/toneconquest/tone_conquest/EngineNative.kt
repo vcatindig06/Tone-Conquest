@@ -20,4 +20,6 @@ object EngineNative {
     external fun nativeStop(): Int
     external fun nativeIsRunning(): Int
     external fun nativeJuceVersion(): String
+    external fun nativeAudioDeviceName(): String
+    external fun nativeAudioSampleRate(): Int
 }

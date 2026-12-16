@@ -61,4 +61,16 @@ extern "C"
     {
         return toJavaString (env, tc_engine_juce_version());
     }
+
+    JNIEXPORT jstring JNICALL
+    Java_app_toneconquest_tone_conquest_EngineNative_nativeAudioDeviceName (JNIEnv* env, jobject)
+    {
+        return toJavaString (env, tc_engine_audio_device_name());
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_tone_conquest_EngineNative_nativeAudioSampleRate (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_audio_sample_rate();
+    }
 }
