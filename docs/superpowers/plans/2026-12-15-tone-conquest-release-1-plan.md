@@ -80,7 +80,7 @@ Work, in this order (each is one file plus one test):
 8. Reverb family: hall, plate-style stereo, spring-style stereo, shimmer-style, cloud, and blooming stereo voicings on the algorithmic reverb core.
 9. Modulation family: chorus, flanger, phaser, tremolo, and vibrato.
 10. Pitch family: octave, chromatic shift, and expression-style sweep using a granular dual-head shifter.
-11. Routing: stereo width/split, bus balance/mix, parallel dry/wet blend, and a one-row/two-row rig presentation option. The current audio graph remains a fixed serial chain; true independent parallel lanes and arbitrary split/merge routing are deferred.
+11. Routing: stereo width/split, bus balance/mix, and parallel dry/wet blend live on the master OUT node, so they do not consume an insert slot. Single-row/two-row view is a presentation option. The current audio graph remains a fixed serial chain; true independent parallel lanes and arbitrary split/merge routing are deferred.
 12. Fixed output limiter with a -1 dBFS ceiling and master output level.
 
 Each block takes parameters from a lock-free queue and reports its output level. The cab needs the generated IR, so write `tools/make_ir.cpp` in this phase: it renders a short cabinet-style impulse to `app/assets/ir/tone_conquest_default.wav`. Same input, same file, every run.
