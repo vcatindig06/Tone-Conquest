@@ -173,4 +173,8 @@ else()
     add_executable(tc_chain_test tests/chain_test.cpp)
     target_include_directories(tc_chain_test PRIVATE src)
     target_link_libraries(tc_chain_test PRIVATE tc_engine)
+    # tc_engine is a static archive on the host. Include the NAM object files
+    # directly as well, so architecture parsers whose only symbol is a static
+    # registration initializer are not discarded by the final link.
+    target_sources(tc_chain_test PRIVATE $<TARGET_OBJECTS:tc_nam_core>)
 endif()
