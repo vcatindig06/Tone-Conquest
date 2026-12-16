@@ -158,7 +158,7 @@ void main() {
     expect(find.text('MODULATION'), findsOneWidget);
     expect(find.text('PITCH'), findsOneWidget);
     expect(find.text('ROUTING'), findsOneWidget);
-    expect(find.text('Optical Compressor'), findsNWidgets(2));
+    expect(find.text('Optical Compressor'), findsOneWidget);
     expect(find.text('Digital Compressor'), findsOneWidget);
     expect(find.text('Simple Gate'), findsOneWidget);
     expect(find.text('Sidechain Gate'), findsOneWidget);
@@ -187,7 +187,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor-0-2')));
     await tester.pump();
 
-    expect(find.text('Optical Compressor'), findsOneWidget);
+    expect(find.text('Optical Compressor'), findsNWidgets(2));
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
     expect(find.text('THRESHOLD'), findsOneWidget);
     expect(find.text('RATIO'), findsOneWidget);
