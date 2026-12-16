@@ -158,7 +158,7 @@ void main() {
     expect(find.text('MODULATION'), findsOneWidget);
     expect(find.text('PITCH'), findsOneWidget);
     expect(find.text('ROUTING'), findsOneWidget);
-    expect(find.text('Optical Compressor'), findsOneWidget);
+    expect(find.text('Optical Compressor'), findsNWidgets(2));
     expect(find.text('Digital Compressor'), findsOneWidget);
     expect(find.text('Simple Gate'), findsOneWidget);
     expect(find.text('Sidechain Gate'), findsOneWidget);
