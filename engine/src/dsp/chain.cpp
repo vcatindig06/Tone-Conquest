@@ -265,7 +265,7 @@ namespace
 
         void reset()
         {
-            envelope = 0.0f;
+            detectorPower = 0.0f;
             noiseFloorPower = 1.0e-8f;
             appliedGain = 0.0f;
             holdSamplesRemaining = 0;
@@ -290,10 +290,14 @@ namespace
             const float rangeDb = -80.0f
                 + std::clamp (rangeValue, 0.0f, 100.0f) * 0.8f;
 
-            const float detectorAttack = onePoleCoefficient (sampleRate, 0.001);
-            const float detectorRelease = onePoleCoefficient (sampleRate, 0.035);
-            const float floorRise = onePoleCoefficient (sampleRate, 0.045);
-            const float floorFall = onePoleCoefficient (sampleRate, 0.8);
+            /* Smooth squared amplitude so an 82 Hz low-E fundamental does not
+             * produce a threshold ripple at every waveform peak and zero-crossing. */
+            const float detectorAttack = onePoleCoefficient (sampleRate, 0.0035);
+            const float detectorRelease = onePoleCoefficient (sampleRate, 0.05);
+            /* The floor learns room/pickup noise over hundreds of milliseconds,
+             * not fast enough to chase a slow guitar-note attack. */
+            const float floorRise = onePoleCoefficient (sampleRate, 0.4);
+            const float floorFall = onePoleCoefficient (sampleRate, 1.2);
             const float gainAttack = onePoleCoefficient (sampleRate, attackMs * 0.001);
             const float gainRelease = onePoleCoefficient (sampleRate, releaseMs * 0.001);
             const int holdSamples = (int) (holdMs * 0.001 * sampleRate);
@@ -303,28 +307,25 @@ namespace
             {
                 const float input = data[i];
                 const float power = input * input;
-                const float magnitude = std::abs (input);
-                const float detectorCoefficient = magnitude > envelope
+                const float detectorCoefficient = power > detectorPower
                     ? detectorAttack : detectorRelease;
-                envelope += detectorCoefficient * (magnitude - envelope);
-                const float detectorDb = 20.0f
-                    * std::log10 (std::max (envelope, 1.0e-7f));
+                detectorPower += detectorCoefficient * (power - detectorPower);
 
-                const float currentFloorDb = 10.0f
-                    * std::log10 (std::max (noiseFloorPower, 1.0e-12f));
-                if (! open || detectorDb < currentFloorDb + noiseMarginDb + 4.0f)
-                {
-                    const float floorCoefficient = power > noiseFloorPower
-                        ? floorRise : floorFall;
-                    noiseFloorPower += floorCoefficient * (power - noiseFloorPower);
-                }
-
+                /* Convert the smoothed RMS detector back to a peak-equivalent
+                 * dB reference so existing threshold settings retain their feel. */
+                const float detectorDb = 10.0f
+                    * std::log10 (std::max (detectorPower, 1.0e-12f)) + 3.0103f;
                 const float noiseFloorDb = 10.0f
-                    * std::log10 (std::max (noiseFloorPower, 1.0e-12f));
+                    * std::log10 (std::max (noiseFloorPower, 1.0e-12f)) + 3.0103f;
                 const float effectiveThresholdDb = std::clamp (
                     std::max (baseThresholdDb, noiseFloorDb + noiseMarginDb),
                     -72.0f, -12.0f);
-                const float closeThresholdDb = effectiveThresholdDb - 5.0f;
+                /* When the floor-derived threshold is active, keep the close
+                 * point above the measured floor. A fixed 5 dB hysteresis can
+                 * otherwise let pickup hiss hold the gate open at low margins. */
+                const float closeThresholdDb = std::max (
+                    baseThresholdDb - 5.0f,
+                    noiseFloorDb + std::max (1.0f, noiseMarginDb * 0.5f));
 
                 if (! open && detectorDb >= effectiveThresholdDb)
                 {
@@ -339,6 +340,19 @@ namespace
                         --holdSamplesRemaining;
                     else
                         open = false;
+                }
+
+                /* Freeze the estimate while a note is open. This prevents a
+                 * decaying low string from dragging its own threshold upward. */
+                if (! open)
+                {
+                    /* Learn from the same smoothed RMS power signal used
+                     * for threshold decisions, not the instantaneous sample
+                     * power. This keeps asymmetric envelope attack from making
+                     * the detector sit permanently above its learned floor. */
+                    const float floorCoefficient = detectorPower > noiseFloorPower
+                        ? floorRise : floorFall;
+                    noiseFloorPower += floorCoefficient * (detectorPower - noiseFloorPower);
                 }
 
                 const float targetGain = open ? 1.0f : closedGain;
@@ -356,7 +370,7 @@ namespace
 
     private:
         double sampleRate = 48000.0;
-        float envelope = 0.0f;
+        float detectorPower = 0.0f;
         float noiseFloorPower = 1.0e-8f;
         float appliedGain = 0.0f;
         int holdSamplesRemaining = 0;
@@ -378,7 +392,7 @@ namespace
         void reset()
         {
             lowpassState = 0.0f;
-            detectorEnvelope = 0.0f;
+            detectorPower = 0.0f;
             appliedGain = 0.0f;
             holdSamplesRemaining = 0;
             open = false;
@@ -404,8 +418,10 @@ namespace
             const float rangeDb = -80.0f
                 + std::clamp (rangeValue, 0.0f, 100.0f) * 0.8f;
 
-            const float detectorAttack = onePoleCoefficient (sampleRate, 0.0008);
-            const float detectorRelease = onePoleCoefficient (sampleRate, 0.03);
+            /* RMS smoothing keeps the internal high-pass detector stable on
+             * low guitar fundamentals while preserving the separate audio path. */
+            const float detectorAttack = onePoleCoefficient (sampleRate, 0.003);
+            const float detectorRelease = onePoleCoefficient (sampleRate, 0.04);
             const float gainAttack = onePoleCoefficient (sampleRate, attackMs * 0.001);
             const float gainRelease = onePoleCoefficient (sampleRate, releaseMs * 0.001);
             const int holdSamples = (int) (holdMs * 0.001 * sampleRate);
@@ -417,13 +433,13 @@ namespace
                 const float input = data[i];
                 lowpassState += hpfCoefficient * (input - lowpassState);
                 const float sidechainSample = input - lowpassState;
-                const float magnitude = std::abs (sidechainSample);
-                const float detectorCoefficient = magnitude > detectorEnvelope
+                const float samplePower = sidechainSample * sidechainSample;
+                const float detectorCoefficient = samplePower > detectorPower
                     ? detectorAttack : detectorRelease;
-                detectorEnvelope += detectorCoefficient
-                    * (magnitude - detectorEnvelope);
-                const float detectorDb = 20.0f
-                    * std::log10 (std::max (detectorEnvelope, 1.0e-7f));
+                detectorPower += detectorCoefficient
+                    * (samplePower - detectorPower);
+                const float detectorDb = 10.0f
+                    * std::log10 (std::max (detectorPower, 1.0e-12f)) + 3.0103f;
 
                 if (! open && detectorDb >= thresholdDb)
                 {
@@ -456,7 +472,7 @@ namespace
     private:
         double sampleRate = 48000.0;
         float lowpassState = 0.0f;
-        float detectorEnvelope = 0.0f;
+        float detectorPower = 0.0f;
         float appliedGain = 0.0f;
         int holdSamplesRemaining = 0;
         bool open = false;

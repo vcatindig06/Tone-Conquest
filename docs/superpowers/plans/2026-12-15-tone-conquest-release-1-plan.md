@@ -68,9 +68,10 @@ Work, in this order (each is one file plus one test):
 2. Gate FX family:
    - Simple Gate: threshold, hysteresis and a smoothed gain envelope.
    - Utility Gate: threshold, attack, hold, release, range and adjustable hysteresis.
-   - Adaptive Gate: base threshold plus a slowly tracked noise floor.
-   - Sidechain Gate: internal high-pass detector that does not filter the guitar audio path.
+   - Adaptive Gate: RMS power detector with slower asymmetric noise-floor tracking; freeze floor updates while a note is open so a decaying note cannot raise its own threshold.
+   - Sidechain Gate: RMS detector behind an internal high-pass tap; the filter remains detector-only and must still trigger reliably on the standard-tuning low-E fundamental.
    - Keep the four variants mutually exclusive in the Rig slot and expose current gate reduction in the parameter dock.
+   - Guitar calibration: verify 82.41 Hz low-E sustain, pickup hum/noise rejection, and automatic closure after the note ends.
 3. Drive, one overdrive with tone shaping, 2x oversampled (`drive.cpp`).
 4. Built-in clean amp: soft-clipping input stage, bass/mid/treble/presence tone stack, output level (`clean_amp.cpp`).
 5. Cab: true stereo convolution of a mono IR, low cut, high cut (`cab.cpp`).
@@ -83,7 +84,7 @@ Each block takes parameters from a lock-free queue and reports its output level.
 
 Cross-check each block: sine sweep in, look at the output on a plot from the host build. A block that adds a click at a parameter change goes back.
 
-**Checkpoint 2 (phone):** with the default tone (clean amp plus generated IR), a guitar plays clean, and each block's bypass can be heard. Test each Gate FX variant on plucked notes and inter-note noise; confirm the selected variant opens on a note, closes after the note, and reports reduction in the Rig panel. Drive adds grit. EQ bands move the sound. Delay and reverb are audible.
+**Checkpoint 2 (phone):** with the default tone (clean amp plus generated IR), a guitar plays clean, and each block's bypass can be heard. Test each Gate FX variant on plucked notes and inter-note noise; confirm the selected variant opens on a note, closes after the note, and reports reduction in the Rig panel. Verify the Adaptive and Sidechain detectors on the standard-tuning low-E fundamental (82.41 Hz), preserve its decaying sustain, and close cleanly over pickup hum/noise. Sweep Drive Gain, Tone, and Level independently; verify its bypass removes the added saturation and parameter moves remain click-free. EQ bands move the sound. Delay and reverb are audible.
 
 ## Phase 3 — NAM models
 
