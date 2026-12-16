@@ -15,7 +15,7 @@ void main() {
         case 'version':
           return '0.1.0';
         case 'apiVersion':
-          return 4;
+          return 5;
         case 'juceVersion':
           return 'JUCE test';
         case 'isRunning':
@@ -101,13 +101,14 @@ void main() {
     expect(find.text('GRID'), findsOneWidget);
     expect(find.text('Input'), findsOneWidget);
     expect(find.text('Gate'), findsOneWidget);
+    expect(find.text('Compressor'), findsOneWidget);
     expect(find.text('Drive'), findsOneWidget);
     expect(find.text('Amp'), findsOneWidget);
     expect(find.text('Cab'), findsOneWidget);
     expect(find.text('EQ'), findsNWidgets(2));
     expect(find.text('Delay'), findsOneWidget);
     expect(find.text('Reverb'), findsOneWidget);
-    expect(find.text('Empty slot'), findsNWidgets(8));
+    expect(find.text('Empty slot'), findsNWidgets(7));
 
     controller.dispose();
   });
@@ -126,7 +127,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Select an effect block to show its parameters here.'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-2')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-3')));
     await tester.pump();
 
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
@@ -162,7 +163,7 @@ void main() {
     expect(find.text('Simple Gate'), findsOneWidget);
     expect(find.text('Sidechain Gate'), findsOneWidget);
 
-    await tester.tap(find.text('Optical Compressor'));
+    await tester.tap(find.text('Vintage Compressor'));
     await tester.pump();
 
     expect(find.text('CATALOG PREVIEW · DSP NOT CONNECTED'), findsOneWidget);
@@ -170,13 +171,59 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('optical compressor exposes six native controls in the bottom dock',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('rig-block-compressor-0-2')));
+    await tester.pump();
+
+    expect(find.text('Optical Compressor'), findsOneWidget);
+    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
+    expect(find.text('THRESHOLD'), findsOneWidget);
+    expect(find.text('RATIO'), findsOneWidget);
+    expect(find.text('ATTACK'), findsOneWidget);
+    expect(find.text('RELEASE'), findsOneWidget);
+    expect(find.text('MAKEUP'), findsOneWidget);
+    expect(find.text('MIX'), findsOneWidget);
+    controller.dispose();
+  });
+
+  test('version-1 presets migrate their old parameter ids without changing tone values', () {
+    final preset = TonePreset.fromJson(
+      '{"schemaVersion":1,"name":"Legacy tone","createdAt":"2025-01-01T00:00:00.000Z",'
+      '"updatedAt":"2025-01-02T00:00:00.000Z","parameters":{"2":81,"5":62,"11":73,"21":44,"27":91},'
+      '"bypass":{"drive":false}}',
+    );
+
+    expect(preset.parameters[8], 81); // Old Drive gain.
+    expect(preset.parameters[11], 62); // Old Amp gain.
+    expect(preset.parameters[17], 73); // Old Cab level.
+    expect(preset.parameters[27], 44); // Old Delay time.
+    expect(preset.parameters[33], 91); // Old Master level.
+    expect(preset.parameters.containsKey(2), isFalse);
+    expect(preset.enabled['drive'], isTrue);
+    expect(preset.toJson(), contains('"schemaVersion":2'));
+  });
+
   testWidgets('native parameter controls retain editable state locally',
       (WidgetTester tester) async {
     final controller = ToneController();
-    await controller.setParameter(2, 73);
-    expect(controller.parameter(2), 73);
+    await controller.setParameter(8, 73);
+    expect(controller.parameter(8), 73);
     await controller.setEnabled('drive', false);
     expect(controller.enabled('drive'), isFalse);
+    await controller.setEnabled('compressor', false);
+    expect(controller.enabled('compressor'), isFalse);
     controller.dispose();
   });
 }
