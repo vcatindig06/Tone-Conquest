@@ -11,6 +11,7 @@
 
 #include "dsp/chain.h"
 #include "dsp/test_tone.h"
+#include "nam/nam_model.h"
 
 #include <algorithm>
 
@@ -1930,6 +1931,7 @@ struct tc::ToneChain::Impl
         digitalCompressor.prepare (sampleRate, maxBlock);
         drive.prepare (sampleRate, maxBlock);
         amp.prepare (sampleRate, maxBlock);
+        namModel.prepare (sampleRate, maxBlock);
         cab.prepare (sampleRate, maxBlock);
         studioCompressor.prepare (sampleRate, maxBlock);
         eq.prepare (sampleRate, maxBlock);
@@ -1940,6 +1942,9 @@ struct tc::ToneChain::Impl
         limiter.prepare (sampleRate);
         routingDryLeft.assign ((size_t) maxBlock, 0.0f);
         routingDryRight.assign ((size_t) maxBlock, 0.0f);
+        namFallback.assign ((size_t) maxBlock, 0.0f);
+        namInput.assign ((size_t) maxBlock, 0.0f);
+        namOutput.assign ((size_t) maxBlock, 0.0f);
 
         reverb.setSampleRate (sampleRate);
 
@@ -2007,6 +2012,7 @@ struct tc::ToneChain::Impl
         reverb.reset();
         shimmerEnvelope.fill (0.0f);
         peak.store (0.0f, std::memory_order_relaxed);
+        namModelMix = 0.0f;
     }
 
     void process (const float* source, float* left, float* right, int numSamples)
@@ -2100,8 +2106,49 @@ struct tc::ToneChain::Impl
             drive.process (mono.data(), numSamples, values[8], values[9], values[10], values[84]);
 
         if (! skipped (ToneChain::Block::amp))
-            amp.process (mono.data(), numSamples, values[11], values[12], values[13],
-                         values[14], values[15], values[16], values[85]);
+        {
+            const int ampMode = (int) std::lround (std::clamp (values[85], 0.0f, 4.0f));
+            if (ampMode == 4 || namModelMix > 0.0005f)
+            {
+                // Render the built-in clean amp in parallel. It is always the
+                // fallback and gives model changes a short equal-power-style
+                // blend instead of an abrupt block-boundary discontinuity.
+                juce::FloatVectorOperations::copy (namFallback.data(), mono.data(), numSamples);
+                juce::FloatVectorOperations::copy (namInput.data(), mono.data(), numSamples);
+                amp.process (namFallback.data(), numSamples, values[11], values[12],
+                             values[13], values[14], values[15], values[16], ampMode == 4 ? 0.0f : values[85]);
+
+                // A ready replacement is applied only after the current model
+                // has faded to the built-in amp. Old objects are retired by the
+                // worker, not deleted in the audio callback.
+                if (namModel.hasPendingCommand() && namModelMix <= 0.0005f)
+                    namModel.applyPendingCommand();
+
+                const bool haveModel = namModel.hasActiveModel();
+                if (haveModel)
+                    namModel.process (namInput.data(), namOutput.data(), numSamples,
+                                      (values[110] - 50.0f) * 0.48f,
+                                      (values[111] - 50.0f) * 0.48f);
+                else
+                    juce::FloatVectorOperations::clear (namOutput.data(), numSamples);
+
+                const bool waitingForSwap = namModel.hasPendingCommand();
+                const float targetMix = ampMode == 4 && haveModel && !waitingForSwap ? 1.0f : 0.0f;
+                const float mixCoefficient = onePoleCoefficient (sampleRate, 0.006);
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    namModelMix += mixCoefficient * (targetMix - namModelMix);
+                    const float mix = std::clamp (namModelMix, 0.0f, 1.0f);
+                    mono[(size_t) i] = namFallback[(size_t) i] * (1.0f - mix)
+                                     + namOutput[(size_t) i] * mix;
+                }
+            }
+            else
+            {
+                amp.process (mono.data(), numSamples, values[11], values[12], values[13],
+                             values[14], values[15], values[16], values[85]);
+            }
+        }
 
         if (! skipped (ToneChain::Block::pitch))
             pitchShifter.process (mono.data(), numSamples, values[95], values[96], values[94]);
@@ -2221,6 +2268,7 @@ struct tc::ToneChain::Impl
     StudioCompressor studioCompressor;
     Drive drive;
     CleanAmp amp;
+    tc::NamModelHost namModel;
     Cab cab;
     Eq eq;
     Delay delay;
@@ -2266,10 +2314,13 @@ struct tc::ToneChain::Impl
         0.0f, 20.0f, 25.0f, 25.0f, 0.0f, 100.0f,
         100.0f, 0.0f, 50.0f, 50.0f, 65.0f, 62.0f,
         60.0f, 60.0f, 40.0f, 60.0f, 45.0f, 55.0f,
-        30.0f, 50.0f
+        30.0f, 50.0f,
+        50.0f, 50.0f
     };
 
     std::vector<float> mono;
+    std::vector<float> namFallback, namInput, namOutput;
+    float namModelMix = 0.0f;
     std::atomic<float> peak { 0.0f };
 
     double sampleRate = 48000.0;
@@ -2308,6 +2359,31 @@ namespace tc
             return;
 
         impl->parameterValues[(size_t) parameter].store (value, std::memory_order_relaxed);
+    }
+
+    bool ToneChain::loadNamModel (const char* path)
+    {
+        return impl->namModel.requestLoad (path);
+    }
+
+    void ToneChain::unloadNamModel()
+    {
+        impl->namModel.requestUnload();
+    }
+
+    int ToneChain::namModelStatus() const
+    {
+        return impl->namModel.status();
+    }
+
+    void ToneChain::copyNamModelName (char* destination, int capacity) const
+    {
+        impl->namModel.copyName (destination, capacity);
+    }
+
+    void ToneChain::copyNamModelError (char* destination, int capacity) const
+    {
+        impl->namModel.copyError (destination, capacity);
     }
 
     float ToneChain::takePeakLevel()
