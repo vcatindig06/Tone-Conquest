@@ -15,7 +15,7 @@ void main() {
         case 'version':
           return '0.1.0';
         case 'apiVersion':
-          return 13;
+          return 14;
         case 'juceVersion':
           return 'JUCE test';
         case 'isRunning':
@@ -30,6 +30,18 @@ void main() {
           return -1;
         case 'listPresets':
           return <Map<String, Object?>>[];
+        case 'pickNamModel':
+          return '/data/user/0/app.toneconquest/files/models/test.nam';
+        case 'loadNamModel':
+          return true;
+        case 'namModelStatus':
+          return 2;
+        case 'namModelName':
+          return 'Test NAM';
+        case 'namModelError':
+          return '';
+        case 'unloadNamModel':
+          return null;
         case 'setParameter':
         case 'setBypass':
         case 'stop':
@@ -206,6 +218,7 @@ void main() {
         'amp_edge': 'Fender Edge',
         'amp_overdrive': 'Vox Overdriven',
         'amp_lead': 'Marshall Lead',
+        'amp_nam': 'NAM Model',
       },
       'Cab': {
         'cab_stack': 'Iron Cab 4x12',
@@ -233,6 +246,23 @@ void main() {
         );
       }
     }
+
+    await tester.tap(find.byKey(const ValueKey('fx-family-Amp')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('fx-catalog-item-amp_nam')));
+    await tester.pump();
+    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
+    expect(find.text('INPUT TRIM'), findsOneWidget);
+    expect(find.text('OUTPUT TRIM'), findsOneWidget);
+    expect(find.text('LOAD .NAM'), findsOneWidget);
+    expect(find.text('BUILT-IN AMP · NO MODEL LOADED'), findsOneWidget);
+
+    await tester.tap(find.text('LOAD .NAM'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(controller.namModelLoaded, isTrue);
+    expect(controller.namModelName, 'Test NAM');
+    expect(find.text('Test NAM'), findsOneWidget);
 
     controller.dispose();
   });
