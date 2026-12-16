@@ -243,6 +243,87 @@ const _RigBlock _outputBlock = _RigBlock(
 );
 
 
+const Map<String, List<_RigBlock>> _fxCatalog = {
+  'Dynamics': [
+    _compressorBlock,
+    _vintageCompressorBlock,
+    _studioCompressorBlock,
+    _vcaCompressorBlock,
+    _tubeCompressorBlock,
+    _digitalCompressorBlock,
+    _gateBlock,
+    _utilityGateBlock,
+    _adaptiveGateBlock,
+    _sidechainGateBlock,
+  ],
+  'Amp': [
+    _ampBlock,
+    _RigBlock(id: 'amp_edge', name: 'Velvet Edge', family: 'Amp', icon: Icons.speaker_rounded, model: 'Edge-of-breakup amp'),
+    _RigBlock(id: 'amp_overdrive', name: 'Copper Drive', family: 'Amp', icon: Icons.speaker_rounded, model: 'Overdriven amp'),
+    _RigBlock(id: 'amp_lead', name: 'Iron Lead', family: 'Amp', icon: Icons.speaker_rounded, model: 'Lead amp'),
+  ],
+  'Cab': [
+    _cabBlock,
+    _RigBlock(id: 'cab_chime', name: 'Chime 2×12', family: 'Cab', icon: Icons.speaker_group_rounded, model: 'Open-back chime cabinet'),
+    _RigBlock(id: 'cab_american', name: 'American 1×12', family: 'Cab', icon: Icons.speaker_group_rounded, model: 'American open-back cabinet'),
+    _RigBlock(id: 'cab_british', name: 'British 4×12', family: 'Cab', icon: Icons.speaker_group_rounded, model: 'British closed-back cabinet'),
+  ],
+  'EQ': [
+    _eqBlock,
+    _RigBlock(id: 'eq_parametric', name: 'Parametric EQ', family: 'EQ', icon: Icons.graphic_eq_rounded, model: 'Parametric equalizer'),
+    _RigBlock(id: 'eq_dynamic', name: 'Dynamic EQ', family: 'EQ', icon: Icons.graphic_eq_rounded, model: 'Dynamic equalizer'),
+    _RigBlock(id: 'eq_tonestack', name: 'Tone Stack', family: 'EQ', icon: Icons.graphic_eq_rounded, model: 'Classic tone-stack EQ'),
+    _RigBlock(id: 'eq_vintage', name: 'Vintage EQ', family: 'EQ', icon: Icons.graphic_eq_rounded, model: 'Passive vintage equalizer'),
+  ],
+  'Drive': [
+    _driveBlock,
+    _RigBlock(id: 'drive_sage', name: 'Sage OD', family: 'Drive', icon: Icons.bolt_rounded, model: 'Mid-focused overdrive'),
+    _RigBlock(id: 'drive_gilded', name: 'Gilded OD', family: 'Drive', icon: Icons.bolt_rounded, model: 'Transparent overdrive'),
+    _RigBlock(id: 'drive_open_circuit', name: 'Open Circuit', family: 'Drive', icon: Icons.bolt_rounded, model: 'Open-clipping overdrive'),
+    _RigBlock(id: 'drive_feral', name: 'Feral Distortion', family: 'Drive', icon: Icons.bolt_rounded, model: 'Hard-clipping distortion'),
+    _RigBlock(id: 'drive_velvet_fuzz', name: 'Velvet Fuzz', family: 'Drive', icon: Icons.bolt_rounded, model: 'Vintage fuzz'),
+    _RigBlock(id: 'drive_sustain_fuzz', name: 'Sustain Fuzz', family: 'Drive', icon: Icons.bolt_rounded, model: 'Sustaining fuzz'),
+    _RigBlock(id: 'drive_clean_lift', name: 'Clean Lift', family: 'Drive', icon: Icons.bolt_rounded, model: 'Clean booster'),
+  ],
+  'Reverb': [
+    _reverbBlock,
+    _RigBlock(id: 'reverb_hall', name: 'Grand Hall', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Large hall reverb'),
+    _RigBlock(id: 'reverb_plate', name: 'Studio Plate', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Stereo plate reverb'),
+    _RigBlock(id: 'reverb_spring', name: 'Twin Spring', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Stereo spring reverb'),
+    _RigBlock(id: 'reverb_shimmer', name: 'Harmonic Shimmer', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Shimmer reverb'),
+    _RigBlock(id: 'reverb_cloud', name: 'Ambient Cloud', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Cloud reverb'),
+    _RigBlock(id: 'reverb_bloom', name: 'Bloom Stereo', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Blooming stereo reverb'),
+  ],
+  'Delay': [
+    _delayBlock,
+    _RigBlock(id: 'delay_warm', name: 'Warm Echo', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Analog-style delay'),
+    _RigBlock(id: 'delay_tape', name: 'Vintage Tape', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Tape delay'),
+    _RigBlock(id: 'delay_dual', name: 'Dual Echo', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Dual delay'),
+    _RigBlock(id: 'delay_slap', name: 'Short Slap', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Slapback delay'),
+  ],
+  'Modulation': [
+    _RigBlock(id: 'mod_chorus', name: 'Wide Chorus', family: 'Modulation', icon: Icons.waves_rounded, model: 'Stereo chorus'),
+    _RigBlock(id: 'mod_flanger', name: 'Jet Flange', family: 'Modulation', icon: Icons.waves_rounded, model: 'Flanger'),
+    _RigBlock(id: 'mod_phaser', name: 'Phase Sweep', family: 'Modulation', icon: Icons.waves_rounded, model: 'Phaser'),
+    _RigBlock(id: 'mod_tremolo', name: 'Pulse Tremolo', family: 'Modulation', icon: Icons.waves_rounded, model: 'Tremolo'),
+    _RigBlock(id: 'mod_vibrato', name: 'Pitch Vibrato', family: 'Modulation', icon: Icons.waves_rounded, model: 'Vibrato'),
+  ],
+  'Pitch': [
+    _RigBlock(id: 'pitch_octave', name: 'Octave Engine', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Octave generator'),
+    _RigBlock(id: 'pitch_chromatic', name: 'Chromatic Shift', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Pitch shifter'),
+    _RigBlock(id: 'pitch_expression', name: 'Expression Pitch', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Expression-controlled pitch'),
+  ],
+  'Routing': [
+    _inputBlock,
+    _RigBlock(id: 'route_split', name: 'Signal Split', family: 'Routing', icon: Icons.call_split_rounded, model: 'Splitter'),
+    _RigBlock(id: 'route_stereo', name: 'Stereo Merge', family: 'Routing', icon: Icons.call_merge_rounded, model: 'Stereo mixer'),
+    _RigBlock(id: 'route_parallel', name: 'Parallel Blend', family: 'Routing', icon: Icons.account_tree_outlined, model: 'Parallel chain'),
+    _RigBlock(id: 'route_single', name: 'Single Lane', family: 'Routing', icon: Icons.linear_scale_rounded, model: 'Single-row chain'),
+    _RigBlock(id: 'route_send', name: 'Send / Return', family: 'Routing', icon: Icons.alt_route_rounded, model: 'Send and return loop'),
+    _RigBlock(id: 'route_multi', name: 'Multi Output', family: 'Routing', icon: Icons.call_made_rounded, model: 'Multi-output router'),
+  ],
+};
+
 final Map<String, _RigBlock> _blocksById = {
   for (final familyBlocks in _fxCatalog.values)
     for (final block in familyBlocks) block.id: block,
