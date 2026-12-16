@@ -239,7 +239,7 @@ class ToneController extends ChangeNotifier {
     24: 45,
     25: 50,
     26: 12,
-    27: 65,
+    27: 100,
   };
 
   final PresetRepository _repository;
