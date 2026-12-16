@@ -41,6 +41,7 @@ namespace
         bool compressor = false;
         bool vintageCompressor = true;
         bool studioCompressor = true;
+        bool vcaCompressor = true;
     };
 
     Render render (const Bypass& bypass)
@@ -51,6 +52,7 @@ namespace
         chain.setBypass (tc::ToneChain::Block::compressor, bypass.compressor);
         chain.setBypass (tc::ToneChain::Block::vintageCompressor, bypass.vintageCompressor);
         chain.setBypass (tc::ToneChain::Block::studioCompressor, bypass.studioCompressor);
+        chain.setBypass (tc::ToneChain::Block::vcaCompressor, bypass.vcaCompressor);
         chain.setBypass (tc::ToneChain::Block::delay, bypass.delay);
         chain.setBypass (tc::ToneChain::Block::reverb, bypass.reverb);
         chain.reset();
@@ -72,13 +74,15 @@ namespace
 
     Render renderWithParameter (int parameter, float value,
                                 bool enableVintageCompressor = false,
-                                bool enableStudioCompressor = false)
+                                bool enableStudioCompressor = false,
+                                bool enableVcaCompressor = false)
     {
         tc::ToneChain chain;
         chain.prepare (sampleRate, blockSize);
         chain.setParameter (parameter, value);
         chain.setBypass (tc::ToneChain::Block::vintageCompressor, ! enableVintageCompressor);
         chain.setBypass (tc::ToneChain::Block::studioCompressor, ! enableStudioCompressor);
+        chain.setBypass (tc::ToneChain::Block::vcaCompressor, ! enableVcaCompressor);
 
         Render out;
         out.left.assign ((size_t) sampleCount, 0.0f);
@@ -377,6 +381,69 @@ int main()
     if (studioThresholdDifference < smallestChange)
     {
         std::printf ("FAIL: Studio Compressor threshold does not change the sound\n");
+        ++failures;
+    }
+
+    //==========================================================================
+    /* VCA compressor: a fast peak-controlled gain cell ahead of Drive. Run it
+     * independently of the other compressor models and verify transient
+     * control, threshold/ratio response, and attack-time behavior. */
+    Bypass vcaEnabled;
+    vcaEnabled.gate = true;
+    vcaEnabled.compressor = true;
+    vcaEnabled.vintageCompressor = true;
+    vcaEnabled.studioCompressor = true;
+    vcaEnabled.vcaCompressor = false;
+    vcaEnabled.delay = true;
+    vcaEnabled.reverb = true;
+
+    Bypass vcaBypassed = vcaEnabled;
+    vcaBypassed.vcaCompressor = true;
+
+    const Render vcaOnly = render (vcaEnabled);
+    const Render vcaDry = render (vcaBypassed);
+    const Render vcaHighRatio = renderWithParameter (47, 100.0f, false, false, true);
+    const Render vcaLowThreshold = renderWithParameter (46, 15.0f, false, false, true);
+    const Render vcaSlowAttack = renderWithParameter (48, 100.0f, false, false, true);
+
+    const double vcaDifference = differenceRms (vcaOnly, vcaDry);
+    const double vcaNoteLevel = windowRms (vcaOnly, noteFrom, noteTo);
+    const double vcaDryNoteLevel = windowRms (vcaDry, noteFrom, noteTo);
+    const double vcaRatioDifference = differenceRms (vcaOnly, vcaHighRatio);
+    const double vcaThresholdDifference = differenceRms (vcaOnly, vcaLowThreshold);
+    const double vcaAttackDifference = differenceRms (vcaOnly, vcaSlowAttack);
+
+    std::printf ("VCA compressor: change %.4f, note RMS %.4f vs %.4f; ratio %.4f, threshold %.4f, attack %.4f\n",
+                 vcaDifference, vcaNoteLevel, vcaDryNoteLevel,
+                 vcaRatioDifference, vcaThresholdDifference, vcaAttackDifference);
+
+    if (vcaDifference < smallestChange)
+    {
+        std::printf ("FAIL: the VCA Compressor does not change the sound\n");
+        ++failures;
+    }
+
+    if (vcaNoteLevel >= vcaDryNoteLevel * 0.98)
+    {
+        std::printf ("FAIL: the VCA Compressor does not control the sustained signal\n");
+        ++failures;
+    }
+
+    if (vcaRatioDifference < smallestChange)
+    {
+        std::printf ("FAIL: VCA ratio does not change the sound\n");
+        ++failures;
+    }
+
+    if (vcaThresholdDifference < smallestChange)
+    {
+        std::printf ("FAIL: VCA threshold does not change the sound\n");
+        ++failures;
+    }
+
+    if (vcaAttackDifference < smallestChange)
+    {
+        std::printf ("FAIL: VCA attack control does not change the transient response\n");
         ++failures;
     }
 

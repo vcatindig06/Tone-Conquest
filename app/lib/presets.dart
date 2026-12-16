@@ -86,7 +86,8 @@ class TonePreset {
         (schemaVersion.toInt() != 1 &&
             schemaVersion.toInt() != 2 &&
             schemaVersion.toInt() != 3 &&
-            schemaVersion.toInt() != 4)) {
+            schemaVersion.toInt() != 4 &&
+            schemaVersion.toInt() != 5)) {
       throw const FormatException('This preset version is not supported.');
     }
     final sourceVersion = schemaVersion.toInt();
@@ -141,7 +142,7 @@ class TonePreset {
 
   String toJson() {
     return jsonEncode({
-      'schemaVersion': 4,
+      'schemaVersion': 5,
       'name': name,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
@@ -234,20 +235,21 @@ class ToneController extends ChangeNotifier {
       : _repository = repository ?? PresetRepository() {
     _parameters.addAll(_defaultParameters);
     for (final id in nativeBlockIds) {
-      _enabled[id] = id != 'compressor_vintage' && id != 'compressor_studio';
+      _enabled[id] = id != 'compressor_vintage' && id != 'compressor_studio' && id != 'compressor_vca';
     }
     for (final id in allVisibleBlockIds) {
       _enabled.putIfAbsent(id, () => true);
     }
   }
 
-  static const int parameterCount = 46;
+  static const int parameterCount = 52;
   static const Set<String> nativeBlockIds = {
     'input',
     'gate',
     'compressor',
     'compressor_vintage',
     'compressor_studio',
+    'compressor_vca',
     'drive',
     'amp',
     'cab',
@@ -307,6 +309,12 @@ class ToneController extends ChangeNotifier {
     43: 34, // Studio compressor release
     44: 8, // Studio compressor makeup
     45: 100, // Studio compressor parallel mix
+    46: 45, // VCA compressor threshold
+    47: 25, // VCA compressor ratio
+    48: 18, // VCA compressor attack
+    49: 30, // VCA compressor release
+    50: 6, // VCA compressor makeup
+    51: 100, // VCA compressor parallel mix
   };
 
   final PresetRepository _repository;
@@ -385,7 +393,7 @@ class ToneController extends ChangeNotifier {
   }
 
   int? _nativeBlockIndex(String block) {
-    const order = ['input', 'gate', 'compressor', 'compressor_vintage', 'drive', 'amp', 'cab', 'compressor_studio', 'eq', 'delay', 'reverb'];
+    const order = ['input', 'gate', 'compressor', 'compressor_vintage', 'drive', 'amp', 'cab', 'compressor_studio', 'eq', 'delay', 'reverb', 'compressor_vca'];
     final index = order.indexOf(block);
     return index < 0 ? null : index;
   }
@@ -451,7 +459,9 @@ class ToneController extends ChangeNotifier {
       // Older schemas predate one or both optional compressor stages.
       // Keep newly introduced processors bypassed when loading those presets.
       _enabled[block] = preset.enabled[block] ??
-          (block != 'compressor_vintage' && block != 'compressor_studio');
+          (block != 'compressor_vintage' &&
+              block != 'compressor_studio' &&
+              block != 'compressor_vca');
     }
     _currentPresetId = id;
     _currentPresetName = preset.name;

@@ -98,6 +98,16 @@ const _RigBlock _vintageCompressorBlock = _RigBlock(
   parameterIds: [34, 35, 36, 37, 38, 39],
   labels: ['Threshold', 'Ratio', 'Attack', 'Release', 'Makeup', 'Mix'],
 );
+const _RigBlock _vcaCompressorBlock = _RigBlock(
+  id: 'compressor_vca',
+  name: 'VCA Comp',
+  family: 'Dynamics',
+  icon: Icons.compress_rounded,
+  model: 'VCA Compressor',
+  nativeStage: 11,
+  parameterIds: [46, 47, 48, 49, 50, 51],
+  labels: ['Threshold', 'Ratio', 'Attack', 'Release', 'Makeup', 'Mix'],
+);
 const _RigBlock _driveBlock = _RigBlock(
   id: 'drive',
   name: 'Drive',
@@ -184,6 +194,7 @@ const List<_RigBlock> _initialRig = [
   _gateBlock,
   _compressorBlock,
   _vintageCompressorBlock,
+  _vcaCompressorBlock,
   _driveBlock,
   _ampBlock,
   _cabBlock,
@@ -198,7 +209,7 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _compressorBlock,
     _vintageCompressorBlock,
     _studioCompressorBlock,
-    _RigBlock(id: 'compressor_vca', name: 'VCA Comp', family: 'Dynamics', icon: Icons.compress_rounded, model: 'VCA Compressor'),
+    _vcaCompressorBlock,
     _RigBlock(id: 'compressor_tube', name: 'Tube Comp', family: 'Dynamics', icon: Icons.compress_rounded, model: 'Tube Compressor'),
     _RigBlock(id: 'compressor_digital', name: 'Digital Comp', family: 'Dynamics', icon: Icons.compress_rounded, model: 'Digital Compressor'),
     _gateBlock,
@@ -286,7 +297,7 @@ class RigWorkspaceScreen extends StatefulWidget {
 class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   late final List<_RigBlock?> _chain = [
     ..._initialRig,
-    ...List<_RigBlock?>.filled(5, null),
+    ...List<_RigBlock?>.filled(4, null),
   ];
 
   String _selectedFamily = 'Dynamics';
@@ -1152,7 +1163,11 @@ class _BottomParameter extends StatelessWidget {
     if (id == 41) return (1 + value * 0.09).toStringAsFixed(1) + ':1';
     if (id == 42) return (0.1 + value * 0.799).toStringAsFixed(1) + ' ms';
     if (id == 43) return (10 + value * 3.9).round().toString() + ' ms';
-    if (id == 44) return (value * 0.12).toStringAsFixed(1) + ' dB';
+    if (id == 44 || id == 50) return (value * 0.12).toStringAsFixed(1) + ' dB';
+    if (id == 46) return (-42 + value * 0.36).toStringAsFixed(1) + ' dB';
+    if (id == 47) return (1 + value * 0.19).toStringAsFixed(1) + ':1';
+    if (id == 48) return (0.05 + value * 0.2995).toStringAsFixed(2) + ' ms';
+    if (id == 49) return (5 + value * 2.95).round().toString() + ' ms';
     if ((id >= 12 && id <= 15) || (id >= 18 && id <= 26)) {
       return ((value - 50) * 0.24).toStringAsFixed(1) + ' dB';
     }

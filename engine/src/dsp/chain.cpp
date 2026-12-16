@@ -1,6 +1,6 @@
 /* Tone Conquest engine — the tone chain.
  *
- * Ten native blocks in fixed signal order. Every block is a small class in
+ * Twelve native processing blocks in fixed signal order. Every block is a small class in
  * this file: the chain is the unit that is prepared, reset and processed.
  * Parameter values arrive through the C/JNI bridge and are consumed from
  * atomics by the audio callback.
@@ -333,6 +333,105 @@ namespace
         double sampleRate = 48000.0;
         float fastPower = 0.0f;
         float slowPower = 0.0f;
+        float appliedGainDb = 0.0f;
+    };
+
+    //==============================================================================
+    /* VCA-style peak compressor.
+     *
+     * This model is intentionally tighter than the Optical and Vintage designs:
+     * a fast rectified-peak envelope, a narrow knee, high ratio range and a
+     * separately smoothed VCA control signal. It sits before Drive in the mono
+     * preamp path, so it clamps pick transients before the clipping stages.
+     *
+     * It has no saturation stage; makeup gain and parallel blend are explicit.
+     * Detector and gain state stay on the audio thread.
+     */
+    class VCACompressor
+    {
+    public:
+        void prepare (double newSampleRate, int)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            reset();
+        }
+
+        void reset()
+        {
+            peakEnvelope = 0.0f;
+            appliedGainDb = 0.0f;
+        }
+
+        void process (float* data, int numSamples,
+                      float thresholdValue, float ratioValue,
+                      float attackValue, float releaseValue,
+                      float makeupValue, float mixValue)
+        {
+            const float thresholdDb = -42.0f
+                + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
+            const float ratio = 1.0f
+                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.19f;
+            const float attackMs = 0.05f
+                + std::clamp (attackValue, 0.0f, 100.0f) * 0.2995f;
+            const float releaseMs = 5.0f
+                + std::clamp (releaseValue, 0.0f, 100.0f) * 2.95f;
+            const float makeupDb = std::clamp (makeupValue, 0.0f, 100.0f) * 0.12f;
+            const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.01f;
+
+            const float detectorAttack = onePoleCoefficient (sampleRate, attackMs * 0.001);
+            const float detectorRelease = onePoleCoefficient (sampleRate, releaseMs * 0.001);
+            const float gainAttack = onePoleCoefficient (
+                sampleRate, std::max (0.00015f, attackMs * 0.0005f));
+            const float gainRelease = onePoleCoefficient (sampleRate, releaseMs * 0.001);
+            constexpr float kneeWidthDb = 2.0f;
+            constexpr float halfKneeDb = kneeWidthDb * 0.5f;
+            const float compressionSlope = 1.0f - 1.0f / ratio;
+            const float makeupGain = decibelsToGain (makeupDb);
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float input = data[i];
+                const float magnitude = std::abs (input);
+
+                // Fast peak detector follows pick transients rather than the
+                // dual-time-constant RMS averaging used by Vintage Compressor.
+                const float detectorCoefficient = magnitude > peakEnvelope
+                    ? detectorAttack
+                    : detectorRelease;
+                peakEnvelope += detectorCoefficient * (magnitude - peakEnvelope);
+
+                const float detectorDb = 20.0f
+                    * std::log10 (std::max (peakEnvelope, 1.0e-7f));
+                const float overThresholdDb = detectorDb - thresholdDb;
+                float gainReductionDb = 0.0f;
+
+                if (overThresholdDb >= halfKneeDb)
+                {
+                    gainReductionDb = overThresholdDb * compressionSlope;
+                }
+                else if (overThresholdDb > -halfKneeDb)
+                {
+                    const float kneePosition = overThresholdDb + halfKneeDb;
+                    gainReductionDb = (kneePosition * kneePosition / (2.0f * kneeWidthDb))
+                                      * compressionSlope;
+                }
+
+                const float targetGainDb = -gainReductionDb;
+                const float gainCoefficient = targetGainDb < appliedGainDb
+                    ? gainAttack
+                    : gainRelease;
+                appliedGainDb += gainCoefficient * (targetGainDb - appliedGainDb);
+
+                const float compressed = input
+                    * decibelsToGain (appliedGainDb)
+                    * makeupGain;
+                data[i] = input + (compressed - input) * mix;
+            }
+        }
+
+    private:
+        double sampleRate = 48000.0;
+        float peakEnvelope = 0.0f;
         float appliedGainDb = 0.0f;
     };
 
@@ -784,6 +883,7 @@ struct tc::ToneChain::Impl
         gate.prepare (sampleRate, maxBlock);
         compressor.prepare (sampleRate, maxBlock);
         vintageCompressor.prepare (sampleRate, maxBlock);
+        vcaCompressor.prepare (sampleRate, maxBlock);
         drive.prepare (sampleRate, maxBlock);
         amp.prepare (sampleRate, maxBlock);
         cab.prepare (sampleRate, maxBlock);
@@ -811,6 +911,7 @@ struct tc::ToneChain::Impl
         // Optional compressors start bypassed so existing tones remain unchanged.
         bypassed[(size_t) ToneChain::Block::vintageCompressor].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::studioCompressor].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::vcaCompressor].store (true, std::memory_order_relaxed);
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
 
         mono.assign ((size_t) maxBlock, 0.0f);
@@ -824,6 +925,7 @@ struct tc::ToneChain::Impl
         gate.reset();
         compressor.reset();
         vintageCompressor.reset();
+        vcaCompressor.reset();
         studioCompressor.reset();
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
         drive.reset();
@@ -877,6 +979,10 @@ struct tc::ToneChain::Impl
         if (! skipped (ToneChain::Block::vintageCompressor))
             vintageCompressor.process (mono.data(), numSamples, values[34], values[35],
                                        values[36], values[37], values[38], values[39]);
+
+        if (! skipped (ToneChain::Block::vcaCompressor))
+            vcaCompressor.process (mono.data(), numSamples, values[46], values[47],
+                                   values[48], values[49], values[50], values[51]);
 
         if (! skipped (ToneChain::Block::drive))
             drive.process (mono.data(), numSamples, values[8], values[9], values[10]);
@@ -947,6 +1053,7 @@ struct tc::ToneChain::Impl
     Gate gate;
     OpticalCompressor compressor;
     VintageCompressor vintageCompressor;
+    VCACompressor vcaCompressor;
     StudioCompressor studioCompressor;
     Drive drive;
     CleanAmp amp;
@@ -959,7 +1066,7 @@ struct tc::ToneChain::Impl
     static constexpr float outputTrimDecibels = 9.0f;
 
     /* Indexed by ToneChain::Block. False means the block is in the chain. */
-    std::array<std::atomic<bool>, 11> bypassed {};
+    std::array<std::atomic<bool>, 12> bypassed {};
     std::array<std::atomic<float>, ToneChain::parameterCount> parameterValues {};
     std::atomic<float> studioGainReductionDb { 0.0f };
     // Audio-thread-owned smoothed values; keeps slider movement from zippering.
@@ -977,7 +1084,8 @@ struct tc::ToneChain::Impl
         45.0f, 50.0f, 12.0f,
         100.0f,
         48.0f, 35.0f, 22.0f, 36.0f, 10.0f, 100.0f,
-        48.0f, 35.0f, 30.0f, 34.0f, 8.0f, 100.0f
+        48.0f, 35.0f, 30.0f, 34.0f, 8.0f, 100.0f,
+        45.0f, 25.0f, 18.0f, 30.0f, 6.0f, 100.0f
     };
 
     std::vector<float> mono;
