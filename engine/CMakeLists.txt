@@ -37,46 +37,61 @@ set(TC_JUCE_MODULES
     juce_audio_formats
     juce_dsp)
 
-# JUCE 9 has no juce_add_library(), so the target is a plain CMake library.
+# JUCE 9 has no juce_add_library(), so every target is a plain CMake library.
 # Each JUCE module target carries its own source files in INTERFACE_SOURCES, so
-# linking the module into a target compiles the module in that target. That is
-# why the module link is PRIVATE: the engine is the only place that compiles
-# JUCE, and the app links one archive.
-add_library(tc_engine STATIC
-    src/engine.cpp
-    include/tc_api.h)
+# linking a module into a target compiles the module in that target. That is
+# why the module link is PRIVATE: one target compiles JUCE, nothing else does.
+function(tc_configure_engine target)
+    target_include_directories(${target} PUBLIC include)
 
-set_target_properties(tc_engine PROPERTIES
-    POSITION_INDEPENDENT_CODE ON
-    CXX_VISIBILITY_PRESET hidden)
+    foreach(module IN LISTS TC_JUCE_MODULES)
+        if(NOT TARGET ${module})
+            message(FATAL_ERROR "JUCE module target '${module}' is not available")
+        endif()
 
-target_include_directories(tc_engine PUBLIC include)
+        target_link_libraries(${target} PRIVATE ${module})
+    endforeach()
 
-foreach(module IN LISTS TC_JUCE_MODULES)
-    if(NOT TARGET ${module})
-        message(FATAL_ERROR "JUCE module target '${module}' is not available")
+    # JUCE_MODULES_ONLY also skips JUCE's package lookups, so nothing finds
+    # libcurl headers. The engine does no networking, so juce_core is told to
+    # leave libcurl out. This must be PRIVATE: the definition is only needed
+    # where the JUCE sources are compiled.
+    target_compile_definitions(${target} PRIVATE JUCE_USE_CURL=0)
+
+    # JUCE_MODULES_ONLY skips JUCE's own helper targets, so the recommended-flag
+    # targets (juce::juce_recommended_*) do not exist. Set the warnings here.
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra)
     endif()
 
-    target_link_libraries(tc_engine PRIVATE ${module})
-endforeach()
+    set_target_properties(${target} PROPERTIES
+        POSITION_INDEPENDENT_CODE ON
+        CXX_VISIBILITY_PRESET hidden)
+endfunction()
 
-# JUCE_MODULES_ONLY also skips JUCE's package lookups, so nothing finds libcurl
-# on this host. The engine does no networking, so juce_core is told to leave
-# libcurl out instead of asking for its headers. This must be PRIVATE: the
-# definition is only needed where the JUCE sources are compiled.
-target_compile_definitions(tc_engine PRIVATE JUCE_USE_CURL=0)
+if(ANDROID)
+    # The app loads this one library. It holds the engine and the JNI bridge;
+    # Gradle packages it as libtoneconquest.so inside the APK.
+    add_library(toneconquest SHARED
+        src/engine.cpp
+        android/jni_bridge.cpp
+        include/tc_api.h)
 
-# JUCE_MODULES_ONLY skips JUCE's own helper targets, so the recommended-flag
-# targets (juce::juce_recommended_*) do not exist. Set the warnings here.
-if(MSVC)
-    target_compile_options(tc_engine PRIVATE /W4)
+    tc_configure_engine(toneconquest)
+
+    # JNI code needs the Android log library.
+    target_link_libraries(toneconquest PRIVATE log)
 else()
-    target_compile_options(tc_engine PRIVATE -Wall -Wextra)
-endif()
+    add_library(tc_engine STATIC
+        src/engine.cpp
+        include/tc_api.h)
 
-# A small host program, so the engine can be proved on a desktop before a phone
-# is in reach. Not part of the Android build.
-if(NOT ANDROID AND NOT CMAKE_CROSSCOMPILING)
+    tc_configure_engine(tc_engine)
+
+    # A small host program, so the engine can be proved on a desktop before a
+    # phone is in reach. Not part of the Android build.
     add_executable(tc_smoke tests/smoke_test.cpp)
     target_link_libraries(tc_smoke PRIVATE tc_engine)
 endif()

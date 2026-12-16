@@ -1,0 +1,83 @@
+import 'package:flutter/services.dart';
+
+/// What the engine reports about itself.
+class EngineStatus {
+  const EngineStatus({
+    required this.available,
+    required this.version,
+    required this.apiVersion,
+    required this.juceVersion,
+    required this.running,
+  });
+
+  /// False when the native library could not be reached (for example in a
+  /// widget test, or if libtoneconquest.so is missing from the APK).
+  final bool available;
+
+  /// Engine version from tc_engine_version(), for example "0.1.0".
+  final String version;
+
+  /// Interface version from tc_api_version(). The app checks this at startup.
+  final int apiVersion;
+
+  /// The JUCE version the engine was built with.
+  final String juceVersion;
+
+  /// True while tc_engine_is_running() returns 1.
+  final bool running;
+
+  static const EngineStatus unreachable = EngineStatus(
+    available: false,
+    version: '',
+    apiVersion: 0,
+    juceVersion: '',
+    running: false,
+  );
+}
+
+/// The platform channel to the C++ engine.
+///
+/// One method per tc_api.h function. MainActivity answers them from
+/// libtoneconquest.so. A missing library comes back as an
+/// [EngineStatus.unreachable] status, not as an exception, so the UI can always
+/// draw.
+class EngineChannel {
+  static const MethodChannel _channel = MethodChannel('app.toneconquest/engine');
+
+  static Future<EngineStatus> probe() async {
+    try {
+      final version = await _channel.invokeMethod<String>('version') ?? '';
+      final apiVersion = await _channel.invokeMethod<int>('apiVersion') ?? 0;
+      final juceVersion = await _channel.invokeMethod<String>('juceVersion') ?? '';
+      final running = await _channel.invokeMethod<bool>('isRunning') ?? false;
+
+      return EngineStatus(
+        available: true,
+        version: version,
+        apiVersion: apiVersion,
+        juceVersion: juceVersion,
+        running: running,
+      );
+    } catch (_) {
+      return EngineStatus.unreachable;
+    }
+  }
+
+  /// Returns true when the engine started.
+  static Future<bool> start() async {
+    try {
+      return await _channel.invokeMethod<bool>('start') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Returns true when the engine stopped.
+  static Future<bool> stop() async {
+    try {
+      return await _channel.invokeMethod<bool>('stop') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+}

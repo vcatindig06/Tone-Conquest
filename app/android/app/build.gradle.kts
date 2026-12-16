@@ -27,6 +27,21 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // The C++ engine is built by CMake into libtoneconquest.so. The Flutter
+        // tool picks the ABIs for each build, so they are not set here.
+        externalNativeBuild {
+            cmake {
+                arguments += "-DANDROID_STL=c++_shared"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            // The engine is its own CMake project at the repo root.
+            path = file("../../../engine/CMakeLists.txt")
+        }
     }
 
     buildTypes {

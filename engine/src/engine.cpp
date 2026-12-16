@@ -49,5 +49,7 @@ extern "C"
  * the module and so a real DSP type is compiled in every build. */
 extern "C" const char* tc_engine_juce_version(void)
 {
-    return juce::String (juce::SystemStats::getJUCEVersion()).toRawUTF8();
+    /* The string is owned here, so the pointer stays valid after the call. */
+    static const juce::String version (juce::SystemStats::getJUCEVersion());
+    return version.toRawUTF8();
 }

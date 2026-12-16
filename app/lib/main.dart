@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'engine.dart';
+
 /// Theme: "Modern DSP / Clean Studio".
 /// Slate navy panels, cool grey labels, cyan signal path.
 const Color _slate0 = Color(0xFF0B1320); // panel background
@@ -53,13 +55,52 @@ class ToneConquestApp extends StatelessWidget {
 }
 
 /// The first-run state: no files yet, but the default tone is built into the
-/// engine (Phase 1-2). For now the screen only shows that the app is up, with
-/// the default tone and the disclaimer. The rig strip arrives in Phase 5.
-class RigScreen extends StatelessWidget {
+/// engine. For now the screen shows the app name, the live status of the C++
+/// engine behind the platform channel, and the disclaimer. The rig strip
+/// arrives in Phase 5.
+class RigScreen extends StatefulWidget {
   const RigScreen({super.key});
 
   @override
+  State<RigScreen> createState() => _RigScreenState();
+}
+
+class _RigScreenState extends State<RigScreen> {
+  EngineStatus? _status;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final status = await EngineChannel.probe();
+    if (!mounted) {
+      return;
+    }
+    setState(() => _status = status);
+  }
+
+  Future<void> _toggleEngine() async {
+    final status = _status;
+    if (status == null || !status.available) {
+      return;
+    }
+
+    if (status.running) {
+      await EngineChannel.stop();
+    } else {
+      await EngineChannel.start();
+    }
+
+    await _refresh();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final status = _status;
+
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -93,21 +134,55 @@ class RigScreen extends StatelessWidget {
                         Text(
                           'Build state',
                           style: Theme.of(context)
-                              .textTheme.titleMedium
+                              .textTheme
+                              .titleMedium
                               ?.copyWith(color: _cyan),
                         ),
                         const SizedBox(height: 8),
                         const Text(
                           'Phase 0: Flutter app with the app id app.toneconquest.\n'
-                          'C++ engine skeleton: JUCE 9, one sample rate, one block size.\n'
-                          'Audio path, DSP blocks and the UI strip arrive in later phases.',
+                          'C++ engine: JUCE 9, one sample rate, one block size.',
                         ),
                         const SizedBox(height: 12),
+                        Text(
+                          status == null
+                              ? 'Engine: asking libtoneconquest.so...'
+                              : status.available
+                                  ? 'Engine ${status.version}, interface ${status.apiVersion}, '
+                                      '${status.juceVersion}'
+                                  : 'Engine: libtoneconquest.so not reachable',
+                          style: const TextStyle(color: Color(0xFFE2E8F0)),
+                        ),
+                        const SizedBox(height: 8),
+                        const _StatusRow(label: 'Engine library', done: true),
                         const _StatusRow(label: 'Audio path', done: false),
                         const _StatusRow(label: 'DSP blocks', done: false),
                         const _StatusRow(label: 'Rig strip', done: false),
                         const _StatusRow(label: 'Presets', done: false),
                         const _StatusRow(label: 'Tools', done: false),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Icon(
+                              (status?.running ?? false)
+                                  ? Icons.play_circle_outline
+                                  : Icons.stop_circle_outlined,
+                              size: 18,
+                              color: (status?.running ?? false) ? _teal : _slate2,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              (status?.running ?? false) ? 'Engine running' : 'Engine stopped',
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          onPressed: (status?.available ?? false) ? _toggleEngine : null,
+                          child: Text(
+                            (status?.running ?? false) ? 'Stop engine' : 'Start engine',
+                          ),
+                        ),
                       ],
                     ),
                   ),
