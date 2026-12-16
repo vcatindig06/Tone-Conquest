@@ -54,9 +54,11 @@ namespace tc
 
         void reset();
 
-        /* True leaves the block out of the chain, false puts it back. Call from
-         * the thread that owns the chain, not from the audio callback. */
+        /* UI-thread commands are published atomically and consumed by the
+         * audio callback. No locks or allocations occur in process(). */
         void setBypass (Block block, bool shouldBypass);
+        void setParameter (int parameter, float value);
+        static constexpr int parameterCount = 27;
 
         /* Processes numSamples (at most maxBlockSize).
          *
