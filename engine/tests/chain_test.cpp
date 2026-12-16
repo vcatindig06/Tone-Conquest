@@ -90,7 +90,8 @@ namespace
                                 bool enableDigitalCompressor = false,
                                 bool enableUtilityGate = false,
                                 bool enableAdaptiveGate = false,
-                                bool enableSidechainGate = false)
+                                bool enableSidechainGate = false,
+                                bool bypassSimpleGate = false)
     {
         tc::ToneChain chain;
         chain.prepare (sampleRate, blockSize);
@@ -103,6 +104,7 @@ namespace
         chain.setBypass (tc::ToneChain::Block::utilityGate, ! enableUtilityGate);
         chain.setBypass (tc::ToneChain::Block::adaptiveGate, ! enableAdaptiveGate);
         chain.setBypass (tc::ToneChain::Block::sidechainGate, ! enableSidechainGate);
+        chain.setBypass (tc::ToneChain::Block::gate, bypassSimpleGate);
 
         Render out;
         out.left.assign ((size_t) sampleCount, 0.0f);
@@ -617,14 +619,14 @@ int main()
 
     //==========================================================================
     /* Utility Gate: hysteresis, hold, range and timing all affect the signal. */
-    const Render utilityGateOnly = renderWithParameter (66, 42.0f, false, false, false, false, false, true);
-    const Render utilityGateDry = renderWithParameter (66, 42.0f);
-    const Render utilityThreshold = renderWithParameter (66, 88.0f, false, false, false, false, false, true);
-    const Render utilityAttack = renderWithParameter (67, 95.0f, false, false, false, false, false, true);
-    const Render utilityHold = renderWithParameter (68, 95.0f, false, false, false, false, false, true);
-    const Render utilityRelease = renderWithParameter (69, 95.0f, false, false, false, false, false, true);
-    const Render utilityRange = renderWithParameter (70, 85.0f, false, false, false, false, false, true);
-    const Render utilityHysteresis = renderWithParameter (71, 95.0f, false, false, false, false, false, true);
+    const Render utilityGateOnly = renderWithParameter (66, 42.0f, false, false, false, false, false, true, true);
+    const Render utilityGateDry = renderWithParameter (66, 42.0f, true);
+    const Render utilityThreshold = renderWithParameter (66, 88.0f, false, false, false, false, false, true, true);
+    const Render utilityAttack = renderWithParameter (67, 95.0f, false, false, false, false, false, true, true);
+    const Render utilityHold = renderWithParameter (68, 95.0f, false, false, false, false, false, true, true);
+    const Render utilityRelease = renderWithParameter (69, 95.0f, false, false, false, false, false, true, true);
+    const Render utilityRange = renderWithParameter (70, 85.0f, false, false, false, false, false, true, true);
+    const Render utilityHysteresis = renderWithParameter (71, 95.0f, false, false, false, false, false, true, true);
     const double utilityDifference = differenceRms (utilityGateOnly, utilityGateDry);
     const double utilityThresholdChange = differenceRms (utilityGateOnly, utilityThreshold);
     const double utilityAttackChange = differenceRms (utilityGateOnly, utilityAttack);
@@ -647,14 +649,14 @@ int main()
 
     //==========================================================================
     /* Adaptive Gate: tests the noise-floor threshold and its six controls. */
-    const Render adaptiveGateOnly = renderWithParameter (72, 40.0f, false, false, false, false, false, false, true);
-    const Render adaptiveGateDry = renderWithParameter (72, 40.0f);
-    const Render adaptiveThreshold = renderWithParameter (72, 88.0f, false, false, false, false, false, false, true);
-    const Render adaptiveSensitivity = renderWithParameter (73, 5.0f, false, false, false, false, false, false, true);
-    const Render adaptiveAttack = renderWithParameter (74, 95.0f, false, false, false, false, false, false, true);
-    const Render adaptiveHold = renderWithParameter (75, 95.0f, false, false, false, false, false, false, true);
-    const Render adaptiveRelease = renderWithParameter (76, 95.0f, false, false, false, false, false, false, true);
-    const Render adaptiveRange = renderWithParameter (77, 85.0f, false, false, false, false, false, false, true);
+    const Render adaptiveGateOnly = renderWithParameter (72, 40.0f, false, false, false, false, false, false, true, true);
+    const Render adaptiveGateDry = renderWithParameter (72, 40.0f, true);
+    const Render adaptiveThreshold = renderWithParameter (72, 88.0f, false, false, false, false, false, false, true, true);
+    const Render adaptiveSensitivity = renderWithParameter (73, 5.0f, false, false, false, false, false, false, true, true);
+    const Render adaptiveAttack = renderWithParameter (74, 95.0f, false, false, false, false, false, false, true, true);
+    const Render adaptiveHold = renderWithParameter (75, 95.0f, false, false, false, false, false, false, true, true);
+    const Render adaptiveRelease = renderWithParameter (76, 95.0f, false, false, false, false, false, false, true, true);
+    const Render adaptiveRange = renderWithParameter (77, 85.0f, false, false, false, false, false, false, true, true);
     const double adaptiveDifference = differenceRms (adaptiveGateOnly, adaptiveGateDry);
     const double adaptiveThresholdChange = differenceRms (adaptiveGateOnly, adaptiveThreshold);
     const double adaptiveSensitivityChange = differenceRms (adaptiveGateOnly, adaptiveSensitivity);
@@ -677,14 +679,14 @@ int main()
 
     //==========================================================================
     /* Sidechain Gate uses an internal HPF detector tap, not an external input. */
-    const Render sidechainGateOnly = renderWithParameter (78, 40.0f, false, false, false, false, false, false, false, true);
-    const Render sidechainGateDry = renderWithParameter (78, 40.0f);
-    const Render sidechainThreshold = renderWithParameter (78, 88.0f, false, false, false, false, false, false, false, true);
-    const Render sidechainHpf = renderWithParameter (79, 95.0f, false, false, false, false, false, false, false, true);
-    const Render sidechainAttack = renderWithParameter (80, 95.0f, false, false, false, false, false, false, false, true);
-    const Render sidechainHold = renderWithParameter (81, 95.0f, false, false, false, false, false, false, false, true);
-    const Render sidechainRelease = renderWithParameter (82, 95.0f, false, false, false, false, false, false, false, true);
-    const Render sidechainRange = renderWithParameter (83, 85.0f, false, false, false, false, false, false, false, true);
+    const Render sidechainGateOnly = renderWithParameter (78, 40.0f, false, false, false, false, false, false, false, true, true);
+    const Render sidechainGateDry = renderWithParameter (78, 40.0f, true);
+    const Render sidechainThreshold = renderWithParameter (78, 88.0f, false, false, false, false, false, false, false, true, true);
+    const Render sidechainHpf = renderWithParameter (79, 95.0f, false, false, false, false, false, false, false, true, true);
+    const Render sidechainAttack = renderWithParameter (80, 95.0f, false, false, false, false, false, false, false, true, true);
+    const Render sidechainHold = renderWithParameter (81, 95.0f, false, false, false, false, false, false, false, true, true);
+    const Render sidechainRelease = renderWithParameter (82, 95.0f, false, false, false, false, false, false, false, true, true);
+    const Render sidechainRange = renderWithParameter (83, 85.0f, false, false, false, false, false, false, false, true, true);
     const double sidechainDifference = differenceRms (sidechainGateOnly, sidechainGateDry);
     const double sidechainThresholdChange = differenceRms (sidechainGateOnly, sidechainThreshold);
     const double sidechainHpfChange = differenceRms (sidechainGateOnly, sidechainHpf);
