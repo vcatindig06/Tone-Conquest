@@ -340,7 +340,13 @@ Future<void> _addEffect(
   await tester.pumpAndSettle();
   await tester.tap(find.text(family).first);
   await tester.pumpAndSettle();
-  await tester.tap(find.text(effectName).last);
+  final effect = find.text(effectName).last;
+  await tester.scrollUntilVisible(
+    effect,
+    180,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await tester.tap(effect);
   await tester.pumpAndSettle();
 }
 
