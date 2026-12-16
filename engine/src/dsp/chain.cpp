@@ -320,7 +320,12 @@ namespace
                 const float effectiveThresholdDb = std::clamp (
                     std::max (baseThresholdDb, noiseFloorDb + noiseMarginDb),
                     -72.0f, -12.0f);
-                const float closeThresholdDb = effectiveThresholdDb - 5.0f;
+                /* When the floor-derived threshold is active, keep the close
+                 * point above the measured floor. A fixed 5 dB hysteresis can
+                 * otherwise let pickup hiss hold the gate open at low margins. */
+                const float closeThresholdDb = std::max (
+                    baseThresholdDb - 5.0f,
+                    noiseFloorDb + std::max (1.0f, noiseMarginDb * 0.5f));
 
                 if (! open && detectorDb >= effectiveThresholdDb)
                 {
@@ -424,13 +429,13 @@ namespace
                 const float input = data[i];
                 lowpassState += hpfCoefficient * (input - lowpassState);
                 const float sidechainSample = input - lowpassState;
-                const float detectorPower = sidechainSample * sidechainSample;
-                const float detectorCoefficient = detectorPower > this->detectorPower
+                const float samplePower = sidechainSample * sidechainSample;
+                const float detectorCoefficient = samplePower > detectorPower
                     ? detectorAttack : detectorRelease;
-                this->detectorPower += detectorCoefficient
-                    * (detectorPower - this->detectorPower);
+                detectorPower += detectorCoefficient
+                    * (samplePower - detectorPower);
                 const float detectorDb = 10.0f
-                    * std::log10 (std::max (this->detectorPower, 1.0e-12f)) + 3.0103f;
+                    * std::log10 (std::max (detectorPower, 1.0e-12f)) + 3.0103f;
 
                 if (! open && detectorDb >= thresholdDb)
                 {
