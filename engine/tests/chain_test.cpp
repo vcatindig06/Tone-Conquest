@@ -626,13 +626,13 @@ int main()
 
     //==========================================================================
     /* Utility Gate: hysteresis, hold, range and timing all affect the signal. */
-    const Render utilityGateOnly = renderWithGate (66, 70.0f, 1);
-    const Render utilityGateDry = renderWithGate (66, 70.0f, 0);
-    const Render utilityThreshold = renderWithGate (66, 88.0f, 1);
+    const Render utilityGateOnly = renderWithGate (66, 88.0f, 1);
+    const Render utilityGateDry = renderWithGate (66, 88.0f, 0);
+    const Render utilityThreshold = renderWithGate (66, 98.0f, 1);
     const Render utilityAttack = renderWithGate (67, 95.0f, 1);
     const Render utilityHold = renderWithGate (68, 95.0f, 1);
     const Render utilityRelease = renderWithGate (69, 95.0f, 1);
-    const Render utilityRange = renderWithGate (70, 85.0f, 1);
+    const Render utilityRange = renderWithGate (70, 0.0f, 1);
     const Render utilityHysteresis = renderWithGate (71, 0.0f, 1);
     const double utilityDifference = differenceRms (utilityGateOnly, utilityGateDry);
     const double utilityThresholdChange = differenceRms (utilityGateOnly, utilityThreshold);
@@ -656,14 +656,14 @@ int main()
 
     //==========================================================================
     /* Adaptive Gate: tests the noise-floor threshold and its six controls. */
-    const Render adaptiveGateOnly = renderWithGate (72, 64.0f, 2);
-    const Render adaptiveGateDry = renderWithGate (72, 64.0f, 0);
-    const Render adaptiveThreshold = renderWithGate (72, 88.0f, 2);
+    const Render adaptiveGateOnly = renderWithGate (72, 90.0f, 2);
+    const Render adaptiveGateDry = renderWithGate (72, 90.0f, 0);
+    const Render adaptiveThreshold = renderWithGate (72, 98.0f, 2);
     const Render adaptiveSensitivity = renderWithGate (73, 5.0f, 2);
     const Render adaptiveAttack = renderWithGate (74, 95.0f, 2);
     const Render adaptiveHold = renderWithGate (75, 95.0f, 2);
     const Render adaptiveRelease = renderWithGate (76, 95.0f, 2);
-    const Render adaptiveRange = renderWithGate (77, 85.0f, 2);
+    const Render adaptiveRange = renderWithGate (77, 0.0f, 2);
     const double adaptiveDifference = differenceRms (adaptiveGateOnly, adaptiveGateDry);
     const double adaptiveThresholdChange = differenceRms (adaptiveGateOnly, adaptiveThreshold);
     const double adaptiveSensitivityChange = differenceRms (adaptiveGateOnly, adaptiveSensitivity);
@@ -686,14 +686,14 @@ int main()
 
     //==========================================================================
     /* Sidechain Gate uses an internal HPF detector tap, not an external input. */
-    const Render sidechainGateOnly = renderWithGate (78, 70.0f, 3);
-    const Render sidechainGateDry = renderWithGate (78, 70.0f, 0);
-    const Render sidechainThreshold = renderWithGate (78, 88.0f, 3);
+    const Render sidechainGateOnly = renderWithGate (78, 88.0f, 3);
+    const Render sidechainGateDry = renderWithGate (78, 88.0f, 0);
+    const Render sidechainThreshold = renderWithGate (78, 98.0f, 3);
     const Render sidechainHpf = renderWithGate (79, 95.0f, 3);
     const Render sidechainAttack = renderWithGate (80, 95.0f, 3);
     const Render sidechainHold = renderWithGate (81, 95.0f, 3);
     const Render sidechainRelease = renderWithGate (82, 95.0f, 3);
-    const Render sidechainRange = renderWithGate (83, 85.0f, 3);
+    const Render sidechainRange = renderWithGate (83, 0.0f, 3);
     const double sidechainDifference = differenceRms (sidechainGateOnly, sidechainGateDry);
     const double sidechainThresholdChange = differenceRms (sidechainGateOnly, sidechainThreshold);
     const double sidechainHpfChange = differenceRms (sidechainGateOnly, sidechainHpf);
