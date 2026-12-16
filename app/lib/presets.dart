@@ -245,7 +245,7 @@ class ToneController extends ChangeNotifier {
     }
   }
 
-  static const int parameterCount = 110;
+  static const int parameterCount = 112;
   static const Set<String> _optionalBlocksDisabledWhenMissing = {
     'compressor_vintage',
     'compressor_studio',
@@ -426,6 +426,8 @@ class ToneController extends ChangeNotifier {
     107: 55, // Dynamic EQ threshold
     108: 30, // Dynamic EQ range
     109: 50,
+    110: 50, // NAM model input trim (0 dB)
+    111: 50, // NAM model output trim (0 dB)
   };
 
   final PresetRepository _repository;
@@ -439,7 +441,12 @@ class ToneController extends ChangeNotifier {
   double _studioGainReductionDb = 0;
   double _gateGainReductionDb = 0;
   Timer? _meterTimer;
+  Timer? _namModelTimer;
   bool _meterReadPending = false;
+  bool _namStatusReadPending = false;
+  int _namModelStatus = 0;
+  String _namModelName = '';
+  String _namModelError = '';
   bool _busy = false;
 
   EngineStatus? get status => _status;
@@ -449,6 +456,12 @@ class ToneController extends ChangeNotifier {
   double get peak => _peak;
   double get studioGainReductionDb => _studioGainReductionDb;
   double get gateGainReductionDb => _gateGainReductionDb;
+  int get namModelStatus => _namModelStatus;
+  String get namModelName => _namModelName;
+  String get namModelError => _namModelError;
+  bool get namModelLoading => _namModelStatus == 1;
+  bool get namModelLoaded => _namModelStatus == 2;
+  bool get namModelFailed => _namModelStatus == 3;
   bool get busy => _busy;
   bool get isRunning => _status?.running ?? false;
 
@@ -458,6 +471,68 @@ class ToneController extends ChangeNotifier {
   Future<void> refreshStatus() async {
     _status = await EngineChannel.probe();
     notifyListeners();
+  }
+
+  /// Opens Android's document picker, copies the file into private storage,
+  /// and queues the native worker to parse and prepare the model.
+  Future<bool> importNamModel() async {
+    final path = await EngineChannel.pickNamModel();
+    if (path == null || path.isEmpty) return false;
+
+    _namModelStatus = 1;
+    _namModelName = '';
+    _namModelError = '';
+    notifyListeners();
+
+    final accepted = await EngineChannel.loadNamModel(path);
+    if (!accepted) {
+      _namModelStatus = 3;
+      _namModelError = 'The audio engine rejected the model load request.';
+      notifyListeners();
+      return false;
+    }
+
+    _startNamModelPolling();
+    return true;
+  }
+
+  Future<void> unloadNamModel() async {
+    _namModelTimer?.cancel();
+    _namModelTimer = null;
+    await EngineChannel.unloadNamModel();
+    _namModelStatus = 0;
+    _namModelName = '';
+    _namModelError = '';
+    notifyListeners();
+  }
+
+  Future<void> _refreshNamModelStatus() async {
+    if (_namStatusReadPending) return;
+    _namStatusReadPending = true;
+    try {
+      final status = await EngineChannel.namModelStatus();
+      final name = await EngineChannel.namModelName();
+      final error = await EngineChannel.namModelError();
+      _namModelStatus = status.clamp(0, 3);
+      _namModelName = name;
+      _namModelError = error;
+      notifyListeners();
+      if (_namModelStatus != 1) {
+        _namModelTimer?.cancel();
+        _namModelTimer = null;
+      }
+    } finally {
+      _namStatusReadPending = false;
+    }
+  }
+
+  void _startNamModelPolling() {
+    _namModelTimer?.cancel();
+    _namModelTimer = Timer.periodic(
+      const Duration(milliseconds: 250),
+      (_) => _refreshNamModelStatus(),
+    );
+    _refreshNamModelStatus();
   }
 
   Future<bool> connect() async {
@@ -670,6 +745,7 @@ class ToneController extends ChangeNotifier {
   @override
   void dispose() {
     _meterTimer?.cancel();
+    _namModelTimer?.cancel();
     super.dispose();
   }
 }
