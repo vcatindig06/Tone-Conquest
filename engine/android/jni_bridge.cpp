@@ -132,4 +132,10 @@ extern "C"
     {
         return (jfloat) tc_engine_take_studio_gain_reduction_db();
     }
+
+    JNIEXPORT jfloat JNICALL
+    Java_app_toneconquest_EngineNative_nativeGateGainReductionDb (JNIEnv*, jobject)
+    {
+        return (jfloat) tc_engine_gate_gain_reduction_db();
+    }
 }
