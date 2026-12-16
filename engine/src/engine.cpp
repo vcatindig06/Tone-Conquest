@@ -1,18 +1,24 @@
 /* Tone Conquest engine — the audio callback and the chain.
  *
- * tc_engine_start() opens the default output device through JUCE's
- * AudioDeviceManager, prepares the tone chain, and adds one audio callback.
- * The callback runs the chain: input gain, gate, drive, amp, cab, EQ, delay,
- * reverb. The source is the built-in test tone until input capture arrives, so
- * Start makes sound with no guitar plugged in.
+ * tc_engine_start() opens the default device with two inputs and two outputs,
+ * prepares the tone chain, and adds one audio callback. The guitar comes in on
+ * an input channel and feeds the chain: input gain, gate, drive, amp, cab, EQ,
+ * delay, reverb. By default the engine follows the loudest input, so a guitar
+ * on either input of a USB interface is heard.
+ *
+ * When the device has no input, or the app cannot open one, the engine starts
+ * with the output alone (tc_engine_start_output_only) and the chain plays its
+ * built-in test tone, so Start still makes sound.
  */
 
 #include "tc_api.h"
 #include "dsp/chain.h"
+#include "dsp/input_select.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_dsp/juce_dsp.h>
 
+#include <atomic>
 #include <memory>
 #include <mutex>
 
@@ -50,14 +56,35 @@ namespace
         return running;
     }
 
+    int& inputChannelCount()
+    {
+        static int channels = 0;
+        return channels;
+    }
+
+    /* -1 follows the loudest input. Set from the UI thread, read on the audio
+     * thread, hence the atomic. */
+    std::atomic<int>& requestedInputChannel()
+    {
+        static std::atomic<int> channel { -1 };
+        return channel;
+    }
+
+    /* The channel the callback is playing now, published for the UI. */
+    std::atomic<int>& selectedInputChannel()
+    {
+        static std::atomic<int> channel { -1 };
+        return channel;
+    }
+
     /* The audio callback. The device block can be longer than the chain's
      * block size, so the callback cuts it into pieces of at most
      * ToneChain::maxBlockSize. Nothing here allocates. */
     class ToneChainOutput final : public juce::AudioIODeviceCallback
     {
     public:
-        void audioDeviceIOCallbackWithContext (const float* const* /*inputChannelData*/,
-                                               int /*numInputChannels*/,
+        void audioDeviceIOCallbackWithContext (const float* const* inputChannelData,
+                                               int numInputChannels,
                                                float* const* outputChannelData,
                                                int numOutputChannels,
                                                int numSamples,
@@ -70,6 +97,14 @@ namespace
             if (numOutputChannels < 1 || outputChannelData[0] == nullptr)
                 return;
 
+            /* Pick the guitar's channel. A device with no input gives -1 here,
+             * and the chain falls back to its test tone. */
+            inputSelector.setChannel (requestedInputChannel().load (std::memory_order_relaxed));
+            const int chosen = inputSelector.select (inputChannelData, numInputChannels, numSamples);
+            selectedInputChannel().store (chosen, std::memory_order_relaxed);
+
+            const float* source = chosen >= 0 ? inputChannelData[chosen] : nullptr;
+
             const bool hasRightChannel = numOutputChannels > 1 && outputChannelData[1] != nullptr;
 
             for (int done = 0; done < numSamples;)
@@ -79,7 +114,7 @@ namespace
                 float* left = outputChannelData[0] + done;
                 float* right = hasRightChannel ? outputChannelData[1] + done : rightScratch;
 
-                chain.process (left, right, chunk);
+                chain.process (source != nullptr ? source + done : nullptr, left, right, chunk);
                 done += chunk;
             }
         }
@@ -96,14 +131,65 @@ namespace
         void reset()
         {
             chain.reset();
+            inputSelector.reset();
         }
 
     private:
         tc::ToneChain chain;
+        tc::InputSelector inputSelector;
         float rightScratch[tc::ToneChain::maxBlockSize] {};
     };
 
     ToneChainOutput outputCallback;
+
+    /* Opens the device and starts the callback. Call with stateLock held.
+     * wantInput asks for the two inputs the USB interface gives. */
+    int startEngine (bool wantInput)
+    {
+        if (engineRunning())
+            return 0;
+
+        /* JUCE checks that device calls run on its message thread. The thread
+         * that creates the MessageManager becomes that thread, so the UI
+         * (platform channel) thread takes the part. It is created once and kept
+         * for the life of the process. */
+        juce::MessageManager::getInstance();
+
+        auto manager = std::make_unique<juce::AudioDeviceManager>();
+
+        /* selectDefaultDeviceOnFailure lets JUCE fall back to the device the
+         * system reports as default. */
+        juce::String error = manager->initialise (wantInput ? 2 : 0, 2, nullptr, true);
+        auto* device = manager->getCurrentAudioDevice();
+
+        /* An input can fail to open on a device that only has outputs. The
+         * output alone still opens, and the chain plays its test tone. */
+        if (wantInput && (error.isNotEmpty() || device == nullptr || ! device->isOpen()))
+        {
+            manager = std::make_unique<juce::AudioDeviceManager>();
+            error = manager->initialise (0, 2, nullptr, true);
+            device = manager->getCurrentAudioDevice();
+        }
+
+        if (error.isNotEmpty() || device == nullptr || ! device->isOpen())
+            return 1;
+
+        deviceName() = device->getName();
+        deviceSampleRate() = juce::roundToInt (device->getCurrentSampleRate());
+        inputChannelCount() = device->getActiveInputChannels().countNumberOfSetBits();
+        selectedInputChannel().store (-1, std::memory_order_relaxed);
+
+        /* Build every buffer and impulse before the stream starts, on this
+         * thread. The audio callback then only reads and writes memory it
+         * already owns. */
+        outputCallback.prepare (device->getCurrentSampleRate());
+        outputCallback.reset();
+        manager->addAudioCallback (&outputCallback);
+
+        deviceManager() = std::move (manager);
+        engineRunning() = true;
+        return 0;
+    }
 }
 
 extern "C"
@@ -121,41 +207,13 @@ extern "C"
     int tc_engine_start(void)
     {
         const std::lock_guard<std::mutex> lock (stateLock());
+        return startEngine (true);
+    }
 
-        if (engineRunning())
-            return 0;
-
-        /* JUCE checks that device calls run on its message thread. The thread
-         * that creates the MessageManager becomes that thread, so the UI
-         * (platform channel) thread takes the part. It is created once and kept
-         * for the life of the process. */
-        juce::MessageManager::getInstance();
-
-        auto manager = std::make_unique<juce::AudioDeviceManager>();
-
-        /* Two output channels, no input. Release 1 plays through the USB
-         * interface; capture is not part of the rig yet.
-         * selectDefaultDeviceOnFailure lets JUCE fall back to the device the
-         * system reports as default. */
-        const juce::String error = manager->initialise (0, 2, nullptr, true);
-        auto* device = manager->getCurrentAudioDevice();
-
-        if (error.isNotEmpty() || device == nullptr || ! device->isOpen())
-            return 1;
-
-        deviceName() = device->getName();
-        deviceSampleRate() = juce::roundToInt (device->getCurrentSampleRate());
-
-        /* Build every buffer and impulse before the stream starts, on this
-         * thread. The audio callback then only reads and writes memory it
-         * already owns. */
-        outputCallback.prepare (device->getCurrentSampleRate());
-        outputCallback.reset();
-        manager->addAudioCallback (&outputCallback);
-
-        deviceManager() = std::move (manager);
-        engineRunning() = true;
-        return 0;
+    int tc_engine_start_output_only(void)
+    {
+        const std::lock_guard<std::mutex> lock (stateLock());
+        return startEngine (false);
     }
 
     int tc_engine_stop(void)
@@ -175,6 +233,8 @@ extern "C"
             engineRunning() = false;
             deviceName().clear();
             deviceSampleRate() = 0;
+            inputChannelCount() = 0;
+            selectedInputChannel().store (-1, std::memory_order_relaxed);
         }
 
         /* Stop the device outside the lock. Closing it waits for the audio
@@ -200,6 +260,26 @@ extern "C"
     {
         const std::lock_guard<std::mutex> lock (stateLock());
         return deviceSampleRate();
+    }
+
+    int tc_engine_input_channels(void)
+    {
+        const std::lock_guard<std::mutex> lock (stateLock());
+        return inputChannelCount();
+    }
+
+    int tc_engine_input_channel(void)
+    {
+        return selectedInputChannel().load (std::memory_order_relaxed);
+    }
+
+    int tc_engine_set_input_channel(int channel)
+    {
+        if (channel < -1 || channel >= tc::InputSelector::maxChannels)
+            return 1;
+
+        requestedInputChannel().store (channel, std::memory_order_relaxed);
+        return 0;
     }
 }
 

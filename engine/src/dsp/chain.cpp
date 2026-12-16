@@ -518,7 +518,7 @@ struct tc::ToneChain::Impl
         peak.store (0.0f, std::memory_order_relaxed);
     }
 
-    void process (float* left, float* right, int numSamples)
+    void process (const float* source, float* left, float* right, int numSamples)
     {
         if (numSamples > maxBlock)
             numSamples = maxBlock;
@@ -528,7 +528,12 @@ struct tc::ToneChain::Impl
             return bypassed[(size_t) block];
         };
 
-        tone.render (mono.data(), numSamples);
+        /* The guitar fills the chain when the device has an input. Without one
+         * the test tone stands in, so the app still makes sound. */
+        if (source != nullptr)
+            juce::FloatVectorOperations::copy (mono.data(), source, numSamples);
+        else
+            tone.render (mono.data(), numSamples);
 
         if (! skipped (ToneChain::Block::inputGain))
             input.process (mono.data(), numSamples);
@@ -607,9 +612,9 @@ namespace tc
         impl->reset();
     }
 
-    void ToneChain::process (float* left, float* right, int numSamples)
+    void ToneChain::process (const float* source, float* left, float* right, int numSamples)
     {
-        impl->process (left, right, numSamples);
+        impl->process (source, left, right, numSamples);
     }
 
     void ToneChain::setBypass (Block block, bool shouldBypass)

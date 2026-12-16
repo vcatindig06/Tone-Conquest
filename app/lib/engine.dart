@@ -10,6 +10,8 @@ class EngineStatus {
     required this.running,
     required this.deviceName,
     required this.sampleRate,
+    required this.inputChannels,
+    required this.inputChannel,
   });
 
   /// False when the native library could not be reached (for example in a
@@ -34,6 +36,14 @@ class EngineStatus {
   /// Sample rate of the open device in Hz, or 0 when the engine is stopped.
   final int sampleRate;
 
+  /// Input channels feeding the chain. 0 means the device has no input and the
+  /// chain plays its built-in test tone.
+  final int inputChannels;
+
+  /// The input channel the chain is playing, 0 and up, or -1 when there is no
+  /// input. The engine follows the loudest input until a channel is pinned.
+  final int inputChannel;
+
   /// True when the device is open and its audio callback runs.
   bool get audioOpen => running && sampleRate > 0;
 
@@ -45,6 +55,8 @@ class EngineStatus {
     running: false,
     deviceName: '',
     sampleRate: 0,
+    inputChannels: 0,
+    inputChannel: -1,
   );
 }
 
@@ -67,6 +79,10 @@ class EngineChannel {
           await _channel.invokeMethod<String>('audioDeviceName') ?? '';
       final sampleRate =
           await _channel.invokeMethod<int>('audioSampleRate') ?? 0;
+      final inputChannels =
+          await _channel.invokeMethod<int>('inputChannels') ?? 0;
+      final inputChannel =
+          await _channel.invokeMethod<int>('inputChannel') ?? -1;
 
       return EngineStatus(
         available: true,
@@ -76,6 +92,8 @@ class EngineChannel {
         running: running,
         deviceName: deviceName,
         sampleRate: sampleRate,
+        inputChannels: inputChannels,
+        inputChannel: inputChannel,
       );
     } catch (_) {
       return EngineStatus.unreachable;
@@ -86,6 +104,18 @@ class EngineChannel {
   static Future<bool> start() async {
     try {
       return await _channel.invokeMethod<bool>('start') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Pins the input channel, 0 and up, or -1 to follow the loudest input.
+  static Future<bool> setInputChannel(int channel) async {
+    try {
+      return await _channel.invokeMethod<bool>('setInputChannel', {
+            'channel': channel,
+          }) ??
+          false;
     } catch (_) {
       return false;
     }

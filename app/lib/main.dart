@@ -101,6 +101,8 @@ class _RigScreenState extends State<RigScreen> {
   Widget build(BuildContext context) {
     final status = _status;
     final audioOpen = status?.audioOpen ?? false;
+    final inputChannels = status?.inputChannels ?? 0;
+    final inputChannel = status?.inputChannel ?? -1;
 
     return Scaffold(
       body: SafeArea(
@@ -166,9 +168,14 @@ class _RigScreenState extends State<RigScreen> {
                         const _StatusRow(label: 'Engine library', done: true),
                         _StatusRow(label: 'Audio path', done: audioOpen),
                         const _StatusRow(label: 'DSP blocks', done: true),
-                        const Text(
-                          'Signal: built-in test tone until input capture arrives',
-                          style: TextStyle(color: _slate2),
+                        Text(
+                          inputChannels > 0 && inputChannel >= 0
+                              ? 'Signal: guitar on input ${inputChannel + 1} '
+                                  'of $inputChannels'
+                              : inputChannels > 0
+                                  ? 'Signal: waiting for a guitar on the input'
+                                  : 'Signal: built-in test tone (no input)',
+                          style: const TextStyle(color: _slate2),
                         ),
                         const _StatusRow(label: 'Rig strip', done: false),
                         const _StatusRow(label: 'Presets', done: false),

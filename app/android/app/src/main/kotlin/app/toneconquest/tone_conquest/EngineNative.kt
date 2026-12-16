@@ -17,9 +17,13 @@ object EngineNative {
     external fun nativeVersion(): String
     external fun nativeApiVersion(): Int
     external fun nativeStart(): Int
+    external fun nativeStartOutputOnly(): Int
     external fun nativeStop(): Int
     external fun nativeIsRunning(): Int
     external fun nativeJuceVersion(): String
     external fun nativeAudioDeviceName(): String
     external fun nativeAudioSampleRate(): Int
+    external fun nativeInputChannels(): Int
+    external fun nativeInputChannel(): Int
+    external fun nativeSetInputChannel(channel: Int): Int
 }

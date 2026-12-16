@@ -45,6 +45,13 @@ int main()
         ++failures;
     }
 
+    if (tc_engine_input_channels() != 0)
+    {
+        std::printf("FAIL: engine reports %d input channels before start\n",
+                    tc_engine_input_channels());
+        ++failures;
+    }
+
     const int started = tc_engine_start();
     const int running = tc_engine_is_running();
 
@@ -69,8 +76,9 @@ int main()
             ++failures;
         }
 
-        std::printf("audio device: %s at %d Hz\n",
-                    tc_engine_audio_device_name(), tc_engine_audio_sample_rate());
+        std::printf("audio device: %s at %d Hz, %d input channel(s)\n",
+                    tc_engine_audio_device_name(), tc_engine_audio_sample_rate(),
+                    tc_engine_input_channels());
     }
     else
     {
@@ -92,6 +100,12 @@ int main()
     if (tc_engine_audio_sample_rate() != 0)
     {
         std::printf("FAIL: sample rate left set after stop\n");
+        ++failures;
+    }
+
+    if (tc_engine_input_channels() != 0)
+    {
+        std::printf("FAIL: input channels left set after stop\n");
         ++failures;
     }
 

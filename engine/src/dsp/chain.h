@@ -58,9 +58,14 @@ namespace tc
          * the thread that owns the chain, not from the audio callback. */
         void setBypass (Block block, bool shouldBypass);
 
-        /* Processes numSamples (at most maxBlockSize) in place. Both pointers
-         * must be valid and must hold numSamples floats. */
-        void process (float* left, float* right, int numSamples);
+        /* Processes numSamples (at most maxBlockSize).
+         *
+         * source is one block of the guitar input, mono. Pass nullptr when the
+         * device has no input: the chain then plays its built-in test tone, so
+         * Start makes sound with no guitar plugged in.
+         *
+         * left and right must be valid and hold numSamples floats each. */
+        void process (const float* source, float* left, float* right, int numSamples);
 
         /* Highest sample seen since the last call, 0 to 1. */
         float takePeakLevel();

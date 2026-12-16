@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 1
+#define TC_API_VERSION 3
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -33,6 +33,12 @@ int tc_api_version(void);
  * non-zero on failure (for example on a machine with no audio device).
  * Start on a running engine and stop on a stopped engine also return 0. */
 int tc_engine_start(void);
+
+/* Start with the output alone, no input. The chain plays its built-in test
+ * tone. Use this when the device input cannot be opened, for example when the
+ * user has refused the record permission. Returns 0 on success. */
+int tc_engine_start_output_only(void);
+
 int tc_engine_stop(void);
 
 /* 1 when the engine is running, 0 when it is not. */
@@ -44,6 +50,23 @@ const char* tc_engine_audio_device_name(void);
 
 /* Sample rate of the open device in Hz, or 0 when the engine is stopped. */
 int tc_engine_audio_sample_rate(void);
+
+/* Number of input channels feeding the chain. 1 or more means the guitar goes
+ * through the device. 0 means the device has no input, so the chain plays its
+ * built-in test tone. 0 when the engine is stopped. */
+int tc_engine_input_channels(void);
+
+/* Which input channel feeds the chain, 0 and up. -1 when the engine is stopped
+ * or the device has no input.
+ *
+ * By default the engine follows the loudest input, so a guitar on either input
+ * of a USB interface is heard. */
+int tc_engine_input_channel(void);
+
+/* Pin the input channel, 0 and up, or pass -1 to follow the loudest input
+ * again. A channel the device does not have leaves the chain without input.
+ * Call from the UI thread. Returns 0 on success. */
+int tc_engine_set_input_channel(int channel);
 
 #ifdef __cplusplus
 }

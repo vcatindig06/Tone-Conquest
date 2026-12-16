@@ -45,6 +45,12 @@ extern "C"
     }
 
     JNIEXPORT jint JNICALL
+    Java_app_toneconquest_tone_conquest_EngineNative_nativeStartOutputOnly (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_start_output_only();
+    }
+
+    JNIEXPORT jint JNICALL
     Java_app_toneconquest_tone_conquest_EngineNative_nativeStop (JNIEnv*, jobject)
     {
         return (jint) tc_engine_stop();
@@ -72,5 +78,23 @@ extern "C"
     Java_app_toneconquest_tone_conquest_EngineNative_nativeAudioSampleRate (JNIEnv*, jobject)
     {
         return (jint) tc_engine_audio_sample_rate();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_tone_conquest_EngineNative_nativeInputChannels (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_input_channels();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_tone_conquest_EngineNative_nativeInputChannel (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_input_channel();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_tone_conquest_EngineNative_nativeSetInputChannel (JNIEnv*, jobject, jint channel)
+    {
+        return (jint) tc_engine_set_input_channel ((int) channel);
     }
 }

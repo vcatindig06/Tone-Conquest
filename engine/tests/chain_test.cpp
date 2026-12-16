@@ -12,6 +12,7 @@
 // level when the gate is bypassed. That is the gate closing.
 
 #include "dsp/chain.h"
+#include "dsp/input_select.h"
 
 #include <algorithm>
 #include <cmath>
@@ -54,7 +55,7 @@ namespace
         for (int block = 0; block < blockCount; ++block)
         {
             const size_t offset = (size_t) block * (size_t) blockSize;
-            chain.process (out.left.data() + offset, out.right.data() + offset, blockSize);
+            chain.process (nullptr, out.left.data() + offset, out.right.data() + offset, blockSize);
         }
 
         return out;
@@ -210,6 +211,211 @@ int main()
     {
         std::printf ("FAIL: the reverb block does not change the sound\n");
         ++failures;
+    }
+
+    //==========================================================================
+    /* Input capture: with a device input the chain must use the guitar and not
+     * the test tone. A silent input therefore has to give a silent output. */
+    {
+        tc::ToneChain chain;
+        chain.prepare (sampleRate, blockSize);
+        chain.reset();
+
+        std::vector<float> silence;
+        std::vector<float> left;
+        std::vector<float> right;
+        silence.assign ((size_t) blockSize, 0.0f);
+        left.assign ((size_t) blockSize, 0.0f);
+        right.assign ((size_t) blockSize, 0.0f);
+
+        float inputPathPeak = 0.0f;
+
+        for (int block = 0; block < 400; ++block) // about two seconds
+        {
+            chain.process (silence.data(), left.data(), right.data(), blockSize);
+
+            for (float sample : left)
+                inputPathPeak = std::max (inputPathPeak, std::abs (sample));
+
+            for (float sample : right)
+                inputPathPeak = std::max (inputPathPeak, std::abs (sample));
+        }
+
+        std::printf ("input path: peak from a silent input %.5f\n", (double) inputPathPeak);
+
+        if (inputPathPeak > 0.001f)
+        {
+            std::printf ("FAIL: the chain makes sound from a silent input, so it ignores the input\n");
+            ++failures;
+        }
+    }
+
+    //==========================================================================
+    /* Guitar level. A pickup into a USB interface gives a signal of a few
+     * hundred millivolts, which the converter turns into a peak near -16 dBFS.
+     * The test feeds a 220 Hz sine at that level into the input and checks that
+     * the chain passes it at a level you can play through. If the gate had shut
+     * or a block had killed the level, the output would be near zero. */
+    {
+        tc::ToneChain chain;
+        chain.prepare (sampleRate, blockSize);
+        chain.reset();
+
+        constexpr double sineHertz = 220.0;
+        constexpr float guitarPeak = 0.15f; // about -16 dBFS
+
+        std::vector<float> input, left, right;
+        input.assign ((size_t) blockSize, 0.0f);
+        left.assign ((size_t) blockSize, 0.0f);
+        right.assign ((size_t) blockSize, 0.0f);
+
+        const double step = 2.0 * 3.14159265358979323846 * sineHertz / sampleRate;
+        double phase = 0.0;
+
+        double sumOfSquares = 0.0;
+        long long values = 0;
+        float outputPeak = 0.0f;
+        int bad = 0;
+
+        /* 500 blocks is about 2.7 s. The first 100 blocks are skipped, so the
+         * gate has opened and the cab has settled before the measuring starts. */
+        for (int block = 0; block < 500; ++block)
+        {
+            for (int i = 0; i < blockSize; ++i)
+            {
+                input[(size_t) i] = guitarPeak * (float) std::sin (phase);
+                phase += step;
+            }
+
+            chain.process (input.data(), left.data(), right.data(), blockSize);
+
+            if (block < 100)
+                continue;
+
+            for (int channel = 0; channel < 2; ++channel)
+            {
+                const auto& data = channel == 0 ? left : right;
+
+                for (float sample : data)
+                {
+                    if (! std::isfinite (sample))
+                        ++bad;
+
+                    outputPeak = std::max (outputPeak, std::abs (sample));
+                    sumOfSquares += (double) sample * (double) sample;
+                    ++values;
+                }
+            }
+        }
+
+        const double outputRms = values > 0 ? std::sqrt (sumOfSquares / (double) values) : 0.0;
+        const double outputDb = outputRms > 0.0 ? 20.0 * std::log10 (outputRms) : -200.0;
+
+        std::printf ("guitar level: input peak %.2f (%.0f dBFS), output rms %.3f (%.1f dBFS), "
+                     "output peak %.2f\n",
+                     (double) guitarPeak, 20.0 * std::log10 ((double) guitarPeak),
+                     outputRms, outputDb, (double) outputPeak);
+
+        if (bad != 0)
+        {
+            std::printf ("FAIL: %d guitar-level samples are not real numbers\n", bad);
+            ++failures;
+        }
+
+        /* Between -30 dBFS and -6 dBFS: above the level where the gate would
+         * have shut it down, and below the point where the device output clips. */
+        if (outputDb < -30.0)
+        {
+            std::printf ("FAIL: the guitar comes out too quiet, %.1f dBFS\n", outputDb);
+            ++failures;
+        }
+
+        if (outputDb > -6.0)
+        {
+            std::printf ("FAIL: the guitar comes out too hot, %.1f dBFS\n", outputDb);
+            ++failures;
+        }
+
+        if (outputPeak > 1.0f)
+        {
+            std::printf ("FAIL: the guitar output clips, peak %.2f\n", (double) outputPeak);
+            ++failures;
+        }
+    }
+
+    //==========================================================================
+    /* Input choice. Some interfaces put the guitar on the second input, so the
+     * selector must find it there, follow it back to the first input when the
+     * player moves, and keep a pinned channel pinned. */
+    {
+        tc::InputSelector selector;
+        selector.reset();
+
+        constexpr int numChannels = 2;
+
+        std::vector<float> silent, guitar;
+        silent.assign ((size_t) blockSize, 0.0f);
+        guitar.assign ((size_t) blockSize, 0.0f);
+
+        const double step = 2.0 * 3.14159265358979323846 * 220.0 / sampleRate;
+        double phase = 0.0;
+
+        for (int i = 0; i < blockSize; ++i)
+        {
+            guitar[(size_t) i] = 0.15f * (float) std::sin (phase);
+            phase += step;
+        }
+
+        const float* secondInput[numChannels] = { silent.data(), guitar.data() };
+        const float* firstInput[numChannels] = { guitar.data(), silent.data() };
+
+        int chosen = -1;
+
+        for (int block = 0; block < 20; ++block)
+            chosen = selector.select (secondInput, numChannels, blockSize);
+
+        std::printf ("input select: guitar on the second input chose channel %d\n", chosen + 1);
+
+        if (chosen != 1)
+        {
+            std::printf ("FAIL: the guitar on the second input was not chosen\n");
+            ++failures;
+        }
+
+        for (int block = 0; block < 40; ++block)
+            chosen = selector.select (firstInput, numChannels, blockSize);
+
+        std::printf ("input select: guitar on the first input chose channel %d\n", chosen + 1);
+
+        if (chosen != 0)
+        {
+            std::printf ("FAIL: the selector did not follow the guitar to the first input\n");
+            ++failures;
+        }
+
+        selector.setChannel (1);
+
+        for (int block = 0; block < 5; ++block)
+            chosen = selector.select (firstInput, numChannels, blockSize);
+
+        std::printf ("input select: pinned channel 2 chose channel %d\n", chosen + 1);
+
+        if (chosen != 1)
+        {
+            std::printf ("FAIL: a pinned input channel was not used\n");
+            ++failures;
+        }
+
+        selector.setChannel (5);
+        chosen = selector.select (secondInput, numChannels, blockSize);
+
+        if (chosen != -1)
+        {
+            std::printf ("FAIL: a channel the device does not have was chosen\n");
+            ++failures;
+        }
+
+        selector.setChannel (-1);
     }
 
     std::printf (failures == 0 ? "CHAIN PASS\n" : "CHAIN FAIL\n");

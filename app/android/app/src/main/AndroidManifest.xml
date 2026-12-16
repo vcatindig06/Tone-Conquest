@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The guitar comes in on the device input, and Android needs this
+         permission to open it. Without it the app still plays the test tone. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <application
         android:label="Tone Conquest"
         android:name="${applicationName}"
