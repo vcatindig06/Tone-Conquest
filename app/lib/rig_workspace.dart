@@ -274,10 +274,10 @@ const _RigBlock _cleanLiftBlock = _RigBlock(
 );
 const _RigBlock _ampBlock = _RigBlock(
   id: 'amp',
-  name: 'Amp',
+  name: 'Fender Clean',
   family: 'Amp',
   icon: Icons.speaker_rounded,
-  model: 'Clearroom Clean',
+  model: 'Clean amp voicing',
   nativeStage: 5,
   variantParameterId: 85,
   variantValue: 0,
@@ -286,7 +286,7 @@ const _RigBlock _ampBlock = _RigBlock(
 );
 const _RigBlock _edgeAmpBlock = _RigBlock(
   id: 'amp_edge',
-  name: 'Velvet Edge',
+  name: 'Fender Edge',
   family: 'Amp',
   icon: Icons.speaker_rounded,
   model: 'Edge-of-breakup voicing',
@@ -299,7 +299,7 @@ const _RigBlock _edgeAmpBlock = _RigBlock(
 );
 const _RigBlock _copperAmpBlock = _RigBlock(
   id: 'amp_overdrive',
-  name: 'Copper Stack',
+  name: 'Vox Overdriven',
   family: 'Amp',
   icon: Icons.speaker_rounded,
   model: 'Overdriven amp voicing',
@@ -312,7 +312,7 @@ const _RigBlock _copperAmpBlock = _RigBlock(
 );
 const _RigBlock _ironLeadAmpBlock = _RigBlock(
   id: 'amp_lead',
-  name: 'Iron Lead',
+  name: 'Marshall Lead',
   family: 'Amp',
   icon: Icons.speaker_rounded,
   model: 'Lead amp voicing',
@@ -350,7 +350,7 @@ const _RigBlock _silverChimeCabBlock = _RigBlock(
 );
 const _RigBlock _ironStackCabBlock = _RigBlock(
   id: 'cab_stack',
-  name: 'Iron Stack 4×12',
+  name: 'Iron Cab 4x12',
   family: 'Cab',
   icon: Icons.speaker_group_rounded,
   model: 'Tight closed-back cabinet response',
@@ -373,10 +373,10 @@ const _RigBlock _studioCompressorBlock = _RigBlock(
 );
 const _RigBlock _eqBlock = _RigBlock(
   id: 'eq',
-  name: 'EQ',
+  name: '9-Band EQ',
   family: 'EQ',
   icon: Icons.graphic_eq_rounded,
-  model: 'Nine-Band Graphic',
+  model: 'Nine-band graphic equalizer',
   nativeStage: 8,
   variantParameterId: 87,
   variantValue: 0,
@@ -385,7 +385,7 @@ const _RigBlock _eqBlock = _RigBlock(
 );
 const _RigBlock _parametricEqBlock = _RigBlock(
   id: 'eq_parametric',
-  name: 'Contour Parametric',
+  name: 'Parametric EQ',
   family: 'EQ',
   icon: Icons.graphic_eq_rounded,
   model: 'Q-shaped parametric contour',
@@ -398,7 +398,7 @@ const _RigBlock _parametricEqBlock = _RigBlock(
 );
 const _RigBlock _dynamicEqBlock = _RigBlock(
   id: 'eq_dynamic',
-  name: 'Dynamic Contour',
+  name: 'Dynamic EQ',
   family: 'EQ',
   icon: Icons.graphic_eq_rounded,
   model: 'Level-dependent EQ',
@@ -411,7 +411,7 @@ const _RigBlock _dynamicEqBlock = _RigBlock(
 );
 const _RigBlock _toneStackEqBlock = _RigBlock(
   id: 'eq_tonestack',
-  name: 'Classic Tone Stack',
+  name: 'Tone-Stack EQ',
   family: 'EQ',
   icon: Icons.graphic_eq_rounded,
   model: 'Three-control tone stack',
@@ -424,7 +424,7 @@ const _RigBlock _toneStackEqBlock = _RigBlock(
 );
 const _RigBlock _vintageEqBlock = _RigBlock(
   id: 'eq_vintage',
-  name: 'Heritage Curve',
+  name: 'Heritage EQ',
   family: 'EQ',
   icon: Icons.graphic_eq_rounded,
   model: 'Broad vintage EQ contour',
