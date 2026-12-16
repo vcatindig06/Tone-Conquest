@@ -67,6 +67,22 @@ class MainActivity : FlutterActivity() {
                         "takeStudioGainReductionDb" -> result.success(EngineNative.nativeTakeStudioGainReductionDb().toDouble())
                         "gateGainReductionDb" -> result.success(EngineNative.nativeGateGainReductionDb().toDouble())
 
+                        "getOrientationPreference" -> {
+                            val preferences = getSharedPreferences(PREFERENCES_FILE, MODE_PRIVATE)
+                            result.success(preferences.getString(ORIENTATION_KEY, "portrait"))
+                        }
+                        "setOrientationPreference" -> {
+                            val orientation = call.argument<String>("orientation") ?: "portrait"
+                            require(orientation == "portrait" || orientation == "landscape") {
+                                "Orientation must be portrait or landscape"
+                            }
+                            getSharedPreferences(PREFERENCES_FILE, MODE_PRIVATE)
+                                .edit()
+                                .putString(ORIENTATION_KEY, orientation)
+                                .apply()
+                            result.success(true)
+                        }
+
                         "listPresets" -> result.success(listPresets())
                         "loadPreset" -> result.success(readPreset(requirePresetId(call.argument<String>("id"))))
                         "savePreset" -> {
@@ -289,6 +305,8 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_RECORD_AUDIO = 4001
         const val REQUEST_IMPORT_PRESET = 4002
         const val REQUEST_EXPORT_PRESET = 4003
+        const val PREFERENCES_FILE = "tone_conquest_preferences"
+        const val ORIENTATION_KEY = "orientation"
         val ID_PATTERN = Regex("^[A-Za-z0-9_-]{1,80}$")
     }
 }
