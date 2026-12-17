@@ -472,6 +472,7 @@ class ToneController extends ChangeNotifier {
     14: 55, // Clean Amp treble
     15: 45, // Clean Amp presence
     16: 70, // Clean Amp master
+    89: 0, // Clean Amp bright
     17: 65, // Cab level
     18: 50,
     19: 50,

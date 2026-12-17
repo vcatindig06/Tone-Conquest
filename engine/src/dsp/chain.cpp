@@ -1060,7 +1060,8 @@ namespace
 
         void process (float* data, int numSamples,
                       float gainValue, float bassValue, float midValue,
-                      float trebleValue, float presenceValue, float levelValue)
+                      float trebleValue, float presenceValue, float brightValue,
+                      float levelValue)
         {
             float* channels[1] = { data };
             juce::dsp::AudioBlock<float> block (channels, 1, (size_t) numSamples);
@@ -1080,8 +1081,9 @@ namespace
 
             const float bassGain = dbGain (bassValue);
             const float midGain = dbGain (midValue);
-            const float trebleGain = dbGain (trebleValue);
-            const float presenceGain = dbGain (presenceValue);
+            const float brightOn = std::clamp (brightValue, 0.0f, 100.0f) >= 50.0f ? 2.0f : 1.0f;
+            const float trebleGain = dbGain (trebleValue) * brightOn;
+            const float presenceGain = dbGain (presenceValue) * brightOn;
             const float inputGain = 0.8f + std::clamp (gainValue, 0.0f, 100.0f) * 0.04f;
             const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 65.0f;
 
@@ -1876,9 +1878,9 @@ struct tc::ToneChain::Impl
                     break;
                 case ToneChain::Block::amp:
                     amp[0].process (left, numSamples, values[11], values[12], values[13],
-                                    values[14], values[15], values[16]);
+                                    values[14], values[15], values[89], values[16]);
                     amp[1].process (right, numSamples, values[11], values[12], values[13],
-                                    values[14], values[15], values[16]);
+                                    values[14], values[15], values[89], values[16]);
                     break;
                 case ToneChain::Block::cab:
                 {
@@ -2022,7 +2024,8 @@ struct tc::ToneChain::Impl
         70.0f, 50.0f, 12.0f, 16.0f, 13.0f, 0.0f,
         50.0f, 0.0f, 0.0f, 35.0f, 1.0f, 12.0f,
         13.0f,
-        2.0f, 10.0f, 12.0f, 75.0f
+        2.0f, 10.0f, 12.0f, 75.0f,
+        0.0f
     };
 
     std::atomic<float> peak { 0.0f };

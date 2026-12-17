@@ -180,8 +180,8 @@ const _RigBlock _ampBlock = _RigBlock(
   icon: Icons.speaker_rounded,
   model: 'Clearroom Clean',
   nativeStage: 5,
-  parameterIds: [11, 12, 13, 14, 15, 16],
-  labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Master'],
+  parameterIds: [11, 12, 13, 14, 15, 89, 16],
+  labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Bright', 'Master'],
 );
 const _RigBlock _cabBlock = _RigBlock(
   id: 'cab',
