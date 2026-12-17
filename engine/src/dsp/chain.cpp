@@ -3727,6 +3727,50 @@ struct tc::ToneChain::Impl
                     pitchFx.process (2, left, right, numSamples, values[376], values[377], values[378],
                                      values[379], values[380], values[381]);
                     break;
+                case ToneChain::Block::volume:
+                {
+                    const float gain = std::clamp (values[436] / 50.0f, 0.0f, 4.0f);
+                    for (int i = 0; i < numSamples; ++i) { left[i] *= gain; right[i] *= gain; }
+                    break;
+                }
+                case ToneChain::Block::gain:
+                {
+                    const float gain = std::clamp (values[437] / 50.0f, 0.0f, 4.0f);
+                    for (int i = 0; i < numSamples; ++i) { left[i] *= gain; right[i] *= gain; }
+                    break;
+                }
+                case ToneChain::Block::phaseDoctor:
+                {
+                    if (values[438] > 50.0f)
+                        for (int i = 0; i < numSamples; ++i) { left[i] = -left[i]; right[i] = -right[i]; }
+                    break;
+                }
+                case ToneChain::Block::blend:
+                {
+                    const float gain = std::clamp (values[443] / 50.0f, 0.0f, 4.0f);
+                    for (int i = 0; i < numSamples; ++i) { left[i] *= gain; right[i] *= gain; }
+                    break;
+                }
+                case ToneChain::Block::output:
+                {
+                    const float mute = values[386] > 50.0f ? 0.0f : 1.0f;
+                    const float gain = mute * std::clamp (values[384] / 50.0f, 0.0f, 4.0f);
+                    for (int i = 0; i < numSamples; ++i) { left[i] *= gain; right[i] *= gain; }
+                    break;
+                }
+                case ToneChain::Block::send:
+                {
+                    const float mute = values[428] > 50.0f ? 0.0f : 1.0f;
+                    const float gain = mute * std::clamp (values[426] / 50.0f, 0.0f, 4.0f);
+                    for (int i = 0; i < numSamples; ++i) { left[i] *= gain; right[i] *= gain; }
+                    break;
+                }
+                case ToneChain::Block::returnIn:
+                {
+                    const float gain = std::clamp (values[432] / 50.0f, 0.0f, 4.0f);
+                    for (int i = 0; i < numSamples; ++i) { left[i] *= gain; right[i] *= gain; }
+                    break;
+                }
                 case ToneChain::Block::reverb:
                     reverbParameters.roomSize = values[30] * 0.01f;
                     reverbParameters.damping = values[31] * 0.01f;
@@ -3890,7 +3934,8 @@ struct tc::ToneChain::Impl
         0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 23.0f, 14.0f, 65.0f, 43.0f, 80.0f, 50.0f, 25.0f, 23.0f, 10.0f, 47.0f, 85.0f, 20.0f, 35.0f, 60.0f, 25.0f, 45.0f, 29.0f, 55.0f, 55.0f, 50.0f, 50.0f, 25.0f, 21.0f, 10.0f, 0.0f, 35.0f, 55.0f, 75.0f, 65.0f, 30.0f, 28.0f, 90.0f, 95.0f, 35.0f, 10.0f, 37.0f, 0.0f, 35.0f, 24.0f, 29.0f, 12.0f, 50.0f, 85.0f, 25.0f, 55.0f, 65.0f, 30.0f, 25.0f, 35.0f, 12.82f, 46.67f, 0.0f, 50.0f, 27.78f, 4.44f, 10.0f, 0.0f, 100.0f, 25.0f, 35.0f, 20.0f, 0.0f, 50.0f, 12.82f, 13.33f, 7.78f, 10.0f, 15.0f, 100.0f, 100.0f, 25.0f, 35.0f, 21.72f, 0.0f, 50.0f, 12.82f, 13.33f, 6.67f, 35.0f, 30.0f, 100.0f, 25.0f, 6.14f, 8.23f, 0.0f, 0.0f, 50.0f, 30.0f, 35.0f, 25.0f, 0.0f, 12.82f, 13.33f, 100.0f, 20.0f, 39.13f, 10.0f, 10.26f, 33.33f, 15.0f, 50.0f, 100.0f, 7.54f, 45.0f, 52.0f, 20.0f, 60.0f, 46.67f, 30.0f, 0.0f, 4.52f, 50.0f, 19.19f, 35.0f, 4.04f, 46.67f, 30.0f, 0.0f, 5.53f, 55.0f, 60.0f, 25.0f, 18.37f, 50.0f, 35.0f, 0.0f, 24.14f, 50.0f, 0.0f, 50.0f, 100.0f, 50.0f,         0.0f, 39.39f, 25.0f, 0.0f, 50.0f, 46.67f, 100.0f, 0.0f,
         100.0f, 45.0f, 30.0f, 0.0f, 46.67f,
         75.0f, 50.0f, 100.0f, 50.0f, 50.0f,
-        50.0f, 75.0f, 0.0f, 100.0f, 50.0f, 0.0f
+        50.0f, 75.0f, 0.0f, 100.0f, 50.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f
     };
 
     std::atomic<float> peak { 0.0f };

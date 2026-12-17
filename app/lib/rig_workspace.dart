@@ -61,6 +61,7 @@ const List<_FxFamily> _fxFamilies = [
   _FxFamily('Modulation', Icons.waves_rounded),
   _FxFamily('Pitch', Icons.swap_horiz_rounded),
   _FxFamily('Routing', Icons.alt_route_rounded),
+  _FxFamily('Utility', Icons.tune_rounded),
 ];
 
 const _RigBlock _inputBlock = _RigBlock(
@@ -289,9 +290,9 @@ const _RigBlock _outputBlock = _RigBlock(
   family: 'Routing',
   icon: Icons.call_made_rounded,
   model: 'Master Output',
-  parameterOnly: true,
-  parameterIds: [33],
-  labels: ['Level'],
+  nativeStage: 50,
+  parameterIds: [382, 383, 384, 385, 386, 387, 388],
+  labels: ['Output Destination', 'USB Destination', 'Volume', 'Pan', 'Mute', 'Solo', 'Output Level'],
 );
 
 const List<_RigBlock> _initialRig = [
@@ -379,12 +380,21 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
   ],
   'Routing': [
     _inputBlock,
-    _RigBlock(id: 'route_split', name: 'Signal Split', family: 'Routing', icon: Icons.call_split_rounded, model: 'Splitter'),
-    _RigBlock(id: 'route_stereo', name: 'Stereo Merge', family: 'Routing', icon: Icons.call_merge_rounded, model: 'Stereo mixer'),
-    _RigBlock(id: 'route_parallel', name: 'Parallel Blend', family: 'Routing', icon: Icons.account_tree_outlined, model: 'Parallel chain'),
-    _RigBlock(id: 'route_single', name: 'Single Lane', family: 'Routing', icon: Icons.linear_scale_rounded, model: 'Single-row chain'),
-    _RigBlock(id: 'route_send', name: 'Send / Return', family: 'Routing', icon: Icons.alt_route_rounded, model: 'Send and return loop'),
-    _RigBlock(id: 'route_multi', name: 'Multi Output', family: 'Routing', icon: Icons.call_made_rounded, model: 'Multi-output router'),
+    _RigBlock(id: 'route_split', name: 'Signal Split', family: 'Routing', icon: Icons.call_split_rounded, model: 'Splitter', nativeStage: 51, parameterIds: [389, 390, 391, 392, 393, 394, 395, 396], labels: ['Type', 'Stereo', 'Balance', 'Level A', 'Level B', 'Frequency', 'Mode', 'Mute']),
+    _RigBlock(id: 'route_stereo', name: 'Stereo Merge', family: 'Routing', icon: Icons.call_merge_rounded, model: 'Stereo mixer', nativeStage: 52, parameterIds: [397, 398, 399, 400, 401, 402, 403], labels: ['Level A', 'Pan A', 'Level B', 'Pan B', 'Phase', 'Mixer Level', 'Mute']),
+    _RigBlock(id: 'route_parallel', name: 'Parallel Blend', family: 'Routing', icon: Icons.account_tree_outlined, model: 'Parallel chain', nativeStage: 53, parameterIds: [404, 405, 406, 407], labels: ['Source', 'Blend', 'Blend Level', 'Output']),
+    _RigBlock(id: 'route_single', name: 'Single Lane', family: 'Routing', icon: Icons.linear_scale_rounded, model: 'Single-row chain', nativeStage: 54),
+    _RigBlock(id: 'route_send', name: 'Send / Return', family: 'Routing', icon: Icons.alt_route_rounded, model: 'Send and return loop', nativeStage: 55, parameterIds: [408, 409, 410, 411, 412], labels: ['Send Level', 'Return Level', 'Mix', 'Trails', 'Loop Configuration']),
+    _RigBlock(id: 'route_multi', name: 'Multi Output', family: 'Routing', icon: Icons.call_made_rounded, model: 'Multi-output router', nativeStage: 56, parameterIds: [413, 414, 415, 416, 417, 418, 419], labels: ['Output 1/2', 'Output 3/4', 'USB Output Pair', 'Volume', 'Pan', 'Mute', 'Solo']),
+    _RigBlock(id: 'fx_loop', name: 'FX Loop', family: 'Routing', icon: Icons.alt_route_rounded, model: 'FX Loop', nativeStage: 57, parameterIds: [420, 421, 422, 423, 424], labels: ['Send Level', 'Return Level', 'Mix', 'Trails', 'Loop Configuration']),
+    _RigBlock(id: 'send', name: 'Send', family: 'Routing', icon: Icons.call_made_rounded, model: 'Send', nativeStage: 58, parameterIds: [425, 426, 427, 428, 429, 430], labels: ['Send Destination', 'Volume', 'Pan', 'Mute', 'Solo', 'Output Level']),
+    _RigBlock(id: 'return', name: 'Return', family: 'Routing', icon: Icons.call_received_rounded, model: 'Return', nativeStage: 59, parameterIds: [431, 432, 433, 434], labels: ['Return Source', 'Input Gain', 'Input Gate', 'Gate Controls']),
+    _RigBlock(id: 'sidechain', name: 'Sidechain', family: 'Routing', icon: Icons.alt_route_rounded, model: 'Sidechain', nativeStage: 60, parameterIds: [435], labels: ['Source / Trigger']),
+    _RigBlock(id: 'volume', name: 'Volume', family: 'Utility', icon: Icons.volume_up_rounded, model: 'Volume', nativeStage: 61, parameterIds: [436], labels: ['Volume']),
+    _RigBlock(id: 'gain', name: 'Gain', family: 'Utility', icon: Icons.tune_rounded, model: 'Gain', nativeStage: 62, parameterIds: [437], labels: ['Level']),
+    _RigBlock(id: 'phase_doctor', name: 'Phase Doctor', family: 'Utility', icon: Icons.sync_rounded, model: 'Phase Doctor', nativeStage: 63, parameterIds: [438, 439], labels: ['Phase Alignment', 'Additional Phase Adjustment']),
+    _RigBlock(id: 'blend', name: 'Blend', family: 'Utility', icon: Icons.blender_rounded, model: 'Blend', nativeStage: 64, parameterIds: [440, 441, 442, 443], labels: ['Source', 'Blend', 'Blend Level', 'Output']),
+    _RigBlock(id: 'doubler', name: 'Doubler', family: 'Utility', icon: Icons.content_copy_rounded, model: 'Doubler', nativeStage: 65, parameterIds: [444, 445, 446, 447], labels: ['Source / Trigger', 'Input', 'Spread', 'Level']),
   ],
 };
 

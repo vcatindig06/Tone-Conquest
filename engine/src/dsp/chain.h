@@ -31,7 +31,7 @@ namespace tc
         static constexpr int maxBlockSize = 256;
 
         /* Number of native processing blocks (one entry per Block value). */
-        static constexpr int blockCount = 50;
+        static constexpr int blockCount = 66;
 
         /* Every native processing stage has an independent bypass. The host
          * test compares renders with a stage active and bypassed. */
@@ -86,7 +86,23 @@ namespace tc
             vibrato,               // Appended to preserve bypass IDs 0..45.
             octaver,               // Appended to preserve bypass IDs 0..46.
             pitchShifter,          // Appended to preserve bypass IDs 0..47.
-            whammy                 // Appended to preserve bypass IDs 0..48.
+            whammy,                // Appended to preserve bypass IDs 0..48.
+            output,                // Native output router.
+            routeSplit,            // Native splitter.
+            routeStereo,           // Native stereo mixer.
+            routeParallel,         // Native parallel blend.
+            routeSingle,           // Native single lane.
+            routeSend,             // Native send/return loop.
+            routeMulti,            // Native multi output.
+            fxLoop,                // Native FX loop.
+            send,                  // Native send.
+            returnIn,              // Native return.
+            sidechain,             // Native sidechain.
+            volume,                // Native volume utility.
+            gain,                  // Native gain utility.
+            phaseDoctor,           // Native phase doctor.
+            blend,                 // Native blend utility.
+            doubler                // Native doubler utility.
         };
 
         ToneChain();
@@ -110,7 +126,7 @@ namespace tc
          * block at most once; any block not in order is appended in its default
          * position. Safe to call from the UI thread while process() runs. */
         void setBlockOrder (const Block* order, int count);
-        static constexpr int parameterCount = 382;
+        static constexpr int parameterCount = 448;
 
         /* Processes numSamples (at most maxBlockSize).
          *

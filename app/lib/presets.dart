@@ -362,7 +362,7 @@ class ToneController extends ChangeNotifier {
     }
   }
 
-  static const int parameterCount = 382;
+  static const int parameterCount = 448;
   static const List<String?> defaultChainLayout = [
     'input',
     'gate',
@@ -505,10 +505,25 @@ class ToneController extends ChangeNotifier {
     'pitch_octave',
     'pitch_chromatic',
     'pitch_expression',
+    'output',
+    'route_split',
+    'route_stereo',
+    'route_parallel',
+    'route_single',
+    'route_send',
+    'route_multi',
+    'fx_loop',
+    'send',
+    'return',
+    'sidechain',
+    'volume',
+    'gain',
+    'phase_doctor',
+    'blend',
+    'doubler',
   };
   static const Set<String> allVisibleBlockIds = {
     ...nativeBlockIds,
-    'output',
   };
 
   static const Map<int, double> _defaultParameters = {
@@ -686,6 +701,21 @@ class ToneController extends ChangeNotifier {
     371: 75, 372: 50, 373: 100, 374: 50, 375: 50,
     // Whammy
     376: 50, 377: 75, 378: 0, 379: 100, 380: 50, 381: 0,
+    382: 50, 383: 0, 384: 100, 385: 50, 386: 0, 387: 0, 388: 0,
+    389: 50, 390: 50, 391: 50, 392: 50, 393: 50, 394: 50, 395: 50, 396: 50,
+    397: 50, 398: 50, 399: 50, 400: 50, 401: 50, 402: 50, 403: 50,
+    404: 50, 405: 50, 406: 50, 407: 50,
+    408: 50, 409: 50, 410: 50, 411: 50, 412: 50,
+    413: 50, 414: 50, 415: 50, 416: 50, 417: 50, 418: 50, 419: 50,
+    420: 50, 421: 50, 422: 50, 423: 50, 424: 50,
+    425: 50, 426: 100, 427: 50, 428: 0, 429: 0, 430: 0,
+    431: 0, 432: 50, 433: 0, 434: 0,
+    435: 0,
+    436: 100,
+    437: 100,
+    438: 0, 439: 0,
+    440: 50, 441: 50, 442: 50, 443: 100,
+    444: 50, 445: 50, 446: 50, 447: 50,
   };
 
   final PresetRepository _repository;
@@ -865,6 +895,22 @@ class ToneController extends ChangeNotifier {
     'pitch_octave',
     'pitch_chromatic',
     'pitch_expression',
+    'output',
+    'route_split',
+    'route_stereo',
+    'route_parallel',
+    'route_single',
+    'route_send',
+    'route_multi',
+    'fx_loop',
+    'send',
+    'return',
+    'sidechain',
+    'volume',
+    'gain',
+    'phase_doctor',
+    'blend',
+    'doubler',
   ];
 
   int? _nativeBlockIndex(String block) {

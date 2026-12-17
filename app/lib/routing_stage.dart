@@ -1068,35 +1068,15 @@ class _RoutingWirePainter extends CustomPainter {
     final branchWire = closed ? closedWire : wire;
     final branchNode = closed ? closedNode : node;
 
-    // Upper lane, left to right through the blocks and the output.
+    // Straight signal chain line, left to right through the blocks and output.
     canvas.drawLine(
       Offset(_wireStartX, mainY),
       Offset(layout.outputLabelX, mainY),
       wire,
     );
-    // Lower branch lane, left to right from the add tile.
-    canvas.drawLine(
-      Offset(addRight, branchY),
-      Offset(layout.outputLabelX, branchY),
-      branchWire,
-    );
-
-    // Split from the upper lane, loop down and back to the left, then enter
-    // the lower lane so the signal keeps moving left to right.
-    final loop = Path()
-      ..moveTo(splitX, mainY)
-      ..lineTo(splitX, topY - corner)
-      ..quadraticBezierTo(splitX, topY, splitX - corner, topY)
-      ..lineTo(leftX + corner, topY)
-      ..quadraticBezierTo(leftX, topY, leftX, topY + corner)
-      ..lineTo(leftX, branchY - corner)
-      ..quadraticBezierTo(leftX, branchY, leftX + corner, branchY)
-      ..lineTo(addLeft, branchY);
-    canvas.drawPath(loop, branchWire);
 
     canvas.drawCircle(Offset(splitX, mainY), 4.1, node);
     canvas.drawCircle(Offset(layout.outputNodeX, mainY), 4.1, node);
-    canvas.drawCircle(Offset(layout.outputNodeX, branchY), 4.1, branchNode);
   }
 
   @override

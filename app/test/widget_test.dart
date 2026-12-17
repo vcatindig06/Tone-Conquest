@@ -1355,8 +1355,8 @@ void main() {
       null,
     ]);
 
-    expect(order.length, 49);
-    expect(order.toSet().length, 49);
+    expect(order.length, 65);
+    expect(order.toSet().length, 65);
     expect(order.sublist(0, 6), [0, 31, 2, 5, 4, 6]);
     expect(order.indexOf(31), lessThan(order.indexOf(1)));
   });
@@ -1464,8 +1464,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(lastOrder, isNotNull);
-    expect(lastOrder!.length, 49);
-    expect(lastOrder!.toSet().length, 49);
+    expect(lastOrder!.length, 65);
+    expect(lastOrder!.toSet().length, 65);
     expect(lastOrder!.indexOf(4), greaterThan(lastOrder!.indexOf(17)));
   });
 
