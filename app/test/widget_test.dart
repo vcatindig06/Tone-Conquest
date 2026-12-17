@@ -124,7 +124,7 @@ void main() {
       'rig-block-compressor_studio-8-2',
       'rig-block-eq_parametric-8-3',
       'rig-block-delay-8-4',
-      'rig-block-reverb-8-5',
+      'rig-block-reverb_hall-8-5',
       'rig-block-empty-8-6',
       'rig-block-empty-8-7',
     ];
@@ -867,12 +867,12 @@ void main() {
     expect(find.byKey(const ValueKey('rig-block-mod_chorus-8-6')), findsNothing);
     expect(find.byKey(const ValueKey('rig-block-empty-8-6')), findsOneWidget);
     expect(controller.enabled('delay'), isFalse);
-    expect(controller.enabled('reverb'), isFalse);
+    expect(controller.enabled('reverb_hall'), isFalse);
 
     await tester.tap(find.byKey(const ValueKey('rig-remove-branch-1')));
     await tester.pump();
     expect(controller.enabled('delay'), isTrue);
-    expect(controller.enabled('reverb'), isTrue);
+    expect(controller.enabled('reverb_hall'), isTrue);
     controller.dispose();
   });
 
@@ -1194,7 +1194,7 @@ void main() {
         ['cab'],
         ['eq'],
         ['delay'],
-        ['reverb'],
+        ['reverb_hall'],
         ['drive'],
       ],
       activeScene: 2,
@@ -1281,7 +1281,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('rig-mode-stomp')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('rig-block-reverb-8-5')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-reverb_hall-8-5')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('preset-bank-All')));
     await tester.pumpAndSettle();
@@ -1298,7 +1298,7 @@ void main() {
     final saved = TonePreset.fromJson(savedJson);
     expect(saved.chainLayout![7], isNull);
     expect(saved.scenes![1]!.parameters[8], 35);
-    expect(saved.stompAssignments![0], contains('reverb'));
+    expect(saved.stompAssignments![0], contains('reverb_hall'));
     expect(saved.activeScene, 1);
 
     await controller.loadPreset('legacy');
@@ -1321,15 +1321,15 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rig-mode-stomp')));
     await tester.pumpAndSettle();
     expect(controller.enabled('gate'), isTrue);
-    expect(controller.enabled('reverb'), isTrue);
+    expect(controller.enabled('reverb_hall'), isTrue);
     await tester.tap(find.byKey(const ValueKey('preset-bank-A')));
     await tester.pumpAndSettle();
     expect(controller.enabled('gate'), isFalse);
-    expect(controller.enabled('reverb'), isFalse);
+    expect(controller.enabled('reverb_hall'), isFalse);
     await tester.tap(find.byKey(const ValueKey('preset-bank-A')));
     await tester.pumpAndSettle();
     expect(controller.enabled('gate'), isTrue);
-    expect(controller.enabled('reverb'), isTrue);
+    expect(controller.enabled('reverb_hall'), isTrue);
   });
 
   test('engine chain order follows the layout and includes every native block', () {
@@ -1355,10 +1355,10 @@ void main() {
       null,
     ]);
 
-    expect(order.length, 29);
-    expect(order.toSet().length, 29);
-    expect(order.sublist(0, 6), [0, 14, 2, 5, 4, 6]);
-    expect(order.indexOf(14), lessThan(order.indexOf(1)));
+    expect(order.length, 37);
+    expect(order.toSet().length, 37);
+    expect(order.sublist(0, 6), [0, 22, 2, 5, 4, 6]);
+    expect(order.indexOf(22), lessThan(order.indexOf(1)));
   });
 
   test('removed blocks stay bypassed in the engine when presets or scenes enable them',
@@ -1377,7 +1377,7 @@ void main() {
           'compressor_studio',
           'eq',
           'delay',
-          'reverb',
+          'reverb_hall',
           null,
           null,
         ];
@@ -1464,9 +1464,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(lastOrder, isNotNull);
-    expect(lastOrder!.length, 29);
-    expect(lastOrder!.toSet().length, 29);
-    expect(lastOrder!.indexOf(4), greaterThan(lastOrder!.indexOf(10)));
+    expect(lastOrder!.length, 37);
+    expect(lastOrder!.toSet().length, 37);
+    expect(lastOrder!.indexOf(4), greaterThan(lastOrder!.indexOf(13)));
   });
 
   testWidgets('native parameter controls retain editable state locally',

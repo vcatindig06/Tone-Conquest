@@ -362,7 +362,7 @@ class ToneController extends ChangeNotifier {
     }
   }
 
-  static const int parameterCount = 226;
+  static const int parameterCount = 273;
   static const List<String?> defaultChainLayout = [
     'input',
     'gate',
@@ -382,14 +382,8 @@ class ToneController extends ChangeNotifier {
     'cab',
     'compressor_studio',
     'eq_parametric',
-    'eq_dynamic',
-    'eq_tonestack',
-    'eq_vintage',
-    'eq_dynamic',
-    'eq_tonestack',
-    'eq_vintage',
     'delay',
-    'reverb',
+    'reverb_hall',
     null,
     null,
   ];
@@ -401,7 +395,7 @@ class ToneController extends ChangeNotifier {
     ['cab'],
     ['eq'],
     ['delay'],
-    ['reverb'],
+    ['reverb_hall'],
   ];
   static const Set<String> _optionalBlocksDisabledWhenMissing = {
     'compressor_vintage',
@@ -415,6 +409,11 @@ class ToneController extends ChangeNotifier {
     'eq_dynamic',
     'eq_tonestack',
     'eq_vintage',
+    'reverb_plate',
+    'reverb_spring',
+    'reverb_shimmer',
+    'reverb_cloud',
+    'reverb_bloom',
   };
   static const List<String> _gateBlockIds = [
     'gate',
@@ -472,8 +471,16 @@ class ToneController extends ChangeNotifier {
     'cab_american',
     'cab_british',
     'eq_parametric',
+    'eq_dynamic',
+    'eq_tonestack',
+    'eq_vintage',
     'delay',
-    'reverb',
+    'reverb_hall',
+    'reverb_plate',
+    'reverb_spring',
+    'reverb_shimmer',
+    'reverb_cloud',
+    'reverb_bloom',
   };
   static const Set<String> allVisibleBlockIds = {
     ...nativeBlockIds,
@@ -617,6 +624,18 @@ class ToneController extends ChangeNotifier {
     213: 50, 214: 50, 215: 55, 216: 45, 217: 45, 218: 50,
     // Vintage EQ
     219: 15, 220: 17, 221: 0, 222: 47, 223: 17, 224: 47, 225: 50,
+    // Hall Reverb
+    226: 23, 227: 14, 228: 65, 229: 43, 230: 80, 231: 50, 232: 25,
+    // Plate ST Reverb
+    233: 23, 234: 10, 235: 47, 236: 85, 237: 20, 238: 35, 239: 60, 240: 25,
+    // Spring ST Reverb
+    241: 45, 242: 29, 243: 55, 244: 55, 245: 50, 246: 50, 247: 25,
+    // Shimmer Reverb
+    248: 21, 249: 10, 250: 0, 251: 35, 252: 55, 253: 75, 254: 65, 255: 30,
+    // Cloud Reverb
+    256: 28, 257: 90, 258: 95, 259: 35, 260: 10, 261: 37, 262: 0, 263: 35,
+    // Bloom ST Reverb
+    264: 24, 265: 29, 266: 12, 267: 50, 268: 85, 269: 25, 270: 55, 271: 65, 272: 30,
   };
 
   final PresetRepository _repository;
@@ -756,8 +775,16 @@ class ToneController extends ChangeNotifier {
     'cab',
     'compressor_studio',
     'eq_parametric',
+    'eq_dynamic',
+    'eq_tonestack',
+    'eq_vintage',
     'delay',
-    'reverb',
+    'reverb_hall',
+    'reverb_plate',
+    'reverb_spring',
+    'reverb_shimmer',
+    'reverb_cloud',
+    'reverb_bloom',
     'compressor_vca',
     'compressor_tube',
     'compressor_digital',

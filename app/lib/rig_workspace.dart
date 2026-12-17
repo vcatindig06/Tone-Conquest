@@ -273,15 +273,15 @@ const _RigBlock _delayBlock = _RigBlock(
   parameterIds: [27, 28, 29],
   labels: ['Time', 'Feedback', 'Mix'],
 );
-const _RigBlock _reverbBlock = _RigBlock(
-  id: 'reverb',
-  name: 'Reverb',
+const _RigBlock _reverbHallBlock = _RigBlock(
+  id: 'reverb_hall',
+  name: 'Hall',
   family: 'Reverb',
   icon: Icons.water_drop_outlined,
-  model: 'Room Reverb',
-  nativeStage: 10,
-  parameterIds: [30, 31, 32],
-  labels: ['Room', 'Damping', 'Mix'],
+  model: 'Hall reverb',
+  nativeStage: 32,
+  parameterIds: [226, 227, 228, 229, 230, 231, 232],
+  labels: ['Decay', 'Pre-Delay', 'Size', 'Damping', 'Diffusion', 'Stereo Width', 'Mix'],
 );
 const _RigBlock _outputBlock = _RigBlock(
   id: 'output',
@@ -308,7 +308,7 @@ const List<_RigBlock> _initialRig = [
   _studioCompressorBlock,
   _parametricEqBlock,
   _delayBlock,
-  _reverbBlock,
+  _reverbHallBlock,
 ];
 
 const Map<String, List<_RigBlock>> _fxCatalog = {
@@ -351,13 +351,12 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _RigBlock(id: 'drive_clean_booster', name: 'Clean Booster', family: 'Drive', icon: Icons.bolt_rounded, model: 'Clean Booster', nativeStage: 28, parameterIds: [159, 160, 161, 162, 163], labels: ['Boost', 'Bass', 'Treble', 'Headroom', 'Output']),
   ],
   'Reverb': [
-    _reverbBlock,
-    _RigBlock(id: 'reverb_hall', name: 'Grand Hall', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Large hall reverb'),
-    _RigBlock(id: 'reverb_plate', name: 'Studio Plate', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Stereo plate reverb'),
-    _RigBlock(id: 'reverb_spring', name: 'Twin Spring', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Stereo spring reverb'),
-    _RigBlock(id: 'reverb_shimmer', name: 'Harmonic Shimmer', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Shimmer reverb'),
-    _RigBlock(id: 'reverb_cloud', name: 'Ambient Cloud', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Cloud reverb'),
-    _RigBlock(id: 'reverb_bloom', name: 'Bloom Stereo', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Blooming stereo reverb'),
+    _reverbHallBlock,
+    _RigBlock(id: 'reverb_plate', name: 'Plate ST', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Stereo plate reverb', nativeStage: 33, parameterIds: [233, 234, 235, 236, 237, 238, 239, 240], labels: ['Decay', 'Pre-Delay', 'Damping', 'Diffusion', 'Modulation', 'Metal', 'Stereo Width', 'Mix']),
+    _RigBlock(id: 'reverb_spring', name: 'Spring ST', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Stereo spring reverb', nativeStage: 34, parameterIds: [241, 242, 243, 244, 245, 246, 247], labels: ['Dwell', 'Decay', 'Drip', 'Tone', 'Spring Resonance', 'Stereo Width', 'Mix']),
+    _RigBlock(id: 'reverb_shimmer', name: 'Shimmer', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Shimmer reverb', nativeStage: 35, parameterIds: [248, 249, 250, 251, 252, 253, 254, 255], labels: ['Decay', 'Pre-Delay', 'Pitch Shift', 'Shimmer Level', 'Tone', 'Diffusion', 'Stereo Width', 'Mix']),
+    _RigBlock(id: 'reverb_cloud', name: 'Cloud', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Cloud reverb', nativeStage: 36, parameterIds: [256, 257, 258, 259, 260, 261, 262, 263], labels: ['Decay', 'Density', 'Diffusion', 'Modulation Depth', 'Low Cut', 'High Cut', 'Freeze', 'Mix']),
+    _RigBlock(id: 'reverb_bloom', name: 'Bloom ST', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Blooming stereo reverb', nativeStage: 37, parameterIds: [264, 265, 266, 267, 268, 269, 270, 271, 272], labels: ['Bloom Time', 'Decay', 'Pre-Delay', 'Bloom Amount', 'Diffusion', 'Modulation Depth', 'Tone', 'Stereo Width', 'Mix']),
   ],
   'Delay': [
     _delayBlock,
@@ -419,7 +418,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     ['cab'],
     ['eq'],
     ['delay'],
-    ['reverb'],
+    ['reverb_hall'],
   ];
   String _selectedFamily = 'Dynamics';
   int? _selectedSlot;

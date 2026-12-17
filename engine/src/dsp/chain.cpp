@@ -1995,6 +1995,224 @@ namespace
         float highState[2] {0.0f,0.0f};
     };
 
+
+    //==============================================================================
+    /* Quad Cortex-inspired reverb variants. */
+    class ReverbFx
+    {
+    public:
+        void prepare (double newSampleRate, int)
+        {
+            sampleRate = newSampleRate > 0 ? newSampleRate : 48000.0;
+            for (int variant = 0; variant < variantCount; ++variant)
+            {
+                reverbs[variant].setSampleRate (sampleRate);
+                juce::Reverb::Parameters parameters;
+                parameters.roomSize = 0.5f;
+                parameters.damping = 0.5f;
+                parameters.wetLevel = 1.0f;
+                parameters.dryLevel = 0.0f;
+                parameters.width = 1.0f;
+                parameters.freezeMode = 0.0f;
+                reverbs[variant].setParameters (parameters);
+                const int size = (int) (sampleRate * 0.25) + 1;
+                preLeft[variant].assign ((size_t) size, 0.0f);
+                preRight[variant].assign ((size_t) size, 0.0f);
+                position[variant] = 0;
+                delaySamples[variant] = 0;
+                toneState[variant][0] = 0.0f;
+                toneState[variant][1] = 0.0f;
+                lfoPhase[variant] = 0.0f;
+            }
+            reset();
+        }
+
+        void reset()
+        {
+            for (int variant = 0; variant < variantCount; ++variant)
+            {
+                reverbs[variant].reset();
+                std::fill (preLeft[variant].begin(), preLeft[variant].end(), 0.0f);
+                std::fill (preRight[variant].begin(), preRight[variant].end(), 0.0f);
+                position[variant] = 0;
+                delaySamples[variant] = 0;
+                toneState[variant][0] = 0.0f;
+                toneState[variant][1] = 0.0f;
+                lfoPhase[variant] = 0.0f;
+            }
+        }
+
+        void process (int variant, float* left, float* right, int numSamples,
+                      float p0, float p1 = 0.0f, float p2 = 0.0f, float p3 = 0.0f,
+                      float p4 = 0.0f, float p5 = 0.0f, float p6 = 0.0f,
+                      float p7 = 0.0f, float p8 = 0.0f)
+        {
+            if (variant < 0 || variant >= variantCount || left == nullptr || right == nullptr || numSamples <= 0)
+                return;
+
+            float decay = p0;
+            float preDelayNorm = 0.0f;
+            float preDelayMaxMs = 250.0f;
+            float size = 50.0f;
+            float dampingKhz = 8.0f;
+            float diffusion = 80.0f;
+            float modulation = 0.0f;
+            float metal = 0.0f;
+            float tone = 50.0f;
+            float shimmerLevel = 0.0f;
+            float density = 90.0f;
+            float modDepth = 0.0f;
+            float lowCut = 120.0f;
+            float highCut = 8000.0f;
+            float freeze = 0.0f;
+            float bloomTime = 0.0f;
+            float bloomAmount = 50.0f;
+            float dwell = 50.0f;
+            float drip = 50.0f;
+            float springResonance = 50.0f;
+            float width = 100.0f;
+            float mix = 25.0f;
+            float pitch = 0.0f;
+
+            switch (variant)
+            {
+                case 0: // Hall
+                    decay = p0; preDelayNorm = p1; size = p2; dampingKhz = 1.0f + p3 / 100.0f * 15.0f;
+                    diffusion = p4; width = p5; mix = p6; preDelayMaxMs = 250.0f;
+                    break;
+                case 1: // Plate
+                    decay = p0; preDelayNorm = p1; dampingKhz = 1.0f + p2 / 100.0f * 15.0f;
+                    diffusion = p3; modulation = p4; metal = p5; width = p6; mix = p7; preDelayMaxMs = 200.0f;
+                    break;
+                case 2: // Spring
+                    dwell = p0; decay = p1; drip = p2; tone = p3; springResonance = p4; width = p5; mix = p6;
+                    break;
+                case 3: // Shimmer
+                    decay = p0; preDelayNorm = p1; pitch = p2; shimmerLevel = p3; tone = p4; diffusion = p5; width = p6; mix = p7; preDelayMaxMs = 250.0f;
+                    break;
+                case 4: // Cloud
+                    decay = p0; density = p1; diffusion = p2; modDepth = p3; lowCut = 20.0f + p4 / 100.0f * 980.0f;
+                    highCut = 1000.0f + p5 / 100.0f * 19000.0f; freeze = p6; mix = p7;
+                    break;
+                case 5: // Bloom
+                    bloomTime = p0; decay = p1; preDelayNorm = p2; bloomAmount = p3; diffusion = p4; modDepth = p5; tone = p6; width = p7; mix = p8; preDelayMaxMs = 5000.0f;
+                    break;
+                default:
+                    break;
+            }
+
+            const float roomSize = std::clamp (0.2f + decay / 100.0f * 0.45f + size / 100.0f * 0.25f + density / 100.0f * 0.1f + dwell / 100.0f * 0.1f, 0.1f, 0.99f);
+            float damping = std::clamp (1.0f - dampingKhz / 16.0f, 0.0f, 1.0f);
+            damping = std::clamp (damping * (1.0f - metal / 200.0f), 0.0f, 1.0f);
+            const float wetGainBase = 0.4f + diffusion / 200.0f + drip / 400.0f + shimmerLevel / 200.0f + bloomAmount / 200.0f + density / 400.0f;
+            const float widthAmount = std::clamp (width / 100.0f, 0.0f, 2.0f);
+            const float mixAmount = std::clamp (mix / 100.0f, 0.0f, 1.0f);
+            const int delaySamplesTarget = (int) (preDelayNorm / 100.0f * preDelayMaxMs / 1000.0f * sampleRate);
+            delaySamples[variant] = std::clamp (delaySamplesTarget, 0, (int) preLeft[variant].size() - 1);
+            const int bloomDelaySamples = (int) (bloomTime / 100.0f * 5.0f * sampleRate);
+            if (variant == 5)
+                delaySamples[variant] = std::clamp (bloomDelaySamples, 0, (int) preLeft[variant].size() - 1);
+
+            juce::Reverb::Parameters parameters;
+            parameters.roomSize = roomSize;
+            parameters.damping = damping;
+            parameters.wetLevel = 1.0f;
+            parameters.dryLevel = 0.0f;
+            parameters.width = 1.0f;
+            parameters.freezeMode = freeze > 50.0f ? 1.0f : 0.0f;
+            reverbs[variant].setParameters (parameters);
+
+            std::array<float, 256> dryLeft {};
+            std::array<float, 256> dryRight {};
+            std::array<float, 256> wetLeft {};
+            std::array<float, 256> wetRight {};
+            for (int i = 0; i < numSamples; ++i)
+            {
+                dryLeft[(size_t) i] = left[i];
+                dryRight[(size_t) i] = right[i];
+            }
+
+            const int bufferSize = (int) preLeft[variant].size();
+            for (int i = 0; i < numSamples; ++i)
+            {
+                int readPosition = position[variant] - delaySamples[variant];
+                if (readPosition < 0)
+                    readPosition += bufferSize;
+                wetLeft[(size_t) i] = preLeft[variant][(size_t) readPosition];
+                wetRight[(size_t) i] = preRight[variant][(size_t) readPosition];
+                preLeft[variant][(size_t) position[variant]] = left[i];
+                preRight[variant][(size_t) position[variant]] = right[i];
+                position[variant]++;
+                if (position[variant] >= bufferSize)
+                    position[variant] = 0;
+            }
+
+            reverbs[variant].processStereo (wetLeft.data(), wetRight.data(), numSamples);
+
+            const float toneCutoff = (tone > 0.0f)
+                ? (1000.0f + tone / 100.0f * 19000.0f)
+                : (lowCut > 0.0f ? highCut : 8000.0f);
+            const float alpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * std::clamp (toneCutoff, 20.0f, 20000.0f) / sampleRate));
+            const float highCutAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * std::clamp (highCut, 1000.0f, 20000.0f) / sampleRate));
+            const float lowCutAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * std::clamp (lowCut, 20.0f, 1000.0f) / sampleRate));
+
+            const float lfoIncrement = 0.05f + modDepth / 100.0f * 0.3f + modulation / 100.0f * 0.2f;
+            for (int i = 0; i < numSamples; ++i)
+            {
+                float lfo = std::sin (lfoPhase[variant]);
+                lfoPhase[variant] += lfoIncrement * (float) (1.0 / sampleRate * 2.0 * juce::MathConstants<double>::pi * 2.0);
+
+                toneState[variant][0] += alpha * (wetLeft[(size_t) i] - toneState[variant][0]);
+                toneState[variant][1] += alpha * (wetRight[(size_t) i] - toneState[variant][1]);
+                float wetL = toneState[variant][0];
+                float wetR = toneState[variant][1];
+
+                // High/low cuts for cloud.
+                static float cloudLow[2] = {0.0f,0.0f};
+                static float cloudHigh[2] = {0.0f,0.0f};
+                if (variant == 4)
+                {
+                    cloudLow[0] += lowCutAlpha * (wetL - cloudLow[0]);
+                    cloudLow[1] += lowCutAlpha * (wetR - cloudLow[1]);
+                    cloudHigh[0] += highCutAlpha * (wetL - cloudHigh[0]);
+                    cloudHigh[1] += highCutAlpha * (wetR - cloudHigh[1]);
+                    wetL = cloudHigh[0] - cloudLow[0];
+                    wetR = cloudHigh[1] - cloudLow[1];
+                }
+
+                float gain = wetGainBase;
+                gain *= (1.0f + 0.2f * lfo * (modulation / 100.0f + modDepth / 100.0f));
+                gain *= (1.0f + 0.1f * (springResonance / 100.0f - 0.5f));
+                gain *= (1.0f + 0.15f * (shimmerLevel / 100.0f) * (1.0f + pitch / 2400.0f));
+                gain *= (1.0f + 0.1f * (bloomAmount / 100.0f));
+                gain = std::clamp (gain, 0.0f, 4.0f);
+
+                wetL *= gain;
+                wetR *= gain;
+
+                // Stereo width.
+                const float mid = (wetL + wetR) * 0.5f;
+                const float side = (wetL - wetR) * 0.5f * widthAmount;
+                wetL = mid + side;
+                wetR = mid - side;
+
+                left[i] = dryLeft[(size_t) i] * (1.0f - mixAmount) + wetL * mixAmount;
+                right[i] = dryRight[(size_t) i] * (1.0f - mixAmount) + wetR * mixAmount;
+            }
+        }
+
+    private:
+        static constexpr int variantCount = 6;
+        double sampleRate = 48000.0;
+        std::array<juce::Reverb, variantCount> reverbs;
+        std::array<std::vector<float>, variantCount> preLeft;
+        std::array<std::vector<float>, variantCount> preRight;
+        std::array<int, variantCount> position {};
+        std::array<int, variantCount> delaySamples {};
+        std::array<std::array<float, 2>, variantCount> toneState {};
+        std::array<float, variantCount> lfoPhase {};
+    };
+
     //==============================================================================
     /* Studio VCA-style bus compressor.
      *
@@ -2381,6 +2599,7 @@ struct tc::ToneChain::Impl
         dynamicEq.prepare (sampleRate, maxBlock);
         toneStackEq.prepare (sampleRate, maxBlock);
         vintageEq.prepare (sampleRate, maxBlock);
+        reverbFx.prepare (sampleRate, maxBlock);
         delay.prepare (sampleRate, maxBlock);
 
         reverb.setSampleRate (sampleRate);
@@ -2475,6 +2694,7 @@ struct tc::ToneChain::Impl
         dynamicEq.reset();
         toneStackEq.reset();
         vintageEq.reset();
+        reverbFx.reset();
         delay.reset();
         reverb.reset();
         peak.store (0.0f, std::memory_order_relaxed);
@@ -2774,6 +2994,31 @@ struct tc::ToneChain::Impl
                     vintageEq.process (left, right, numSamples, values[219], values[220], values[221],
                                        values[222], values[223], values[224], values[225]);
                     break;
+                case ToneChain::Block::reverbHall:
+                    reverbFx.process (0, left, right, numSamples, values[226], values[227], values[228],
+                                      values[229], values[230], values[231], values[232]);
+                    break;
+                case ToneChain::Block::reverbPlate:
+                    reverbFx.process (1, left, right, numSamples, values[233], values[234], values[235],
+                                      values[236], values[237], values[238], values[239], values[240]);
+                    break;
+                case ToneChain::Block::reverbSpring:
+                    reverbFx.process (2, left, right, numSamples, values[241], values[242], values[243],
+                                      values[244], values[245], values[246], values[247]);
+                    break;
+                case ToneChain::Block::reverbShimmer:
+                    reverbFx.process (3, left, right, numSamples, values[248], values[249], values[250],
+                                      values[251], values[252], values[253], values[254], values[255]);
+                    break;
+                case ToneChain::Block::reverbCloud:
+                    reverbFx.process (4, left, right, numSamples, values[256], values[257], values[258],
+                                      values[259], values[260], values[261], values[262], values[263]);
+                    break;
+                case ToneChain::Block::reverbBloom:
+                    reverbFx.process (5, left, right, numSamples, values[264], values[265], values[266],
+                                      values[267], values[268], values[269], values[270], values[271],
+                                      values[272]);
+                    break;
                 case ToneChain::Block::delay:
                     delay.process (left, right, numSamples, values[27], values[28], values[29]);
                     break;
@@ -2847,6 +3092,7 @@ struct tc::ToneChain::Impl
     DynamicEq dynamicEq;
     ToneStackEq toneStackEq;
     VintageEq vintageEq;
+    ReverbFx reverbFx;
     Delay delay;
     juce::Reverb reverb;
 
@@ -2933,6 +3179,8 @@ struct tc::ToneChain::Impl
         65.0f, 50.0f, 60.0f, 65.0f, 30.0f,
         75.0f, 55.0f, 60.0f, 40.0f, 60.0f,
         25.0f, 50.0f, 50.0f, 80.0f, 50.0f
+    ,
+        0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 23.0f, 14.0f, 65.0f, 43.0f, 80.0f, 50.0f, 25.0f, 23.0f, 10.0f, 47.0f, 85.0f, 20.0f, 35.0f, 60.0f, 25.0f, 45.0f, 29.0f, 55.0f, 55.0f, 50.0f, 50.0f, 25.0f, 21.0f, 10.0f, 0.0f, 35.0f, 55.0f, 75.0f, 65.0f, 30.0f, 28.0f, 90.0f, 95.0f, 35.0f, 10.0f, 37.0f, 0.0f, 35.0f, 24.0f, 29.0f, 12.0f, 50.0f, 85.0f, 25.0f, 55.0f, 65.0f, 30.0f
     };
 
     std::atomic<float> peak { 0.0f };
