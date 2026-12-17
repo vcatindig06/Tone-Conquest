@@ -32,6 +32,24 @@ int main()
             peak = std::max (peak, std::max (std::fabs (left[i]), std::fabs (right[i])));
         }
         assert (finite);
+
+        // Focused range checks for native audio blocks.
+        if (b == 61 || b == 62 || b == 64) // volume, gain, blend
+        {
+            // Reset bypass.
+            chain.setBypass (static_cast<tc::ToneChain::Block> (b), false);
+            for (int p = 0; p < tc::ToneChain::parameterCount; ++p)
+                chain.setParameter (p, 0.0f);
+            float l0[64] {}, r0[64] {};
+            chain.process (nullptr, l0, r0, 64);
+            for (int p = 0; p < tc::ToneChain::parameterCount; ++p)
+                chain.setParameter (p, 100.0f);
+            float l1[64] {}, r1[64] {};
+            chain.process (nullptr, l1, r1, 64);
+            float peak0 = 0.0f, peak1 = 0.0f;
+            for (int i = 0; i < 64; ++i) { peak0 = std::max (peak0, std::fabs (l0[i])); peak1 = std::max (peak1, std::fabs (l1[i])); }
+            assert (peak0 != peak1);
+        }
         // Some blocks may legitimately output zero; only require no NaN/inf.
         (void) peak;
         std::printf ("routing block %d: OK (peak %.4f)\\n", b, peak);
