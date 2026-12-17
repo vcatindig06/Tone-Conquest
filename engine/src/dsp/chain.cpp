@@ -3741,34 +3741,132 @@ struct tc::ToneChain::Impl
                 }
                 case ToneChain::Block::phaseDoctor:
                 {
-                    if (values[438] > 50.0f)
-                        for (int i = 0; i < numSamples; ++i) { left[i] = -left[i]; right[i] = -right[i]; }
-                    break;
-                }
-                case ToneChain::Block::blend:
-                {
-                    const float gain = std::clamp (values[443] / 50.0f, 0.0f, 4.0f);
-                    for (int i = 0; i < numSamples; ++i) { left[i] *= gain; right[i] *= gain; }
+                    const float align = std::clamp (values[438] / 100.0f, 0.0f, 1.0f);
+                    const float extra = std::clamp (values[439] / 100.0f, 0.0f, 1.0f);
+                    if (align > 0.5f)
+                        for (int i = 0; i < numSamples; ++i) { float t = left[i]; left[i] = right[i]; right[i] = t; }
+                    if (extra > 0.5f)
+                        for (int i = 0; i < numSamples; ++i) { left[i] = -left[i]; }
                     break;
                 }
                 case ToneChain::Block::output:
                 {
                     const float mute = values[386] > 50.0f ? 0.0f : 1.0f;
                     const float gain = mute * std::clamp (values[384] / 50.0f, 0.0f, 4.0f);
-                    for (int i = 0; i < numSamples; ++i) { left[i] *= gain; right[i] *= gain; }
-                    break;
-                }
-                case ToneChain::Block::send:
-                {
-                    const float mute = values[428] > 50.0f ? 0.0f : 1.0f;
-                    const float gain = mute * std::clamp (values[426] / 50.0f, 0.0f, 4.0f);
-                    for (int i = 0; i < numSamples; ++i) { left[i] *= gain; right[i] *= gain; }
+                    const float pan = std::clamp (values[385] / 100.0f, 0.0f, 1.0f);
+                    float gl = gain, gr = gain;
+                    if (pan < 0.5f) gr = gain * (pan * 2.0f);
+                    else if (pan > 0.5f) gl = gain * ((1.0f - pan) * 2.0f);
+                    for (int i = 0; i < numSamples; ++i) { left[i] *= gl; right[i] *= gr; }
                     break;
                 }
                 case ToneChain::Block::returnIn:
                 {
                     const float gain = std::clamp (values[432] / 50.0f, 0.0f, 4.0f);
-                    for (int i = 0; i < numSamples; ++i) { left[i] *= gain; right[i] *= gain; }
+                    const float gateThresh = values[433];
+                    for (int i = 0; i < numSamples; ++i)
+                    {
+                        float g = gain;
+                        if (gateThresh > 50.0f && std::fabs (left[i]) < (gateThresh - 50.0f) * 0.01f)
+                            g = 0.0f;
+                        left[i] *= g; right[i] *= g;
+                    }
+                    break;
+                }
+                case ToneChain::Block::routeSplit:
+                {
+                    const float mute = values[396] > 50.0f ? 0.0f : 1.0f;
+                    const float balance = std::clamp (values[391] / 100.0f, 0.0f, 1.0f);
+                    const float levelA = mute * std::clamp (values[392] / 50.0f, 0.0f, 4.0f);
+                    const float levelB = mute * std::clamp (values[393] / 50.0f, 0.0f, 4.0f);
+                    const float gainL = levelA * (1.0f - balance) + levelB * balance;
+                    const float gainR = levelA * balance + levelB * (1.0f - balance);
+                    for (int i = 0; i < numSamples; ++i) { left[i] *= gainL; right[i] *= gainR; }
+                    break;
+                }
+                case ToneChain::Block::routeStereo:
+                {
+                    const float mute = values[403] > 50.0f ? 0.0f : 1.0f;
+                    const float levelA = mute * std::clamp (values[397] / 50.0f, 0.0f, 4.0f);
+                    const float levelB = mute * std::clamp (values[399] / 50.0f, 0.0f, 4.0f);
+                    const float mixer = mute * std::clamp (values[402] / 50.0f, 0.0f, 4.0f);
+                    const float phase = values[401] > 50.0f ? -1.0f : 1.0f;
+                    for (int i = 0; i < numSamples; ++i)
+                    {
+                        float l = left[i] * levelA + right[i] * levelB * phase;
+                        float r = right[i] * levelA + left[i] * levelB * phase;
+                        left[i] = l * mixer * 0.5f;
+                        right[i] = r * mixer * 0.5f;
+                    }
+                    break;
+                }
+                case ToneChain::Block::routeParallel:
+                {
+                    const float blend = std::clamp (values[405] / 100.0f, 0.0f, 1.0f);
+                    const float blendLevel = std::clamp (values[406] / 50.0f, 0.0f, 4.0f);
+                    const float output = std::clamp (values[407] / 50.0f, 0.0f, 4.0f);
+                    for (int i = 0; i < numSamples; ++i)
+                    {
+                        float dry = left[i];
+                        left[i] = (dry * (1.0f - blend) + dry * blend * blendLevel) * output;
+                        right[i] = (right[i] * (1.0f - blend) + right[i] * blend * blendLevel) * output;
+                    }
+                    break;
+                }
+                case ToneChain::Block::routeSingle:
+                    break;
+                case ToneChain::Block::routeSend:
+                case ToneChain::Block::fxLoop:
+                {
+                    const float sendLevel = std::clamp (values[408] / 50.0f, 0.0f, 4.0f);
+                    const float returnLevel = std::clamp (values[409] / 50.0f, 0.0f, 4.0f);
+                    const float mix = std::clamp (values[410] / 100.0f, 0.0f, 1.0f);
+                    for (int i = 0; i < numSamples; ++i)
+                    {
+                        float wet = left[i] * returnLevel;
+                        left[i] = left[i] * (1.0f - mix) * sendLevel + wet * mix;
+                        wet = right[i] * returnLevel;
+                        right[i] = right[i] * (1.0f - mix) * sendLevel + wet * mix;
+                    }
+                    break;
+                }
+                case ToneChain::Block::routeMulti:
+                case ToneChain::Block::send:
+                {
+                    const float mute = (block == ToneChain::Block::send ? values[428] : values[418]) > 50.0f ? 0.0f : 1.0f;
+                    const float volParam = block == ToneChain::Block::send ? values[426] : values[416];
+                    const float panParam = block == ToneChain::Block::send ? values[427] : values[417];
+                    const float gain = mute * std::clamp (volParam / 50.0f, 0.0f, 4.0f);
+                    float pan = std::clamp (panParam / 100.0f, 0.0f, 1.0f);
+                    float gl = gain, gr = gain;
+                    if (pan < 0.5f) gr = gain * (pan * 2.0f);
+                    else if (pan > 0.5f) gl = gain * ((1.0f - pan) * 2.0f);
+                    for (int i = 0; i < numSamples; ++i) { left[i] *= gl; right[i] *= gr; }
+                    break;
+                }
+                case ToneChain::Block::sidechain:
+                    break;
+                case ToneChain::Block::doubler:
+                {
+                    const float level = std::clamp (values[447] / 50.0f, 0.0f, 4.0f);
+                    const float spread = std::clamp (values[446] / 100.0f, 0.0f, 1.0f);
+                    for (int i = 0; i < numSamples; ++i)
+                    {
+                        left[i] = left[i] * level * (1.0f + spread * 0.5f);
+                        right[i] = right[i] * level * (1.0f - spread * 0.5f);
+                    }
+                    break;
+                }
+                case ToneChain::Block::blend:
+                {
+                    const float blend = std::clamp (values[441] / 100.0f, 0.0f, 1.0f);
+                    const float blendLevel = std::clamp (values[442] / 50.0f, 0.0f, 4.0f);
+                    const float output = std::clamp (values[443] / 50.0f, 0.0f, 4.0f);
+                    for (int i = 0; i < numSamples; ++i)
+                    {
+                        left[i] = left[i] * (1.0f - blend + blend * blendLevel) * output;
+                        right[i] = right[i] * (1.0f - blend + blend * blendLevel) * output;
+                    }
                     break;
                 }
                 case ToneChain::Block::reverb:
