@@ -3729,13 +3729,15 @@ struct tc::ToneChain::Impl
                     break;
                 case ToneChain::Block::volume:
                 {
-                    const float gain = std::clamp (values[436] / 50.0f, 0.0f, 4.0f);
+                    const float db = (values[436] - 50.0f) * 0.24f;
+                    const float gain = std::pow (10.0f, db / 20.0f);
                     for (int i = 0; i < numSamples; ++i) { left[i] *= gain; right[i] *= gain; }
                     break;
                 }
                 case ToneChain::Block::gain:
                 {
-                    const float gain = std::clamp (values[437] / 50.0f, 0.0f, 4.0f);
+                    const float db = (values[437] - 50.0f) * 0.24f;
+                    const float gain = std::pow (10.0f, db / 20.0f);
                     for (int i = 0; i < numSamples; ++i) { left[i] *= gain; right[i] *= gain; }
                     break;
                 }
@@ -3752,7 +3754,7 @@ struct tc::ToneChain::Impl
                 case ToneChain::Block::output:
                 {
                     const float mute = values[386] > 50.0f ? 0.0f : 1.0f;
-                    const float gain = mute * std::clamp (values[384] / 50.0f, 0.0f, 4.0f);
+                    const float gain = mute * std::pow (10.0f, ((values[384] - 50.0f) * 0.24f) / 20.0f);
                     const float pan = std::clamp (values[385] / 100.0f, 0.0f, 1.0f);
                     float gl = gain, gr = gain;
                     if (pan < 0.5f) gr = gain * (pan * 2.0f);
@@ -3762,7 +3764,7 @@ struct tc::ToneChain::Impl
                 }
                 case ToneChain::Block::returnIn:
                 {
-                    const float gain = std::clamp (values[432] / 50.0f, 0.0f, 4.0f);
+                    const float gain = std::pow (10.0f, ((values[432] - 50.0f) * 0.24f) / 20.0f);
                     const float gateThresh = values[433];
                     for (int i = 0; i < numSamples; ++i)
                     {
@@ -3777,8 +3779,8 @@ struct tc::ToneChain::Impl
                 {
                     const float mute = values[396] > 50.0f ? 0.0f : 1.0f;
                     const float balance = std::clamp (values[391] / 100.0f, 0.0f, 1.0f);
-                    const float levelA = mute * std::clamp (values[392] / 50.0f, 0.0f, 4.0f);
-                    const float levelB = mute * std::clamp (values[393] / 50.0f, 0.0f, 4.0f);
+                    const float levelA = mute * std::pow (10.0f, ((values[392] - 50.0f) * 0.24f) / 20.0f);
+                    const float levelB = mute * std::pow (10.0f, ((values[393] - 50.0f) * 0.24f) / 20.0f);
                     const float gainL = levelA * (1.0f - balance) + levelB * balance;
                     const float gainR = levelA * balance + levelB * (1.0f - balance);
                     for (int i = 0; i < numSamples; ++i) { left[i] *= gainL; right[i] *= gainR; }
@@ -3787,9 +3789,9 @@ struct tc::ToneChain::Impl
                 case ToneChain::Block::routeStereo:
                 {
                     const float mute = values[403] > 50.0f ? 0.0f : 1.0f;
-                    const float levelA = mute * std::clamp (values[397] / 50.0f, 0.0f, 4.0f);
-                    const float levelB = mute * std::clamp (values[399] / 50.0f, 0.0f, 4.0f);
-                    const float mixer = mute * std::clamp (values[402] / 50.0f, 0.0f, 4.0f);
+                    const float levelA = mute * std::pow (10.0f, ((values[397] - 50.0f) * 0.24f) / 20.0f);
+                    const float levelB = mute * std::pow (10.0f, ((values[399] - 50.0f) * 0.24f) / 20.0f);
+                    const float mixer = mute * std::pow (10.0f, ((values[402] - 50.0f) * 0.24f) / 20.0f);
                     const float phase = values[401] > 50.0f ? -1.0f : 1.0f;
                     for (int i = 0; i < numSamples; ++i)
                     {
@@ -3803,8 +3805,8 @@ struct tc::ToneChain::Impl
                 case ToneChain::Block::routeParallel:
                 {
                     const float blend = std::clamp (values[405] / 100.0f, 0.0f, 1.0f);
-                    const float blendLevel = std::clamp (values[406] / 50.0f, 0.0f, 4.0f);
-                    const float output = std::clamp (values[407] / 50.0f, 0.0f, 4.0f);
+                    const float blendLevel = std::pow (10.0f, ((values[406] - 50.0f) * 0.24f) / 20.0f);
+                    const float output = std::pow (10.0f, ((values[407] - 50.0f) * 0.24f) / 20.0f);
                     for (int i = 0; i < numSamples; ++i)
                     {
                         float dry = left[i];
@@ -3818,8 +3820,8 @@ struct tc::ToneChain::Impl
                 case ToneChain::Block::routeSend:
                 case ToneChain::Block::fxLoop:
                 {
-                    const float sendLevel = std::clamp (values[408] / 50.0f, 0.0f, 4.0f);
-                    const float returnLevel = std::clamp (values[409] / 50.0f, 0.0f, 4.0f);
+                    const float sendLevel = std::pow (10.0f, ((values[408] - 50.0f) * 0.24f) / 20.0f);
+                    const float returnLevel = std::pow (10.0f, ((values[409] - 50.0f) * 0.24f) / 20.0f);
                     const float mix = std::clamp (values[410] / 100.0f, 0.0f, 1.0f);
                     for (int i = 0; i < numSamples; ++i)
                     {
@@ -3836,7 +3838,7 @@ struct tc::ToneChain::Impl
                     const float mute = (block == ToneChain::Block::send ? values[428] : values[418]) > 50.0f ? 0.0f : 1.0f;
                     const float volParam = block == ToneChain::Block::send ? values[426] : values[416];
                     const float panParam = block == ToneChain::Block::send ? values[427] : values[417];
-                    const float gain = mute * std::clamp (volParam / 50.0f, 0.0f, 4.0f);
+                    const float gain = mute * std::pow (10.0f, ((volParam - 50.0f) * 0.24f) / 20.0f);
                     float pan = std::clamp (panParam / 100.0f, 0.0f, 1.0f);
                     float gl = gain, gr = gain;
                     if (pan < 0.5f) gr = gain * (pan * 2.0f);
@@ -3845,23 +3847,57 @@ struct tc::ToneChain::Impl
                     break;
                 }
                 case ToneChain::Block::sidechain:
-                    break;
-                case ToneChain::Block::doubler:
                 {
-                    const float level = std::clamp (values[447] / 50.0f, 0.0f, 4.0f);
-                    const float spread = std::clamp (values[446] / 100.0f, 0.0f, 1.0f);
+                    const float trigger = std::clamp (values[435] / 100.0f, 0.0f, 1.0f);
+                    if (trigger <= 0.0f) break;
+                    const float threshold = 0.1f + trigger * 0.5f;
+                    float env = 0.0f;
                     for (int i = 0; i < numSamples; ++i)
                     {
-                        left[i] = left[i] * level * (1.0f + spread * 0.5f);
-                        right[i] = right[i] * level * (1.0f - spread * 0.5f);
+                        float in = std::max (std::fabs (left[i]), std::fabs (right[i]));
+                        env = env * 0.9f + in * 0.1f;
+                        float gain = 1.0f;
+                        if (env > threshold)
+                            gain = 1.0f - (env - threshold) * trigger;
+                        gain = std::clamp (gain, 0.0f, 1.0f);
+                        left[i] *= gain; right[i] *= gain;
+                    }
+                    break;
+                }
+                case ToneChain::Block::doubler:
+                {
+                    static float bufL[8192] = {};
+                    static float bufR[8192] = {};
+                    static int wp = 0;
+                    const float levelDb = (values[447] - 50.0f) * 0.24f;
+                    const float level = std::pow (10.0f, levelDb / 20.0f);
+                    const float spreadMs = values[446];
+                    const int delaySamples = std::clamp ((int) (spreadMs / 100.0f * 0.05f * (float) sampleRate), 1, 4096);
+                    const float inputSel = values[445];
+                    for (int i = 0; i < numSamples; ++i)
+                    {
+                        float inL = left[i];
+                        float inR = right[i];
+                        if (inputSel < 33.0f) { inR = inL; }
+                        else if (inputSel > 66.0f) { inL = inR; }
+                        bufL[wp] = inL;
+                        bufR[wp] = inR;
+                        int rp = wp - delaySamples;
+                        if (rp < 0) rp += 8192;
+                        float dL = bufL[rp];
+                        float dR = bufR[rp];
+                        left[i] = left[i] + dL * level;
+                        right[i] = right[i] + dR * level;
+                        wp++;
+                        if (wp >= 8192) wp = 0;
                     }
                     break;
                 }
                 case ToneChain::Block::blend:
                 {
                     const float blend = std::clamp (values[441] / 100.0f, 0.0f, 1.0f);
-                    const float blendLevel = std::clamp (values[442] / 50.0f, 0.0f, 4.0f);
-                    const float output = std::clamp (values[443] / 50.0f, 0.0f, 4.0f);
+                    const float blendLevel = std::pow (10.0f, ((values[442] - 50.0f) * 0.24f) / 20.0f);
+                    const float output = std::pow (10.0f, ((values[443] - 50.0f) * 0.24f) / 20.0f);
                     for (int i = 0; i < numSamples; ++i)
                     {
                         left[i] = left[i] * (1.0f - blend + blend * blendLevel) * output;
