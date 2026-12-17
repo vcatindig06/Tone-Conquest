@@ -2501,59 +2501,200 @@ namespace
     };
 
     //==============================================================================
-    /* Delay: a stereo delay with a small offset between the sides and a low pass
-     * in the feedback path, so repeats get darker as they fade. */
-    class Delay
+    /* Delay variants: digital, analog, tape, dual, and slapback. */
+    class DelayFx
     {
     public:
+        static constexpr int variantCount = 5;
+
         void prepare (double newSampleRate, int)
         {
-            sampleRate = newSampleRate;
-            line.setMaximumDelayInSamples ((int) (sampleRate * 2.0));
-            juce::dsp::ProcessSpec spec { sampleRate, (juce::uint32) 1, 2 };
-            line.prepare (spec);
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            maxSamples = (int) (sampleRate * 6.0) + 1024;
+            for (int v = 0; v < variantCount; ++v)
+            {
+                bufferL[(size_t) v].assign ((size_t) maxSamples, 0.0f);
+                bufferR[(size_t) v].assign ((size_t) maxSamples, 0.0f);
+                writePos[(size_t) v] = 0;
+                lowpassL[(size_t) v] = 0.0f;
+                lowpassR[(size_t) v] = 0.0f;
+                highpassL[(size_t) v] = 0.0f;
+                highpassR[(size_t) v] = 0.0f;
+                lfoPhase[(size_t) v] = 0.0f;
+            }
             reset();
         }
 
         void reset()
         {
-            line.reset();
-            dampLeft = 0.0f;
-            dampRight = 0.0f;
+            for (int v = 0; v < variantCount; ++v)
+            {
+                std::fill (bufferL[(size_t) v].begin(), bufferL[(size_t) v].end(), 0.0f);
+                std::fill (bufferR[(size_t) v].begin(), bufferR[(size_t) v].end(), 0.0f);
+                writePos[(size_t) v] = 0;
+                lowpassL[(size_t) v] = 0.0f;
+                lowpassR[(size_t) v] = 0.0f;
+                highpassL[(size_t) v] = 0.0f;
+                highpassR[(size_t) v] = 0.0f;
+                lfoPhase[(size_t) v] = 0.0f;
+            }
         }
 
-        void process (float* left, float* right, int numSamples,
-                      float timeValue, float feedbackValue, float mixValue)
+        void process (int variant, float* left, float* right, int numSamples,
+                      float p0, float p1 = 0.0f, float p2 = 0.0f, float p3 = 0.0f,
+                      float p4 = 0.0f, float p5 = 0.0f, float p6 = 0.0f,
+                      float p7 = 0.0f, float p8 = 0.0f, float p9 = 0.0f,
+                      float p10 = 0.0f, float p11 = 0.0f, float p12 = 0.0f)
         {
-            const float timeSeconds = 0.04f + std::clamp (timeValue, 0.0f, 100.0f) * 0.0096f;
-            const float delayLeft = (float) (sampleRate * timeSeconds);
-            const float delayRight = delayLeft * 1.18f;
-            const float feedback = std::clamp (feedbackValue, 0.0f, 100.0f) * 0.0085f;
-            const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.006f;
+            if (variant < 0 || variant >= variantCount || left == nullptr || right == nullptr || numSamples <= 0)
+                return;
+
+            float mix = 25.0f;
+            float feedback = 35.0f;
+            float delayMs = 400.0f;
+            float delayMsLeft = 400.0f;
+            float delayMsRight = 500.0f;
+            float highPassHz = 120.0f;
+            float lowPassHz = 4000.0f;
+            float modRate = 0.5f;
+            float modDepth = 10.0f;
+            float drive = 0.0f;
+            float width = 100.0f;
+            float crossFeedback = 0.0f;
+            bool linkFeedback = false;
+
+            switch (variant)
+            {
+                case 0: // Digital
+                    mix = p0; feedback = p1; highPassHz = 20.0f + p2 / 100.0f * 780.0f;
+                    lowPassHz = 1000.0f + p3 / 100.0f * 15000.0f; delayMs = 200.0f + p6 / 100.0f * 900.0f;
+                    modRate = 0.1f + p7 / 100.0f * 9.9f; modDepth = p8; drive = p9; (void) p4; (void) p5; (void) p10;
+                    break;
+                case 1: // Analog
+                    mix = p0; feedback = p1; delayMs = 200.0f + p2 / 100.0f * 900.0f;
+                    highPassHz = 20.0f + p5 / 100.0f * 780.0f; lowPassHz = 1000.0f + p6 / 100.0f * 15000.0f;
+                    modRate = 0.1f + p7 / 100.0f * 9.9f; modDepth = p8; drive = p9; width = p10;
+                    break;
+                case 2: // Tape
+                    mix = p0; feedback = p1; delayMs = 20.0f + p2 / 100.0f * 1980.0f;
+                    highPassHz = 20.0f + p5 / 100.0f * 780.0f; lowPassHz = 1000.0f + p6 / 100.0f * 15000.0f;
+                    modRate = 0.1f + p7 / 100.0f * 9.9f; modDepth = p8; drive = p9;
+                    break;
+                case 3: // Dual
+                    mix = p0; delayMsLeft = 7.0f + p1 / 100.0f * 5993.0f; delayMsRight = 7.0f + p2 / 100.0f * 5993.0f;
+                    feedback = p6; crossFeedback = p8; linkFeedback = p9 > 50.0f;
+                    if (linkFeedback) feedback = (feedback + p7) * 0.5f;
+                    highPassHz = 20.0f + p10 / 100.0f * 780.0f; lowPassHz = 1000.0f + p11 / 100.0f * 15000.0f;
+                    break;
+                case 4: // Slapback
+                    mix = p0; delayMs = 20.0f + p1 / 100.0f * 230.0f; feedback = p2;
+                    highPassHz = 20.0f + p3 / 100.0f * 780.0f; lowPassHz = 1000.0f + p4 / 100.0f * 15000.0f;
+                    drive = p5; width = p6;
+                    break;
+                default:
+                    break;
+            }
+
+            const float mixAmount = std::clamp (mix / 100.0f, 0.0f, 1.0f);
+            const float feedbackAmount = std::clamp (feedback / 100.0f * 0.9f, 0.0f, 0.95f);
+            const float crossAmount = std::clamp (crossFeedback / 100.0f * 0.9f, 0.0f, 0.95f);
+            const float driveGain = 1.0f + drive / 100.0f * 4.0f;
+            const float widthAmount = std::clamp (width / 100.0f, 0.0f, 2.0f);
+
+            const float lpCoeff = 1.0f - std::exp (-(float) (2.0 * juce::MathConstants<double>::pi * std::clamp (lowPassHz, 100.0f, 20000.0f) / sampleRate));
+            const float hpCoeff = 1.0f - std::exp (-(float) (2.0 * juce::MathConstants<double>::pi * std::clamp (highPassHz, 20.0f, 1000.0f) / sampleRate));
+            const float lfoIncrement = (float) (2.0 * juce::MathConstants<double>::pi * std::clamp (modRate, 0.1f, 10.0f) / sampleRate);
+
+            const int delaySamples = std::clamp ((int) (delayMs / 1000.0f * sampleRate), 1, maxSamples - 2);
+            const int delaySamplesLeft = std::clamp ((int) (delayMsLeft / 1000.0f * sampleRate), 1, maxSamples - 2);
+            const int delaySamplesRight = std::clamp ((int) (delayMsRight / 1000.0f * sampleRate), 1, maxSamples - 2);
+
+            auto readLinear = [this, variant] (const std::vector<float>& buffer, int write, int delay, float modulation) -> float
+            {
+                float pos = (float) (write - delay) + modulation;
+                while (pos < 0.0f)
+                    pos += (float) maxSamples;
+                while (pos >= (float) maxSamples)
+                    pos -= (float) maxSamples;
+                int i0 = (int) pos;
+                int i1 = i0 + 1;
+                if (i1 >= maxSamples)
+                    i1 -= maxSamples;
+                const float frac = pos - (float) i0;
+                return buffer[(size_t) i0] * (1.0f - frac) + buffer[(size_t) i1] * frac;
+            };
 
             for (int i = 0; i < numSamples; ++i)
             {
-                const float dryLeft = left[i];
-                const float dryRight = right[i];
-                float wetLeft = line.popSample (0, delayLeft);
-                float wetRight = line.popSample (1, delayRight);
-                dampLeft += 0.35f * (wetLeft - dampLeft);
-                dampRight += 0.35f * (wetRight - dampRight);
-                wetLeft = dampLeft;
-                wetRight = dampRight;
+                const float dryL = left[i];
+                const float dryR = right[i];
+                const float modulation = (modDepth / 100.0f) * 20.0f * std::sin (lfoPhase[(size_t) variant]);
+                lfoPhase[(size_t) variant] += lfoIncrement;
 
-                line.pushSample (0, dryLeft + wetLeft * feedback);
-                line.pushSample (1, dryRight + wetRight * feedback);
-                left[i] = dryLeft * (1.0f - mix) + wetLeft * mix;
-                right[i] = dryRight * (1.0f - mix) + wetRight * mix;
+                float wetL = 0.0f;
+                float wetR = 0.0f;
+                if (variant == 3)
+                {
+                    wetL = readLinear (bufferL[(size_t) variant], writePos[(size_t) variant], delaySamplesLeft, modulation);
+                    wetR = readLinear (bufferR[(size_t) variant], writePos[(size_t) variant], delaySamplesRight, modulation);
+                }
+                else
+                {
+                    wetL = readLinear (bufferL[(size_t) variant], writePos[(size_t) variant], delaySamples, modulation);
+                    wetR = readLinear (bufferR[(size_t) variant], writePos[(size_t) variant], delaySamples, modulation * 0.9f);
+                }
+
+                // Low pass.
+                lowpassL[(size_t) variant] += lpCoeff * (wetL - lowpassL[(size_t) variant]);
+                lowpassR[(size_t) variant] += lpCoeff * (wetR - lowpassR[(size_t) variant]);
+                wetL = lowpassL[(size_t) variant];
+                wetR = lowpassR[(size_t) variant];
+                // High pass.
+                highpassL[(size_t) variant] += hpCoeff * (wetL - highpassL[(size_t) variant]);
+                highpassR[(size_t) variant] += hpCoeff * (wetR - highpassR[(size_t) variant]);
+                wetL -= highpassL[(size_t) variant];
+                wetR -= highpassR[(size_t) variant];
+                // Drive.
+                wetL = std::tanh (wetL * driveGain);
+                wetR = std::tanh (wetR * driveGain);
+
+                // Stereo width.
+                const float mid = (wetL + wetR) * 0.5f;
+                const float side = (wetL - wetR) * 0.5f * widthAmount;
+                wetL = mid + side;
+                wetR = mid - side;
+
+                if (variant == 3)
+                {
+                    bufferL[(size_t) variant][(size_t) writePos[(size_t) variant]] = dryL + wetL * feedbackAmount + wetR * crossAmount;
+                    bufferR[(size_t) variant][(size_t) writePos[(size_t) variant]] = dryR + wetR * feedbackAmount + wetL * crossAmount;
+                }
+                else
+                {
+                    bufferL[(size_t) variant][(size_t) writePos[(size_t) variant]] = dryL + wetL * feedbackAmount;
+                    bufferR[(size_t) variant][(size_t) writePos[(size_t) variant]] = dryR + wetR * feedbackAmount;
+                }
+
+                writePos[(size_t) variant]++;
+                if (writePos[(size_t) variant] >= maxSamples)
+                    writePos[(size_t) variant] = 0;
+
+                left[i] = dryL * (1.0f - mixAmount) + wetL * mixAmount;
+                right[i] = dryR * (1.0f - mixAmount) + wetR * mixAmount;
             }
         }
 
     private:
-        juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> line { 2 };
         double sampleRate = 48000.0;
-        float dampLeft = 0.0f;
-        float dampRight = 0.0f;
+        int maxSamples = 48000 * 6 + 1024;
+        std::array<std::vector<float>, variantCount> bufferL {};
+        std::array<std::vector<float>, variantCount> bufferR {};
+        std::array<int, variantCount> writePos {};
+        std::array<float, variantCount> lowpassL {};
+        std::array<float, variantCount> lowpassR {};
+        std::array<float, variantCount> highpassL {};
+        std::array<float, variantCount> highpassR {};
+        std::array<float, variantCount> lfoPhase {};
     };
 }
 
@@ -2607,7 +2748,7 @@ struct tc::ToneChain::Impl
         toneStackEq.prepare (sampleRate, maxBlock);
         vintageEq.prepare (sampleRate, maxBlock);
         reverbFx.prepare (sampleRate, maxBlock);
-        delay.prepare (sampleRate, maxBlock);
+        delayFx.prepare (sampleRate, maxBlock);
 
         reverb.setSampleRate (sampleRate);
 
@@ -2702,7 +2843,7 @@ struct tc::ToneChain::Impl
         toneStackEq.reset();
         vintageEq.reset();
         reverbFx.reset();
-        delay.reset();
+        delayFx.reset();
         reverb.reset();
         peak.store (0.0f, std::memory_order_relaxed);
     }
@@ -3027,7 +3168,28 @@ struct tc::ToneChain::Impl
                                       values[272]);
                     break;
                 case ToneChain::Block::delay:
-                    delay.process (left, right, numSamples, values[27], values[28], values[29]);
+                    delayFx.process (0, left, right, numSamples, values[273], values[274], values[275],
+                                     values[276], values[277], values[278], values[279], values[280],
+                                     values[281], values[282], values[283]);
+                    break;
+                case ToneChain::Block::analogDelay:
+                    delayFx.process (1, left, right, numSamples, values[284], values[285], values[286],
+                                     values[287], values[288], values[289], values[290], values[291],
+                                     values[292], values[293], values[294], values[295]);
+                    break;
+                case ToneChain::Block::tapeDelay:
+                    delayFx.process (2, left, right, numSamples, values[296], values[297], values[298],
+                                     values[299], values[300], values[301], values[302], values[303],
+                                     values[304], values[305], values[306]);
+                    break;
+                case ToneChain::Block::dualDelay:
+                    delayFx.process (3, left, right, numSamples, values[307], values[308], values[309],
+                                     values[310], values[311], values[312], values[313], values[314],
+                                     values[315], values[316], values[317], values[318], values[319]);
+                    break;
+                case ToneChain::Block::slapbackDelay:
+                    delayFx.process (4, left, right, numSamples, values[320], values[321], values[322],
+                                     values[323], values[324], values[325], values[326], values[327]);
                     break;
                 case ToneChain::Block::reverb:
                     reverbParameters.roomSize = values[30] * 0.01f;
@@ -3100,7 +3262,7 @@ struct tc::ToneChain::Impl
     ToneStackEq toneStackEq;
     VintageEq vintageEq;
     ReverbFx reverbFx;
-    Delay delay;
+    DelayFx delayFx;
     juce::Reverb reverb;
 
     static constexpr std::array<ToneChain::Block, ToneChain::blockCount> defaultOrder {
@@ -3187,7 +3349,7 @@ struct tc::ToneChain::Impl
         75.0f, 55.0f, 60.0f, 40.0f, 60.0f,
         25.0f, 50.0f, 50.0f, 80.0f, 50.0f
     ,
-        0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 23.0f, 14.0f, 65.0f, 43.0f, 80.0f, 50.0f, 25.0f, 23.0f, 10.0f, 47.0f, 85.0f, 20.0f, 35.0f, 60.0f, 25.0f, 45.0f, 29.0f, 55.0f, 55.0f, 50.0f, 50.0f, 25.0f, 21.0f, 10.0f, 0.0f, 35.0f, 55.0f, 75.0f, 65.0f, 30.0f, 28.0f, 90.0f, 95.0f, 35.0f, 10.0f, 37.0f, 0.0f, 35.0f, 24.0f, 29.0f, 12.0f, 50.0f, 85.0f, 25.0f, 55.0f, 65.0f, 30.0f
+        0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 23.0f, 14.0f, 65.0f, 43.0f, 80.0f, 50.0f, 25.0f, 23.0f, 10.0f, 47.0f, 85.0f, 20.0f, 35.0f, 60.0f, 25.0f, 45.0f, 29.0f, 55.0f, 55.0f, 50.0f, 50.0f, 25.0f, 21.0f, 10.0f, 0.0f, 35.0f, 55.0f, 75.0f, 65.0f, 30.0f, 28.0f, 90.0f, 95.0f, 35.0f, 10.0f, 37.0f, 0.0f, 35.0f, 24.0f, 29.0f, 12.0f, 50.0f, 85.0f, 25.0f, 55.0f, 65.0f, 30.0f, 25.0f, 35.0f, 12.82f, 46.67f, 0.0f, 50.0f, 27.78f, 4.44f, 10.0f, 0.0f, 100.0f, 25.0f, 35.0f, 20.0f, 0.0f, 50.0f, 12.82f, 13.33f, 7.78f, 10.0f, 15.0f, 100.0f, 100.0f, 25.0f, 35.0f, 21.72f, 0.0f, 50.0f, 12.82f, 13.33f, 6.67f, 35.0f, 30.0f, 100.0f, 25.0f, 6.14f, 8.23f, 0.0f, 0.0f, 50.0f, 30.0f, 35.0f, 25.0f, 0.0f, 12.82f, 13.33f, 100.0f, 20.0f, 39.13f, 10.0f, 10.26f, 33.33f, 15.0f, 50.0f, 100.0f
     };
 
     std::atomic<float> peak { 0.0f };

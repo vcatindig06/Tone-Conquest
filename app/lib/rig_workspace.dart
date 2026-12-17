@@ -265,13 +265,13 @@ const _RigBlock _vintageEqBlock = _RigBlock(
 );
 const _RigBlock _delayBlock = _RigBlock(
   id: 'delay',
-  name: 'Delay',
+  name: 'Digital Delay',
   family: 'Delay',
   icon: Icons.av_timer_rounded,
-  model: 'Digital Echo',
+  model: 'Digital Delay',
   nativeStage: 9,
-  parameterIds: [27, 28, 29],
-  labels: ['Time', 'Feedback', 'Mix'],
+  parameterIds: [273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283],
+  labels: ['Mix', 'Feedback', 'High Pass', 'Low Pass', 'Sync', 'Sync Note', 'Delay Time', 'Mod Rate', 'Mod Depth', 'Drive', 'Trails'],
 );
 const _RigBlock _reverbHallBlock = _RigBlock(
   id: 'reverb_hall',
@@ -360,10 +360,10 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
   ],
   'Delay': [
     _delayBlock,
-    _RigBlock(id: 'delay_warm', name: 'Warm Echo', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Analog-style delay'),
-    _RigBlock(id: 'delay_tape', name: 'Vintage Tape', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Tape delay'),
-    _RigBlock(id: 'delay_dual', name: 'Dual Echo', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Dual delay'),
-    _RigBlock(id: 'delay_slap', name: 'Short Slap', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Slapback delay'),
+    _RigBlock(id: 'delay_warm', name: 'Analog Delay', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Analog Delay', nativeStage: 38, parameterIds: [284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295], labels: ['Mix', 'Feedback', 'Delay Time', 'Sync', 'Sync Note', 'High Pass', 'Low Pass', 'Mod Rate', 'Mod Depth', 'Drive', 'Width', 'Trails']),
+    _RigBlock(id: 'delay_tape', name: 'Tape Delay', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Tape Delay', nativeStage: 39, parameterIds: [296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306], labels: ['Mix', 'Feedback', 'Delay Time', 'Sync', 'Sync Note', 'High Pass', 'Low Pass', 'Mod Rate', 'Mod Depth', 'Drive', 'Trails']),
+    _RigBlock(id: 'delay_dual', name: 'Dual Delay', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Dual Delay', nativeStage: 40, parameterIds: [307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319], labels: ['Mix', 'Delay Time L', 'Delay Time R', 'Sync L', 'Sync R', 'Sync Note', 'Feedback L', 'Feedback R', 'X-Feedback', 'Link Feedback', 'High Pass', 'Low Pass', 'Trails']),
+    _RigBlock(id: 'delay_slap', name: 'Slapback Delay', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Slapback Delay', nativeStage: 41, parameterIds: [320, 321, 322, 323, 324, 325, 326, 327], labels: ['Mix', 'Delay Time', 'Feedback', 'High Pass', 'Low Pass', 'Drive', 'Width', 'Trails']),
   ],
   'Modulation': [
     _RigBlock(id: 'mod_chorus', name: 'Wide Chorus', family: 'Modulation', icon: Icons.waves_rounded, model: 'Stereo chorus'),

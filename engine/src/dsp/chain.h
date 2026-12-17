@@ -31,7 +31,7 @@ namespace tc
         static constexpr int maxBlockSize = 256;
 
         /* Number of native processing blocks (one entry per Block value). */
-        static constexpr int blockCount = 38;
+        static constexpr int blockCount = 42;
 
         /* Every native processing stage has an independent bypass. The host
          * test compares renders with a stage active and bypassed. */
@@ -74,7 +74,11 @@ namespace tc
             reverbSpring,         // Appended to preserve bypass IDs 0..33.
             reverbShimmer,        // Appended to preserve bypass IDs 0..34.
             reverbCloud,          // Appended to preserve bypass IDs 0..35.
-            reverbBloom           // Appended to preserve bypass IDs 0..36.
+            reverbBloom,          // Appended to preserve bypass IDs 0..36.
+            analogDelay,          // Appended to preserve bypass IDs 0..37.
+            tapeDelay,            // Appended to preserve bypass IDs 0..38.
+            dualDelay,            // Appended to preserve bypass IDs 0..39.
+            slapbackDelay         // Appended to preserve bypass IDs 0..40.
         };
 
         ToneChain();
@@ -98,7 +102,7 @@ namespace tc
          * block at most once; any block not in order is appended in its default
          * position. Safe to call from the UI thread while process() runs. */
         void setBlockOrder (const Block* order, int count);
-        static constexpr int parameterCount = 273;
+        static constexpr int parameterCount = 328;
 
         /* Processes numSamples (at most maxBlockSize).
          *

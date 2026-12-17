@@ -362,7 +362,7 @@ class ToneController extends ChangeNotifier {
     }
   }
 
-  static const int parameterCount = 273;
+  static const int parameterCount = 328;
   static const List<String?> defaultChainLayout = [
     'input',
     'gate',
@@ -414,6 +414,10 @@ class ToneController extends ChangeNotifier {
     'reverb_shimmer',
     'reverb_cloud',
     'reverb_bloom',
+    'delay_warm',
+    'delay_tape',
+    'delay_dual',
+    'delay_slap',
   };
   static const List<String> _gateBlockIds = [
     'gate',
@@ -475,6 +479,10 @@ class ToneController extends ChangeNotifier {
     'eq_tonestack',
     'eq_vintage',
     'delay',
+    'delay_warm',
+    'delay_tape',
+    'delay_dual',
+    'delay_slap',
     'reverb_hall',
     'reverb_plate',
     'reverb_spring',
@@ -636,6 +644,16 @@ class ToneController extends ChangeNotifier {
     256: 28, 257: 90, 258: 95, 259: 35, 260: 10, 261: 37, 262: 0, 263: 35,
     // Bloom ST Reverb
     264: 24, 265: 29, 266: 12, 267: 50, 268: 85, 269: 25, 270: 55, 271: 65, 272: 30,
+    // Digital Delay
+    273: 25, 274: 35, 275: 12.82, 276: 46.67, 277: 0, 278: 50, 279: 27.78, 280: 4.44, 281: 10, 282: 0, 283: 100,
+    // Analog Delay
+    284: 25, 285: 35, 286: 20, 287: 0, 288: 50, 289: 12.82, 290: 13.33, 291: 7.78, 292: 10, 293: 15, 294: 100, 295: 100,
+    // Tape Delay
+    296: 25, 297: 35, 298: 21.72, 299: 0, 300: 50, 301: 12.82, 302: 13.33, 303: 6.67, 304: 35, 305: 30, 306: 100,
+    // Dual Delay
+    307: 25, 308: 6.14, 309: 8.23, 310: 0, 311: 0, 312: 50, 313: 30, 314: 35, 315: 25, 316: 0, 317: 12.82, 318: 13.33, 319: 100,
+    // Slapback Delay
+    320: 20, 321: 39.13, 322: 10, 323: 10.26, 324: 33.33, 325: 15, 326: 50, 327: 100,
   };
 
   final PresetRepository _repository;
@@ -779,6 +797,10 @@ class ToneController extends ChangeNotifier {
     'eq_tonestack',
     'eq_vintage',
     'delay',
+    'delay_warm',
+    'delay_tape',
+    'delay_dual',
+    'delay_slap',
     'reverb_hall',
     'reverb_plate',
     'reverb_spring',

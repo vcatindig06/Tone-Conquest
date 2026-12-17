@@ -1355,10 +1355,10 @@ void main() {
       null,
     ]);
 
-    expect(order.length, 37);
-    expect(order.toSet().length, 37);
-    expect(order.sublist(0, 6), [0, 22, 2, 5, 4, 6]);
-    expect(order.indexOf(22), lessThan(order.indexOf(1)));
+    expect(order.length, 41);
+    expect(order.toSet().length, 41);
+    expect(order.sublist(0, 6), [0, 26, 2, 5, 4, 6]);
+    expect(order.indexOf(26), lessThan(order.indexOf(1)));
   });
 
   test('removed blocks stay bypassed in the engine when presets or scenes enable them',
@@ -1464,9 +1464,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(lastOrder, isNotNull);
-    expect(lastOrder!.length, 37);
-    expect(lastOrder!.toSet().length, 37);
-    expect(lastOrder!.indexOf(4), greaterThan(lastOrder!.indexOf(13)));
+    expect(lastOrder!.length, 41);
+    expect(lastOrder!.toSet().length, 41);
+    expect(lastOrder!.indexOf(4), greaterThan(lastOrder!.indexOf(17)));
   });
 
   testWidgets('native parameter controls retain editable state locally',
