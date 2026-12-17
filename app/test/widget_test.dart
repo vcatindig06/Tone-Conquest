@@ -879,6 +879,116 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
+      (WidgetTester tester) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+
+    for (final size in const [
+      Size(640, 360),
+      Size(800, 360),
+      Size(800, 600),
+      Size(915, 412),
+      Size(1024, 600),
+      Size(1280, 800),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+      await tester.pump();
+
+      final label = '${size.width.toInt()}x${size.height.toInt()}';
+      expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
+      expect(
+        tester.getRect(find.byKey(const ValueKey('rig-block-drive-0-7'))).width,
+        greaterThanOrEqualTo(44),
+        reason: 'FX block target at $label',
+      );
+      expect(
+        tester.getRect(find.byKey(const ValueKey('rig-remove-branch-0'))).width,
+        greaterThanOrEqualTo(44),
+        reason: 'Branch close target at $label',
+      );
+      expect(
+        tester.getRect(find.byTooltip('Choose preset')).height,
+        greaterThanOrEqualTo(40),
+        reason: 'Preset trigger target at $label',
+      );
+    }
+  });
+
+  testWidgets('compact landscape shows parameters in a closable overlay',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pump();
+
+    expect(find.byTooltip('Close parameters'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('rig-block-gate-0-1')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Close parameters'), findsOneWidget);
+    expect(find.text('GATE REDUCTION'), findsOneWidget);
+    expect(
+      tester.getRect(find.byTooltip('Close parameters')).width,
+      greaterThanOrEqualTo(44),
+    );
+
+    await tester.tap(find.byTooltip('Close parameters'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Close parameters'), findsNothing);
+    expect(find.text('GATE REDUCTION'), findsNothing);
+  });
+
+  testWidgets('FX chooser fits and stays tappable on a short landscape screen',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(640, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('rig-add-branch-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add effect'), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const ValueKey('fx-chooser-family-EQ'))).height,
+      greaterThanOrEqualTo(48),
+    );
+    expect(
+      tester.getRect(find.byKey(const ValueKey('fx-chooser-item-compressor'))).height,
+      greaterThanOrEqualTo(48),
+    );
+    expect(
+      tester.getRect(find.byTooltip('Close FX chooser')).width,
+      greaterThanOrEqualTo(44),
+    );
+
+    await tester.tap(find.byTooltip('Close FX chooser'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add effect'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('rig-add-branch-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-family-EQ')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-eq_parametric')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add effect'), findsNothing);
+    expect(find.byKey(const ValueKey('rig-block-eq_parametric-8-6')), findsOneWidget);
+  });
+
   testWidgets('native parameter controls retain editable state locally',
       (WidgetTester tester) async {
     final controller = ToneController();

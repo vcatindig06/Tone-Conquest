@@ -315,7 +315,9 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
-    final isWide = screen.width >= 700 || screen.width > screen.height;
+    final isLandscape = screen.width > screen.height;
+    final isWide = screen.width >= 700 || isLandscape;
+    final shortLandscape = isLandscape && screen.height < 520;
 
     final pages = <Widget>[
       rig.RigWorkspaceScreen(controller: widget.controller),
@@ -330,15 +332,22 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
         final audioReady = widget.controller.status?.audioOpen ?? false;
         return Scaffold(
           appBar: AppBar(
+            toolbarHeight: shortLandscape ? 38 : kToolbarHeight,
             title: Text(
               _labels[_selectedIndex],
-              style: const TextStyle(fontWeight: FontWeight.w700),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: shortLandscape ? 15 : null,
+              ),
             ),
             actions: [
               Padding(
-                padding: const EdgeInsets.only(right: 18),
+                padding: EdgeInsets.only(right: shortLandscape ? 10 : 18),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: shortLandscape ? 9 : 11,
+                    vertical: shortLandscape ? 4 : 7,
+                  ),
                   decoration: BoxDecoration(
                     color: _slate1,
                     borderRadius: BorderRadius.circular(20),
@@ -348,12 +357,15 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
                       Icon(
                         Icons.circle,
                         color: audioReady ? _teal : _slate2,
-                        size: 8,
+                        size: shortLandscape ? 7 : 8,
                       ),
-                      const SizedBox(width: 7),
+                      SizedBox(width: shortLandscape ? 5 : 7),
                       Text(
                         audioReady ? 'Audio ready' : 'Audio offline',
-                        style: const TextStyle(color: _slate2, fontSize: 12),
+                        style: TextStyle(
+                          color: _slate2,
+                          fontSize: shortLandscape ? 11 : 12,
+                        ),
                       ),
                     ],
                   ),
@@ -416,7 +428,7 @@ class _Sidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 1100;
     return Container(
-      width: compact ? 70 : 188,
+      width: compact ? 58 : 188,
       color: const Color(0xFF080D15),
       child: SafeArea(
         child: Column(

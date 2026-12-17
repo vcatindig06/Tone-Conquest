@@ -773,9 +773,102 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         return LayoutBuilder(
           builder: (context, constraints) {
             final compact = constraints.maxWidth < 1050;
+            final compactLandscape =
+                constraints.maxHeight < 620 && constraints.maxWidth > constraints.maxHeight;
             final libraryWidth = compact ? 166.0 : 188.0;
             final parameterHeight =
                 (constraints.maxHeight * 0.36).clamp(116.0, 188.0).toDouble();
+
+            final stage = RoutingStage(
+              chain: [
+                for (final block in _chain)
+                  block == null ? null : _stageBlock(block, controller),
+              ],
+              outputs: [
+                _stageBlock(
+                  _outputBlock,
+                  controller,
+                  output: true,
+                  selected: _selectedSlot == -1,
+                  id: 'output_left',
+                ),
+                _stageBlock(
+                  _outputBlock,
+                  controller,
+                  output: true,
+                  id: 'output_branch_left',
+                ),
+                _stageBlock(
+                  _outputBlock,
+                  controller,
+                  output: true,
+                  id: 'output_right',
+                ),
+                _stageBlock(
+                  _outputBlock,
+                  controller,
+                  output: true,
+                  id: 'output_branch_right',
+                ),
+              ],
+              selectedSlot: _selectedSlot,
+              activeCode: active.code,
+              activeName: active.name,
+              selectedBank: _selectedBank,
+              showAllBanks: _showAllBanks,
+              triggerKey: _presetTriggerKey,
+              branchClosed: [
+                _branchClosed(0, controller),
+                _branchClosed(1, controller),
+              ],
+              onSlotTap: _selectSlot,
+              onEmptySlotTap: (slot) => _openFxChooser(preferredSlot: slot),
+              onOutputTap: () => setState(() => _selectedSlot = -1),
+              onAddTap: () => _openFxChooser(),
+              onToggleBranch: _toggleBranch,
+              onPresetTap: _openPresetMenu,
+              onSave: _savePreset,
+              onPrevious: () => _stepPreset(-1),
+              onNext: () => _stepPreset(1),
+              onBankSelected: (bank) => setState(() {
+                _selectedBank = bank;
+                _showAllBanks = false;
+              }),
+              onAllBanks: () => setState(() => _showAllBanks = true),
+              onMenuAction: _handleMenuAction,
+            );
+
+            if (compactLandscape) {
+              final overlayHeight =
+                  (constraints.maxHeight * 0.48).clamp(154.0, 210.0).toDouble();
+              return Stack(
+                children: [
+                  Positioned.fill(child: stage),
+                  if (selected != null)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: overlayHeight,
+                      child: Material(
+                        color: _rigDock,
+                        elevation: 16,
+                        child: DecoratedBox(
+                          decoration: const BoxDecoration(
+                            border: Border(top: BorderSide(color: Color(0x24FFFFFF))),
+                          ),
+                          child: _BottomParameterPanel(
+                            block: selected,
+                            controller: controller,
+                            onRemove: !selected.isNative ? _removeSelected : null,
+                            onClose: () => setState(() => _selectedSlot = null),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            }
 
             return Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -795,66 +888,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                 Expanded(
                   child: Column(
                     children: [
-                      Expanded(
-                        child: RoutingStage(
-                          chain: [
-                            for (final block in _chain)
-                              block == null ? null : _stageBlock(block, controller),
-                          ],
-                          outputs: [
-                            _stageBlock(
-                              _outputBlock,
-                              controller,
-                              output: true,
-                              selected: _selectedSlot == -1,
-                              id: 'output_left',
-                            ),
-                            _stageBlock(
-                              _outputBlock,
-                              controller,
-                              output: true,
-                              id: 'output_branch_left',
-                            ),
-                            _stageBlock(
-                              _outputBlock,
-                              controller,
-                              output: true,
-                              id: 'output_right',
-                            ),
-                            _stageBlock(
-                              _outputBlock,
-                              controller,
-                              output: true,
-                              id: 'output_branch_right',
-                            ),
-                          ],
-                          selectedSlot: _selectedSlot,
-                          activeCode: active.code,
-                          activeName: active.name,
-                          selectedBank: _selectedBank,
-                          showAllBanks: _showAllBanks,
-                          triggerKey: _presetTriggerKey,
-                          branchClosed: [
-                            _branchClosed(0, controller),
-                            _branchClosed(1, controller),
-                          ],
-                          onSlotTap: _selectSlot,
-                          onEmptySlotTap: (slot) => _openFxChooser(preferredSlot: slot),
-                          onOutputTap: () => setState(() => _selectedSlot = -1),
-                          onAddTap: () => _openFxChooser(),
-                          onToggleBranch: _toggleBranch,
-                          onPresetTap: _openPresetMenu,
-                          onSave: _savePreset,
-                          onPrevious: () => _stepPreset(-1),
-                          onNext: () => _stepPreset(1),
-                          onBankSelected: (bank) => setState(() {
-                            _selectedBank = bank;
-                            _showAllBanks = false;
-                          }),
-                          onAllBanks: () => setState(() => _showAllBanks = true),
-                          onMenuAction: _handleMenuAction,
-                        ),
-                      ),
+                      Expanded(child: stage),
                       SizedBox(
                         height: parameterHeight,
                         child: _BottomParameterPanel(
@@ -1006,7 +1040,32 @@ class _FxChooserDialog extends StatefulWidget {
 }
 
 class _FxChooserDialogState extends State<_FxChooserDialog> {
+  static const _familyRowHeight = 48.0;
+  static const _familyRowGap = 4.0;
+
   late String _family = widget.initialFamily;
+  final ScrollController _familyScroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_familyScroll.hasClients) return;
+      final index = widget.families.indexWhere((family) => family.name == _family);
+      if (index <= 0) return;
+      final target = (index * (_familyRowHeight + _familyRowGap)).clamp(
+        0.0,
+        _familyScroll.position.maxScrollExtent,
+      );
+      _familyScroll.jumpTo(target);
+    });
+  }
+
+  @override
+  void dispose() {
+    _familyScroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1014,17 +1073,17 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final height = constraints.maxHeight.isFinite
-              ? math.min(430.0, constraints.maxHeight)
-              : 430.0;
+          final compact = constraints.maxWidth < 660;
+          final height = math.min(500.0, constraints.maxHeight);
+          final familyWidth = compact ? 128.0 : 150.0;
           return SizedBox(
-            width: 720,
+            width: 760,
             height: height,
             child: Container(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+              padding: EdgeInsets.all(compact ? 14 : 16),
               decoration: BoxDecoration(
                 color: const Color(0xFF0D1520),
                 borderRadius: BorderRadius.circular(16),
@@ -1043,13 +1102,17 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                   Row(
                     children: [
                       Container(
-                        width: 34,
-                        height: 34,
+                        width: 36,
+                        height: 36,
                         decoration: BoxDecoration(
                           color: _rigCyan.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(9),
                         ),
-                        child: const Icon(Icons.add_rounded, color: _rigCyan, size: 20),
+                        child: const Icon(
+                          Icons.add_rounded,
+                          color: _rigCyan,
+                          size: 21,
+                        ),
                       ),
                       const SizedBox(width: 10),
                       const Expanded(
@@ -1061,38 +1124,46 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                               'Add effect',
                               style: TextStyle(
                                 color: _rigText,
-                                fontSize: 16,
+                                fontSize: 17,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
                             SizedBox(height: 2),
                             Text(
                               'Choose an effect to place on the routing stage.',
-                              style: TextStyle(color: _rigMuted, fontSize: 11),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: _rigMuted, fontSize: 11.5),
                             ),
                           ],
                         ),
                       ),
                       IconButton(
                         tooltip: 'Close FX chooser',
+                        constraints: const BoxConstraints.tightFor(
+                          width: 48,
+                          height: 48,
+                        ),
                         onPressed: () => Navigator.of(context).pop(),
                         icon: const Icon(Icons.close_rounded, color: _rigMuted),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   const Divider(height: 1, color: Color(0x1AFFFFFF)),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Expanded(
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         SizedBox(
-                          width: 150,
+                          width: familyWidth,
                           child: ListView.separated(
+                            controller: _familyScroll,
                             padding: EdgeInsets.zero,
                             itemCount: widget.families.length,
-                            separatorBuilder: (_, _) => const SizedBox(height: 4),
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: _familyRowGap),
                             itemBuilder: (context, index) {
                               final family = widget.families[index];
                               final selected = family.name == _family;
@@ -1103,36 +1174,45 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                 borderRadius: BorderRadius.circular(8),
                                 clipBehavior: Clip.antiAlias,
                                 child: InkWell(
-                                  key: ValueKey('fx-chooser-family-${family.name}'),
-                                  onTap: () => setState(() => _family = family.name),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 8,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          family.icon,
-                                          size: 15,
-                                          color: selected ? _rigCyan : _rigMuted,
-                                        ),
-                                        const SizedBox(width: 7),
-                                        Expanded(
-                                          child: Text(
-                                            family.name,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: selected ? _rigText : _rigMuted,
-                                              fontSize: 11,
-                                              fontWeight: selected
-                                                  ? FontWeight.w800
-                                                  : FontWeight.w600,
+                                  key: ValueKey(
+                                    'fx-chooser-family-${family.name}',
+                                  ),
+                                  onTap: () =>
+                                      setState(() => _family = family.name),
+                                  child: SizedBox(
+                                    height: _familyRowHeight,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            family.icon,
+                                            size: 16,
+                                            color: selected
+                                                ? _rigCyan
+                                                : _rigMuted,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              family.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: selected
+                                                    ? _rigText
+                                                    : _rigMuted,
+                                                fontSize: 12.5,
+                                                fontWeight: selected
+                                                    ? FontWeight.w800
+                                                    : FontWeight.w600,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -1140,7 +1220,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                             },
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1151,7 +1231,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                     _family.toUpperCase(),
                                     style: const TextStyle(
                                       color: _rigText,
-                                      fontSize: 10,
+                                      fontSize: 11,
                                       fontWeight: FontWeight.w800,
                                       letterSpacing: 1,
                                     ),
@@ -1161,7 +1241,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                     '${variants.length} FX',
                                     style: const TextStyle(
                                       color: _rigMuted,
-                                      fontSize: 10,
+                                      fontSize: 10.5,
                                     ),
                                   ),
                                 ],
@@ -1171,7 +1251,8 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                 child: ListView.separated(
                                   padding: EdgeInsets.zero,
                                   itemCount: variants.length,
-                                  separatorBuilder: (_, _) => const SizedBox(height: 4),
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(height: 5),
                                   itemBuilder: (context, index) {
                                     final block = variants[index];
                                     return Material(
@@ -1179,83 +1260,113 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                       borderRadius: BorderRadius.circular(8),
                                       clipBehavior: Clip.antiAlias,
                                       child: InkWell(
-                                        key: ValueKey('fx-chooser-item-${block.id}'),
-                                        onTap: () => Navigator.of(context).pop(block),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 8,
+                                        key: ValueKey(
+                                          'fx-chooser-item-${block.id}',
+                                        ),
+                                        onTap: () =>
+                                            Navigator.of(context).pop(block),
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            minHeight: 52,
                                           ),
-                                          child: Row(
-                                            children: [
-                                              Icon(
-                                                block.icon,
-                                                color: _routingColor(block),
-                                                size: 18,
-                                              ),
-                                              const SizedBox(width: 9),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children: [
-                                                    Text(
-                                                      block.model.isEmpty
-                                                          ? block.name
-                                                          : block.model,
-                                                      maxLines: 1,
-                                                      overflow: TextOverflow.ellipsis,
-                                                      style: const TextStyle(
-                                                        color: _rigText,
-                                                        fontSize: 11,
-                                                        fontWeight: FontWeight.w700,
-                                                      ),
-                                                    ),
-                                                    if (block.model.isNotEmpty &&
-                                                        block.model != block.name)
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 8,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Icon(
+                                                  block.icon,
+                                                  color: _routingColor(block),
+                                                  size: 19,
+                                                ),
+                                                const SizedBox(width: 9),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
                                                       Text(
-                                                        block.name,
+                                                        block.model.isEmpty
+                                                            ? block.name
+                                                            : block.model,
                                                         maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
                                                         style: const TextStyle(
-                                                          color: _rigMuted,
-                                                          fontSize: 9,
+                                                          color: _rigText,
+                                                          fontSize: 12,
+                                                          fontWeight:
+                                                              FontWeight.w700,
                                                         ),
                                                       ),
-                                                  ],
-                                                ),
-                                              ),
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(
-                                                  horizontal: 6,
-                                                  vertical: 2,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: block.isNative
-                                                      ? _rigTeal.withValues(alpha: 0.14)
-                                                      : Colors.amber.withValues(alpha: 0.12),
-                                                  borderRadius: BorderRadius.circular(5),
-                                                ),
-                                                child: Text(
-                                                  block.isNative ? 'DSP' : 'PREVIEW',
-                                                  style: TextStyle(
-                                                    color: block.isNative
-                                                        ? _rigTeal
-                                                        : Colors.amber.shade600,
-                                                    fontSize: 8,
-                                                    fontWeight: FontWeight.w800,
-                                                    letterSpacing: 0.4,
+                                                      if (block.model
+                                                              .isNotEmpty &&
+                                                          block.model !=
+                                                              block.name)
+                                                        Text(
+                                                          block.name,
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style: const TextStyle(
+                                                            color: _rigMuted,
+                                                            fontSize: 9.5,
+                                                          ),
+                                                        ),
+                                                    ],
                                                   ),
                                                 ),
-                                              ),
-                                              const SizedBox(width: 6),
-                                              const Icon(
-                                                Icons.add_circle_outline_rounded,
-                                                color: _rigCyan,
-                                                size: 17,
-                                              ),
-                                            ],
+                                                Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 6,
+                                                        vertical: 3,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: block.isNative
+                                                        ? _rigTeal.withValues(
+                                                            alpha: 0.14,
+                                                          )
+                                                        : Colors.amber
+                                                            .withValues(
+                                                              alpha: 0.12,
+                                                            ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          5,
+                                                        ),
+                                                  ),
+                                                  child: Text(
+                                                    block.isNative
+                                                        ? 'DSP'
+                                                        : 'PREVIEW',
+                                                    style: TextStyle(
+                                                      color: block.isNative
+                                                          ? _rigTeal
+                                                          : Colors
+                                                                .amber
+                                                                .shade600,
+                                                      fontSize: 8.5,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      letterSpacing: 0.4,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                const Icon(
+                                                  Icons
+                                                      .add_circle_outline_rounded,
+                                                  color: _rigCyan,
+                                                  size: 20,
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -1447,11 +1558,13 @@ class _BottomParameterPanel extends StatelessWidget {
     required this.block,
     required this.controller,
     required this.onRemove,
+    this.onClose,
   });
 
   final _RigBlock? block;
   final ToneController controller;
   final VoidCallback? onRemove;
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -1538,6 +1651,17 @@ class _BottomParameterPanel extends StatelessWidget {
                         visualDensity: VisualDensity.compact,
                       ),
                     ],
+                    if (onClose != null)
+                      IconButton(
+                        tooltip: 'Close parameters',
+                        onPressed: onClose,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 44,
+                          height: 44,
+                        ),
+                        icon: const Icon(Icons.close_rounded, color: _rigMuted, size: 20),
+                      ),
                   ],
                 ),
                 const Divider(height: 10, color: Color(0x1AFFFFFF)),
