@@ -3729,22 +3729,22 @@ struct tc::ToneChain::Impl
                     break;
                 case ToneChain::Block::volume:
                 {
-                    const float db = (values[436] - 50.0f) * 0.24f;
+                    const float db = (values[382] - 50.0f) * 0.24f;
                     const float gain = std::pow (10.0f, db / 20.0f);
                     for (int i = 0; i < numSamples; ++i) { left[i] *= gain; right[i] *= gain; }
                     break;
                 }
                 case ToneChain::Block::gain:
                 {
-                    const float db = (values[437] - 50.0f) * 0.24f;
+                    const float db = (values[383] - 50.0f) * 0.24f;
                     const float gain = std::pow (10.0f, db / 20.0f);
                     for (int i = 0; i < numSamples; ++i) { left[i] *= gain; right[i] *= gain; }
                     break;
                 }
                 case ToneChain::Block::phaseDoctor:
                 {
-                    const float align = std::clamp (values[438] / 100.0f, 0.0f, 1.0f);
-                    const float extra = std::clamp (values[439] / 100.0f, 0.0f, 1.0f);
+                    const float align = std::clamp (values[384] / 100.0f, 0.0f, 1.0f);
+                    const float extra = std::clamp (values[385] / 100.0f, 0.0f, 1.0f);
                     if (align > 0.5f)
                         for (int i = 0; i < numSamples; ++i) { float t = left[i]; left[i] = right[i]; right[i] = t; }
                     if (extra > 0.5f)
@@ -3756,11 +3756,11 @@ struct tc::ToneChain::Impl
                     static float bufL[8192] = {};
                     static float bufR[8192] = {};
                     static int wp = 0;
-                    const float levelDb = (values[447] - 50.0f) * 0.24f;
+                    const float levelDb = (values[393] - 50.0f) * 0.24f;
                     const float level = std::pow (10.0f, levelDb / 20.0f);
-                    const float spreadMs = values[446];
+                    const float spreadMs = values[392];
                     const int delaySamples = std::clamp ((int) (spreadMs / 100.0f * 0.05f * (float) sampleRate), 1, 4096);
-                    const float inputSel = values[445];
+                    const float inputSel = values[391];
                     for (int i = 0; i < numSamples; ++i)
                     {
                         float inL = left[i];
@@ -3782,9 +3782,9 @@ struct tc::ToneChain::Impl
                 }
                 case ToneChain::Block::blend:
                 {
-                    const float blend = std::clamp (values[441] / 100.0f, 0.0f, 1.0f);
-                    const float blendLevel = std::pow (10.0f, ((values[442] - 50.0f) * 0.24f) / 20.0f);
-                    const float output = std::pow (10.0f, ((values[443] - 50.0f) * 0.24f) / 20.0f);
+                    const float blend = std::clamp (values[387] / 100.0f, 0.0f, 1.0f);
+                    const float blendLevel = std::pow (10.0f, ((values[388] - 50.0f) * 0.24f) / 20.0f);
+                    const float output = std::pow (10.0f, ((values[389] - 50.0f) * 0.24f) / 20.0f);
                     for (int i = 0; i < numSamples; ++i)
                     {
                         left[i] = left[i] * (1.0f - blend + blend * blendLevel) * output;
@@ -3956,7 +3956,7 @@ struct tc::ToneChain::Impl
         100.0f, 45.0f, 30.0f, 0.0f, 46.67f,
         75.0f, 50.0f, 100.0f, 50.0f, 50.0f,
         50.0f, 75.0f, 0.0f, 100.0f, 50.0f, 0.0f,
-        0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f
+        100.0f, 100.0f, 0.0f, 0.0f, 50.0f, 50.0f, 50.0f, 100.0f, 50.0f, 50.0f, 50.0f, 50.0f
     };
 
     std::atomic<float> peak { 0.0f };
