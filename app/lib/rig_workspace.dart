@@ -2435,15 +2435,14 @@ class _BottomParameter extends StatelessWidget {
                   child: ToggleButtons(
                     isSelected: [value < 25, value >= 25 && value < 75, value >= 75],
                     onPressed: (index) => onChanged(index == 0 ? 0 : (index == 1 ? 50 : 100)),
-                    padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 2),
-                    constraints: const BoxConstraints(minWidth: 20, minHeight: 22),
+                    constraints: const BoxConstraints(minWidth: 16, minHeight: 22),
                     borderRadius: BorderRadius.circular(7),
                     borderColor: const Color(0x334B6178),
                     selectedBorderColor: _rigCyan,
                     selectedColor: _rigText,
                     color: _rigMuted,
                     fillColor: _rigCyan.withValues(alpha: 0.16),
-                    textStyle: const TextStyle(fontSize: 7, fontWeight: FontWeight.w800),
+                    textStyle: const TextStyle(fontSize: 6, fontWeight: FontWeight.w800),
                     children: const [
                       Padding(
                         padding: EdgeInsets.symmetric(horizontal: 1),
