@@ -290,22 +290,7 @@ const _RigBlock _outputBlock = _RigBlock(
   model: 'Master Output',
 );
 
-const List<_RigBlock> _initialRig = [
-  _inputBlock,
-  _gateBlock,
-  _compressorBlock,
-  _vintageCompressorBlock,
-  _vcaCompressorBlock,
-  _tubeCompressorBlock,
-  _digitalCompressorBlock,
-  _driveBlock,
-  _ampBlock,
-  _chimeCabBlock,
-  _studioCompressorBlock,
-  _parametricEqBlock,
-  _delayBlock,
-  _reverbHallBlock,
-];
+const List<_RigBlock> _initialRig = [];
 
 const Map<String, List<_RigBlock>> _fxCatalog = {
   'Dynamics': [
@@ -410,7 +395,7 @@ class RigWorkspaceScreen extends StatefulWidget {
 class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   late final List<_RigBlock?> _chain = [
     ..._initialRig,
-    ...List<_RigBlock?>.filled(2, null),
+    ...List<_RigBlock?>.filled(16, null),
   ];
 
   final GlobalKey _presetTriggerKey = GlobalKey();
@@ -428,7 +413,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   String _selectedFamily = 'Dynamics';
   int? _selectedSlot;
   int _activeScene = 0;
-  String _draftPresetName = 'Basic Routing';
+  String _draftPresetName = '1A';
   String _selectedBank = 'A';
   bool _showAllBanks = false;
   int _appliedRigRevision = 0;
@@ -585,14 +570,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       }
     }
 
-    final nativeStage = block.nativeStage;
-    if (nativeStage != null) {
-      final existing = _chain.indexWhere((item) => item?.nativeStage == nativeStage);
-      if (existing >= 0) {
-        setState(() => _selectedSlot = existing);
-        return;
-      }
-    }
 
     final index = preferredSlot != null &&
             preferredSlot >= 0 &&
@@ -2335,7 +2312,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 ],
                 if (block != null && block!.id == 'eq_parametric')
                   SizedBox(
-                    height: 88,
+                    height: 82,
                     child: CustomPaint(
                       key: const ValueKey('eq-graph'),
                       painter: _EqGraphPainter(block!, controller),

@@ -83,7 +83,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('2A'), findsOneWidget);
-    expect(find.text('Basic Routing'), findsOneWidget);
+    expect(find.text('1A'), findsOneWidget);
     expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
     expect(find.byKey(const ValueKey('preset-save-button')), findsOneWidget);
     expect(find.text('FX LIBRARY'), findsOneWidget);
@@ -107,24 +107,24 @@ void main() {
     await tester.pump();
 
     expect(find.text('2A'), findsOneWidget);
-    expect(find.text('Basic Routing'), findsOneWidget);
+    expect(find.text('1A'), findsOneWidget);
     expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
     expect(find.byTooltip('Input'), findsOneWidget);
     const blockKeys = [
-      'rig-block-input-0-0',
-      'rig-block-gate-0-1',
-      'rig-block-compressor-0-2',
-      'rig-block-compressor_vintage-0-3',
-      'rig-block-compressor_vca-0-4',
-      'rig-block-compressor_tube-0-5',
-      'rig-block-compressor_digital-0-6',
-      'rig-block-drive-0-7',
-      'rig-block-amp-8-0',
-      'rig-block-cab_chime-8-1',
-      'rig-block-compressor_studio-8-2',
-      'rig-block-eq_parametric-8-3',
-      'rig-block-delay-8-4',
-      'rig-block-reverb_hall-8-5',
+      'rig-block-empty-0-0',
+      'rig-block-empty-0-1',
+      'rig-block-empty-0-2',
+      'rig-block-empty-0-3',
+      'rig-block-empty-0-4',
+      'rig-block-empty-0-5',
+      'rig-block-empty-0-6',
+      'rig-block-empty-0-7',
+      'rig-block-empty-8-0',
+      'rig-block-empty-8-1',
+      'rig-block-empty-8-2',
+      'rig-block-empty-8-3',
+      'rig-block-empty-8-4',
+      'rig-block-empty-8-5',
       'rig-block-empty-8-6',
       'rig-block-empty-8-7',
     ];
@@ -703,7 +703,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('2A'), findsOneWidget);
-    expect(find.text('Basic Routing'), findsOneWidget);
+    expect(find.text('1A'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Choose preset'));
     await tester.pumpAndSettle();
@@ -717,7 +717,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Lead Tone'), findsOneWidget);
-    expect(find.text('Basic Routing'), findsNothing);
+    expect(find.text('1A'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('preset-save-button')));
     await tester.pumpAndSettle();
@@ -1051,7 +1051,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(controller.presets, isEmpty);
-    expect(find.text('Basic Routing'), findsOneWidget);
+    expect(find.text('1A'), findsOneWidget);
     controller.dispose();
   });
 
