@@ -181,7 +181,7 @@ const _RigBlock _ampBlock = _RigBlock(
   model: 'Clearroom Clean',
   nativeStage: 5,
   parameterIds: [11, 12, 13, 14, 15, 16],
-  labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Level'],
+  labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Master'],
 );
 const _RigBlock _cabBlock = _RigBlock(
   id: 'cab',

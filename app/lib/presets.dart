@@ -466,12 +466,12 @@ class ToneController extends ChangeNotifier {
     8: 10, // Drive gain
     9: 50, // Drive tone
     10: 50, // Drive level
-    11: 20, // Amp gain
-    12: 50,
-    13: 50,
-    14: 50,
-    15: 50,
-    16: 65, // Amp level
+    11: 35, // Clean Amp gain
+    12: 50, // Clean Amp bass
+    13: 50, // Clean Amp mid
+    14: 55, // Clean Amp treble
+    15: 45, // Clean Amp presence
+    16: 70, // Clean Amp master
     17: 65, // Cab level
     18: 50,
     19: 50,
