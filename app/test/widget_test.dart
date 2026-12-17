@@ -209,9 +209,8 @@ void main() {
     await tester.pump();
 
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('THRESHOLD'), findsOneWidget);
+    expect(find.text('REDUCTION'), findsOneWidget);
     expect(find.text('DETECTOR'), findsOneWidget);
-    expect(find.text('KNEE'), findsOneWidget);
     controller.dispose();
   });
 
@@ -339,12 +338,12 @@ void main() {
 
     expect(find.text('Optical Compressor'), findsNWidgets(2));
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('THRESHOLD'), findsOneWidget);
-    expect(find.text('RATIO'), findsOneWidget);
-    expect(find.text('ATTACK'), findsOneWidget);
-    expect(find.text('RELEASE'), findsOneWidget);
-    expect(find.text('MAKEUP'), findsOneWidget);
-    expect(find.text('MIX'), findsOneWidget);
+    expect(find.text('SENSITIVITY'), findsOneWidget);
+    expect(find.text('RECOVERY'), findsOneWidget);
+    expect(find.text('MEMORY'), findsOneWidget);
+    expect(find.text('LOW-END REJECT'), findsOneWidget);
+    expect(find.text('OUTPUT TRIM'), findsOneWidget);
+    expect(find.text('PARALLEL'), findsOneWidget);
     controller.dispose();
   });
 
@@ -443,12 +442,12 @@ void main() {
 
     expect(find.text('Vintage Compressor'), findsNWidgets(2));
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('THRESHOLD'), findsOneWidget);
-    expect(find.text('RATIO'), findsOneWidget);
-    expect(find.text('ATTACK'), findsOneWidget);
-    expect(find.text('RELEASE'), findsOneWidget);
-    expect(find.text('MAKEUP'), findsOneWidget);
-    expect(find.text('MIX'), findsOneWidget);
+    expect(find.text('SUSTAIN'), findsOneWidget);
+    expect(find.text('PICK ATTACK'), findsOneWidget);
+    expect(find.text('TONE'), findsOneWidget);
+    expect(find.text('COLOR'), findsOneWidget);
+    expect(find.text('LEVEL'), findsOneWidget);
+    expect(find.text('BLEND'), findsOneWidget);
     controller.dispose();
   });
 
@@ -491,8 +490,9 @@ void main() {
     expect(find.text('RATIO'), findsOneWidget);
     expect(find.text('ATTACK'), findsOneWidget);
     expect(find.text('RELEASE'), findsOneWidget);
-    expect(find.text('MAKEUP'), findsOneWidget);
-    expect(find.text('MIX'), findsOneWidget);
+    expect(find.text('KNEE'), findsOneWidget);
+    expect(find.text('MAKEUP GAIN'), findsOneWidget);
+    expect(find.text('SIDECHAIN HPF'), findsOneWidget);
     controller.dispose();
   });
 
@@ -531,12 +531,12 @@ void main() {
 
     expect(find.text('VCA Compressor'), findsNWidgets(2));
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('THRESHOLD'), findsOneWidget);
-    expect(find.text('RATIO'), findsOneWidget);
-    expect(find.text('ATTACK'), findsOneWidget);
-    expect(find.text('RELEASE'), findsOneWidget);
-    expect(find.text('MAKEUP'), findsOneWidget);
-    expect(find.text('MIX'), findsOneWidget);
+    expect(find.text('CLAMP'), findsOneWidget);
+    expect(find.text('PUNCH'), findsOneWidget);
+    expect(find.text('SNAP'), findsOneWidget);
+    expect(find.text('MAX REDUCTION'), findsOneWidget);
+    expect(find.text('DETECTOR HPF'), findsOneWidget);
+    expect(find.text('OUTPUT'), findsOneWidget);
     controller.dispose();
   });
 
@@ -575,12 +575,12 @@ void main() {
 
     expect(find.text('Tube Compressor'), findsNWidgets(2));
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('THRESHOLD'), findsOneWidget);
-    expect(find.text('RATIO'), findsOneWidget);
-    expect(find.text('ATTACK'), findsOneWidget);
-    expect(find.text('RELEASE'), findsOneWidget);
-    expect(find.text('MAKEUP'), findsOneWidget);
-    expect(find.text('MIX'), findsOneWidget);
+    expect(find.text('INPUT DRIVE'), findsOneWidget);
+    expect(find.text('BIAS'), findsOneWidget);
+    expect(find.text('DENSITY'), findsOneWidget);
+    expect(find.text('BLOOM'), findsOneWidget);
+    expect(find.text('HARMONICS'), findsOneWidget);
+    expect(find.text('OUTPUT'), findsOneWidget);
     controller.dispose();
   });
 
@@ -603,26 +603,20 @@ void main() {
 
     expect(find.text('Digital Compressor'), findsNWidgets(2));
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('THRESHOLD'), findsOneWidget);
-    expect(find.text('RATIO'), findsOneWidget);
-    expect(find.text('ATTACK'), findsOneWidget);
-    expect(find.text('RELEASE'), findsOneWidget);
-    expect(find.text('MAKEUP'), findsOneWidget);
-    expect(find.text('MIX'), findsOneWidget);
+    expect(find.text('REDUCTION'), findsOneWidget);
+    expect(find.text('RESPONSE'), findsOneWidget);
+    expect(find.text('RETURN'), findsOneWidget);
+    expect(find.text('AHEAD'), findsOneWidget);
+    expect(find.text('HOLD'), findsOneWidget);
     expect(find.text('DETECTOR'), findsOneWidget);
-    expect(find.text('KNEE'), findsOneWidget);
+    expect(find.text('TRANSIENT KEEP'), findsOneWidget);
+    expect(find.text('OUTPUT GUARD'), findsOneWidget);
     expect(find.text('PEAK'), findsOneWidget);
     expect(find.text('RMS'), findsOneWidget);
-    expect(find.text('HARD'), findsOneWidget);
-    expect(find.text('SOFT'), findsOneWidget);
 
     await tester.tap(find.text('RMS'));
     await tester.pump();
-    expect(controller.parameter(64), 100);
-
-    await tester.tap(find.text('HARD'));
-    await tester.pump();
-    expect(controller.parameter(65), 0);
+    expect(controller.parameter(63), 50);
 
     await controller.setEnabled('compressor_digital', true);
     expect(controller.enabled('compressor_digital'), isTrue);
