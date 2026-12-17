@@ -473,6 +473,11 @@ class ToneController extends ChangeNotifier {
     15: 45, // Clean Amp presence
     16: 70, // Clean Amp master
     89: 0, // Clean Amp bright
+    90: 40, // Grit Amp sag
+    91: 50, // Grit Amp breakup
+    92: 45, // OD/Lead Amp resonance
+    93: 55, // OD Amp tight
+    94: 33, // Lead Amp lead boost
     17: 65, // Cab level
     18: 50,
     19: 50,
