@@ -456,7 +456,7 @@ class ToneController extends ChangeNotifier {
 
   static const Map<int, double> _defaultParameters = {
     0: 50, // Input gain
-    1: 44, // Simple Gate threshold
+         1: 70, // Simple Gate threshold
     2: 42, // Optical Sensitivity
     3: 33, // Optical Recovery
     4: 55, // Optical Memory

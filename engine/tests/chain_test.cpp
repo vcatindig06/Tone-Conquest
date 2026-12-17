@@ -171,7 +171,7 @@ namespace
         // Keep each variant at the same detector baseline for every comparison.
         // The target parameter below overrides its corresponding default only
         // for the one control being varied.
-        chain.setParameter (66, 90.0f);
+        chain.setParameter (66, 60.0f);
         chain.setParameter (72, adaptiveBaseThreshold);
         chain.setParameter (78, 60.0f);
         chain.setParameter (parameter, value);
@@ -748,7 +748,7 @@ int main()
     /* Utility Gate: threshold crossing, attack, hold, release, attenuation and hysteresis. */
     const Render utilityGateOnly = renderGateScenario (66, 90.0f, 1);
     const Render utilityGateDry = renderGateScenario (66, 90.0f, 0);
-    const Render utilityThreshold = renderGateScenario (66, 100.0f, 1);
+    const Render utilityThreshold = renderGateScenario (66, 50.0f, 1);
     const Render utilityAttack = renderGateScenario (67, 95.0f, 1);
     const Render utilityHold = renderGateScenario (68, 95.0f, 1);
     const Render utilityRelease = renderGateScenario (69, 95.0f, 1);
@@ -812,7 +812,7 @@ int main()
     const Render sidechainHpf = renderGateScenario (79, 95.0f, 3);
     const Render sidechainAttack = renderGateScenario (80, 95.0f, 3);
     const Render sidechainHold = renderGateScenario (81, 95.0f, 3);
-    const Render sidechainRelease = renderGateScenario (82, 0.0f, 3);
+    const Render sidechainRelease = renderGateScenario (82, 95.0f, 3);
     const Render sidechainRange = renderGateScenario (83, 100.0f, 3);
     const double sidechainDifference = differenceRms (sidechainGateOnly, sidechainGateDry);
     const double sidechainThresholdChange = differenceRms (sidechainGateOnly, sidechainThreshold);

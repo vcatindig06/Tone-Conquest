@@ -21,6 +21,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <vector>
 
@@ -129,12 +130,12 @@ namespace
             const float depthDb = std::clamp (depthValue, 0.0f, 100.0f) * 0.8f;
 
             const float openThreshold = decibelsToGain (std::clamp (thresholdDb, -80.0f, 0.0f));
-            const float closeThreshold = openThreshold * 0.5f;
+            const float closeThreshold = openThreshold;
             const float attackCoefficient = onePoleCoefficient (sampleRate, attackMs * 0.001);
             const float releaseCoefficient = onePoleCoefficient (sampleRate, releaseMs * 0.001);
-            const int holdSamples = (int) (holdMs * 0.001 * sampleRate);
             const float closedGain = decibelsToGain (-depthDb);
-            const float envelopeCoefficient = onePoleCoefficient (sampleRate, 0.05);
+            const float envelopeCoefficient = onePoleCoefficient (sampleRate, 0.01);
+            const int holdSamples = (int) (holdMs * 0.001 * sampleRate);
 
             for (int i = 0; i < numSamples; ++i)
             {
@@ -286,7 +287,7 @@ namespace
         void reset()
         {
             envelope = 0.0f;
-            noiseFloorPower = 1.0e-8f;
+            noiseFloorPower = 1.0e-6f;
             appliedGain = 0.0f;
             holdSamplesRemaining = 0;
             open = false;
@@ -299,7 +300,7 @@ namespace
         {
             const float thresholdDbBase = -80.0f
                 + std::clamp (baseThresholdValue, 0.0f, 100.0f) * 0.8f;
-            const float noiseMarginDb = 18.0f
+            const float noiseMarginDb = 26.0f
                 - std::clamp (sensitivityValue, 0.0f, 100.0f) * 0.15f;
             const float adaptSpeedMs = 10.0f
                 + std::clamp (attackValue, 0.0f, 100.0f) * 19.9f;
@@ -308,7 +309,7 @@ namespace
                 + std::clamp (releaseValue, 0.0f, 100.0f) * 14.95f;
             const bool noiseLearnEnabled = rangeValue >= 50.0f;
 
-            const float detectorAttack = onePoleCoefficient (sampleRate, 0.001);
+            const float detectorAttack = onePoleCoefficient (sampleRate, 0.001 + adaptSpeedMs * 0.0001);
             const float detectorRelease = onePoleCoefficient (sampleRate, 0.035);
             const float floorRise = onePoleCoefficient (sampleRate, adaptSpeedMs * 0.001);
             const float floorFall = onePoleCoefficient (sampleRate, adaptSpeedMs * 0.004);
@@ -396,6 +397,7 @@ namespace
         void reset()
         {
             lowpassState = 0.0f;
+            lowpassState2 = 0.0f;
             detectorEnvelope = 0.0f;
             appliedGain = 0.0f;
             holdSamplesRemaining = 0;
@@ -411,7 +413,7 @@ namespace
                 + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.8f
                 + (std::clamp (sourceValue, 0.0f, 100.0f) - 50.0f) * 0.5f;
             const float normalizedFilter = std::clamp (filterValue, 0.0f, 100.0f) * 0.01f;
-            const float cutoffHz = 20.0f * std::pow (100.0f, normalizedFilter);
+            const float cutoffHz = 30.0f * std::pow (150.0f, normalizedFilter);
             const float hpfCoefficient = (float) (1.0
                 - std::exp (-2.0 * 3.14159265358979323846 * cutoffHz / sampleRate));
             const float attackMs = 0.1f
@@ -420,8 +422,13 @@ namespace
                 + std::clamp (releaseValue, 0.0f, 100.0f) * 9.95f;
             const float rangeDb = -60.0f;
 
-            const float detectorAttack = onePoleCoefficient (sampleRate, 0.0008 + std::clamp (detectorValue, 0.0f, 100.0f) * 0.00002f);
-            const float detectorRelease = onePoleCoefficient (sampleRate, 0.03);
+            const bool detectorRms = std::clamp (detectorValue, 0.0f, 100.0f) >= 50.0f;
+            const float detectorAttack = detectorRms
+                ? onePoleCoefficient (sampleRate, 0.05)
+                : onePoleCoefficient (sampleRate, 0.0008);
+            const float detectorRelease = detectorRms
+                ? onePoleCoefficient (sampleRate, 0.1)
+                : onePoleCoefficient (sampleRate, 0.03);
             const float gainAttack = onePoleCoefficient (sampleRate, attackMs * 0.001);
             const float gainRelease = onePoleCoefficient (sampleRate, releaseMs * 0.001);
             const int holdSamples = (int) (0.05 * sampleRate);
@@ -432,7 +439,9 @@ namespace
             {
                 const float input = data[i];
                 lowpassState += hpfCoefficient * (input - lowpassState);
-                const float sidechainSample = input - lowpassState;
+                const float hp1 = input - lowpassState;
+                lowpassState2 += hpfCoefficient * (hp1 - lowpassState2);
+                const float sidechainSample = hp1 - lowpassState2;
                 const float magnitude = std::abs (sidechainSample);
                 const float detectorCoefficient = magnitude > detectorEnvelope
                     ? detectorAttack : detectorRelease;
@@ -472,6 +481,7 @@ namespace
     private:
         double sampleRate = 48000.0;
         float lowpassState = 0.0f;
+        float lowpassState2 = 0.0f;
         float detectorEnvelope = 0.0f;
         float appliedGain = 0.0f;
         int holdSamplesRemaining = 0;
@@ -1994,7 +2004,7 @@ struct tc::ToneChain::Impl
     juce::Reverb::Parameters reverbParameters;
 
     static constexpr std::array<float, ToneChain::parameterCount> defaults {
-        50.0f, 44.0f,
+        50.0f, 70.0f,
         42.0f, 33.0f, 55.0f, 30.0f, 50.0f, 100.0f,
         10.0f, 50.0f, 50.0f,
         20.0f, 50.0f, 50.0f, 50.0f, 50.0f, 65.0f,
@@ -2009,7 +2019,7 @@ struct tc::ToneChain::Impl
         25.0f, 50.0f, 40.0f, 21.0f, 25.0f, 50.0f,
         22.0f, 10.0f, 5.0f, 10.0f, 0.0f, 50.0f, 25.0f, 0.0f,
         48.0f, 1.0f, 16.0f, 15.0f, 25.0f, 30.0f,
-        44.0f, 50.0f, 12.0f, 16.0f, 13.0f, 0.0f,
+        70.0f, 50.0f, 12.0f, 16.0f, 13.0f, 0.0f,
         50.0f, 0.0f, 0.0f, 35.0f, 1.0f, 12.0f,
         13.0f,
         2.0f, 10.0f, 12.0f, 75.0f
