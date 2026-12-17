@@ -2380,6 +2380,136 @@ const Set<int> _eqBandTypeIds = {
   164,169,174,179,184,189,194,199,
 };
 
+class _ChoiceOption {
+  const _ChoiceOption(this.label, this.value);
+
+  final String label;
+  final double value;
+}
+
+const List<_ChoiceOption> _offOnOptions = [
+  _ChoiceOption('Off', 0),
+  _ChoiceOption('On', 100),
+];
+
+const List<_ChoiceOption> _syncNoteOptions = [
+  _ChoiceOption('1/16', 0),
+  _ChoiceOption('1/8D', 10),
+  _ChoiceOption('1/8', 20),
+  _ChoiceOption('1/4D', 35),
+  _ChoiceOption('1/4', 50),
+  _ChoiceOption('1/2', 75),
+  _ChoiceOption('1/1', 100),
+];
+
+const List<_ChoiceOption> _waveformOptions = [
+  _ChoiceOption('Sine', 0),
+  _ChoiceOption('Triangle', 50),
+  _ChoiceOption('Square', 100),
+];
+
+const List<_ChoiceOption> _eqBandBypassOptions = [
+  _ChoiceOption('Active', 100),
+  _ChoiceOption('Bypassed', 0),
+];
+
+const Map<int, List<_ChoiceOption>> _choiceOptions = {
+  63: [
+    _ChoiceOption('Peak', 0),
+    _ChoiceOption('RMS', 50),
+    _ChoiceOption('Hybrid', 100),
+  ],
+  65: [
+    _ChoiceOption('Off', 0),
+    _ChoiceOption('-0.3', 25),
+    _ChoiceOption('-1', 50),
+    _ChoiceOption('-3', 100),
+  ],
+  77: _offOnOptions,
+  79: [
+    _ChoiceOption('Input', 0),
+    _ChoiceOption('External', 50),
+    _ChoiceOption('Internal', 100),
+  ],
+  80: [
+    _ChoiceOption('Peak', 0),
+    _ChoiceOption('RMS', 50),
+  ],
+  89: _offOnOptions,
+  143: [
+    _ChoiceOption('Soft', 0),
+    _ChoiceOption('Hard', 50),
+    _ChoiceOption('Asymmetric', 100),
+  ],
+  148: [
+    _ChoiceOption('Silicon', 0),
+    _ChoiceOption('LED', 100),
+  ],
+  250: [
+    _ChoiceOption('+12', 0),
+    _ChoiceOption('+24', 100),
+  ],
+  262: _offOnOptions,
+  277: _offOnOptions,
+  278: _syncNoteOptions,
+  287: _offOnOptions,
+  288: _syncNoteOptions,
+  299: _offOnOptions,
+  300: _syncNoteOptions,
+  310: _offOnOptions,
+  311: _offOnOptions,
+  312: _syncNoteOptions,
+  316: _offOnOptions,
+  319: _offOnOptions,
+  327: _offOnOptions,
+  335: _offOnOptions,
+  343: _offOnOptions,
+  346: [
+    _ChoiceOption('2', 0),
+    _ChoiceOption('4', 20),
+    _ChoiceOption('6', 40),
+    _ChoiceOption('8', 60),
+    _ChoiceOption('10', 80),
+    _ChoiceOption('12', 100),
+  ],
+  351: _offOnOptions,
+  354: _waveformOptions,
+  358: _offOnOptions,
+  361: _waveformOptions,
+  365: _offOnOptions,
+  373: [
+    _ChoiceOption('Mono', 0),
+    _ChoiceOption('Poly', 100),
+  ],
+  381: [
+    _ChoiceOption('Linear', 0),
+    _ChoiceOption('Logarithmic', 100),
+  ],
+  384: _offOnOptions,
+  385: _offOnOptions,
+  386: [
+    _ChoiceOption('Input', 0),
+    _ChoiceOption('Grid', 100),
+  ],
+  390: [
+    _ChoiceOption('Off', 0),
+    _ChoiceOption('Grid', 100),
+  ],
+  391: [
+    _ChoiceOption('Left', 0),
+    _ChoiceOption('Stereo', 50),
+    _ChoiceOption('Right', 100),
+  ],
+  168: _eqBandBypassOptions,
+  173: _eqBandBypassOptions,
+  178: _eqBandBypassOptions,
+  183: _eqBandBypassOptions,
+  188: _eqBandBypassOptions,
+  193: _eqBandBypassOptions,
+  198: _eqBandBypassOptions,
+  203: _eqBandBypassOptions,
+};
+
 class _BottomParameter extends StatelessWidget {
   const _BottomParameter({
     required this.id,
@@ -2514,50 +2644,106 @@ class _BottomParameter extends StatelessWidget {
                 style: const TextStyle(color: _rigMuted, fontSize: 9, fontWeight: FontWeight.w800),
               ),
             ),
-            if (id != 63)
+            if (!_choiceOptions.containsKey(id) && !_eqBandTypeIds.contains(id))
               Text(_displayValue, style: TextStyle(color: accentColor, fontSize: 9, fontWeight: FontWeight.w800)),
           ],
         ),
-                Expanded(
-                  child: id == 63
-              ? Center(
-                  child: ToggleButtons(
-                    isSelected: [value < 25, value >= 25 && value < 75, value >= 75],
-                    onPressed: (index) => onChanged(index == 0 ? 0 : (index == 1 ? 50 : 100)),
-                    constraints: const BoxConstraints(minWidth: 16, minHeight: 22),
-                    borderRadius: BorderRadius.circular(7),
-                    borderColor: const Color(0x334B6178),
-                    selectedBorderColor: _rigCyan,
-                    selectedColor: _rigText,
-                    color: _rigMuted,
-                    fillColor: _rigCyan.withValues(alpha: 0.16),
-                    textStyle: const TextStyle(fontSize: 6, fontWeight: FontWeight.w800),
-                    children: const [
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 1),
-                        child: Text('PEAK'),
-                      ),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 1),
-                        child: Text('RMS'),
-                      ),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 1),
-                        child: Text('HYBRID'),
-                      ),
-                    ],
-                  ),
-                )
-              : _eqBandTypeIds.contains(id)
+        Expanded(
+          child: _eqBandTypeIds.contains(id)
               ? _EqBandTypeSelector(value: value, onChanged: onChanged)
-              : _SmartKnob(
-                  key: ValueKey('rig-knob-$id'),
-                  value: value,
-                  color: accentColor,
-                  onChanged: onChanged,
-                ),
+              : _choiceOptions.containsKey(id)
+                  ? Center(
+                      child: _ChoiceToggleGroup(
+                        id: id,
+                        options: _choiceOptions[id]!,
+                        value: value,
+                        accentColor: accentColor,
+                        onChanged: onChanged,
+                      ),
+                    )
+                  : _SmartKnob(
+                      key: ValueKey('rig-knob-$id'),
+                      value: value,
+                      color: accentColor,
+                      onChanged: onChanged,
+                    ),
         ),
       ],
+    );
+  }
+}
+
+class _ChoiceToggleGroup extends StatelessWidget {
+  const _ChoiceToggleGroup({
+    required this.id,
+    required this.options,
+    required this.value,
+    required this.accentColor,
+    required this.onChanged,
+  });
+
+  final int id;
+  final List<_ChoiceOption> options;
+  final double value;
+  final Color accentColor;
+  final ValueChanged<double> onChanged;
+
+  int get _selectedIndex {
+    var selected = 0;
+    var bestDistance = double.infinity;
+    for (var i = 0; i < options.length; i++) {
+      final distance = (options[i].value - value).abs();
+      if (distance <= bestDistance) {
+        bestDistance = distance;
+        selected = i;
+      }
+    }
+    return selected;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedIndex = _selectedIndex;
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 3,
+      runSpacing: 3,
+      children: List.generate(options.length, (index) {
+        final option = options[index];
+        final selected = index == selectedIndex;
+        return Material(
+          color: selected ? accentColor.withValues(alpha: 0.18) : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(6),
+            side: BorderSide(
+              color: selected ? accentColor : const Color(0x334B6178),
+            ),
+          ),
+          child: InkWell(
+            key: ValueKey('rig-choice-$id-${option.label}'),
+            borderRadius: BorderRadius.circular(6),
+            onTap: () => onChanged(option.value),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 20, minHeight: 22),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    option.label.toUpperCase(),
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: selected ? _rigText : _rigMuted,
+                      fontSize: 6,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }),
     );
   }
 }
