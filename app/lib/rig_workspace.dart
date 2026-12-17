@@ -2030,7 +2030,7 @@ class _FxLibraryPanel extends StatelessWidget {
   }
 }
 
-class _BottomParameterPanel extends StatelessWidget {
+class _BottomParameterPanel extends StatefulWidget {
   const _BottomParameterPanel({
     required this.block,
     required this.controller,
@@ -2042,6 +2042,18 @@ class _BottomParameterPanel extends StatelessWidget {
   final ToneController controller;
   final VoidCallback? onRemove;
   final VoidCallback? onClose;
+
+  @override
+  State<_BottomParameterPanel> createState() => _BottomParameterPanelState();
+}
+
+class _BottomParameterPanelState extends State<_BottomParameterPanel> {
+  int _cabPage = 0;
+
+  _RigBlock? get block => widget.block;
+  ToneController get controller => widget.controller;
+  VoidCallback? get onRemove => widget.onRemove;
+  VoidCallback? get onClose => widget.onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -2272,8 +2284,27 @@ class _BottomParameterPanel extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (block != null && block!.id.startsWith('cab_')) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      children: [
+                        TextButton(
+                          onPressed: () => setState(() => _cabPage = 0),
+                          child: Text('TONE', style: TextStyle(color: _cabPage == 0 ? _rigCyan : _rigMuted, fontSize: 10, fontWeight: FontWeight.w800)),
+                        ),
+                        TextButton(
+                          onPressed: () => setState(() => _cabPage = 1),
+                          child: Text('MIC', style: TextStyle(color: _cabPage == 1 ? _rigCyan : _rigMuted, fontSize: 10, fontWeight: FontWeight.w800)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 Expanded(
-                  child: block!.isNative
+                  child: block != null && block!.id.startsWith('cab_') && _cabPage == 1
+                      ? _CabMicPositionPanel(block: block!, controller: controller)
+                      : block!.isNative
                       ? block!.parameterIds.isEmpty
                           ? const Center(
                               child: Text('No editable parameters for this stage.', style: TextStyle(color: _rigMuted, fontSize: 10)),
@@ -2495,6 +2526,138 @@ class _BottomParameter extends StatelessWidget {
       ],
     );
   }
+}
+
+class _CabMicPositionPanel extends StatefulWidget {
+  const _CabMicPositionPanel({required this.block, required this.controller});
+  final _RigBlock block;
+  final ToneController controller;
+  @override
+  State<_CabMicPositionPanel> createState() => _CabMicPositionPanelState();
+}
+
+class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
+  int _selectedMic = 0;
+
+  List<int> get _micIds => _selectedMic == 0
+      ? widget.block.parameterIds.sublist(5, 9)
+      : widget.block.parameterIds.sublist(9, 13);
+
+  @override
+  Widget build(BuildContext context) {
+    final ids = _selectedMic == 0
+        ? widget.block.parameterIds.sublist(5, 9)
+        : widget.block.parameterIds.sublist(9, 13);
+    final posId = ids[0];
+    final proxId = ids[1];
+    final levelId = ids[2];
+    final panId = ids[3];
+    final pos = widget.controller.parameter(posId);
+    final prox = widget.controller.parameter(proxId);
+    final size = 180.0;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          SizedBox(
+            width: size,
+            height: size,
+            child: Stack(
+              children: [
+                CustomPaint(size: Size(size, size), painter: _CabSpeakerPainter()),
+                for (var m = 0; m < 2; m++)
+                  _micDot(
+                    m,
+                    m == 0 ? widget.block.parameterIds.sublist(5, 9) : widget.block.parameterIds.sublist(9, 13),
+                    size,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  TextButton(onPressed: () => setState(() => _selectedMic = 0), child: Text('MIC 1', style: TextStyle(color: _selectedMic == 0 ? _rigCyan : _rigMuted, fontSize: 10, fontWeight: FontWeight.w800))),
+                  TextButton(onPressed: () => setState(() => _selectedMic = 1), child: Text('MIC 2', style: TextStyle(color: _selectedMic == 1 ? _rigCyan : _rigMuted, fontSize: 10, fontWeight: FontWeight.w800))),
+                ],
+              ),
+              _micSlider('Proximity', proxId),
+              _micSlider('Level', levelId),
+              _micSlider('Pan', panId),
+              Text('Pos ${pos.round()}', style: const TextStyle(color: _rigMuted, fontSize: 9)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _micDot(int index, List<int> ids, double size) {
+    final pos = widget.controller.parameter(ids[0]);
+    final prox = widget.controller.parameter(ids[1]);
+    final left = (pos / 100.0) * (size - 24);
+    final top = (prox / 100.0) * (size - 24);
+    return Positioned(
+      left: left,
+      top: top,
+      child: GestureDetector(
+        onPanUpdate: (d) {
+          final box = context.findRenderObject() as RenderBox?;
+          // fallback: use local position within stack not available; use delta
+          final newPos = (pos + d.delta.dx).clamp(0.0, 100.0);
+          final newProx = (prox + d.delta.dy).clamp(0.0, 100.0);
+          widget.controller.setParameter(ids[0], newPos);
+          widget.controller.setParameter(ids[1], newProx);
+          setState(() {});
+        },
+        child: Container(
+          width: 20,
+          height: 20,
+          decoration: BoxDecoration(
+            color: index == _selectedMic ? _rigCyan : Colors.white,
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.black, width: 1),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _micSlider(String label, int id) {
+    return SizedBox(
+      width: 160,
+      child: Row(
+        children: [
+          SizedBox(width: 70, child: Text(label, style: const TextStyle(color: _rigMuted, fontSize: 9))),
+          Expanded(
+            child: Slider(
+              value: widget.controller.parameter(id),
+              min: 0,
+              max: 100,
+              onChanged: (v) => setState(() => widget.controller.setParameter(id, v)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CabSpeakerPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = const Color(0xFF2A3441);
+    canvas.drawCircle(Offset(size.width / 2, size.height / 2), size.width / 2 - 4, paint);
+    final cone = Paint()..color = const Color(0xFF1B2330);
+    canvas.drawCircle(Offset(size.width / 2, size.height / 2), size.width / 3, cone);
+    final dust = Paint()..color = const Color(0xFF0F1720);
+    canvas.drawCircle(Offset(size.width / 2, size.height / 2), size.width / 8, dust);
+  }
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _SmartKnob extends StatefulWidget {
