@@ -183,15 +183,35 @@ const _RigBlock _ampBlock = _RigBlock(
   parameterIds: [11, 12, 13, 14, 15, 89, 16],
   labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Bright', 'Master'],
 );
-const _RigBlock _cabBlock = _RigBlock(
-  id: 'cab',
-  name: 'Cab',
+const _RigBlock _chimeCabBlock = _RigBlock(
+  id: 'cab_chime',
+  name: 'Chime 2x12',
   family: 'Cab',
   icon: Icons.speaker_group_rounded,
-  model: 'Generated Cab IR',
-  nativeStage: 6,
-  parameterIds: [17],
-  labels: ['Level'],
+  model: 'Chime 2x12',
+  nativeStage: 20,
+  parameterIds: [95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107],
+  labels: ['Low Cut', 'High Cut', 'Chime', 'Speaker Edge', 'Room', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
+);
+const _RigBlock _americanCabBlock = _RigBlock(
+  id: 'cab_american',
+  name: 'American 1x12',
+  family: 'Cab',
+  icon: Icons.speaker_group_rounded,
+  model: 'American 1x12',
+  nativeStage: 21,
+  parameterIds: [108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120],
+  labels: ['Low Cut', 'High Cut', 'Body', 'Tightness', 'Room', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
+);
+const _RigBlock _britishCabBlock = _RigBlock(
+  id: 'cab_british',
+  name: 'British 4x12',
+  family: 'Cab',
+  icon: Icons.speaker_group_rounded,
+  model: 'British 4x12',
+  nativeStage: 22,
+  parameterIds: [121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133],
+  labels: ['Low Cut', 'High Cut', 'Resonance', 'Thump', 'Bite', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
 );
 const _RigBlock _studioCompressorBlock = _RigBlock(
   id: 'compressor_studio',
@@ -254,7 +274,7 @@ const List<_RigBlock> _initialRig = [
   _digitalCompressorBlock,
   _driveBlock,
   _ampBlock,
-  _cabBlock,
+  _chimeCabBlock,
   _studioCompressorBlock,
   _eqBlock,
   _delayBlock,
@@ -276,15 +296,14 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
   ],
   'Amp': [
     _ampBlock,
-    _RigBlock(id: 'amp_edge', name: 'Grit Amp', family: 'Amp', icon: Icons.speaker_rounded, model: 'Edge-of-breakup amp', nativeStage: 5, parameterIds: [11, 12, 13, 14, 15, 90, 91, 16], labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Sag', 'Breakup', 'Master']),
-    _RigBlock(id: 'amp_overdrive', name: 'OD Amp', family: 'Amp', icon: Icons.speaker_rounded, model: 'Overdriven amp', nativeStage: 5, parameterIds: [11, 12, 13, 14, 15, 92, 93, 16], labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Resonance', 'Tight', 'Master']),
-    _RigBlock(id: 'amp_lead', name: 'Lead Amp', family: 'Amp', icon: Icons.speaker_rounded, model: 'Lead amp', nativeStage: 5, parameterIds: [11, 12, 13, 14, 15, 92, 94, 16], labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Resonance', 'Lead Boost', 'Master']),
+    _RigBlock(id: 'amp_edge', name: 'Grit Amp', family: 'Amp', icon: Icons.speaker_rounded, model: 'Edge-of-breakup amp', nativeStage: 17, parameterIds: [11, 12, 13, 14, 15, 90, 91, 16], labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Sag', 'Breakup', 'Master']),
+    _RigBlock(id: 'amp_overdrive', name: 'OD Amp', family: 'Amp', icon: Icons.speaker_rounded, model: 'Overdriven amp', nativeStage: 18, parameterIds: [11, 12, 13, 14, 15, 92, 93, 16], labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Resonance', 'Tight', 'Master']),
+    _RigBlock(id: 'amp_lead', name: 'Lead Amp', family: 'Amp', icon: Icons.speaker_rounded, model: 'Lead amp', nativeStage: 19, parameterIds: [11, 12, 13, 14, 15, 92, 94, 16], labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Resonance', 'Lead Boost', 'Master']),
   ],
   'Cab': [
-    _cabBlock,
-    _RigBlock(id: 'cab_chime', name: 'Chime 2×12', family: 'Cab', icon: Icons.speaker_group_rounded, model: 'Open-back chime cabinet'),
-    _RigBlock(id: 'cab_american', name: 'American 1×12', family: 'Cab', icon: Icons.speaker_group_rounded, model: 'American open-back cabinet'),
-    _RigBlock(id: 'cab_british', name: 'British 4×12', family: 'Cab', icon: Icons.speaker_group_rounded, model: 'British closed-back cabinet'),
+    _chimeCabBlock,
+    _americanCabBlock,
+    _britishCabBlock,
   ],
   'EQ': [
     _eqBlock,
@@ -2410,6 +2429,9 @@ class _BottomParameter extends StatelessWidget {
       return ((value - 50) * 0.24).toStringAsFixed(1) + ' dB';
     }
     if (id == 27) return (40 + value * 9.6).round().toString() + ' ms';
+    if (id == 95 || id == 108 || id == 121) return (20 + value / 100 * 480).round().toString() + ' Hz';
+    if (id == 96 || id == 109 || id == 122) return (2000 + value / 100 * 18000).round().toString() + ' Hz';
+    if (id == 123) return (60 + value / 100 * 120).round().toString() + ' Hz';
     return value.round().toString() + '%';
   }
 

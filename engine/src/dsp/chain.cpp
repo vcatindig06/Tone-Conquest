@@ -1307,6 +1307,139 @@ namespace
     };
 
     //==============================================================================
+    /* Chime Cab */
+    class ChimeCab
+    {
+    public:
+        void prepare (double newSampleRate, int maxBlockSize)
+        {
+            sampleRate = newSampleRate > 0 ? newSampleRate : 48000.0;
+            lowState = highState = roomState = 0.0f;
+        }
+        void reset() { lowState = highState = roomState = 0.0f; }
+        void process (float* data, int numSamples,
+                      float lowCutValue, float highCutValue, float chimeValue,
+                      float speakerEdgeValue, float roomValue,
+                      float mic1Pos, float mic1Prox, float mic1Level, float mic1Pan,
+                      float mic2Pos, float mic2Prox, float mic2Level, float mic2Pan)
+        {
+            const float lowCutoff = 20.0f + std::clamp (lowCutValue, 0.0f, 100.0f) / 100.0f * 480.0f;
+            const float highCutoff = 2000.0f + std::clamp (highCutValue, 0.0f, 100.0f) / 100.0f * 18000.0f;
+            const float chimeGain = 1.0f + std::clamp (chimeValue, 0.0f, 100.0f) * 0.012f;
+            const float edgeGain = 1.0f + std::clamp (speakerEdgeValue, 0.0f, 100.0f) * 0.008f;
+            const float roomMix = std::clamp (roomValue, 0.0f, 100.0f) / 100.0f * 0.35f;
+            const float lowAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * lowCutoff / sampleRate));
+            const float highAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * highCutoff / sampleRate));
+            const float roomCoeff = 0.35f;
+            for (int i = 0; i < numSamples; ++i)
+            {
+                lowState += lowAlpha * (data[i] - lowState);
+                highState += highAlpha * (data[i] - highState);
+                const float hp = data[i] - lowState;
+                const float lp = highState;
+                float shaped = lp - lowState;
+                shaped *= chimeGain * edgeGain;
+                roomState = roomState * roomCoeff + shaped * 0.15f;
+                data[i] = shaped * (1.0f - roomMix) + roomState * roomMix;
+                (void) hp;
+                (void) mic1Pos; (void) mic1Prox; (void) mic1Level; (void) mic1Pan;
+                (void) mic2Pos; (void) mic2Prox; (void) mic2Level; (void) mic2Pan;
+            }
+        }
+    private:
+        double sampleRate = 48000.0;
+        float lowState = 0.0f, highState = 0.0f, roomState = 0.0f;
+    };
+
+    //==============================================================================
+    /* American Cab */
+    class AmericanCab
+    {
+    public:
+        void prepare (double newSampleRate, int maxBlockSize)
+        {
+            sampleRate = newSampleRate > 0 ? newSampleRate : 48000.0;
+            lowState = highState = bodyState = 0.0f;
+        }
+        void reset() { lowState = highState = bodyState = 0.0f; }
+        void process (float* data, int numSamples,
+                      float lowCutValue, float highCutValue, float bodyValue,
+                      float tightnessValue, float roomValue,
+                      float mic1Pos, float mic1Prox, float mic1Level, float mic1Pan,
+                      float mic2Pos, float mic2Prox, float mic2Level, float mic2Pan)
+        {
+            const float lowCutoff = 20.0f + std::clamp (lowCutValue, 0.0f, 100.0f) / 100.0f * 480.0f;
+            const float highCutoff = 2000.0f + std::clamp (highCutValue, 0.0f, 100.0f) / 100.0f * 18000.0f;
+            const float bodyGain = 1.0f + std::clamp (bodyValue, 0.0f, 100.0f) * 0.012f;
+            const float tightCutoff = 60.0f + std::clamp (tightnessValue, 0.0f, 100.0f) * 3.0f;
+            const float roomMix = std::clamp (roomValue, 0.0f, 100.0f) / 100.0f * 0.25f;
+            const float lowAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * lowCutoff / sampleRate));
+            const float highAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * highCutoff / sampleRate));
+            const float tightAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * tightCutoff / sampleRate));
+            for (int i = 0; i < numSamples; ++i)
+            {
+                lowState += lowAlpha * (data[i] - lowState);
+                highState += highAlpha * (data[i] - highState);
+                bodyState += tightAlpha * (data[i] - bodyState);
+                const float hp = data[i] - lowState;
+                const float tighted = data[i] - bodyState;
+                float shaped = highState - lowState;
+                shaped = shaped * bodyGain + tighted * 0.2f;
+                data[i] = shaped * (1.0f - roomMix) + shaped * roomMix * 0.5f;
+                (void) hp;
+                (void) mic1Pos; (void) mic1Prox; (void) mic1Level; (void) mic1Pan;
+                (void) mic2Pos; (void) mic2Prox; (void) mic2Level; (void) mic2Pan;
+            }
+        }
+    private:
+        double sampleRate = 48000.0;
+        float lowState = 0.0f, highState = 0.0f, bodyState = 0.0f;
+    };
+
+    //==============================================================================
+    /* British Cab */
+    class BritishCab
+    {
+    public:
+        void prepare (double newSampleRate, int maxBlockSize)
+        {
+            sampleRate = newSampleRate > 0 ? newSampleRate : 48000.0;
+            lowState = highState = resState = 0.0f;
+        }
+        void reset() { lowState = highState = resState = 0.0f; }
+        void process (float* data, int numSamples,
+                      float lowCutValue, float highCutValue, float resonanceValue,
+                      float thumpValue, float biteValue,
+                      float mic1Pos, float mic1Prox, float mic1Level, float mic1Pan,
+                      float mic2Pos, float mic2Prox, float mic2Level, float mic2Pan)
+        {
+            const float lowCutoff = 20.0f + std::clamp (lowCutValue, 0.0f, 100.0f) / 100.0f * 480.0f;
+            const float highCutoff = 2000.0f + std::clamp (highCutValue, 0.0f, 100.0f) / 100.0f * 18000.0f;
+            const float resonanceFreq = 60.0f + std::clamp (resonanceValue, 0.0f, 100.0f) / 100.0f * 120.0f;
+            const float thumpGain = 1.0f + std::clamp (thumpValue, 0.0f, 100.0f) * 0.012f;
+            const float biteGain = 1.0f + std::clamp (biteValue, 0.0f, 100.0f) * 0.01f;
+            const float lowAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * lowCutoff / sampleRate));
+            const float highAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * highCutoff / sampleRate));
+            const float resAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * resonanceFreq / sampleRate));
+            for (int i = 0; i < numSamples; ++i)
+            {
+                lowState += lowAlpha * (data[i] - lowState);
+                highState += highAlpha * (data[i] - highState);
+                resState += resAlpha * (data[i] - resState);
+                const float band = resState - lowState;
+                float shaped = highState - lowState;
+                shaped = shaped * thumpGain + band * biteGain * 0.5f;
+                data[i] = shaped;
+                (void) mic1Pos; (void) mic1Prox; (void) mic1Level; (void) mic1Pan;
+                (void) mic2Pos; (void) mic2Prox; (void) mic2Level; (void) mic2Pan;
+            }
+        }
+    private:
+        double sampleRate = 48000.0;
+        float lowState = 0.0f, highState = 0.0f, resState = 0.0f;
+    };
+
+    //==============================================================================
     /* Cab: true stereo convolution of one mono impulse, so the delay and reverb
      * that follow can place a stereo image.
      *
@@ -1810,6 +1943,9 @@ struct tc::ToneChain::Impl
             gritAmp[channel].prepare (sampleRate, maxBlock);
             odAmp[channel].prepare (sampleRate, maxBlock);
             leadAmp[channel].prepare (sampleRate, maxBlock);
+            chimeCab[channel].prepare (sampleRate, maxBlock);
+            americanCab[channel].prepare (sampleRate, maxBlock);
+            britishCab[channel].prepare (sampleRate, maxBlock);
         }
         cab.prepare (sampleRate, maxBlock);
         studioCompressor.prepare (sampleRate, maxBlock);
@@ -1845,6 +1981,9 @@ struct tc::ToneChain::Impl
         bypassed[(size_t) ToneChain::Block::gritAmp].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::odAmp].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::leadAmp].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::chimeCab].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::americanCab].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::britishCab].store (true, std::memory_order_relaxed);
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
         gateGainReductionDb.store (0.0f, std::memory_order_relaxed);
         opticalGainReductionDb.store (0.0f, std::memory_order_relaxed);
@@ -1876,6 +2015,9 @@ struct tc::ToneChain::Impl
             gritAmp[channel].reset();
             odAmp[channel].reset();
             leadAmp[channel].reset();
+            chimeCab[channel].reset();
+            americanCab[channel].reset();
+            britishCab[channel].reset();
         }
         studioCompressor.reset();
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
@@ -2103,6 +2245,30 @@ struct tc::ToneChain::Impl
                     leadAmp[1].process (right, numSamples, values[11], values[12], values[13],
                                         values[14], values[15], values[92], values[94], values[16]);
                     break;
+                case ToneChain::Block::chimeCab:
+                    chimeCab[0].process (left, numSamples, values[95], values[96], values[97],
+                                         values[98], values[99], values[100], values[101], values[102], values[103],
+                                         values[104], values[105], values[106], values[107]);
+                    chimeCab[1].process (right, numSamples, values[95], values[96], values[97],
+                                         values[98], values[99], values[100], values[101], values[102], values[103],
+                                         values[104], values[105], values[106], values[107]);
+                    break;
+                case ToneChain::Block::americanCab:
+                    americanCab[0].process (left, numSamples, values[108], values[109], values[110],
+                                            values[111], values[112], values[113], values[114], values[115], values[116],
+                                            values[117], values[118], values[119], values[120]);
+                    americanCab[1].process (right, numSamples, values[108], values[109], values[110],
+                                            values[111], values[112], values[113], values[114], values[115], values[116],
+                                            values[117], values[118], values[119], values[120]);
+                    break;
+                case ToneChain::Block::britishCab:
+                    britishCab[0].process (left, numSamples, values[121], values[122], values[123],
+                                           values[124], values[125], values[126], values[127], values[128], values[129],
+                                           values[130], values[131], values[132], values[133]);
+                    britishCab[1].process (right, numSamples, values[121], values[122], values[123],
+                                           values[124], values[125], values[126], values[127], values[128], values[129],
+                                           values[130], values[131], values[132], values[133]);
+                    break;
                 case ToneChain::Block::cab:
                 {
                     cab.process (left, right, numSamples);
@@ -2185,6 +2351,9 @@ struct tc::ToneChain::Impl
     GritAmp gritAmp[2];
     ODAmp odAmp[2];
     LeadAmp leadAmp[2];
+    ChimeCab chimeCab[2];
+    AmericanCab americanCab[2];
+    BritishCab britishCab[2];
     Cab cab;
     Eq eq;
     Delay delay;
@@ -2206,6 +2375,9 @@ struct tc::ToneChain::Impl
         ToneChain::Block::gritAmp,
         ToneChain::Block::odAmp,
         ToneChain::Block::leadAmp,
+        ToneChain::Block::chimeCab,
+        ToneChain::Block::americanCab,
+        ToneChain::Block::britishCab,
         ToneChain::Block::cab,
         ToneChain::Block::studioCompressor,
         ToneChain::Block::eq,
@@ -2253,7 +2425,10 @@ struct tc::ToneChain::Impl
         13.0f,
         2.0f, 10.0f, 12.0f, 75.0f,
         0.0f,
-        40.0f, 50.0f, 45.0f, 55.0f, 33.0f
+        40.0f, 50.0f, 45.0f, 55.0f, 33.0f,
+        12.5f, 33.3f, 55.0f, 25.0f, 10.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f,
+        14.6f, 38.9f, 55.0f, 45.0f, 8.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f,
+        12.5f, 30.6f, 33.3f, 55.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f
     };
 
     std::atomic<float> peak { 0.0f };

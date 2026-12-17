@@ -447,7 +447,9 @@ class ToneController extends ChangeNotifier {
     'amp_edge',
     'amp_overdrive',
     'amp_lead',
-    'cab',
+    'cab_chime',
+    'cab_american',
+    'cab_british',
     'eq',
     'delay',
     'reverb',
@@ -553,6 +555,24 @@ class ToneController extends ChangeNotifier {
     86: 10, // Simple Gate hold
     87: 12, // Simple Gate release
     88: 75, // Simple Gate depth
+    95: 12.5, // Chime Low Cut
+    96: 33.3, // Chime High Cut
+    97: 55, // Chime Chime
+    98: 25, // Chime Speaker Edge
+    99: 10, // Chime Room
+    100: 50, 101: 50, 102: 50, 103: 50, 104: 50, 105: 50, 106: 50, 107: 50, // Chime Mic
+    108: 14.6, // American Low Cut
+    109: 38.9, // American High Cut
+    110: 55, // American Body
+    111: 45, // American Tightness
+    112: 8, // American Room
+    113: 50, 114: 50, 115: 50, 116: 50, 117: 50, 118: 50, 119: 50, 120: 50, // American Mic
+    121: 12.5, // British Low Cut
+    122: 30.6, // British High Cut
+    123: 33.3, // British Resonance
+    124: 55, // British Thump
+    125: 50, // British Bite
+    126: 50, 127: 50, 128: 50, 129: 50, 130: 50, 131: 50, 132: 50, 133: 50, // British Mic
   };
 
   final PresetRepository _repository;
@@ -703,6 +723,9 @@ class ToneController extends ChangeNotifier {
     'amp_edge',
     'amp_overdrive',
     'amp_lead',
+    'cab_chime',
+    'cab_american',
+    'cab_british',
   ];
 
   int? _nativeBlockIndex(String block) {
