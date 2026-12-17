@@ -2023,6 +2023,10 @@ namespace
                 toneState[variant][0] = 0.0f;
                 toneState[variant][1] = 0.0f;
                 lfoPhase[variant] = 0.0f;
+                cloudLowState[variant][0] = 0.0f;
+                cloudLowState[variant][1] = 0.0f;
+                cloudHighState[variant][0] = 0.0f;
+                cloudHighState[variant][1] = 0.0f;
             }
             reset();
         }
@@ -2039,6 +2043,10 @@ namespace
                 toneState[variant][0] = 0.0f;
                 toneState[variant][1] = 0.0f;
                 lfoPhase[variant] = 0.0f;
+                cloudLowState[variant][0] = 0.0f;
+                cloudLowState[variant][1] = 0.0f;
+                cloudHighState[variant][0] = 0.0f;
+                cloudHighState[variant][1] = 0.0f;
             }
         }
 
@@ -2107,11 +2115,10 @@ namespace
             const float wetGainBase = 0.4f + diffusion / 200.0f + drip / 400.0f + shimmerLevel / 200.0f + bloomAmount / 200.0f + density / 400.0f;
             const float widthAmount = std::clamp (width / 100.0f, 0.0f, 2.0f);
             const float mixAmount = std::clamp (mix / 100.0f, 0.0f, 1.0f);
-            const int delaySamplesTarget = (int) (preDelayNorm / 100.0f * preDelayMaxMs / 1000.0f * sampleRate);
+            const int delaySamplesTarget = (variant == 5)
+                ? (int) (bloomTime / 100.0f * 5.0f * sampleRate)
+                : (int) (preDelayNorm / 100.0f * preDelayMaxMs / 1000.0f * sampleRate);
             delaySamples[variant] = std::clamp (delaySamplesTarget, 0, (int) preLeft[variant].size() - 1);
-            const int bloomDelaySamples = (int) (bloomTime / 100.0f * 5.0f * sampleRate);
-            if (variant == 5)
-                delaySamples[variant] = std::clamp (bloomDelaySamples, 0, (int) preLeft[variant].size() - 1);
 
             juce::Reverb::Parameters parameters;
             parameters.roomSize = roomSize;
@@ -2168,16 +2175,14 @@ namespace
                 float wetR = toneState[variant][1];
 
                 // High/low cuts for cloud.
-                static float cloudLow[2] = {0.0f,0.0f};
-                static float cloudHigh[2] = {0.0f,0.0f};
                 if (variant == 4)
                 {
-                    cloudLow[0] += lowCutAlpha * (wetL - cloudLow[0]);
-                    cloudLow[1] += lowCutAlpha * (wetR - cloudLow[1]);
-                    cloudHigh[0] += highCutAlpha * (wetL - cloudHigh[0]);
-                    cloudHigh[1] += highCutAlpha * (wetR - cloudHigh[1]);
-                    wetL = cloudHigh[0] - cloudLow[0];
-                    wetR = cloudHigh[1] - cloudLow[1];
+                    cloudLowState[variant][0] += lowCutAlpha * (wetL - cloudLowState[variant][0]);
+                    cloudLowState[variant][1] += lowCutAlpha * (wetR - cloudLowState[variant][1]);
+                    cloudHighState[variant][0] += highCutAlpha * (wetL - cloudHighState[variant][0]);
+                    cloudHighState[variant][1] += highCutAlpha * (wetR - cloudHighState[variant][1]);
+                    wetL = cloudHighState[variant][0] - cloudLowState[variant][0];
+                    wetR = cloudHighState[variant][1] - cloudLowState[variant][1];
                 }
 
                 float gain = wetGainBase;
@@ -2210,6 +2215,8 @@ namespace
         std::array<int, variantCount> position {};
         std::array<int, variantCount> delaySamples {};
         std::array<std::array<float, 2>, variantCount> toneState {};
+        std::array<std::array<float, 2>, variantCount> cloudLowState {};
+        std::array<std::array<float, 2>, variantCount> cloudHighState {};
         std::array<float, variantCount> lfoPhase {};
     };
 
