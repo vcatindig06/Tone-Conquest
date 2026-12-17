@@ -858,15 +858,14 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   List<_PresetEntry> _presetEntries(ToneController controller) {
     final entries = <_PresetEntry>[];
-    for (var i = 0; i < controller.presets.length; i++) {
-      final preset = controller.presets[i];
-      final bank = String.fromCharCode(65 + (i % 8));
+    for (var i = 0; i < 10; i++) {
+      final preset = i < controller.presets.length ? controller.presets[i] : null;
       entries.add(
         _PresetEntry(
-          id: preset.id,
-          name: preset.name,
-          code: '2$bank',
-          bank: bank,
+          id: preset?.id,
+          name: preset?.name ?? 'Unnamed preset',
+          code: '${i + 1}A',
+          bank: 'A',
         ),
       );
     }
