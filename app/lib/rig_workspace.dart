@@ -2380,6 +2380,10 @@ const Set<int> _eqBandTypeIds = {
   164,169,174,179,184,189,194,199,
 };
 
+const Set<int> _eqBandBypassIds = {
+  168,173,178,183,188,193,198,203,
+};
+
 class _ChoiceOption {
   const _ChoiceOption(this.label, this.value);
 
@@ -2673,6 +2677,81 @@ class _BottomParameter extends StatelessWidget {
   }
 }
 
+int _nearestChoiceIndex(List<_ChoiceOption> options, double value) {
+  var selected = 0;
+  var bestDistance = double.infinity;
+  for (var i = 0; i < options.length; i++) {
+    final distance = (options[i].value - value).abs();
+    if (distance <= bestDistance) {
+      bestDistance = distance;
+      selected = i;
+    }
+  }
+  return selected;
+}
+
+// Select choices with the same comparisons the native engine uses.
+int _choiceIndexFor(int id, double value, List<_ChoiceOption> options) {
+  final high = options.length - 1;
+  if (_eqBandBypassIds.contains(id)) {
+    return value >= 50 ? 0 : 1;
+  }
+  switch (id) {
+    case 63:
+      return value < 25 ? 0 : (value < 75 ? 1 : 2);
+    case 65:
+      return value < 12.5
+          ? 0
+          : (value < 37.5 ? 1 : (value < 62.5 ? 2 : 3));
+    case 79:
+      return value < 33 ? 0 : (value < 66 ? 1 : 2);
+    case 143:
+      return value < 33.33 ? 0 : (value < 66.67 ? 1 : 2);
+    case 346:
+      final normalized = value.clamp(0.0, 100.0).toDouble();
+      if (normalized >= 100) return 5;
+      final index = (normalized / 20).floor();
+      return index < 0 ? 0 : (index > 4 ? 4 : index);
+    case 354:
+    case 361:
+      return value < 25 ? 0 : (value < 75 ? 1 : 2);
+    case 391:
+      return value < 33 ? 0 : (value > 66 ? 2 : 1);
+    case 262:
+    case 316:
+    case 335:
+    case 343:
+    case 351:
+    case 358:
+    case 365:
+    case 373:
+    case 381:
+    case 384:
+    case 385:
+      return value > 50 ? high : 0;
+    case 77:
+    case 80:
+    case 89:
+    case 148:
+    case 250:
+    case 277:
+    case 283:
+    case 287:
+    case 295:
+    case 299:
+    case 306:
+    case 310:
+    case 311:
+    case 319:
+    case 327:
+    case 386:
+    case 390:
+      return value >= 50 ? high : 0;
+    default:
+      return _nearestChoiceIndex(options, value);
+  }
+}
+
 class _ChoiceToggleGroup extends StatelessWidget {
   const _ChoiceToggleGroup({
     required this.id,
@@ -2688,18 +2767,7 @@ class _ChoiceToggleGroup extends StatelessWidget {
   final Color accentColor;
   final ValueChanged<double> onChanged;
 
-  int get _selectedIndex {
-    var selected = 0;
-    var bestDistance = double.infinity;
-    for (var i = 0; i < options.length; i++) {
-      final distance = (options[i].value - value).abs();
-      if (distance <= bestDistance) {
-        bestDistance = distance;
-        selected = i;
-      }
-    }
-    return selected;
-  }
+  int get _selectedIndex => _choiceIndexFor(id, value, options);
 
   @override
   Widget build(BuildContext context) {
