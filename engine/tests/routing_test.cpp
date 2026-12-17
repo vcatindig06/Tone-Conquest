@@ -8,7 +8,7 @@ int main()
     tc::ToneChain chain;
     chain.prepare (44100.0, tc::ToneChain::maxBlockSize);
 
-    for (int b = 50; b < tc::ToneChain::blockCount; ++b)
+    for (int b = 47; b < tc::ToneChain::blockCount; ++b)
     {
         // Bypass every block, then enable only the target.
         for (int i = 0; i < tc::ToneChain::blockCount; ++i)
@@ -34,7 +34,7 @@ int main()
         assert (finite);
 
         // Focused range checks for native audio blocks.
-        if (b == 61 || b == 62 || b == 64) // volume, gain, blend
+        if (b == 47 || b == 48 || b == 49 || b == 61 || b == 62 || b == 63 || b == 64 || b == 65) // pitch + utility
         {
             // Reset bypass.
             chain.setBypass (static_cast<tc::ToneChain::Block> (b), false);
@@ -48,7 +48,10 @@ int main()
             chain.process (nullptr, l1, r1, 64);
             float peak0 = 0.0f, peak1 = 0.0f;
             for (int i = 0; i < 64; ++i) { peak0 = std::max (peak0, std::fabs (l0[i])); peak1 = std::max (peak1, std::fabs (l1[i])); }
-            assert (peak0 != peak1);
+            if (b == 63)
+                assert (l1[0] != l0[0] || r1[0] != r0[0]);
+            else
+                assert (peak0 != peak1);
         }
         // Some blocks may legitimately output zero; only require no NaN/inf.
         (void) peak;
