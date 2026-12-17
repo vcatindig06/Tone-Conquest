@@ -239,7 +239,7 @@ const _RigBlock _dynamicEqBlock = _RigBlock(
   family: 'EQ',
   icon: Icons.graphic_eq_rounded,
   model: 'Dynamic equalizer',
-  parameterOnly: true,
+  nativeStage: 29,
   parameterIds: [205,206,207,208,209,210,211,212],
   labels: ['Frequency','Gain','Q','Threshold','Dynamic Range','Attack','Release','Output'],
 );
@@ -249,7 +249,7 @@ const _RigBlock _toneStackEqBlock = _RigBlock(
   family: 'EQ',
   icon: Icons.graphic_eq_rounded,
   model: 'Classic tone-stack EQ',
-  parameterOnly: true,
+  nativeStage: 30,
   parameterIds: [213,214,215,216,217,218],
   labels: ['Bass','Mid','Treble','Presence','Depth','Output'],
 );
@@ -259,7 +259,7 @@ const _RigBlock _vintageEqBlock = _RigBlock(
   family: 'EQ',
   icon: Icons.graphic_eq_rounded,
   model: 'Passive vintage equalizer',
-  parameterOnly: true,
+  nativeStage: 31,
   parameterIds: [219,220,221,222,223,224,225],
   labels: ['Low Frequency','Low Boost','Low Attenuation','High Frequency','High Boost','Bandwidth','Output'],
 );

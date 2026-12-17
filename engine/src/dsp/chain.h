@@ -31,7 +31,7 @@ namespace tc
         static constexpr int maxBlockSize = 256;
 
         /* Number of native processing blocks (one entry per Block value). */
-        static constexpr int blockCount = 29;
+        static constexpr int blockCount = 32;
 
         /* Every native processing stage has an independent bypass. The host
          * test compares renders with a stage active and bypassed. */
@@ -65,7 +65,10 @@ namespace tc
             ratDrive,           // Appended to preserve bypass IDs 0..24.
             vintageFuzzDrive,   // Appended to preserve bypass IDs 0..25.
             sustainFuzzDrive,   // Appended to preserve bypass IDs 0..26.
-            cleanBoosterDrive    // Appended to preserve bypass IDs 0..27.
+            cleanBoosterDrive,    // Appended to preserve bypass IDs 0..27.
+            dynamicEq,            // Appended to preserve bypass IDs 0..28.
+            toneStackEq,          // Appended to preserve bypass IDs 0..29.
+            vintageEq             // Appended to preserve bypass IDs 0..30.
         };
 
         ToneChain();

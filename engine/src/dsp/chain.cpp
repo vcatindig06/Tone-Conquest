@@ -1862,6 +1862,139 @@ namespace
         std::array<std::array<float, bandCount>, 2> states {};
     };
 
+
+    //==============================================================================
+    /* Dynamic EQ: a single band whose gain is reduced when the input exceeds
+     * the threshold. All listed parameters are used in the audio path. */
+    class DynamicEq
+    {
+    public:
+        void prepare (double newSampleRate, int) { sampleRate = newSampleRate > 0 ? newSampleRate : 48000.0; reset(); }
+        void reset() { state[0]=state[1]=0.0f; env[0]=env[1]=0.0f; }
+        void process (float* left, float* right, int numSamples,
+                      float frequencyValue, float gainValue, float qValue,
+                      float thresholdValue, float rangeValue, float attackValue,
+                      float releaseValue, float outputValue)
+        {
+            const float cutoff = 20.0f + std::clamp (frequencyValue,0.0f,100.0f) * 199.8f;
+            const float alpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * cutoff / sampleRate));
+            const float baseGain = decibelsToGain ((std::clamp (gainValue,0.0f,100.0f)-50.0f)*0.24f);
+            const float qMix = std::clamp (qValue,0.0f,100.0f)/100.0f;
+            const float thresholdDb = -60.0f + std::clamp (thresholdValue,0.0f,100.0f)*0.6f;
+            const float rangeDb = std::clamp (rangeValue,0.0f,100.0f)*0.12f;
+            const float attackCoeff = onePoleCoefficient (sampleRate, (0.1f + std::clamp (attackValue,0.0f,100.0f)*0.999f)*0.001);
+            const float releaseCoeff = onePoleCoefficient (sampleRate, (5.0f + std::clamp (releaseValue,0.0f,100.0f)*9.95f)*0.001);
+            const float outputGain = decibelsToGain ((std::clamp (outputValue,0.0f,100.0f)-50.0f)*0.24f);
+            float* channels[2] = { left, right };
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                float* samples = channels[ch];
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    const float input = samples[i];
+                    const float mag = std::abs (input);
+                    const float coeff = mag > env[ch] ? attackCoeff : releaseCoeff;
+                    env[ch] += coeff * (mag - env[ch]);
+                    const float envDb = 20.0f * std::log10 (std::max (env[ch], 1.0e-7f));
+                    const float reduction = std::clamp (envDb - thresholdDb, 0.0f, rangeDb);
+                    state[ch] += alpha * (input - state[ch]);
+                    const float filtered = state[ch] * qMix + input * (1.0f - qMix);
+                    samples[i] = filtered * baseGain * decibelsToGain (-reduction) * outputGain;
+                }
+            }
+        }
+    private:
+        double sampleRate = 48000.0;
+        float state[2] {0.0f,0.0f};
+        float env[2] {0.0f,0.0f};
+    };
+
+    //==============================================================================
+    /* Tone-Stack EQ: bass, mid, treble, presence and depth controls. */
+    class ToneStackEq
+    {
+    public:
+        void prepare (double newSampleRate, int) { sampleRate = newSampleRate > 0 ? newSampleRate : 48000.0; reset(); }
+        void reset() { lowState[0]=lowState[1]=0.0f; highState[0]=highState[1]=0.0f; }
+        void process (float* left, float* right, int numSamples,
+                      float bassValue, float midValue, float trebleValue,
+                      float presenceValue, float depthValue, float outputValue)
+        {
+            const float bassGain = decibelsToGain ((std::clamp (bassValue,0.0f,100.0f)-50.0f)*0.24f);
+            const float midGain = decibelsToGain ((std::clamp (midValue,0.0f,100.0f)-50.0f)*0.12f);
+            const float trebleGain = decibelsToGain ((std::clamp (trebleValue,0.0f,100.0f)-50.0f)*0.24f);
+            const float presenceGain = decibelsToGain ((std::clamp (presenceValue,0.0f,100.0f)-50.0f)*0.12f);
+            const float depthGain = decibelsToGain ((std::clamp (depthValue,0.0f,100.0f)-50.0f)*0.12f);
+            const float outputGain = decibelsToGain ((std::clamp (outputValue,0.0f,100.0f)-50.0f)*0.24f);
+            const float lowAlpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 250.0 / sampleRate));
+            const float highAlpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 3000.0 / sampleRate));
+            float* channels[2] = { left, right };
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                float* samples = channels[ch];
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    const float input = samples[i];
+                    lowState[ch] += lowAlpha * (input - lowState[ch]);
+                    highState[ch] += highAlpha * (input - highState[ch]);
+                    const float low = lowState[ch];
+                    const float high = input - highState[ch];
+                    const float mid = input - low - high;
+                    samples[i] = (low * bassGain + mid * midGain + high * trebleGain)
+                                 * (1.0f + (presenceGain-1.0f)*0.5f + (depthGain-1.0f)*0.5f)
+                                 * outputGain;
+                }
+            }
+        }
+    private:
+        double sampleRate = 48000.0;
+        float lowState[2] {0.0f,0.0f};
+        float highState[2] {0.0f,0.0f};
+    };
+
+    //==============================================================================
+    /* Vintage EQ: passive low/high shelving with boost and attenuation. */
+    class VintageEq
+    {
+    public:
+        void prepare (double newSampleRate, int) { sampleRate = newSampleRate > 0 ? newSampleRate : 48000.0; reset(); }
+        void reset() { lowState[0]=lowState[1]=0.0f; highState[0]=highState[1]=0.0f; }
+        void process (float* left, float* right, int numSamples,
+                      float lowFreqValue, float lowBoostValue, float lowAttValue,
+                      float highFreqValue, float highBoostValue, float bandwidthValue,
+                      float outputValue)
+        {
+            const float lowFreq = 30.0f + std::clamp (lowFreqValue,0.0f,100.0f)*4.7f;
+            const float highFreq = 1000.0f + std::clamp (highFreqValue,0.0f,100.0f)*150.0f;
+            const float lowBoost = decibelsToGain (std::clamp (lowBoostValue,0.0f,100.0f)*0.12f);
+            const float lowAtt = decibelsToGain (-std::clamp (lowAttValue,0.0f,100.0f)*0.12f);
+            const float highBoost = decibelsToGain (std::clamp (highBoostValue,0.0f,100.0f)*0.12f);
+            const float bandwidth = 0.1f + std::clamp (bandwidthValue,0.0f,100.0f)*0.019f;
+            const float outputGain = decibelsToGain ((std::clamp (outputValue,0.0f,100.0f)-50.0f)*0.24f);
+            const float lowAlpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * lowFreq / sampleRate));
+            const float highAlpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * highFreq / sampleRate));
+            float* channels[2] = { left, right };
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                float* samples = channels[ch];
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    const float input = samples[i];
+                    lowState[ch] += lowAlpha * (input - lowState[ch]);
+                    highState[ch] += highAlpha * (input - highState[ch]);
+                    const float low = lowState[ch];
+                    const float high = input - highState[ch];
+                    samples[i] = (low * lowBoost * lowAtt + high * highBoost + (input-low-high)*bandwidth)
+                                 * outputGain;
+                }
+            }
+        }
+    private:
+        double sampleRate = 48000.0;
+        float lowState[2] {0.0f,0.0f};
+        float highState[2] {0.0f,0.0f};
+    };
+
     //==============================================================================
     /* Studio VCA-style bus compressor.
      *
@@ -2245,6 +2378,9 @@ struct tc::ToneChain::Impl
         cab.prepare (sampleRate, maxBlock);
         studioCompressor.prepare (sampleRate, maxBlock);
         eq.prepare (sampleRate, maxBlock);
+        dynamicEq.prepare (sampleRate, maxBlock);
+        toneStackEq.prepare (sampleRate, maxBlock);
+        vintageEq.prepare (sampleRate, maxBlock);
         delay.prepare (sampleRate, maxBlock);
 
         reverb.setSampleRate (sampleRate);
@@ -2336,6 +2472,9 @@ struct tc::ToneChain::Impl
         digitalGainReductionDb.store (0.0f, std::memory_order_relaxed);
         cab.reset();
         eq.reset();
+        dynamicEq.reset();
+        toneStackEq.reset();
+        vintageEq.reset();
         delay.reset();
         reverb.reset();
         peak.store (0.0f, std::memory_order_relaxed);
@@ -2623,6 +2762,18 @@ struct tc::ToneChain::Impl
                     eq.process (left, right, numSamples, eqValues);
                     break;
                 }
+                case ToneChain::Block::dynamicEq:
+                    dynamicEq.process (left, right, numSamples, values[205], values[206], values[207],
+                                       values[208], values[209], values[210], values[211], values[212]);
+                    break;
+                case ToneChain::Block::toneStackEq:
+                    toneStackEq.process (left, right, numSamples, values[213], values[214], values[215],
+                                         values[216], values[217], values[218]);
+                    break;
+                case ToneChain::Block::vintageEq:
+                    vintageEq.process (left, right, numSamples, values[219], values[220], values[221],
+                                       values[222], values[223], values[224], values[225]);
+                    break;
                 case ToneChain::Block::delay:
                     delay.process (left, right, numSamples, values[27], values[28], values[29]);
                     break;
@@ -2693,6 +2844,9 @@ struct tc::ToneChain::Impl
     BritishCab britishCab[2];
     Cab cab;
     Eq eq;
+    DynamicEq dynamicEq;
+    ToneStackEq toneStackEq;
+    VintageEq vintageEq;
     Delay delay;
     juce::Reverb reverb;
 

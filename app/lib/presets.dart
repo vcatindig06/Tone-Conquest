@@ -382,6 +382,12 @@ class ToneController extends ChangeNotifier {
     'cab',
     'compressor_studio',
     'eq_parametric',
+    'eq_dynamic',
+    'eq_tonestack',
+    'eq_vintage',
+    'eq_dynamic',
+    'eq_tonestack',
+    'eq_vintage',
     'delay',
     'reverb',
     null,
@@ -406,6 +412,9 @@ class ToneController extends ChangeNotifier {
     'gate_utility',
     'gate_adaptive',
     'gate_sidechain',
+    'eq_dynamic',
+    'eq_tonestack',
+    'eq_vintage',
   };
   static const List<String> _gateBlockIds = [
     'gate',
