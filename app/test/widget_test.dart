@@ -84,9 +84,12 @@ Future<void> _addEffect(
   final effectFinder = find.byKey(ValueKey('fx-chooser-item-$effectId'));
   await tester.scrollUntilVisible(
     effectFinder,
-    180,
+    120,
     scrollable: find.byType(Scrollable).last,
   );
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(effectFinder);
+  await tester.pumpAndSettle();
   await tester.tap(effectFinder);
   await tester.pumpAndSettle();
 }
@@ -382,6 +385,19 @@ void main() {
     expect(preset.chainLayout![1], isNull);
     expect(preset.chainLayout![2], 'amp');
     expect(preset.chainLayout!.skip(3).every((slot) => slot == null), isTrue);
+
+    final fullChain = List<String?>.filled(32, null)..[31] = 'drive';
+    final fullPreset = TonePreset.fromJson(
+      jsonEncode({
+        'schemaVersion': 9,
+        'name': 'Full layout',
+        'parameters': <String, double>{},
+        'bypass': <String, bool>{},
+        'chain': fullChain,
+      }),
+    );
+    expect(fullPreset.chainLayout, hasLength(32));
+    expect(fullPreset.chainLayout![31], 'drive');
   });
 
   test('version-1 presets migrate parameter ids without changing tone values', () {
