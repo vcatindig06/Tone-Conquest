@@ -89,7 +89,7 @@ namespace tc
          * block at most once; any block not in order is appended in its default
          * position. Safe to call from the UI thread while process() runs. */
         void setBlockOrder (const Block* order, int count);
-        static constexpr int parameterCount = 164;
+        static constexpr int parameterCount = 226;
 
         /* Processes numSamples (at most maxBlockSize).
          *

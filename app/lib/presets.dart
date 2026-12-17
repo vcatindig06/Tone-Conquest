@@ -362,7 +362,7 @@ class ToneController extends ChangeNotifier {
     }
   }
 
-  static const int parameterCount = 164;
+  static const int parameterCount = 226;
   static const List<String?> defaultChainLayout = [
     'input',
     'gate',
@@ -381,7 +381,7 @@ class ToneController extends ChangeNotifier {
     'amp',
     'cab',
     'compressor_studio',
-    'eq',
+    'eq_parametric',
     'delay',
     'reverb',
     null,
@@ -462,7 +462,7 @@ class ToneController extends ChangeNotifier {
     'cab_chime',
     'cab_american',
     'cab_british',
-    'eq',
+    'eq_parametric',
     'delay',
     'reverb',
   };
@@ -592,6 +592,22 @@ class ToneController extends ChangeNotifier {
     149: 65, 150: 50, 151: 60, 152: 65, 153: 30, // Vintage Fuzz
     154: 75, 155: 55, 156: 60, 157: 40, 158: 60, // Sustain Fuzz
     159: 25, 160: 50, 161: 50, 162: 80, 163: 50, // Clean Booster
+    // Parametric EQ (8 bands)
+    164: 0, 165: 57, 166: 50, 167: 9, 168: 100,
+    169: 0, 170: 57, 171: 50, 172: 9, 173: 100,
+    174: 0, 175: 57, 176: 50, 177: 9, 178: 100,
+    179: 0, 180: 57, 181: 50, 182: 9, 183: 100,
+    184: 0, 185: 57, 186: 50, 187: 9, 188: 100,
+    189: 0, 190: 57, 191: 50, 192: 9, 193: 100,
+    194: 0, 195: 57, 196: 50, 197: 9, 198: 100,
+    199: 0, 200: 57, 201: 50, 202: 9, 203: 100,
+    204: 50, // Parametric Output
+    // Dynamic EQ
+    205: 67, 206: 38, 207: 14, 208: 60, 209: 33, 210: 10, 211: 15, 212: 50,
+    // Tone-Stack EQ
+    213: 50, 214: 50, 215: 55, 216: 45, 217: 45, 218: 50,
+    // Vintage EQ
+    219: 15, 220: 17, 221: 0, 222: 47, 223: 17, 224: 47, 225: 50,
   };
 
   final PresetRepository _repository;
@@ -730,7 +746,7 @@ class ToneController extends ChangeNotifier {
     'amp',
     'cab',
     'compressor_studio',
-    'eq',
+    'eq_parametric',
     'delay',
     'reverb',
     'compressor_vca',

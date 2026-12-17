@@ -122,7 +122,7 @@ void main() {
       'rig-block-amp-8-0',
       'rig-block-cab_chime-8-1',
       'rig-block-compressor_studio-8-2',
-      'rig-block-eq-8-3',
+      'rig-block-eq_parametric-8-3',
       'rig-block-delay-8-4',
       'rig-block-reverb-8-5',
       'rig-block-empty-8-6',
@@ -821,10 +821,10 @@ void main() {
     expect(find.text('Add effect'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('fx-chooser-family-EQ')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-eq_parametric')));
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-eq_dynamic')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('rig-block-eq_parametric-8-7')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-eq_dynamic-8-7')), findsOneWidget);
     controller.dispose();
   });
 
@@ -980,10 +980,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('fx-chooser-family-EQ')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-eq_parametric')));
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-eq_dynamic')));
     await tester.pumpAndSettle();
     expect(find.text('Add effect'), findsNothing);
-    expect(find.byKey(const ValueKey('rig-block-eq_parametric-8-6')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-eq_dynamic-8-6')), findsOneWidget);
   });
 
   testWidgets('preset three-dot menu adds and deletes presets',

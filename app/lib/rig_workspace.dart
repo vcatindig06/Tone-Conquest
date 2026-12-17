@@ -223,15 +223,45 @@ const _RigBlock _studioCompressorBlock = _RigBlock(
   parameterIds: [40, 41, 42, 43, 44, 45, 84],
   labels: ['Threshold', 'Ratio', 'Attack', 'Release', 'Knee', 'Makeup Gain', 'Sidechain HPF'],
 );
-const _RigBlock _eqBlock = _RigBlock(
-  id: 'eq',
-  name: 'EQ',
+const _RigBlock _parametricEqBlock = _RigBlock(
+  id: 'eq_parametric',
+  name: 'Parametric EQ',
   family: 'EQ',
   icon: Icons.graphic_eq_rounded,
-  model: 'Nine-Band Graphic',
+  model: '8-Band Parametric',
   nativeStage: 8,
-  parameterIds: [18, 19, 20, 21, 22, 23, 24, 25, 26],
-  labels: ['63 Hz', '125 Hz', '250 Hz', '500 Hz', '1 kHz', '2 kHz', '4 kHz', '8 kHz', '12 kHz'],
+  parameterIds: [164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204],
+  labels: ['Band 1 Type','Band 1 Freq','Band 1 Gain','Band 1 Q','Band 1 Bypass','Band 2 Type','Band 2 Freq','Band 2 Gain','Band 2 Q','Band 2 Bypass','Band 3 Type','Band 3 Freq','Band 3 Gain','Band 3 Q','Band 3 Bypass','Band 4 Type','Band 4 Freq','Band 4 Gain','Band 4 Q','Band 4 Bypass','Band 5 Type','Band 5 Freq','Band 5 Gain','Band 5 Q','Band 5 Bypass','Band 6 Type','Band 6 Freq','Band 6 Gain','Band 6 Q','Band 6 Bypass','Band 7 Type','Band 7 Freq','Band 7 Gain','Band 7 Q','Band 7 Bypass','Band 8 Type','Band 8 Freq','Band 8 Gain','Band 8 Q','Band 8 Bypass','Output'],
+);
+const _RigBlock _dynamicEqBlock = _RigBlock(
+  id: 'eq_dynamic',
+  name: 'Dynamic EQ',
+  family: 'EQ',
+  icon: Icons.graphic_eq_rounded,
+  model: 'Dynamic equalizer',
+  parameterOnly: true,
+  parameterIds: [205,206,207,208,209,210,211,212],
+  labels: ['Frequency','Gain','Q','Threshold','Dynamic Range','Attack','Release','Output'],
+);
+const _RigBlock _toneStackEqBlock = _RigBlock(
+  id: 'eq_tonestack',
+  name: 'Tone-Stack EQ',
+  family: 'EQ',
+  icon: Icons.graphic_eq_rounded,
+  model: 'Classic tone-stack EQ',
+  parameterOnly: true,
+  parameterIds: [213,214,215,216,217,218],
+  labels: ['Bass','Mid','Treble','Presence','Depth','Output'],
+);
+const _RigBlock _vintageEqBlock = _RigBlock(
+  id: 'eq_vintage',
+  name: 'Vintage EQ',
+  family: 'EQ',
+  icon: Icons.graphic_eq_rounded,
+  model: 'Passive vintage equalizer',
+  parameterOnly: true,
+  parameterIds: [219,220,221,222,223,224,225],
+  labels: ['Low Frequency','Low Boost','Low Attenuation','High Frequency','High Boost','Bandwidth','Output'],
 );
 const _RigBlock _delayBlock = _RigBlock(
   id: 'delay',
@@ -276,7 +306,7 @@ const List<_RigBlock> _initialRig = [
   _ampBlock,
   _chimeCabBlock,
   _studioCompressorBlock,
-  _eqBlock,
+  _parametricEqBlock,
   _delayBlock,
   _reverbBlock,
 ];
@@ -306,11 +336,10 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _britishCabBlock,
   ],
   'EQ': [
-    _eqBlock,
-    _RigBlock(id: 'eq_parametric', name: 'Parametric EQ', family: 'EQ', icon: Icons.graphic_eq_rounded, model: 'Parametric equalizer'),
-    _RigBlock(id: 'eq_dynamic', name: 'Dynamic EQ', family: 'EQ', icon: Icons.graphic_eq_rounded, model: 'Dynamic equalizer'),
-    _RigBlock(id: 'eq_tonestack', name: 'Tone Stack', family: 'EQ', icon: Icons.graphic_eq_rounded, model: 'Classic tone-stack EQ'),
-    _RigBlock(id: 'eq_vintage', name: 'Vintage EQ', family: 'EQ', icon: Icons.graphic_eq_rounded, model: 'Passive vintage equalizer'),
+    _parametricEqBlock,
+    _dynamicEqBlock,
+    _toneStackEqBlock,
+    _vintageEqBlock,
   ],
   'Drive': [
     _driveBlock,
@@ -2300,6 +2329,15 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                     ),
                   ),
                 ],
+                if (block != null && block!.id == 'eq_parametric')
+                  SizedBox(
+                    height: 88,
+                    child: CustomPaint(
+                      key: const ValueKey('eq-graph'),
+                      painter: _EqGraphPainter(block!, controller),
+                      size: Size.infinite,
+                    ),
+                  ),
                 Expanded(
                   child: block != null && block!.id.startsWith('cab_') && _cabPage == 1
                       ? _CabMicPositionPanel(block: block!, controller: controller)
@@ -2346,6 +2384,10 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
     );
   }
 }
+
+const Set<int> _eqBandTypeIds = {
+  164,169,174,179,184,189,194,199,
+};
 
 class _BottomParameter extends StatelessWidget {
   const _BottomParameter({
@@ -2515,6 +2557,8 @@ class _BottomParameter extends StatelessWidget {
                     ],
                   ),
                 )
+              : _eqBandTypeIds.contains(id)
+              ? _EqBandTypeSelector(value: value, onChanged: onChanged)
               : _SmartKnob(
                   key: ValueKey('rig-knob-$id'),
                   value: value,
@@ -2525,6 +2569,96 @@ class _BottomParameter extends StatelessWidget {
       ],
     );
   }
+}
+
+class _EqBandTypeSelector extends StatelessWidget {
+  const _EqBandTypeSelector({required this.value, required this.onChanged});
+  final double value;
+  final ValueChanged<double> onChanged;
+
+  int get _mode {
+    if (value < 20) return 0;
+    if (value < 40) return 1;
+    if (value < 60) return 2;
+    if (value < 80) return 3;
+    return 4;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const icons = [
+      Icons.radio_button_checked_rounded,
+      Icons.call_made_rounded,
+      Icons.call_received_rounded,
+      Icons.vertical_align_top_rounded,
+      Icons.vertical_align_bottom_rounded,
+    ];
+    const labels = ['Peak', 'Low Shelf', 'High Shelf', 'HPF', 'LPF'];
+    return Wrap(
+      spacing: 4,
+      children: List.generate(5, (index) {
+        final selected = _mode == index;
+        return IconButton(
+          tooltip: labels[index],
+          icon: Icon(icons[index], size: 16, color: selected ? _rigCyan : _rigMuted),
+          onPressed: () => onChanged(index * 25.0 + 12.5),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+        );
+      }),
+    );
+  }
+}
+
+class _EqGraphPainter extends CustomPainter {
+  _EqGraphPainter(this.block, this.controller);
+  final _RigBlock block;
+  final ToneController controller;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFF263345)
+      ..strokeWidth = 1;
+    // Grid lines.
+    for (var i = 1; i < 4; i++) {
+      final y = size.height * i / 4;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+    // Baseline.
+    final base = Paint()
+      ..color = _rigMuted
+      ..strokeWidth = 1;
+    canvas.drawLine(Offset(0, size.height / 2), Offset(size.width, size.height / 2), base);
+
+    final path = Path();
+    final pts = <Offset>[];
+    for (var b = 0; b < 8; b++) {
+      final baseId = block.parameterIds[b * 5];
+      final freqId = baseId + 1;
+      final gainId = baseId + 2;
+      final freq = 20 + controller.parameter(freqId) / 100 * 19980;
+      final gain = (controller.parameter(gainId) - 50) * 0.36;
+      final x = (math.log(freq / 20) / math.log(20000 / 20)) * size.width;
+      final y = size.height / 2 - gain / 36 * size.height / 2;
+      pts.add(Offset(x.clamp(0, size.width), y.clamp(0, size.height)));
+    }
+    pts.sort((a, b) => a.dx.compareTo(b.dx));
+    if (pts.isNotEmpty) {
+      path.moveTo(pts.first.dx, pts.first.dy);
+      for (final p in pts.skip(1)) {
+        path.lineTo(p.dx, p.dy);
+      }
+    }
+    final curve = Paint()
+      ..color = _rigCyan
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    canvas.drawPath(path, curve);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }
 
 class _CabMicPositionPanel extends StatefulWidget {
