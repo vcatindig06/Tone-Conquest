@@ -202,8 +202,8 @@ class TonePreset {
 
   static List<String?>? _parseChainLayout(Object? raw) {
     if (raw is! List) return null;
-    final result = List<String?>.filled(16, null);
-    for (var i = 0; i < raw.length && i < 16; i++) {
+    final result = List<String?>.filled(32, null);
+    for (var i = 0; i < raw.length && i < 32; i++) {
       final value = raw[i];
       if (value is String && value.isNotEmpty) result[i] = value;
     }
@@ -364,20 +364,36 @@ class ToneController extends ChangeNotifier {
 
   static const int parameterCount = 84;
   static const List<String?> defaultChainLayout = [
-    'input',
-    'gate',
-    'compressor',
-    'compressor_vintage',
-    'compressor_vca',
-    'compressor_tube',
-    'compressor_digital',
-    'drive',
-    'amp',
-    'cab',
-    'compressor_studio',
-    'eq',
-    'delay',
-    'reverb',
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
     null,
     null,
   ];

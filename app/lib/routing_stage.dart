@@ -159,6 +159,7 @@ class RoutingStage extends StatelessWidget {
     this.litSwitches = const {},
     this.allBanksLabel = 'All',
     this.allBanksSubLabel = 'BANKS',
+    this.showBankControls = true,
   });
 
   final List<RoutingStageBlock?> chain;
@@ -186,9 +187,15 @@ class RoutingStage extends StatelessWidget {
   final Set<String> litSwitches;
   final String allBanksLabel;
   final String allBanksSubLabel;
+  final bool showBankControls;
 
   @override
   Widget build(BuildContext context) {
+    if (chain.length == 32) return _buildGrid(context);
+    return _buildLegacy(context);
+  }
+
+  Widget _buildLegacy(BuildContext context) {
     return ColoredBox(
       color: _stageBg,
       child: LayoutBuilder(
@@ -220,6 +227,7 @@ class RoutingStage extends StatelessWidget {
                         activeName: activeName,
                         selectedBank: selectedBank,
                         showAllBanks: showAllBanks,
+                        showBankControls: showBankControls,
                         litSwitches: litSwitches,
                         allBanksLabel: allBanksLabel,
                         allBanksSubLabel: allBanksSubLabel,
@@ -299,6 +307,180 @@ class RoutingStage extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+
+
+  Widget _buildGrid(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact =
+            constraints.maxWidth < 900 || constraints.maxHeight < 480;
+        final layout = compact ? _StageLayout.compact : _StageLayout.regular;
+        final barHeight = compact ? 44.0 : 38.0;
+        final footerHeight = compact ? 42.0 : 50.0;
+        final gap = compact ? 4.0 : 8.0;
+
+        return ColoredBox(
+          color: _stageBg,
+          child: Padding(
+            padding: EdgeInsets.all(compact ? 4 : 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: barHeight,
+                  child: _RoutingTopBar(
+                    layout: layout,
+                    activeCode: activeCode,
+                    activeName: activeName,
+                    selectedBank: selectedBank,
+                    showAllBanks: showAllBanks,
+                    showBankControls: showBankControls,
+                    litSwitches: litSwitches,
+                    allBanksLabel: allBanksLabel,
+                    allBanksSubLabel: allBanksSubLabel,
+                    triggerKey: triggerKey,
+                    onPresetTap: onPresetTap,
+                    onSave: onSave,
+                    onPrevious: onPrevious,
+                    onNext: onNext,
+                    onBankSelected: onBankSelected,
+                    onAllBanks: onAllBanks,
+                    onMenuAction: onMenuAction,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, gridConstraints) {
+                      final cellWidth =
+                          (gridConstraints.maxWidth - gap * 7) / 8;
+                      final cellHeight =
+                          (gridConstraints.maxHeight - gap * 3) / 4;
+                      final aspect = cellHeight <= 0
+                          ? 1.0
+                          : cellWidth / cellHeight;
+                      return GridView.builder(
+                        key: const ValueKey('rig-chain-grid'),
+                        padding: EdgeInsets.zero,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate:
+                            SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 8,
+                          crossAxisSpacing: gap,
+                          mainAxisSpacing: gap,
+                          childAspectRatio: aspect,
+                        ),
+                        itemCount: 32,
+                        itemBuilder: (context, slot) => _gridBlockAt(slot),
+                      );
+                    },
+                  ),
+                ),
+                SizedBox(
+                  height: footerHeight,
+                  child: Row(
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(left: 8, right: 12),
+                        child: Text(
+                          'OUTPUT',
+                          style: TextStyle(
+                            color: Color(0xFF9CA3AF),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.0,
+                          ),
+                        ),
+                      ),
+                      for (var i = 0; i < outputs.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: SizedBox(
+                            width: 42,
+                            height: 42,
+                            child: _SignalBlockTile(
+                              key: ValueKey('rig-output-$i'),
+                              block: outputs[i],
+                              onTap: onOutputTap,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _gridBlockAt(int slot) {
+    final rowOffset = (slot ~/ 8) * 8;
+    final column = slot % 8;
+    final block = chain[slot];
+    final tile = _SignalBlockTile(
+      key: ValueKey('rig-block-${block?.id ?? 'empty'}-$rowOffset-$column'),
+      block: block,
+      onTap: block == null
+          ? () => onEmptySlotTap(slot)
+          : () => onSlotTap(slot),
+    );
+    final canMove = onMoveSlot != null;
+
+    return DragTarget<int>(
+      key: ValueKey('rig-slot-$slot'),
+      onWillAcceptWithDetails: (details) =>
+          canMove && details.data != slot,
+      onAcceptWithDetails: (details) => onMoveSlot!(details.data, slot),
+      builder: (context, candidates, rejected) {
+        final moving = block != null && canMove
+            ? Draggable<int>(
+                data: slot,
+                rootOverlay: true,
+                feedback: Material(
+                  type: MaterialType.transparency,
+                  child: _SignalBlockTile(
+                    key: const ValueKey('rig-drag-feedback'),
+                    block: block,
+                    onTap: () {},
+                  ),
+                ),
+                childWhenDragging: Opacity(opacity: 0.25, child: tile),
+                child: tile,
+              )
+            : tile;
+        return Center(
+          child: SizedBox.expand(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                moving,
+                if (candidates.isNotEmpty)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: _stageAccent, width: 2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: _stageAccent.withValues(alpha: 0.45),
+                              blurRadius: 12,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -515,6 +697,7 @@ class _RoutingTopBar extends StatelessWidget {
     required this.activeName,
     required this.selectedBank,
     required this.showAllBanks,
+    this.showBankControls = true,
     required this.litSwitches,
     required this.allBanksLabel,
     required this.allBanksSubLabel,
@@ -533,6 +716,7 @@ class _RoutingTopBar extends StatelessWidget {
   final String activeName;
   final String selectedBank;
   final bool showAllBanks;
+  final bool showBankControls;
   final Set<String> litSwitches;
   final String allBanksLabel;
   final String allBanksSubLabel;
@@ -686,6 +870,7 @@ class _RoutingTopBar extends StatelessWidget {
               ],
             ),
           ),
+          if (showBankControls) ...[
           SizedBox(width: compact ? 5 : 7),
           for (final letter in _bankLetters)
             _bankButton(letter, bankWidth, bankHeight, compact),
@@ -739,6 +924,7 @@ class _RoutingTopBar extends StatelessWidget {
             ),
           ),
           SizedBox(width: compact ? 3 : 4),
+          ],
         ],
       ),
     );

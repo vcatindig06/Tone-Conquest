@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'presets.dart';
 import 'routing_stage.dart';
 
-const Color _rigPanel = Color(0xFF0A1019);
 const Color _rigCard = Color(0xFF111B28);
 const Color _rigDock = Color(0xFF151C27);
 const Color _rigText = Color(0xFFE2E8F0);
@@ -357,10 +356,7 @@ class RigWorkspaceScreen extends StatefulWidget {
 }
 
 class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
-  late final List<_RigBlock?> _chain = [
-    ..._initialRig,
-    ...List<_RigBlock?>.filled(2, null),
-  ];
+  late final List<_RigBlock?> _chain = List<_RigBlock?>.filled(32, null);
 
   final GlobalKey _presetTriggerKey = GlobalKey();
   final List<PresetScene?> _scenes = List<PresetScene?>.filled(8, null);
@@ -377,7 +373,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   String _selectedFamily = 'Dynamics';
   int? _selectedSlot;
   int _activeScene = 0;
-  String _draftPresetName = 'Basic Routing';
+  String _draftPresetName = 'Empty Preset';
   String _selectedBank = 'A';
   bool _showAllBanks = false;
   int _appliedRigRevision = 0;
@@ -420,11 +416,10 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   void _applyPresetRigState() {
     final controller = widget.controller;
     final layout = controller.chainLayout;
-    final restored = List<_RigBlock?>.filled(16, null);
+    final restored = List<_RigBlock?>.filled(32, null);
     for (var i = 0; i < layout.length && i < restored.length; i++) {
       restored[i] = _blockById(layout[i]);
     }
-    if (restored[0] == null) restored[0] = _inputBlock;
     for (var i = 0; i < _chain.length; i++) {
       _chain[i] = restored[i];
     }
@@ -532,6 +527,14 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         _syncRigState();
         return;
       }
+      for (final gateId in const [
+        'gate',
+        'gate_utility',
+        'gate_adaptive',
+        'gate_sidechain',
+      ]) {
+        widget.controller.setEnabled(gateId, gateId == block.id);
+      }
     }
 
     final nativeStage = block.nativeStage;
@@ -550,10 +553,11 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         ? preferredSlot
         : _chain.indexWhere((item) => item == null);
     if (index < 0) {
-      _showRigNotice(context, 'All 16 slots are occupied. Remove an effect block first.');
+      _showRigNotice(context, 'All 32 slots are occupied. Remove an effect block first.');
       return;
     }
 
+    if (block.hasBypass) widget.controller.setEnabled(block.id, true);
     setState(() {
       _chain[index] = block;
       _selectedSlot = index;
@@ -563,7 +567,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   void _removeSelected() {
     final index = _selectedSlot;
-    if (index == null || index <= 0) return;
+    if (index == null || index < 0) return;
     final block = _chain[index];
     if (block == null || block.id == 'input') return;
     if (block.hasBypass) {
@@ -577,7 +581,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 
   void _moveBlock(int from, int to) {
-    if (from == to || from <= 0 || to <= 0) return;
+    if (from == to || from < 0 || to < 0) return;
     if (from >= _chain.length || to >= _chain.length) return;
     setState(() {
       final moved = _chain[from];
@@ -829,37 +833,52 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 
   List<_PresetEntry> _presetEntries(ToneController controller) {
+    final saved = controller.presets.take(10).toList();
     final entries = <_PresetEntry>[];
-    for (var i = 0; i < controller.presets.length; i++) {
-      final preset = controller.presets[i];
-      final bank = String.fromCharCode(65 + (i % 8));
-      entries.add(
-        _PresetEntry(
-          id: preset.id,
-          name: preset.name,
-          code: '2$bank',
-          bank: bank,
-        ),
-      );
-    }
     final currentId = controller.currentPresetId;
-    if (currentId == null) {
-      entries.insert(
-        0,
+
+    if (saved.isEmpty && currentId == null) {
+      entries.add(
         _PresetEntry(
           id: null,
           name: _draftPresetName,
-          code: '2A',
+          code: '1A',
           bank: 'A',
         ),
       );
-    } else if (!entries.any((entry) => entry.id == currentId)) {
-      entries.insert(
-        0,
+    } else {
+      for (var i = 0; i < saved.length && entries.length < 10; i++) {
+        final preset = saved[i];
+        entries.add(
+          _PresetEntry(
+            id: preset.id,
+            name: preset.name,
+            code: '${i + 1}A',
+            bank: 'A',
+          ),
+        );
+      }
+      if (currentId != null && !entries.any((entry) => entry.id == currentId)) {
+        entries.insert(
+          0,
+          _PresetEntry(
+            id: currentId,
+            name: controller.currentPresetName ?? 'Untitled preset',
+            code: '1A',
+            bank: 'A',
+          ),
+        );
+        if (entries.length > 10) entries.removeLast();
+      }
+    }
+
+    while (entries.length < 10) {
+      final index = entries.length;
+      entries.add(
         _PresetEntry(
-          id: currentId,
-          name: controller.currentPresetName ?? 'Untitled preset',
-          code: '2A',
+          id: null,
+          name: 'Empty slot',
+          code: '${index + 1}A',
           bank: 'A',
         ),
       );
@@ -867,12 +886,14 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     return entries;
   }
 
-  _PresetEntry _activeEntry(ToneController controller, List<_PresetEntry> entries) {
+  _PresetEntry _activeEntry(
+    ToneController controller,
+    List<_PresetEntry> entries,
+  ) {
     for (final entry in entries) {
-      if (entry.id != null && entry.id == controller.currentPresetId) return entry;
-    }
-    for (final entry in entries) {
-      if (entry.id == null) return entry;
+      if (entry.id != null && entry.id == controller.currentPresetId) {
+        return entry;
+      }
     }
     return entries.first;
   }
@@ -886,9 +907,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
     final controller = widget.controller;
     final entries = _presetEntries(controller);
-    final visible = _showAllBanks
-        ? entries
-        : entries.where((entry) => entry.bank == _selectedBank).toList();
+    final visible = entries;
     final offset = box.localToGlobal(Offset.zero, ancestor: overlay);
     final position = RelativeRect.fromLTRB(
       offset.dx,
@@ -908,76 +927,101 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
           ),
         ),
       for (final entry in visible)
-        PopupMenuItem<_PresetMenuResult>(
-          value: _PresetMenuResult(entry, _PresetMenuAction.select),
-          height: 42,
-          padding: EdgeInsets.zero,
-          child: SizedBox(
-            width: 352,
+        if (entry.id == null && entry.name == 'Empty slot')
+          PopupMenuItem<_PresetMenuResult>(
+            enabled: false,
+            height: 38,
             child: Row(
               children: [
-                const SizedBox(width: 7),
-                Container(
-                  width: 31,
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF282828),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
+                SizedBox(
+                  width: 35,
                   child: Text(
                     entry.code,
                     style: const TextStyle(
-                      color: Color(0xFFE8E8E8),
+                      color: Color(0xFF777777),
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    entry.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: entry.id == controller.currentPresetId || entry.id == null
-                          ? const Color(0xFFF1F1F1)
-                          : const Color(0xFFC5C5C5),
-                      fontSize: 12.5,
-                      fontWeight: entry.id == controller.currentPresetId || entry.id == null
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                    ),
-                  ),
-                ),
-                if (entry.id == controller.currentPresetId || entry.id == null)
-                  const Padding(
-                    padding: EdgeInsets.only(left: 4),
-                    child: Icon(Icons.check_rounded, size: 15, color: Color(0xFFF4D21C)),
-                  ),
-                IconButton(
-                  tooltip: 'Rename preset',
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-                  onPressed: () => Navigator.of(context).pop(
-                    _PresetMenuResult(entry, _PresetMenuAction.rename),
-                  ),
-                  icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFFBDBDBD)),
-                ),
-                IconButton(
-                  tooltip: 'Delete preset',
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-                  onPressed: () => Navigator.of(context).pop(
-                    _PresetMenuResult(entry, _PresetMenuAction.delete),
-                  ),
-                  icon: const Icon(Icons.delete_outline_rounded, size: 17, color: Color(0xFFBDBDBD)),
+                const Text(
+                  'Empty slot',
+                  style: TextStyle(color: Color(0xFF777777), fontSize: 12),
                 ),
               ],
             ),
+          )
+        else
+          PopupMenuItem<_PresetMenuResult>(
+            value: _PresetMenuResult(entry, _PresetMenuAction.select),
+            height: 42,
+            padding: EdgeInsets.zero,
+            child: SizedBox(
+              width: 352,
+              child: Row(
+                children: [
+                  const SizedBox(width: 7),
+                  Container(
+                    width: 31,
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF282828),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      entry.code,
+                      style: const TextStyle(
+                        color: Color(0xFFE8E8E8),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      entry.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: entry.id == controller.currentPresetId || entry.id == null
+                            ? const Color(0xFFF1F1F1)
+                            : const Color(0xFFC5C5C5),
+                        fontSize: 12.5,
+                        fontWeight: entry.id == controller.currentPresetId || entry.id == null
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  if (entry.id == controller.currentPresetId || entry.id == null)
+                    const Padding(
+                      padding: EdgeInsets.only(left: 4),
+                      child: Icon(Icons.check_rounded, size: 15, color: Color(0xFFF4D21C)),
+                    ),
+                  IconButton(
+                    tooltip: 'Rename preset',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                    onPressed: () => Navigator.of(context).pop(
+                      _PresetMenuResult(entry, _PresetMenuAction.rename),
+                    ),
+                    icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFFBDBDBD)),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete preset',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                    onPressed: () => Navigator.of(context).pop(
+                      _PresetMenuResult(entry, _PresetMenuAction.delete),
+                    ),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 17, color: Color(0xFFBDBDBD)),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
     ];
 
     final result = await showMenu<_PresetMenuResult>(
@@ -1074,6 +1118,10 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 
   Future<void> _addPreset() async {
+    if (widget.controller.presets.length >= 10) {
+      _showRigNotice(context, 'All 10 preset slots are full. Delete a preset first.');
+      return;
+    }
     final name = await _askPresetName(
       'Add preset',
       'New preset',
@@ -1140,7 +1188,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       await widget.controller.deletePreset(id);
       if (!mounted) return;
       setState(() {
-        _draftPresetName = 'Basic Routing';
+        _draftPresetName = 'Empty Preset';
         _selectedBank = 'A';
         _showAllBanks = false;
         _activeScene = 0;
@@ -1216,10 +1264,8 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
         return LayoutBuilder(
           builder: (context, constraints) {
-            final compact = constraints.maxWidth < 1050;
             final compactLandscape =
                 constraints.maxHeight < 620 && constraints.maxWidth > constraints.maxHeight;
-            final libraryWidth = compact ? 166.0 : 188.0;
             final parameterHeight =
                 (constraints.maxHeight * 0.36).clamp(116.0, 188.0).toDouble();
             final sceneLetter = String.fromCharCode(65 + _activeScene);
@@ -1281,6 +1327,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               activeName: active.name,
               selectedBank: selectedBank,
               showAllBanks: widget.mode == RigMode.preset && _showAllBanks,
+              showBankControls: widget.mode != RigMode.preset,
               litSwitches: widget.mode == RigMode.stomp
                   ? _litStomps(controller)
                   : const {},
@@ -1338,34 +1385,16 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               );
             }
 
-            return Row(
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Expanded(child: stage),
                 SizedBox(
-                  width: libraryWidth,
-                  child: _FxLibraryPanel(
-                    families: _fxFamilies,
-                    catalog: _fxCatalog,
-                    selectedFamily: _selectedFamily,
-                    compact: compact,
-                    onFamilySelected: (family) => setState(() => _selectedFamily = family),
-                    onAdd: _addBlock,
-                  ),
-                ),
-                const VerticalDivider(width: 1, color: Color(0x1AFFFFFF)),
-                Expanded(
-                  child: Column(
-                    children: [
-                      Expanded(child: stage),
-                      SizedBox(
-                        height: parameterHeight,
-                        child: _BottomParameterPanel(
-                          block: selected,
-                          controller: controller,
-                          onRemove: canRemoveSelected ? _removeSelected : null,
-                        ),
-                      ),
-                    ],
+                  height: parameterHeight,
+                  child: _BottomParameterPanel(
+                    block: selected,
+                    controller: controller,
+                    onRemove: canRemoveSelected ? _removeSelected : null,
                   ),
                 ),
               ],
@@ -1864,168 +1893,6 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
   }
 }
 
-class _FxLibraryPanel extends StatelessWidget {
-  const _FxLibraryPanel({
-    required this.families,
-    required this.catalog,
-    required this.selectedFamily,
-    required this.compact,
-    required this.onFamilySelected,
-    required this.onAdd,
-  });
-
-  final List<_FxFamily> families;
-  final Map<String, List<_RigBlock>> catalog;
-  final String selectedFamily;
-  final bool compact;
-  final ValueChanged<String> onFamilySelected;
-  final ValueChanged<_RigBlock> onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    final variants = catalog[selectedFamily] ?? const <_RigBlock>[];
-
-    return Container(
-      color: _rigPanel,
-      padding: EdgeInsets.fromLTRB(compact ? 8 : 12, 10, compact ? 8 : 12, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'FX LIBRARY',
-            style: TextStyle(
-              color: _rigMuted,
-              fontSize: 9,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            flex: 5,
-            child: GridView.builder(
-              padding: EdgeInsets.zero,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisExtent: compact ? 32 : 36,
-                crossAxisSpacing: 5,
-                mainAxisSpacing: 5,
-              ),
-              itemCount: families.length,
-              itemBuilder: (context, index) {
-                final family = families[index];
-                final selected = family.name == selectedFamily;
-                return Tooltip(
-                  message: family.name,
-                  child: Material(
-                    color: selected ? _rigCyan.withValues(alpha: 0.16) : _rigCard,
-                    borderRadius: BorderRadius.circular(8),
-                    child: InkWell(
-                      onTap: () => onFamilySelected(family.name),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
-                        child: Row(
-                          children: [
-                            Icon(family.icon, size: 14, color: selected ? _rigCyan : _rigMuted),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                family.name.toUpperCase(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: selected ? _rigText : _rigMuted,
-                                  fontSize: 9,
-                                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const Divider(height: 12, color: Color(0x1AFFFFFF)),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  selectedFamily.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: _rigText,
-                    fontSize: 10,
-                    letterSpacing: 0.9,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              Text(variants.length.toString(), style: const TextStyle(color: _rigMuted, fontSize: 9)),
-            ],
-          ),
-          const SizedBox(height: 5),
-          Expanded(
-            flex: 7,
-            child: ListView.separated(
-              padding: EdgeInsets.zero,
-              itemCount: variants.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 4),
-              itemBuilder: (context, index) {
-                final block = variants[index];
-                return Material(
-                  color: _rigCard,
-                  borderRadius: BorderRadius.circular(8),
-                  child: InkWell(
-                    onTap: () => onAdd(block),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
-                      child: Row(
-                        children: [
-                          Icon(block.icon, color: block.isNative ? _rigTeal : _rigMuted, size: 15),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  block.model.isEmpty ? block.name : block.model,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: _rigText, fontSize: 9, fontWeight: FontWeight.w600),
-                                ),
-                                if (!block.isNative)
-                                  const Text(
-                                    'CATALOG',
-                                    style: TextStyle(color: _rigMuted, fontSize: 7, letterSpacing: 0.6),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            block.isNative ? Icons.check_circle_outline_rounded : Icons.add_circle_outline_rounded,
-                            color: block.isNative ? _rigTeal : _rigCyan,
-                            size: 15,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _BottomParameterPanel extends StatelessWidget {
   const _BottomParameterPanel({
