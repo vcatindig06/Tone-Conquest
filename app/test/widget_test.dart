@@ -79,7 +79,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('GRID'), findsOneWidget);
+    expect(find.text('2A'), findsOneWidget);
+    expect(find.text('Basic Routing'), findsOneWidget);
+    expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
+    expect(find.byKey(const ValueKey('preset-save-button')), findsOneWidget);
     expect(find.text('FX LIBRARY'), findsOneWidget);
     expect(find.text('Select an effect block to show its parameters here.'), findsOneWidget);
     expect(find.byTooltip('Community'), findsOneWidget);
@@ -100,22 +103,45 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('GRID'), findsOneWidget);
-    expect(find.text('Input'), findsOneWidget);
-    expect(find.text('Gate'), findsOneWidget);
-    expect(find.text('Compressor'), findsOneWidget);
-    expect(find.text('Vintage Comp'), findsOneWidget);
-    expect(find.text('VCA Comp'), findsOneWidget);
-    expect(find.text('Tube Comp'), findsOneWidget);
-    expect(find.text('Digital Comp'), findsOneWidget);
-    expect(find.text('Drive'), findsOneWidget);
-    expect(find.text('Amp'), findsOneWidget);
-    expect(find.text('Cab'), findsOneWidget);
-    expect(find.text('Studio Comp'), findsOneWidget);
-    expect(find.text('EQ'), findsNWidgets(2));
-    expect(find.text('Delay'), findsOneWidget);
-    expect(find.text('Reverb'), findsOneWidget);
-    expect(find.text('Empty slot'), findsNWidgets(2));
+    expect(find.text('2A'), findsOneWidget);
+    expect(find.text('Basic Routing'), findsOneWidget);
+    expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
+    expect(find.byTooltip('Input'), findsOneWidget);
+    const blockKeys = [
+      'rig-block-input-0-0',
+      'rig-block-gate-0-1',
+      'rig-block-compressor-0-2',
+      'rig-block-compressor_vintage-0-3',
+      'rig-block-compressor_vca-0-4',
+      'rig-block-compressor_tube-0-5',
+      'rig-block-compressor_digital-0-6',
+      'rig-block-drive-0-7',
+      'rig-block-amp-8-0',
+      'rig-block-cab-8-1',
+      'rig-block-compressor_studio-8-2',
+      'rig-block-eq-8-3',
+      'rig-block-delay-8-4',
+      'rig-block-reverb-8-5',
+      'rig-block-empty-8-6',
+      'rig-block-empty-8-7',
+    ];
+    for (final key in blockKeys) {
+      expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+    }
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('rig-block-drive-0-7')),
+        matching: find.byType(Text),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('rig-block-drive-0-7')),
+        matching: find.byIcon(Icons.bolt_rounded),
+      ),
+      findsOneWidget,
+    );
 
     controller.dispose();
   });
@@ -158,7 +184,7 @@ void main() {
     expect(find.text('DYNAMICS'), findsNWidgets(2));
     expect(find.text('AMP'), findsOneWidget);
     expect(find.text('CAB'), findsOneWidget);
-    expect(find.text('EQ'), findsNWidgets(2));
+    expect(find.text('EQ'), findsOneWidget);
     expect(find.text('DRIVE'), findsOneWidget);
     expect(find.text('REVERB'), findsOneWidget);
     expect(find.text('DELAY'), findsOneWidget);
@@ -645,6 +671,126 @@ void main() {
     expect(preset.enabled['gate_adaptive'], isNull);
     expect(preset.enabled['gate_sidechain'], isNull);
     expect(preset.toJson(), contains('"schemaVersion":8'));
+  });
+
+  testWidgets('preset bar renames the default routing preset and saves it beside the dropdown',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    String? savedId;
+    String? savedName;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_engineChannel, (call) async {
+      switch (call.method) {
+        case 'listPresets':
+          return savedId == null
+              ? <Map<String, Object?>>[]
+              : <Map<String, Object?>>[
+                  {'id': savedId, 'name': savedName, 'updatedAt': 0},
+                ];
+        case 'savePreset':
+          final arguments = call.arguments as Map<Object?, Object?>;
+          savedId = arguments['id'] as String?;
+          savedName = arguments['name'] as String?;
+          return true;
+        default:
+          return null;
+      }
+    });
+
+    final controller = ToneController();
+    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pump();
+
+    expect(find.text('2A'), findsOneWidget);
+    expect(find.text('Basic Routing'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Choose preset'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Rename preset'), findsOneWidget);
+    await tester.tap(find.byTooltip('Rename preset'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rename preset'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Lead Tone');
+    await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lead Tone'), findsOneWidget);
+    expect(find.text('Basic Routing'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('preset-save-button')));
+    await tester.pumpAndSettle();
+
+    expect(savedName, 'Lead Tone');
+    expect(controller.presets.single.name, 'Lead Tone');
+
+    await tester.tap(find.byTooltip('Choose preset'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lead Tone'), findsNWidgets(2));
+    controller.dispose();
+  });
+
+  testWidgets('saved presets can be renamed and loaded from the preset dropdown',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var presets = <Map<String, Object?>>[
+      {'id': 'preset_a', 'name': 'Clean Room', 'updatedAt': 0},
+    ];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_engineChannel, (call) async {
+      switch (call.method) {
+        case 'listPresets':
+          return presets;
+        case 'renamePreset':
+          final arguments = call.arguments as Map<Object?, Object?>;
+          presets = [
+            {
+              'id': arguments['id'],
+              'name': arguments['name'],
+              'updatedAt': 0,
+            },
+          ];
+          return true;
+        case 'loadPreset':
+          return '{"schemaVersion":8,"name":"Crunch Room","parameters":{},"bypass":{}}';
+        case 'setParameter':
+        case 'setBypass':
+          return true;
+        default:
+          return null;
+      }
+    });
+
+    final controller = ToneController();
+    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Choose preset'));
+    await tester.pumpAndSettle();
+    expect(find.text('Clean Room'), findsOneWidget);
+    await tester.tap(find.byTooltip('Rename preset').last);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Crunch Room');
+    await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
+    await tester.pumpAndSettle();
+    expect(controller.presets.single.name, 'Crunch Room');
+
+    await tester.tap(find.byTooltip('Choose preset'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Crunch Room'));
+    await tester.pumpAndSettle();
+    expect(controller.currentPresetName, 'Crunch Room');
+    expect(find.text('Crunch Room'), findsOneWidget);
+    controller.dispose();
   });
 
   testWidgets('native parameter controls retain editable state locally',

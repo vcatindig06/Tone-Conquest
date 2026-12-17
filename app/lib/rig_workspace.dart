@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'presets.dart';
+import 'routing_stage.dart';
 
-const Color _rigBg = Color(0xFF05080D);
 const Color _rigPanel = Color(0xFF0A1019);
 const Color _rigCard = Color(0xFF111B28);
 const Color _rigDock = Color(0xFF151C27);
@@ -354,8 +354,12 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     ...List<_RigBlock?>.filled(3, null),
   ];
 
+  final GlobalKey _presetTriggerKey = GlobalKey();
   String _selectedFamily = 'Dynamics';
   int? _selectedSlot;
+  String _draftPresetName = 'Basic Routing';
+  String _selectedBank = 'A';
+  bool _showAllBanks = false;
 
   _RigBlock? get _selectedBlock {
     if (_selectedSlot == -1) return _outputBlock;
@@ -369,7 +373,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   void _addBlock(_RigBlock block) {
     // Gate variants are alternatives in the existing Gate slot. Selecting one
-    // swaps the active gate without consuming another position in the 2x8 grid.
+    // swaps the active gate without consuming another position in the chain.
     final isGateChoice = block.id == 'gate' || block.id.startsWith('gate_');
     if (isGateChoice) {
       final gateSlot = _chain.indexWhere((item) =>
@@ -431,6 +435,296 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     });
   }
 
+  void _addFromLibrary() {
+    final variants = _fxCatalog[_selectedFamily] ?? const <_RigBlock>[];
+    final existingIds = _chain.whereType<_RigBlock>().map((block) => block.id).toSet();
+    for (final block in variants) {
+      if (!existingIds.contains(block.id)) {
+        _addBlock(block);
+        return;
+      }
+    }
+    _showRigNotice(context, 'All $_selectedFamily blocks are already in the chain.');
+  }
+
+  void _removeBranch(int group) {
+    final slots = group == 0 ? const [6, 7] : const [12, 13, 14, 15];
+    final removable = slots
+        .where((slot) => _chain[slot] != null && !_chain[slot]!.isNative)
+        .toList();
+    if (removable.isEmpty) {
+      _showRigNotice(context, 'Remove catalog preview blocks individually from the parameter panel.');
+      return;
+    }
+    setState(() {
+      for (final slot in removable) {
+        _chain[slot] = null;
+      }
+      if (_selectedSlot != null && removable.contains(_selectedSlot)) {
+        _selectedSlot = null;
+      }
+    });
+  }
+
+  List<_PresetEntry> _presetEntries(ToneController controller) {
+    final entries = <_PresetEntry>[];
+    for (var i = 0; i < controller.presets.length; i++) {
+      final preset = controller.presets[i];
+      final bank = String.fromCharCode(65 + (i % 8));
+      entries.add(
+        _PresetEntry(
+          id: preset.id,
+          name: preset.name,
+          code: '2$bank',
+          bank: bank,
+        ),
+      );
+    }
+    final currentId = controller.currentPresetId;
+    if (currentId == null) {
+      entries.insert(
+        0,
+        _PresetEntry(
+          id: null,
+          name: _draftPresetName,
+          code: '2A',
+          bank: 'A',
+        ),
+      );
+    } else if (!entries.any((entry) => entry.id == currentId)) {
+      entries.insert(
+        0,
+        _PresetEntry(
+          id: currentId,
+          name: controller.currentPresetName ?? 'Untitled preset',
+          code: '2A',
+          bank: 'A',
+        ),
+      );
+    }
+    return entries;
+  }
+
+  _PresetEntry _activeEntry(ToneController controller, List<_PresetEntry> entries) {
+    for (final entry in entries) {
+      if (entry.id != null && entry.id == controller.currentPresetId) return entry;
+    }
+    for (final entry in entries) {
+      if (entry.id == null) return entry;
+    }
+    return entries.first;
+  }
+
+  Future<void> _openPresetMenu() async {
+    final triggerContext = _presetTriggerKey.currentContext;
+    if (triggerContext == null) return;
+    final box = triggerContext.findRenderObject() as RenderBox?;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
+    if (box == null || overlay == null) return;
+
+    final controller = widget.controller;
+    final entries = _presetEntries(controller);
+    final visible = _showAllBanks
+        ? entries
+        : entries.where((entry) => entry.bank == _selectedBank).toList();
+    final offset = box.localToGlobal(Offset.zero, ancestor: overlay);
+    final position = RelativeRect.fromLTRB(
+      offset.dx,
+      offset.dy + box.size.height + 2,
+      overlay.size.width - offset.dx - box.size.width,
+      overlay.size.height - offset.dy - box.size.height,
+    );
+
+    final items = <PopupMenuEntry<_PresetMenuResult>>[
+      if (visible.isEmpty)
+        const PopupMenuItem<_PresetMenuResult>(
+          enabled: false,
+          height: 40,
+          child: Text(
+            'No presets in this bank',
+            style: TextStyle(color: _rigMuted, fontSize: 12),
+          ),
+        ),
+      for (final entry in visible)
+        PopupMenuItem<_PresetMenuResult>(
+          value: _PresetMenuResult.select(entry),
+          height: 42,
+          padding: EdgeInsets.zero,
+          child: SizedBox(
+            width: 314,
+            child: Row(
+              children: [
+                const SizedBox(width: 7),
+                Container(
+                  width: 31,
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF282828),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    entry.code,
+                    style: const TextStyle(
+                      color: Color(0xFFE8E8E8),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    entry.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: entry.id == controller.currentPresetId || entry.id == null
+                          ? const Color(0xFFF1F1F1)
+                          : const Color(0xFFC5C5C5),
+                      fontSize: 12.5,
+                      fontWeight: entry.id == controller.currentPresetId || entry.id == null
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                    ),
+                  ),
+                ),
+                if (entry.id == controller.currentPresetId || entry.id == null)
+                  const Padding(
+                    padding: EdgeInsets.only(left: 4),
+                    child: Icon(Icons.check_rounded, size: 15, color: Color(0xFFF4D21C)),
+                  ),
+                IconButton(
+                  tooltip: 'Rename preset',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                  onPressed: () => Navigator.of(context).pop(_PresetMenuResult.rename(entry)),
+                  icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFFBDBDBD)),
+                ),
+              ],
+            ),
+          ),
+        ),
+    ];
+
+    final result = await showMenu<_PresetMenuResult>(
+      context: context,
+      position: position,
+      items: items,
+      color: const Color(0xFF1B1B1B),
+      elevation: 14,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(9),
+        side: const BorderSide(color: Color(0x24FFFFFF)),
+      ),
+    );
+    if (!mounted || result == null) return;
+    if (result.rename) {
+      await _renamePreset(result.entry);
+    } else {
+      await _selectPreset(result.entry);
+    }
+  }
+
+  Future<void> _selectPreset(_PresetEntry entry) async {
+    final id = entry.id;
+    if (id == null) return;
+    try {
+      await widget.controller.loadPreset(id);
+      if (!mounted) return;
+      setState(() {
+        _selectedBank = entry.bank;
+        _showAllBanks = false;
+      });
+      _showRigNotice(context, 'Loaded ${entry.name}.');
+    } catch (error) {
+      if (mounted) _showRigNotice(context, 'Could not load preset: $error');
+    }
+  }
+
+  Future<String?> _askPresetName(String title, String initial) {
+    return showDialog<String>(
+      context: context,
+      builder: (_) => _PresetNameDialog(title: title, initialName: initial),
+    );
+  }
+
+  Future<void> _renamePreset(_PresetEntry entry) async {
+    final name = await _askPresetName('Rename preset', entry.name);
+    if (!mounted || name == null || name.isEmpty) return;
+    if (name.length > 80) {
+      _showRigNotice(context, 'Preset name must be 80 characters or fewer.');
+      return;
+    }
+    if (entry.id == null) {
+      setState(() => _draftPresetName = name);
+      return;
+    }
+    try {
+      await widget.controller.renamePreset(entry.id!, name);
+      if (!mounted) return;
+      _showRigNotice(context, 'Preset renamed.');
+    } catch (error) {
+      if (mounted) _showRigNotice(context, 'Could not rename preset: $error');
+    }
+  }
+
+  Future<void> _savePreset() async {
+    final controller = widget.controller;
+    final entries = _presetEntries(controller);
+    final active = _activeEntry(controller, entries);
+    try {
+      await controller.saveCurrentPreset(active.name);
+      if (!mounted) return;
+      _showRigNotice(context, 'Preset saved.');
+    } catch (error) {
+      if (mounted) _showRigNotice(context, 'Could not save preset: $error');
+    }
+  }
+
+  Future<void> _stepPreset(int delta) async {
+    final controller = widget.controller;
+    final presets = controller.presets;
+    if (presets.isEmpty) return;
+    final currentIndex = presets.indexWhere((preset) => preset.id == controller.currentPresetId);
+    final targetIndex = currentIndex < 0
+        ? (delta > 0 ? 0 : presets.length - 1)
+        : (currentIndex + delta + presets.length) % presets.length;
+    final entries = _presetEntries(controller);
+    final target = entries.firstWhere((entry) => entry.id == presets[targetIndex].id);
+    await _selectPreset(target);
+  }
+
+  Future<void> _handleMenuAction(String action) async {
+    if (action == 'refresh') {
+      await widget.controller.loadPresets();
+      return;
+    }
+    if (action == 'rename') {
+      final controller = widget.controller;
+      final entries = _presetEntries(controller);
+      await _renamePreset(_activeEntry(controller, entries));
+    }
+  }
+
+  RoutingStageBlock _stageBlock(
+    _RigBlock block,
+    ToneController controller, {
+    bool output = false,
+    bool selected = false,
+    String? id,
+  }) {
+    return RoutingStageBlock(
+      id: id ?? block.id,
+      label: block.name,
+      color: _routingColor(block),
+      enabled: block.hasBypass ? controller.enabled(block.id) : true,
+      selected: selected,
+      icon: output ? null : block.icon,
+      output: output,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -438,6 +732,8 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       builder: (context, _) {
         final controller = widget.controller;
         final selected = _selectedBlock;
+        final entries = _presetEntries(controller);
+        final active = _activeEntry(controller, entries);
 
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -464,102 +760,59 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                 Expanded(
                   child: Column(
                     children: [
-                      _RigToolbar(controller: controller),
                       Expanded(
-                        child: Container(
-                          color: _rigBg,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.account_tree_rounded, size: 16, color: _rigCyan),
-                                    const SizedBox(width: 8),
-                                    const Text(
-                                      'GRID',
-                                      style: TextStyle(
-                                        color: _rigText,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 1.3,
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    Text(
-                                      _chain.whereType<_RigBlock>().length.toString() + ' / 16 SLOTS',
-                                      style: const TextStyle(
-                                        color: _rigMuted,
-                                        fontSize: 9,
-                                        letterSpacing: 1,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Expanded(
-                                child: Center(
-                                  child: SingleChildScrollView(
-                                    child: Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        _SignalChainRow(
-                                          label: 'IN 1',
-                                          blocks: _chain.take(8).toList(),
-                                          rowOffset: 0,
-                                          selectedSlot: _selectedSlot,
-                                          controller: controller,
-                                          onSlotTap: _selectSlot,
-                                          onOutputTap: () => setState(() => _selectedSlot = -1),
-                                        ),
-                                        const SizedBox(height: 14),
-                                        _SignalChainRow(
-                                          label: 'ROW 2',
-                                          blocks: _chain.skip(8).take(8).toList(),
-                                          rowOffset: 8,
-                                          selectedSlot: _selectedSlot,
-                                          controller: controller,
-                                          onSlotTap: _selectSlot,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.circle, size: 6, color: _rigTeal),
-                                    const SizedBox(width: 6),
-                                    const Text(
-                                      'NATIVE DSP',
-                                      style: TextStyle(color: _rigMuted, fontSize: 9, letterSpacing: 0.7),
-                                    ),
-                                    const SizedBox(width: 14),
-                                    Icon(Icons.circle, size: 6, color: Colors.amber.shade700),
-                                    const SizedBox(width: 6),
-                                    const Text(
-                                      'CATALOG PREVIEW',
-                                      style: TextStyle(color: _rigMuted, fontSize: 9, letterSpacing: 0.7),
-                                    ),
-                                    const Spacer(),
-                                    Text(
-                                      controller.status?.audioOpen == true ? 'ENGINE RUNNING' : 'ENGINE STOPPED',
-                                      style: TextStyle(
-                                        color: controller.status?.audioOpen == true ? _rigTeal : _rigMuted,
-                                        fontSize: 9,
-                                        letterSpacing: 0.7,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
+                        child: RoutingStage(
+                          chain: [
+                            for (final block in _chain)
+                              block == null ? null : _stageBlock(block, controller),
+                          ],
+                          outputs: [
+                            _stageBlock(
+                              _outputBlock,
+                              controller,
+                              output: true,
+                              selected: _selectedSlot == -1,
+                              id: 'output_left',
+                            ),
+                            _stageBlock(
+                              _outputBlock,
+                              controller,
+                              output: true,
+                              id: 'output_branch_left',
+                            ),
+                            _stageBlock(
+                              _outputBlock,
+                              controller,
+                              output: true,
+                              id: 'output_right',
+                            ),
+                            _stageBlock(
+                              _outputBlock,
+                              controller,
+                              output: true,
+                              id: 'output_branch_right',
+                            ),
+                          ],
+                          selectedSlot: _selectedSlot,
+                          activeCode: active.code,
+                          activeName: active.name,
+                          selectedBank: _selectedBank,
+                          showAllBanks: _showAllBanks,
+                          triggerKey: _presetTriggerKey,
+                          onSlotTap: _selectSlot,
+                          onOutputTap: () => setState(() => _selectedSlot = -1),
+                          onAddTap: _addFromLibrary,
+                          onRemoveBranch: _removeBranch,
+                          onPresetTap: _openPresetMenu,
+                          onSave: _savePreset,
+                          onPrevious: () => _stepPreset(-1),
+                          onNext: () => _stepPreset(1),
+                          onBankSelected: (bank) => setState(() {
+                            _selectedBank = bank;
+                            _showAllBanks = false;
+                          }),
+                          onAllBanks: () => setState(() => _showAllBanks = true),
+                          onMenuAction: _handleMenuAction,
                         ),
                       ),
                       SizedBox(
@@ -579,6 +832,121 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         );
       },
     );
+  }
+}
+
+class _PresetEntry {
+  const _PresetEntry({
+    required this.id,
+    required this.name,
+    required this.code,
+    required this.bank,
+  });
+
+  final String? id;
+  final String name;
+  final String code;
+  final String bank;
+}
+
+class _PresetMenuResult {
+  const _PresetMenuResult.select(this.entry) : rename = false;
+  const _PresetMenuResult.rename(this.entry) : rename = true;
+
+  final _PresetEntry entry;
+  final bool rename;
+}
+
+class _PresetNameDialog extends StatefulWidget {
+  const _PresetNameDialog({required this.title, required this.initialName});
+
+  final String title;
+  final String initialName;
+
+  @override
+  State<_PresetNameDialog> createState() => _PresetNameDialogState();
+}
+
+class _PresetNameDialogState extends State<_PresetNameDialog> {
+  late final TextEditingController _nameController =
+      TextEditingController(text: widget.initialName);
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    Navigator.of(context).pop(_nameController.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: const Color(0xFF171717),
+      title: Text(
+        widget.title,
+        style: const TextStyle(color: _rigText, fontSize: 17, fontWeight: FontWeight.w700),
+      ),
+      content: SizedBox(
+        width: 320,
+        child: TextField(
+          controller: _nameController,
+          autofocus: true,
+          maxLength: 80,
+          style: const TextStyle(color: _rigText),
+          decoration: const InputDecoration(hintText: 'Preset name'),
+          onSubmitted: (_) => _submit(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('Rename'),
+        ),
+      ],
+    );
+  }
+}
+
+Color _routingColor(_RigBlock block) {
+  if (block.id == 'input') return const Color(0xFFF4D21C);
+  if (block.id == 'output') return const Color(0xFF206CFF);
+  // Keep the first lane close to the reference palette: yellow input,
+  // orange gate, red compressor, then neutral dynamics blocks.
+  if (block.id == 'gate' || block.id.startsWith('gate_')) {
+    return const Color(0xFFEB7A24);
+  }
+  if (block.id == 'compressor') return const Color(0xFFE5322D);
+  if (block.id == 'compressor_digital') return const Color(0xFF7B3FE4);
+  switch (block.family) {
+    case 'Amp':
+      return const Color(0xFFEB7A24);
+    case 'Cab':
+      return const Color(0xFFE5322D);
+    case 'Dynamics':
+      return const Color(0xFFC9CED3);
+    case 'Drive':
+      return const Color(0xFFF0B41C);
+    case 'EQ':
+      return const Color(0xFF7B3FE4);
+    case 'Delay':
+      return const Color(0xFF1FD7CE);
+    case 'Reverb':
+      return const Color(0xFF1FC94B);
+    case 'Modulation':
+      return const Color(0xFF1FC94B);
+    case 'Pitch':
+      return const Color(0xFFEA5AA8);
+    case 'Routing':
+      return const Color(0xFFB24BF3);
+    default:
+      return const Color(0xFFC9CED3);
   }
 }
 
@@ -740,316 +1108,6 @@ class _FxLibraryPanel extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _RigToolbar extends StatelessWidget {
-  const _RigToolbar({required this.controller});
-
-  final ToneController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final peak = controller.peak.clamp(0.0, 1.0).toDouble();
-    return Container(
-      height: 45,
-      color: const Color(0xFF0B111A),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Row(
-        children: [
-          const Text(
-            'TONE CONQUEST',
-            style: TextStyle(color: _rigText, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.2),
-          ),
-          const SizedBox(width: 13),
-          Container(width: 1, height: 21, color: const Color(0x22FFFFFF)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              controller.currentPresetName ?? 'Unsaved Rig',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: _rigMuted, fontSize: 11),
-            ),
-          ),
-          const Text(
-            'OUT',
-            style: TextStyle(color: _rigMuted, fontSize: 8, letterSpacing: 0.7),
-          ),
-          const SizedBox(width: 7),
-          SizedBox(
-            width: 76,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: peak,
-                minHeight: 5,
-                backgroundColor: const Color(0xFF263345),
-                color: peak > 0.92 ? Colors.orangeAccent : _rigTeal,
-              ),
-            ),
-          ),
-          const SizedBox(width: 7),
-          Text(
-            (peak * 100).round().toString() + '%',
-            style: const TextStyle(color: _rigCyan, fontSize: 9, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(width: 14),
-          Icon(Icons.circle, size: 7, color: controller.status?.audioOpen == true ? _rigTeal : _rigMuted),
-          const SizedBox(width: 5),
-          Text(
-            controller.status?.audioOpen == true ? 'AUDIO ON' : 'AUDIO OFF',
-            style: const TextStyle(color: _rigMuted, fontSize: 8, letterSpacing: 0.6),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SignalChainRow extends StatelessWidget {
-  const _SignalChainRow({
-    required this.label,
-    required this.blocks,
-    required this.rowOffset,
-    required this.selectedSlot,
-    required this.controller,
-    required this.onSlotTap,
-    this.onOutputTap,
-  });
-
-  final String label;
-  final List<_RigBlock?> blocks;
-  final int rowOffset;
-  final int? selectedSlot;
-  final ToneController controller;
-  final ValueChanged<int> onSlotTap;
-  final VoidCallback? onOutputTap;
-
-  static const double _tileWidth = 76;
-  static const double _tileHeight = 78;
-  static const double _gap = 13;
-  static const double _boardWidth = _tileWidth * 8 + _gap * 7;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 46,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: _rigMuted, fontSize: 9, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 3),
-                Icon(Icons.circle, color: label == 'IN 1' ? _rigTeal : _rigMuted, size: 6),
-              ],
-            ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: SizedBox(
-                width: _boardWidth,
-                height: _tileHeight,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter: _SignalWirePainter(
-                          width: _boardWidth,
-                          height: _tileHeight,
-                          tileWidth: _tileWidth,
-                          gap: _gap,
-                        ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        for (var i = 0; i < 8; i++) ...[
-                          _SignalBlockTile(
-                            key: ValueKey('rig-block-' + (blocks[i]?.id ?? 'empty') + '-' + rowOffset.toString() + '-' + i.toString()),
-                            block: blocks[i],
-                            selected: selectedSlot == rowOffset + i,
-                            enabled: blocks[i]?.hasBypass == true
-                                ? controller.enabled(blocks[i]!.id)
-                                : false,
-                            onTap: () => onSlotTap(rowOffset + i),
-                          ),
-                          if (i != 7) const SizedBox(width: _gap),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          SizedBox(
-            width: 48,
-            child: onOutputTap == null
-                ? Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: const [
-                      Text('ROW 2', style: TextStyle(color: _rigMuted, fontSize: 8, fontWeight: FontWeight.w800)),
-                      SizedBox(height: 3),
-                      Icon(Icons.circle, color: _rigMuted, size: 6),
-                    ],
-                  )
-                : Tooltip(
-                    message: 'Master output parameters',
-                    child: InkWell(
-                      onTap: onOutputTap,
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 3),
-                        decoration: BoxDecoration(
-                          color: selectedSlot == -1 ? _rigCyan.withValues(alpha: 0.12) : Colors.transparent,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: selectedSlot == -1 ? _rigCyan : Colors.transparent),
-                        ),
-                        child: const Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.call_made_rounded, color: _rigCyan, size: 16),
-                            SizedBox(height: 3),
-                            Text('OUT', style: TextStyle(color: _rigMuted, fontSize: 8, fontWeight: FontWeight.w800)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SignalWirePainter extends CustomPainter {
-  const _SignalWirePainter({
-    required this.width,
-    required this.height,
-    required this.tileWidth,
-    required this.gap,
-  });
-
-  final double width;
-  final double height;
-  final double tileWidth;
-  final double gap;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final y = height * 0.48;
-    final wire = Paint()
-      ..color = const Color(0xFF64748B)
-      ..strokeWidth = 1.7
-      ..style = PaintingStyle.stroke;
-    final node = Paint()
-      ..color = const Color(0xFF94A3B8)
-      ..style = PaintingStyle.fill;
-
-    canvas.drawLine(Offset(0, y), Offset(width, y), wire);
-    for (var i = 0; i < 7; i++) {
-      final x = tileWidth + gap / 2 + i * (tileWidth + gap);
-      canvas.drawCircle(Offset(x, y), 2.2, node);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _SignalWirePainter oldDelegate) =>
-      oldDelegate.width != width ||
-      oldDelegate.height != height ||
-      oldDelegate.tileWidth != tileWidth ||
-      oldDelegate.gap != gap;
-}
-
-class _SignalBlockTile extends StatelessWidget {
-  const _SignalBlockTile({
-    super.key,
-    required this.block,
-    required this.selected,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final _RigBlock? block;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isNative = block?.isNative == true;
-    final borderColor = selected
-        ? _rigCyan
-        : isNative
-            ? (enabled ? _rigTeal : _rigMuted)
-            : const Color(0xFF475569);
-
-    return SizedBox(
-      width: 76,
-      height: 78,
-      child: Material(
-        color: selected ? const Color(0xFF142A3B) : const Color(0xFF0E1722),
-        borderRadius: BorderRadius.circular(11),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(11),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(5, 7, 5, 5),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: borderColor.withValues(alpha: selected ? 1 : 0.75), width: selected ? 1.7 : 1.1),
-            ),
-            child: block == null
-                ? const Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.add_rounded, color: _rigMuted, size: 19),
-                      SizedBox(height: 3),
-                      Text('Empty slot', style: TextStyle(color: _rigMuted, fontSize: 8, letterSpacing: 0.1)),
-                    ],
-                  )
-                : Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(block!.icon, color: isNative ? (enabled ? _rigTeal : _rigMuted) : _rigMuted, size: 24),
-                      const SizedBox(height: 5),
-                      Text(
-                        block!.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: isNative ? _rigText : _rigMuted,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        isNative ? 'DSP' : 'PREVIEW',
-                        style: TextStyle(
-                          color: isNative ? _rigTeal : Colors.amber.shade700,
-                          fontSize: 7,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ),
       ),
     );
   }
