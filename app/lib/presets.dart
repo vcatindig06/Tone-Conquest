@@ -505,17 +505,6 @@ class ToneController extends ChangeNotifier {
     'pitch_octave',
     'pitch_chromatic',
     'pitch_expression',
-    'output',
-    'route_split',
-    'route_stereo',
-    'route_parallel',
-    'route_single',
-    'route_send',
-    'route_multi',
-    'fx_loop',
-    'send',
-    'return',
-    'sidechain',
     'volume',
     'gain',
     'phase_doctor',
@@ -524,6 +513,7 @@ class ToneController extends ChangeNotifier {
   };
   static const Set<String> allVisibleBlockIds = {
     ...nativeBlockIds,
+    'output',
   };
 
   static const Map<int, double> _defaultParameters = {
@@ -895,17 +885,6 @@ class ToneController extends ChangeNotifier {
     'pitch_octave',
     'pitch_chromatic',
     'pitch_expression',
-    'output',
-    'route_split',
-    'route_stereo',
-    'route_parallel',
-    'route_single',
-    'route_send',
-    'route_multi',
-    'fx_loop',
-    'send',
-    'return',
-    'sidechain',
     'volume',
     'gain',
     'phase_doctor',
