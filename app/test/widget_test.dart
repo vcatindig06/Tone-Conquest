@@ -81,7 +81,13 @@ Future<void> _addEffect(
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(ValueKey('fx-chooser-family-$family')));
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(ValueKey('fx-chooser-item-$effectId')));
+  final effectFinder = find.byKey(ValueKey('fx-chooser-item-$effectId'));
+  await tester.scrollUntilVisible(
+    effectFinder,
+    180,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await tester.tap(effectFinder);
   await tester.pumpAndSettle();
 }
 
@@ -128,7 +134,7 @@ void main() {
 
     for (var row = 0; row < 4; row++) {
       for (var column = 0; column < 8; column++) {
-        final key = 'rig-block-empty-${row * 8}-\$column';
+        final key = 'rig-block-empty-${row * 8}-$column';
         expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
       }
     }
@@ -146,8 +152,8 @@ void main() {
     final savedPresets = [
       for (var i = 1; i <= 10; i++)
         <String, Object?>{
-          'id': 'preset-\$i',
-          'name': 'Saved Preset \$i',
+          'id': 'preset-$i',
+          'name': 'Saved Preset $i',
           'updatedAt': i,
         },
     ];
@@ -168,7 +174,7 @@ void main() {
         reason: 'Preset slot ${i}A',
       );
       expect(
-        find.text('Saved Preset \$i'),
+        find.text('Saved Preset $i'),
         findsNWidgets(i == 1 ? 2 : 1),
       );
     }
@@ -185,8 +191,8 @@ void main() {
     final savedPresets = [
       for (var i = 1; i <= 10; i++)
         <String, Object?>{
-          'id': 'preset-\$i',
-          'name': 'Saved Preset \$i',
+          'id': 'preset-$i',
+          'name': 'Saved Preset $i',
           'updatedAt': i,
         },
     ];
