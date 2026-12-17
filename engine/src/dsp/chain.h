@@ -31,7 +31,7 @@ namespace tc
         static constexpr int maxBlockSize = 256;
 
         /* Number of native processing blocks (one entry per Block value). */
-        static constexpr int blockCount = 17;
+        static constexpr int blockCount = 20;
 
         /* Every native processing stage has an independent bypass. The host
          * test compares renders with a stage active and bypassed. */
@@ -53,7 +53,10 @@ namespace tc
             digitalCompressor, // Appended to preserve bypass IDs 0..12.
             utilityGate,       // Appended to preserve bypass IDs 0..13.
             adaptiveGate,      // Appended to preserve bypass IDs 0..14.
-            sidechainGate      // Appended to preserve bypass IDs 0..15.
+            sidechainGate,     // Appended to preserve bypass IDs 0..15.
+            gritAmp,           // Appended to preserve bypass IDs 0..16.
+            odAmp,             // Appended to preserve bypass IDs 0..17.
+            leadAmp            // Appended to preserve bypass IDs 0..18.
         };
 
         ToneChain();

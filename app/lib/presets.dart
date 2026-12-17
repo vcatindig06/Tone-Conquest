@@ -444,6 +444,9 @@ class ToneController extends ChangeNotifier {
     'gate_sidechain',
     'drive',
     'amp',
+    'amp_edge',
+    'amp_overdrive',
+    'amp_lead',
     'cab',
     'eq',
     'delay',
@@ -697,6 +700,9 @@ class ToneController extends ChangeNotifier {
     'gate_utility',
     'gate_adaptive',
     'gate_sidechain',
+    'amp_edge',
+    'amp_overdrive',
+    'amp_lead',
   ];
 
   int? _nativeBlockIndex(String block) {

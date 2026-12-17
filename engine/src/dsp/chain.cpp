@@ -1113,6 +1113,200 @@ namespace
     };
 
     //==============================================================================
+    /* Grit Amp: edge-of-breakup amp with sag and breakup controls. */
+    class GritAmp
+    {
+    public:
+        void prepare (double newSampleRate, int maxBlockSize)
+        {
+            sampleRate = newSampleRate;
+            oversampling = std::make_unique<juce::dsp::Oversampling<float>> (1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
+            oversampling->initProcessing ((size_t) maxBlockSize);
+            low120 = mid750 = high6000 = 0.0f;
+            reset();
+        }
+        void reset()
+        {
+            if (oversampling != nullptr) oversampling->reset();
+            low120 = mid750 = high6000 = 0.0f;
+        }
+        void process (float* data, int numSamples,
+                      float gainValue, float bassValue, float midValue,
+                      float trebleValue, float presenceValue,
+                      float sagValue, float breakupValue, float levelValue)
+        {
+            float* channels[1] = { data };
+            juce::dsp::AudioBlock<float> block (channels, 1, (size_t) numSamples);
+            auto upsampled = oversampling->processSamplesUp (block);
+            float* samples = upsampled.getChannelPointer (0);
+            const int count = (int) upsampled.getNumSamples();
+            const double rate = sampleRate * 2.0;
+            const float a120 = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 120.0 / rate));
+            const float a750 = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 750.0 / rate));
+            const float a6000 = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 6000.0 / rate));
+            const auto dbGain = [] (float value) { return decibelsToGain ((std::clamp (value, 0.0f, 100.0f) - 50.0f) * 0.24f); };
+            const float bassGain = dbGain (bassValue);
+            const float midGain = dbGain (midValue);
+            const float trebleGain = dbGain (trebleValue);
+            const float presenceGain = dbGain (presenceValue);
+            const float breakupDrive = 1.0f + std::clamp (breakupValue, 0.0f, 100.0f) * 0.08f;
+            const float inputGain = 0.8f + std::clamp (gainValue, 0.0f, 100.0f) * 0.04f + std::clamp (breakupValue, 0.0f, 100.0f) * 0.03f;
+            const float sagAmount = std::clamp (sagValue, 0.0f, 100.0f) / 100.0f;
+            const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 65.0f * (1.0f - sagAmount * 0.35f);
+            for (int i = 0; i < count; ++i)
+            {
+                const float driven = std::tanh (samples[i] * inputGain * breakupDrive);
+                low120 += a120 * (driven - low120);
+                mid750 += a750 * (driven - mid750);
+                high6000 += a6000 * (driven - high6000);
+                const float lowBand = low120;
+                const float midBand = mid750 - low120;
+                const float trebleBand = high6000 - mid750;
+                const float presenceBand = driven - high6000;
+                samples[i] = (lowBand * bassGain + midBand * midGain
+                              + trebleBand * trebleGain + presenceBand * presenceGain)
+                             * 0.85f * outputGain;
+            }
+            oversampling->processSamplesDown (block);
+        }
+    private:
+        std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
+        double sampleRate = 48000.0;
+        float low120 = 0.0f, mid750 = 0.0f, high6000 = 0.0f;
+    };
+
+    //==============================================================================
+    /* OD Amp: overdriven amp with resonance and tight controls. */
+    class ODAmp
+    {
+    public:
+        void prepare (double newSampleRate, int maxBlockSize)
+        {
+            sampleRate = newSampleRate;
+            oversampling = std::make_unique<juce::dsp::Oversampling<float>> (1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
+            oversampling->initProcessing ((size_t) maxBlockSize);
+            low120 = mid750 = high6000 = 0.0f;
+            tightState = 0.0f;
+            reset();
+        }
+        void reset()
+        {
+            if (oversampling != nullptr) oversampling->reset();
+            low120 = mid750 = high6000 = 0.0f;
+            tightState = 0.0f;
+        }
+        void process (float* data, int numSamples,
+                      float gainValue, float bassValue, float midValue,
+                      float trebleValue, float presenceValue,
+                      float resonanceValue, float tightValue, float levelValue)
+        {
+            float* channels[1] = { data };
+            juce::dsp::AudioBlock<float> block (channels, 1, (size_t) numSamples);
+            auto upsampled = oversampling->processSamplesUp (block);
+            float* samples = upsampled.getChannelPointer (0);
+            const int count = (int) upsampled.getNumSamples();
+            const double rate = sampleRate * 2.0;
+            const float a120 = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 120.0 / rate));
+            const float a750 = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 750.0 / rate));
+            const float a6000 = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 6000.0 / rate));
+            const float tightCutoff = 80.0f + std::clamp (tightValue, 0.0f, 100.0f) * 4.0f;
+            const float tightAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * tightCutoff / rate));
+            const auto dbGain = [] (float value) { return decibelsToGain ((std::clamp (value, 0.0f, 100.0f) - 50.0f) * 0.24f); };
+            const float resonanceBoost = 1.0f + std::clamp (resonanceValue, 0.0f, 100.0f) * 0.015f;
+            const float bassGain = dbGain (bassValue);
+            const float midGain = dbGain (midValue) * resonanceBoost;
+            const float trebleGain = dbGain (trebleValue);
+            const float presenceGain = dbGain (presenceValue);
+            const float inputGain = 1.2f + std::clamp (gainValue, 0.0f, 100.0f) * 0.06f;
+            const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 65.0f;
+            for (int i = 0; i < count; ++i)
+            {
+                tightState += tightAlpha * (samples[i] - tightState);
+                const float tighted = samples[i] - tightState;
+                const float driven = std::tanh (tighted * inputGain);
+                low120 += a120 * (driven - low120);
+                mid750 += a750 * (driven - mid750);
+                high6000 += a6000 * (driven - high6000);
+                const float lowBand = low120;
+                const float midBand = mid750 - low120;
+                const float trebleBand = high6000 - mid750;
+                const float presenceBand = driven - high6000;
+                samples[i] = (lowBand * bassGain + midBand * midGain
+                              + trebleBand * trebleGain + presenceBand * presenceGain)
+                             * 0.85f * outputGain;
+            }
+            oversampling->processSamplesDown (block);
+        }
+    private:
+        std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
+        double sampleRate = 48000.0;
+        float low120 = 0.0f, mid750 = 0.0f, high6000 = 0.0f, tightState = 0.0f;
+    };
+
+    //==============================================================================
+    /* Lead Amp: lead amp with resonance and lead boost. */
+    class LeadAmp
+    {
+    public:
+        void prepare (double newSampleRate, int maxBlockSize)
+        {
+            sampleRate = newSampleRate;
+            oversampling = std::make_unique<juce::dsp::Oversampling<float>> (1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
+            oversampling->initProcessing ((size_t) maxBlockSize);
+            low120 = mid750 = high6000 = 0.0f;
+            reset();
+        }
+        void reset()
+        {
+            if (oversampling != nullptr) oversampling->reset();
+            low120 = mid750 = high6000 = 0.0f;
+        }
+        void process (float* data, int numSamples,
+                      float gainValue, float bassValue, float midValue,
+                      float trebleValue, float presenceValue,
+                      float resonanceValue, float leadBoostValue, float levelValue)
+        {
+            float* channels[1] = { data };
+            juce::dsp::AudioBlock<float> block (channels, 1, (size_t) numSamples);
+            auto upsampled = oversampling->processSamplesUp (block);
+            float* samples = upsampled.getChannelPointer (0);
+            const int count = (int) upsampled.getNumSamples();
+            const double rate = sampleRate * 2.0;
+            const float a120 = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 120.0 / rate));
+            const float a750 = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 750.0 / rate));
+            const float a6000 = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 6000.0 / rate));
+            const auto dbGain = [] (float value) { return decibelsToGain ((std::clamp (value, 0.0f, 100.0f) - 50.0f) * 0.24f); };
+            const float resonanceBoost = 1.0f + std::clamp (resonanceValue, 0.0f, 100.0f) * 0.015f;
+            const float bassGain = dbGain (bassValue);
+            const float midGain = dbGain (midValue) * resonanceBoost;
+            const float trebleGain = dbGain (trebleValue);
+            const float presenceGain = dbGain (presenceValue);
+            const float inputGain = 1.4f + std::clamp (gainValue, 0.0f, 100.0f) * 0.07f;
+            const float leadBoostGain = decibelsToGain (std::clamp (leadBoostValue, 0.0f, 100.0f) * 0.12f);
+            const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 60.0f * leadBoostGain;
+            for (int i = 0; i < count; ++i)
+            {
+                const float driven = std::tanh (samples[i] * inputGain);
+                low120 += a120 * (driven - low120);
+                mid750 += a750 * (driven - mid750);
+                high6000 += a6000 * (driven - high6000);
+                const float lowBand = low120;
+                const float midBand = mid750 - low120;
+                const float trebleBand = high6000 - mid750;
+                const float presenceBand = driven - high6000;
+                samples[i] = (lowBand * bassGain + midBand * midGain
+                              + trebleBand * trebleGain + presenceBand * presenceGain)
+                             * 0.85f * outputGain;
+            }
+            oversampling->processSamplesDown (block);
+        }
+    private:
+        std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
+        double sampleRate = 48000.0;
+        float low120 = 0.0f, mid750 = 0.0f, high6000 = 0.0f;
+    };
+
+    //==============================================================================
     /* Cab: true stereo convolution of one mono impulse, so the delay and reverb
      * that follow can place a stereo image.
      *
@@ -1613,6 +1807,9 @@ struct tc::ToneChain::Impl
             digitalCompressor[channel].prepare (sampleRate, maxBlock);
             drive[channel].prepare (sampleRate, maxBlock);
             amp[channel].prepare (sampleRate, maxBlock);
+            gritAmp[channel].prepare (sampleRate, maxBlock);
+            odAmp[channel].prepare (sampleRate, maxBlock);
+            leadAmp[channel].prepare (sampleRate, maxBlock);
         }
         cab.prepare (sampleRate, maxBlock);
         studioCompressor.prepare (sampleRate, maxBlock);
@@ -1645,6 +1842,9 @@ struct tc::ToneChain::Impl
         bypassed[(size_t) ToneChain::Block::utilityGate].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::adaptiveGate].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::sidechainGate].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::gritAmp].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::odAmp].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::leadAmp].store (true, std::memory_order_relaxed);
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
         gateGainReductionDb.store (0.0f, std::memory_order_relaxed);
         opticalGainReductionDb.store (0.0f, std::memory_order_relaxed);
@@ -1673,6 +1873,9 @@ struct tc::ToneChain::Impl
             digitalCompressor[channel].reset();
             drive[channel].reset();
             amp[channel].reset();
+            gritAmp[channel].reset();
+            odAmp[channel].reset();
+            leadAmp[channel].reset();
         }
         studioCompressor.reset();
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
@@ -1882,6 +2085,24 @@ struct tc::ToneChain::Impl
                     amp[1].process (right, numSamples, values[11], values[12], values[13],
                                     values[14], values[15], values[89], values[16]);
                     break;
+                case ToneChain::Block::gritAmp:
+                    gritAmp[0].process (left, numSamples, values[11], values[12], values[13],
+                                        values[14], values[15], values[90], values[91], values[16]);
+                    gritAmp[1].process (right, numSamples, values[11], values[12], values[13],
+                                        values[14], values[15], values[90], values[91], values[16]);
+                    break;
+                case ToneChain::Block::odAmp:
+                    odAmp[0].process (left, numSamples, values[11], values[12], values[13],
+                                      values[14], values[15], values[92], values[93], values[16]);
+                    odAmp[1].process (right, numSamples, values[11], values[12], values[13],
+                                      values[14], values[15], values[92], values[93], values[16]);
+                    break;
+                case ToneChain::Block::leadAmp:
+                    leadAmp[0].process (left, numSamples, values[11], values[12], values[13],
+                                        values[14], values[15], values[92], values[94], values[16]);
+                    leadAmp[1].process (right, numSamples, values[11], values[12], values[13],
+                                        values[14], values[15], values[92], values[94], values[16]);
+                    break;
                 case ToneChain::Block::cab:
                 {
                     cab.process (left, right, numSamples);
@@ -1961,6 +2182,9 @@ struct tc::ToneChain::Impl
     StudioCompressor studioCompressor;
     Drive drive[2];
     CleanAmp amp[2];
+    GritAmp gritAmp[2];
+    ODAmp odAmp[2];
+    LeadAmp leadAmp[2];
     Cab cab;
     Eq eq;
     Delay delay;
@@ -1979,6 +2203,9 @@ struct tc::ToneChain::Impl
         ToneChain::Block::digitalCompressor,
         ToneChain::Block::drive,
         ToneChain::Block::amp,
+        ToneChain::Block::gritAmp,
+        ToneChain::Block::odAmp,
+        ToneChain::Block::leadAmp,
         ToneChain::Block::cab,
         ToneChain::Block::studioCompressor,
         ToneChain::Block::eq,
@@ -1992,7 +2219,7 @@ struct tc::ToneChain::Impl
     static constexpr float outputTrimDecibels = 9.0f;
 
     /* Indexed by ToneChain::Block. False means the block is in the chain. */
-    std::array<std::atomic<bool>, 17> bypassed {};
+    std::array<std::atomic<bool>, ToneChain::blockCount> bypassed {};
     std::array<std::atomic<float>, ToneChain::parameterCount> parameterValues {};
     std::atomic<float> studioGainReductionDb { 0.0f };
     std::atomic<float> gateGainReductionDb { 0.0f };
