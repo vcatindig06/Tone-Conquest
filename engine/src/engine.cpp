@@ -165,6 +165,31 @@ namespace
             return chain.takeStudioGainReductionDb();
         }
 
+        float takeOpticalGainReductionDb()
+        {
+            return chain.takeOpticalGainReductionDb();
+        }
+
+        float takeVintageGainReductionDb()
+        {
+            return chain.takeVintageGainReductionDb();
+        }
+
+        float takeVcaGainReductionDb()
+        {
+            return chain.takeVcaGainReductionDb();
+        }
+
+        float takeTubeGainReductionDb()
+        {
+            return chain.takeTubeGainReductionDb();
+        }
+
+        float takeDigitalGainReductionDb()
+        {
+            return chain.takeDigitalGainReductionDb();
+        }
+
         float gateGainReductionDb()
         {
             return chain.gateGainReductionDb();
@@ -363,6 +388,31 @@ extern "C"
     float tc_engine_take_studio_gain_reduction_db(void)
     {
         return outputCallback.takeStudioGainReductionDb();
+    }
+
+    float tc_engine_take_optical_gain_reduction_db(void)
+    {
+        return outputCallback.takeOpticalGainReductionDb();
+    }
+
+    float tc_engine_take_vintage_gain_reduction_db(void)
+    {
+        return outputCallback.takeVintageGainReductionDb();
+    }
+
+    float tc_engine_take_vca_gain_reduction_db(void)
+    {
+        return outputCallback.takeVcaGainReductionDb();
+    }
+
+    float tc_engine_take_tube_gain_reduction_db(void)
+    {
+        return outputCallback.takeTubeGainReductionDb();
+    }
+
+    float tc_engine_take_digital_gain_reduction_db(void)
+    {
+        return outputCallback.takeDigitalGainReductionDb();
     }
 
     float tc_engine_gate_gain_reduction_db(void)

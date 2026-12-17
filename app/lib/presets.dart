@@ -362,7 +362,7 @@ class ToneController extends ChangeNotifier {
     }
   }
 
-  static const int parameterCount = 84;
+  static const int parameterCount = 85;
   static const List<String?> defaultChainLayout = [
     'input',
     'gate',
@@ -457,12 +457,12 @@ class ToneController extends ChangeNotifier {
   static const Map<int, double> _defaultParameters = {
     0: 50, // Input gain
     1: 70, // Gate threshold
-    2: 45, // Compressor threshold
-    3: 45, // Compressor ratio
-    4: 8, // Compressor attack
-    5: 35, // Compressor release
-    6: 10, // Compressor makeup
-    7: 100, // Compressor parallel mix
+    2: 42, // Optical Sensitivity
+    3: 33, // Optical Recovery
+    4: 55, // Optical Memory
+    5: 30, // Optical Low-End Reject
+    6: 50, // Optical Output Trim
+    7: 100, // Optical Parallel
     8: 10, // Drive gain
     9: 50, // Drive tone
     10: 50, // Drive level
@@ -489,38 +489,38 @@ class ToneController extends ChangeNotifier {
     31: 50,
     32: 12,
     33: 100, // Master level
-    34: 48, // Vintage compressor threshold
-    35: 35, // Vintage compressor ratio
-    36: 22, // Vintage compressor attack
-    37: 36, // Vintage compressor release
-    38: 10, // Vintage compressor makeup
-    39: 100, // Vintage compressor parallel mix
-    40: 48, // Studio compressor threshold
-    41: 35, // Studio compressor ratio
-    42: 30, // Studio compressor attack
-    43: 34, // Studio compressor release
-    44: 8, // Studio compressor makeup
-    45: 100, // Studio compressor parallel mix
-    46: 45, // VCA compressor threshold
-    47: 25, // VCA compressor ratio
-    48: 18, // VCA compressor attack
-    49: 30, // VCA compressor release
-    50: 6, // VCA compressor makeup
-    51: 100, // VCA compressor parallel mix
-    52: 48, // Tube compressor threshold
-    53: 30, // Tube compressor base ratio
-    54: 28, // Tube compressor attack
-    55: 42, // Tube compressor release
-    56: 8, // Tube compressor makeup
-    57: 100, // Tube compressor parallel mix
-    58: 48, // Digital compressor threshold
-    59: 35, // Digital compressor ratio
-    60: 18, // Digital compressor attack
-    61: 24, // Digital compressor release
-    62: 8, // Digital compressor makeup gain
-    63: 100, // Digital compressor parallel mix
-    64: 0, // Peak detector (RMS = 100)
-    65: 100, // Soft knee (Hard = 0)
+    34: 35, // Vintage Sustain
+    35: 55, // Vintage Pick Attack
+    36: 50, // Vintage Tone
+    37: 25, // Vintage Color
+    38: 50, // Vintage Level
+    39: 100, // Vintage Blend
+    40: 50, // Studio Threshold
+    41: 18, // Studio Ratio
+    42: 15, // Studio Attack
+    43: 11, // Studio Release
+    44: 33, // Studio Knee
+    45: 50, // Studio Makeup Gain
+    46: 35, // VCA Clamp
+    47: 40, // VCA Punch
+    48: 18, // VCA Snap
+    49: 33, // VCA Max Reduction
+    50: 29, // VCA Detector HPF
+    51: 50, // VCA Output
+    52: 25, // Tube Input Drive
+    53: 50, // Tube Bias
+    54: 40, // Tube Density
+    55: 21, // Tube Bloom
+    56: 25, // Tube Harmonics
+    57: 50, // Tube Output
+    58: 22, // Digital Reduction
+    59: 10, // Digital Response
+    60: 5, // Digital Return
+    61: 10, // Digital Ahead
+    62: 0, // Digital Hold
+    63: 50, // Digital Detector (RMS)
+    64: 25, // Digital Transient Keep
+    65: 0, // Digital Output Guard (Off)
     66: 88, // Utility Gate threshold
     67: 20, // Utility Gate attack
     68: 18, // Utility Gate hold
@@ -539,6 +539,7 @@ class ToneController extends ChangeNotifier {
     81: 18, // Sidechain Gate hold
     82: 42, // Sidechain Gate release
     83: 25, // Sidechain Gate range attenuation
+    84: 13, // Studio Sidechain HPF
   };
 
   final PresetRepository _repository;
@@ -557,6 +558,11 @@ class ToneController extends ChangeNotifier {
   int _presetRigRevision = 0;
   double _peak = 0;
   double _studioGainReductionDb = 0;
+  double _opticalGainReductionDb = 0;
+  double _vintageGainReductionDb = 0;
+  double _vcaGainReductionDb = 0;
+  double _tubeGainReductionDb = 0;
+  double _digitalGainReductionDb = 0;
   double _gateGainReductionDb = 0;
   Timer? _meterTimer;
   bool _meterReadPending = false;
@@ -568,6 +574,11 @@ class ToneController extends ChangeNotifier {
   String? get currentPresetName => _currentPresetName;
   double get peak => _peak;
   double get studioGainReductionDb => _studioGainReductionDb;
+  double get opticalGainReductionDb => _opticalGainReductionDb;
+  double get vintageGainReductionDb => _vintageGainReductionDb;
+  double get vcaGainReductionDb => _vcaGainReductionDb;
+  double get tubeGainReductionDb => _tubeGainReductionDb;
+  double get digitalGainReductionDb => _digitalGainReductionDb;
   double get gateGainReductionDb => _gateGainReductionDb;
   bool get busy => _busy;
   bool get isRunning => _status?.running ?? false;
@@ -946,6 +957,16 @@ class ToneController extends ChangeNotifier {
       _peak = (await EngineChannel.takePeakLevel()).clamp(0, 1).toDouble();
       _studioGainReductionDb =
           (await EngineChannel.takeStudioGainReductionDb()).clamp(0, 24).toDouble();
+      _opticalGainReductionDb =
+          (await EngineChannel.takeOpticalGainReductionDb()).clamp(0, 24).toDouble();
+      _vintageGainReductionDb =
+          (await EngineChannel.takeVintageGainReductionDb()).clamp(0, 24).toDouble();
+      _vcaGainReductionDb =
+          (await EngineChannel.takeVcaGainReductionDb()).clamp(0, 24).toDouble();
+      _tubeGainReductionDb =
+          (await EngineChannel.takeTubeGainReductionDb()).clamp(0, 24).toDouble();
+      _digitalGainReductionDb =
+          (await EngineChannel.takeDigitalGainReductionDb()).clamp(0, 24).toDouble();
       _gateGainReductionDb =
           (await EngineChannel.gateGainReductionDb()).clamp(0, 80).toDouble();
       notifyListeners();

@@ -77,7 +77,7 @@ namespace tc
          * block at most once; any block not in order is appended in its default
          * position. Safe to call from the UI thread while process() runs. */
         void setBlockOrder (const Block* order, int count);
-        static constexpr int parameterCount = 84;
+        static constexpr int parameterCount = 85;
 
         /* Processes numSamples (at most maxBlockSize).
          *
@@ -96,6 +96,13 @@ namespace tc
 
         /* Current block's maximum Studio Compressor gain reduction in dB. */
         float takeStudioGainReductionDb();
+
+        /* Current block's maximum gain reduction in dB for each compressor. */
+        float takeOpticalGainReductionDb();
+        float takeVintageGainReductionDb();
+        float takeVcaGainReductionDb();
+        float takeTubeGainReductionDb();
+        float takeDigitalGainReductionDb();
 
     private:
         struct Impl;

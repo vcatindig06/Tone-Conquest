@@ -175,6 +175,46 @@ class EngineChannel {
     }
   }
 
+  static Future<double> takeOpticalGainReductionDb() async {
+    try {
+      return await _channel.invokeMethod<double>('takeOpticalGainReductionDb') ?? 0.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
+  static Future<double> takeVintageGainReductionDb() async {
+    try {
+      return await _channel.invokeMethod<double>('takeVintageGainReductionDb') ?? 0.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
+  static Future<double> takeVcaGainReductionDb() async {
+    try {
+      return await _channel.invokeMethod<double>('takeVcaGainReductionDb') ?? 0.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
+  static Future<double> takeTubeGainReductionDb() async {
+    try {
+      return await _channel.invokeMethod<double>('takeTubeGainReductionDb') ?? 0.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
+  static Future<double> takeDigitalGainReductionDb() async {
+    try {
+      return await _channel.invokeMethod<double>('takeDigitalGainReductionDb') ?? 0.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
   static Future<double> gateGainReductionDb() async {
     try {
       return await _channel.invokeMethod<double>('gateGainReductionDb') ?? 0.0;

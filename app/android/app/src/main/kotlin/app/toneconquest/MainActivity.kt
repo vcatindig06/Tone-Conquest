@@ -69,6 +69,11 @@ class MainActivity : FlutterActivity() {
                         }
                         "takePeakLevel" -> result.success(EngineNative.nativeTakePeakLevel().toDouble())
                         "takeStudioGainReductionDb" -> result.success(EngineNative.nativeTakeStudioGainReductionDb().toDouble())
+                        "takeOpticalGainReductionDb" -> result.success(EngineNative.nativeTakeOpticalGainReductionDb().toDouble())
+                        "takeVintageGainReductionDb" -> result.success(EngineNative.nativeTakeVintageGainReductionDb().toDouble())
+                        "takeVcaGainReductionDb" -> result.success(EngineNative.nativeTakeVcaGainReductionDb().toDouble())
+                        "takeTubeGainReductionDb" -> result.success(EngineNative.nativeTakeTubeGainReductionDb().toDouble())
+                        "takeDigitalGainReductionDb" -> result.success(EngineNative.nativeTakeDigitalGainReductionDb().toDouble())
                         "gateGainReductionDb" -> result.success(EngineNative.nativeGateGainReductionDb().toDouble())
 
                         "listPresets" -> result.success(listPresets())

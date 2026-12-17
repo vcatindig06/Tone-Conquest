@@ -31,5 +31,10 @@ object EngineNative {
     external fun nativeSetChainOrder(blocks: IntArray): Int
     external fun nativeTakePeakLevel(): Float
     external fun nativeTakeStudioGainReductionDb(): Float
+    external fun nativeTakeOpticalGainReductionDb(): Float
+    external fun nativeTakeVintageGainReductionDb(): Float
+    external fun nativeTakeVcaGainReductionDb(): Float
+    external fun nativeTakeTubeGainReductionDb(): Float
+    external fun nativeTakeDigitalGainReductionDb(): Float
     external fun nativeGateGainReductionDb(): Float
 }

@@ -149,6 +149,36 @@ extern "C"
     }
 
     JNIEXPORT jfloat JNICALL
+    Java_app_toneconquest_EngineNative_nativeTakeOpticalGainReductionDb (JNIEnv*, jobject)
+    {
+        return (jfloat) tc_engine_take_optical_gain_reduction_db();
+    }
+
+    JNIEXPORT jfloat JNICALL
+    Java_app_toneconquest_EngineNative_nativeTakeVintageGainReductionDb (JNIEnv*, jobject)
+    {
+        return (jfloat) tc_engine_take_vintage_gain_reduction_db();
+    }
+
+    JNIEXPORT jfloat JNICALL
+    Java_app_toneconquest_EngineNative_nativeTakeVcaGainReductionDb (JNIEnv*, jobject)
+    {
+        return (jfloat) tc_engine_take_vca_gain_reduction_db();
+    }
+
+    JNIEXPORT jfloat JNICALL
+    Java_app_toneconquest_EngineNative_nativeTakeTubeGainReductionDb (JNIEnv*, jobject)
+    {
+        return (jfloat) tc_engine_take_tube_gain_reduction_db();
+    }
+
+    JNIEXPORT jfloat JNICALL
+    Java_app_toneconquest_EngineNative_nativeTakeDigitalGainReductionDb (JNIEnv*, jobject)
+    {
+        return (jfloat) tc_engine_take_digital_gain_reduction_db();
+    }
+
+    JNIEXPORT jfloat JNICALL
     Java_app_toneconquest_EngineNative_nativeGateGainReductionDb (JNIEnv*, jobject)
     {
         return (jfloat) tc_engine_gate_gain_reduction_db();

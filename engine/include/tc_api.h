@@ -124,6 +124,13 @@ float tc_engine_gate_gain_reduction_db(void);
 /* Maximum linked Studio Compressor gain reduction in the current audio block. */
 float tc_engine_take_studio_gain_reduction_db(void);
 
+/* Maximum gain reduction in the current audio block for each compressor. */
+float tc_engine_take_optical_gain_reduction_db(void);
+float tc_engine_take_vintage_gain_reduction_db(void);
+float tc_engine_take_vca_gain_reduction_db(void);
+float tc_engine_take_tube_gain_reduction_db(void);
+float tc_engine_take_digital_gain_reduction_db(void);
+
 #ifdef __cplusplus
 }
 #endif

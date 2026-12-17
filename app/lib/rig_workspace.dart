@@ -121,7 +121,7 @@ const _RigBlock _compressorBlock = _RigBlock(
   model: 'Optical Compressor',
   nativeStage: 2,
   parameterIds: [2, 3, 4, 5, 6, 7],
-  labels: ['Threshold', 'Ratio', 'Attack', 'Release', 'Makeup', 'Mix'],
+  labels: ['Sensitivity', 'Recovery', 'Memory', 'Low-End Reject', 'Output Trim', 'Parallel'],
 );
 const _RigBlock _vintageCompressorBlock = _RigBlock(
   id: 'compressor_vintage',
@@ -131,7 +131,7 @@ const _RigBlock _vintageCompressorBlock = _RigBlock(
   model: 'Vintage Compressor',
   nativeStage: 3,
   parameterIds: [34, 35, 36, 37, 38, 39],
-  labels: ['Threshold', 'Ratio', 'Attack', 'Release', 'Makeup', 'Mix'],
+  labels: ['Sustain', 'Pick Attack', 'Tone', 'Color', 'Level', 'Blend'],
 );
 const _RigBlock _vcaCompressorBlock = _RigBlock(
   id: 'compressor_vca',
@@ -141,7 +141,7 @@ const _RigBlock _vcaCompressorBlock = _RigBlock(
   model: 'VCA Compressor',
   nativeStage: 11,
   parameterIds: [46, 47, 48, 49, 50, 51],
-  labels: ['Threshold', 'Ratio', 'Attack', 'Release', 'Makeup', 'Mix'],
+  labels: ['Clamp', 'Punch', 'Snap', 'Max Reduction', 'Detector HPF', 'Output'],
 );
 const _RigBlock _tubeCompressorBlock = _RigBlock(
   id: 'compressor_tube',
@@ -151,7 +151,7 @@ const _RigBlock _tubeCompressorBlock = _RigBlock(
   model: 'Tube Compressor',
   nativeStage: 12,
   parameterIds: [52, 53, 54, 55, 56, 57],
-  labels: ['Threshold', 'Ratio', 'Attack', 'Release', 'Makeup', 'Mix'],
+  labels: ['Input Drive', 'Bias', 'Density', 'Bloom', 'Harmonics', 'Output'],
 );
 const _RigBlock _digitalCompressorBlock = _RigBlock(
   id: 'compressor_digital',
@@ -161,7 +161,7 @@ const _RigBlock _digitalCompressorBlock = _RigBlock(
   model: 'Digital Compressor',
   nativeStage: 13,
   parameterIds: [58, 59, 60, 61, 62, 63, 64, 65],
-  labels: ['Threshold', 'Ratio', 'Attack', 'Release', 'Makeup', 'Mix', 'Detector', 'Knee'],
+  labels: ['Reduction', 'Response', 'Return', 'Ahead', 'Hold', 'Detector', 'Transient Keep', 'Output Guard'],
 );
 const _RigBlock _driveBlock = _RigBlock(
   id: 'drive',
@@ -200,8 +200,8 @@ const _RigBlock _studioCompressorBlock = _RigBlock(
   icon: Icons.compress_rounded,
   model: 'Studio Compressor',
   nativeStage: 7,
-  parameterIds: [40, 41, 42, 43, 44, 45],
-  labels: ['Threshold', 'Ratio', 'Attack', 'Release', 'Makeup', 'Mix'],
+  parameterIds: [40, 41, 42, 43, 44, 45, 84],
+  labels: ['Threshold', 'Ratio', 'Attack', 'Release', 'Knee', 'Makeup Gain', 'Sidechain HPF'],
 );
 const _RigBlock _eqBlock = _RigBlock(
   id: 'eq',
@@ -2214,7 +2214,7 @@ class _BottomParameterPanel extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (block!.id == 'compressor_studio') ...[
+                if (block!.id == 'compressor' || block!.id == 'compressor_vintage' || block!.id == 'compressor_vca' || block!.id == 'compressor_tube' || block!.id == 'compressor_digital' || block!.id == 'compressor_studio') ...[
                   Padding(
                     padding: const EdgeInsets.only(bottom: 5),
                     child: Row(
@@ -2228,7 +2228,19 @@ class _BottomParameterPanel extends StatelessWidget {
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(4),
                             child: LinearProgressIndicator(
-                              value: (controller.studioGainReductionDb / 24).clamp(0.0, 1.0),
+                              value: ((
+                                block!.id == 'compressor'
+                                    ? controller.opticalGainReductionDb
+                                    : block!.id == 'compressor_vintage'
+                                        ? controller.vintageGainReductionDb
+                                        : block!.id == 'compressor_vca'
+                                            ? controller.vcaGainReductionDb
+                                            : block!.id == 'compressor_tube'
+                                                ? controller.tubeGainReductionDb
+                                                : block!.id == 'compressor_digital'
+                                                    ? controller.digitalGainReductionDb
+                                                    : controller.studioGainReductionDb
+                              ) / 24).clamp(0.0, 1.0),
                               minHeight: 5,
                               backgroundColor: const Color(0xFF263345),
                               color: _rigTeal,
@@ -2237,7 +2249,20 @@ class _BottomParameterPanel extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          controller.studioGainReductionDb.toStringAsFixed(1) + ' dB',
+                          (
+                            block!.id == 'compressor'
+                                ? controller.opticalGainReductionDb
+                                : block!.id == 'compressor_vintage'
+                                    ? controller.vintageGainReductionDb
+                                    : block!.id == 'compressor_vca'
+                                        ? controller.vcaGainReductionDb
+                                        : block!.id == 'compressor_tube'
+                                            ? controller.tubeGainReductionDb
+                                            : block!.id == 'compressor_digital'
+                                                ? controller.digitalGainReductionDb
+                                                : controller.studioGainReductionDb
+                          ).toStringAsFixed(1) +
+                              ' dB',
                           style: const TextStyle(color: _rigCyan, fontSize: 9, fontWeight: FontWeight.w800),
                         ),
                       ],
@@ -2307,35 +2332,66 @@ class _BottomParameter extends StatelessWidget {
   String get _displayValue {
     if (id == 0) return ((value - 50) * 0.48).toStringAsFixed(1) + ' dB';
     if (id == 1) return (-60 + value * 0.5).toStringAsFixed(1) + ' dB';
-    if (id == 2) return (-42 + value * 0.36).toStringAsFixed(1) + ' dB';
-    if (id == 3) return (1 + value * 0.09).toStringAsFixed(1) + ':1';
-    if (id == 4) return (0.5 + value * 1.495).toStringAsFixed(1) + ' ms';
-    if (id == 5) return (20 + value * 4.8).round().toString() + ' ms';
-    if (id == 6 || id == 38) return (value * 0.12).toStringAsFixed(1) + ' dB';
-    if (id == 34) return (-42 + value * 0.36).toStringAsFixed(1) + ' dB';
-    if (id == 35) return (1 + value * 0.07).toStringAsFixed(1) + ':1';
-    if (id == 36) return (1 + value * 0.79).toStringAsFixed(1) + ' ms';
-    if (id == 37) return (60 + value * 5).round().toString() + ' ms';
-    if (id == 40) return (-42 + value * 0.36).toStringAsFixed(1) + ' dB';
-    if (id == 41) return (1 + value * 0.09).toStringAsFixed(1) + ':1';
-    if (id == 42) return (0.1 + value * 0.799).toStringAsFixed(1) + ' ms';
-    if (id == 43) return (10 + value * 3.9).round().toString() + ' ms';
-    if (id == 44 || id == 50) return (value * 0.12).toStringAsFixed(1) + ' dB';
-    if (id == 46) return (-42 + value * 0.36).toStringAsFixed(1) + ' dB';
-    if (id == 47) return (1 + value * 0.19).toStringAsFixed(1) + ':1';
-    if (id == 48) return (0.05 + value * 0.2995).toStringAsFixed(2) + ' ms';
-    if (id == 49) return (5 + value * 2.95).round().toString() + ' ms';
-    if (id == 52) return (-42 + value * 0.36).toStringAsFixed(1) + ' dB';
-    if (id == 53) return (1.25 + value * 0.035).toStringAsFixed(2) + ':1+';
-    if (id == 54) return (2 + value * 0.48).toStringAsFixed(1) + ' ms';
-    if (id == 55) return (80 + value * 8.2).round().toString() + ' ms';
-    if (id == 56) return (value * 0.12).toStringAsFixed(1) + ' dB';
-    if (id == 58) return (-48 + value * 0.42).toStringAsFixed(1) + ' dB';
-    if (id == 59) return (1 + value * 0.19).toStringAsFixed(1) + ':1';
-    if (id == 60) return (0.1 + value * 0.499).toStringAsFixed(1) + ' ms';
-    if (id == 61) return (10 + value * 9.9).round().toString() + ' ms';
-    if (id == 62) return (value * 0.18).toStringAsFixed(1) + ' dB';
-    if (id == 64 || id == 65) return '';
+    // Optical Compressor
+    if (id == 2) return value.round().toString() + '%';
+    if (id == 3) return (80 + value * 11.2).round().toString() + ' ms';
+    if (id == 4) return value.round().toString() + '%';
+    if (id == 5) return (20 + value * 2.3).round().toString() + ' Hz';
+    if (id == 6) return (-12 + value * 0.24).toStringAsFixed(1) + ' dB';
+    if (id == 7) return value.round().toString() + '%';
+    // Vintage Compressor
+    if (id == 34) return value.round().toString() + '%';
+    if (id == 35) return value.round().toString() + '%';
+    if (id == 36) return value.round().toString() + '%';
+    if (id == 37) return value.round().toString() + '%';
+    if (id == 38) return (-12 + value * 0.24).toStringAsFixed(1) + ' dB';
+    if (id == 39) return value.round().toString() + '%';
+    // Studio Compressor
+    if (id == 40) return (-36 + value * 0.36).toStringAsFixed(1) + ' dBFS';
+    if (id == 41) return (1.5 + value * 0.085).toStringAsFixed(1) + ':1';
+    if (id == 42) return (0.1 + value * 0.999).toStringAsFixed(1) + ' ms';
+    if (id == 43) return (10 + value * 9.9).round().toString() + ' ms';
+    if (id == 44) return (value * 0.18).toStringAsFixed(1) + ' dB';
+    if (id == 45) return (-12 + value * 0.30).toStringAsFixed(1) + ' dB';
+    if (id == 84) {
+      if (value < 1) return 'Off';
+      return (20 + value * 4.8).round().toString() + ' Hz';
+    }
+    // VCA Compressor
+    if (id == 46) return value.round().toString() + '%';
+    if (id == 47) return (0.1 + value * 0.499).toStringAsFixed(1) + ' ms';
+    if (id == 48) return (10 + value * 4.9).round().toString() + ' ms';
+    if (id == 49) return (value * 0.24).toStringAsFixed(1) + ' dB';
+    if (id == 50) {
+      if (value < 1) return 'Off';
+      return (20 + value * 2.8).round().toString() + ' Hz';
+    }
+    if (id == 51) return (-12 + value * 0.24).toStringAsFixed(1) + ' dB';
+    // Tube Compressor
+    if (id == 52) return (value * 0.24).toStringAsFixed(1) + ' dB';
+    if (id == 53) return (value - 50).round().toString() + '%';
+    if (id == 54) return value.round().toString() + '%';
+    if (id == 55) return (50 + value * 14.5).round().toString() + ' ms';
+    if (id == 56) return value.round().toString() + '%';
+    if (id == 57) return (-18 + value * 0.30).toStringAsFixed(1) + ' dB';
+    // Digital Compressor
+    if (id == 58) return (value * 0.18).toStringAsFixed(1) + ' dB';
+    if (id == 59) return (0.1 + value * 0.999).toStringAsFixed(1) + ' ms';
+    if (id == 60) return (5 + value * 19.95).round().toString() + ' ms';
+    if (id == 61) return (value * 0.10).toStringAsFixed(1) + ' ms';
+    if (id == 62) return (value * 5.0).round().toString() + ' ms';
+    if (id == 63) {
+      if (value < 25) return 'Peak';
+      if (value < 75) return 'RMS';
+      return 'Hybrid';
+    }
+    if (id == 64) return value.round().toString() + '%';
+    if (id == 65) {
+      if (value < 12.5) return 'Off';
+      if (value < 37.5) return '-0.3 dBFS';
+      if (value < 62.5) return '-1 dBFS';
+      return '-3 dBFS';
+    }
     if (id == 66 || id == 72 || id == 78) return (-72 + value * 0.5).toStringAsFixed(1) + ' dB';
     if (id == 67 || id == 74 || id == 80) return (0.2 + value * 0.198).toStringAsFixed(1) + ' ms';
     if (id == 68 || id == 75) return (5 + value * 2.95).round().toString() + ' ms';
@@ -2372,13 +2428,13 @@ class _BottomParameter extends StatelessWidget {
             Text(_displayValue, style: TextStyle(color: accentColor, fontSize: 9, fontWeight: FontWeight.w800)),
           ],
         ),
-        Expanded(
-          child: id == 64 || id == 65
+                Expanded(
+                  child: id == 63
               ? Center(
                   child: ToggleButtons(
-                    isSelected: [value < 50, value >= 50],
-                    onPressed: (index) => onChanged(index == 0 ? 0 : 100),
-                    constraints: const BoxConstraints(minWidth: 43, minHeight: 28),
+                    isSelected: [value < 25, value >= 25 && value < 75, value >= 75],
+                    onPressed: (index) => onChanged(index == 0 ? 0 : (index == 1 ? 50 : 100)),
+                    constraints: const BoxConstraints(minWidth: 34, minHeight: 28),
                     borderRadius: BorderRadius.circular(7),
                     borderColor: const Color(0x334B6178),
                     selectedBorderColor: _rigCyan,
@@ -2386,14 +2442,18 @@ class _BottomParameter extends StatelessWidget {
                     color: _rigMuted,
                     fillColor: _rigCyan.withValues(alpha: 0.16),
                     textStyle: const TextStyle(fontSize: 8, fontWeight: FontWeight.w800),
-                    children: [
+                    children: const [
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        child: Text(id == 64 ? 'PEAK' : 'HARD'),
+                        padding: EdgeInsets.symmetric(horizontal: 3),
+                        child: Text('PEAK'),
                       ),
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        child: Text(id == 64 ? 'RMS' : 'SOFT'),
+                        padding: EdgeInsets.symmetric(horizontal: 3),
+                        child: Text('RMS'),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 3),
+                        child: Text('HYBRID'),
                       ),
                     ],
                   ),

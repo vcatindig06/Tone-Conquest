@@ -482,6 +482,9 @@ namespace
         void reset()
         {
             envelope = 0.0f;
+            detectorHpfState = 0.0f;
+            maximumReductionDb = 0.0f;
+            blockGainReductionDb = 0.0f;
         }
 
         void process (float* data, int numSamples,
@@ -490,10 +493,12 @@ namespace
                       float makeupValue, float mixValue)
         {
             const float thresholdDb = -42.0f + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
-            const float ratio = 1.0f + std::clamp (ratioValue, 0.0f, 100.0f) * 0.09f;
+            const float ratio = 3.0f;
             const float attackMs = 0.5f + std::clamp (attackValue, 0.0f, 100.0f) * 1.495f;
-            const float releaseMs = 20.0f + std::clamp (releaseValue, 0.0f, 100.0f) * 4.8f;
-            const float makeupDb = std::clamp (makeupValue, 0.0f, 100.0f) * 0.12f;
+            const float releaseMs = 80.0f + std::clamp (ratioValue, 0.0f, 100.0f) * 11.2f;
+            const float lowEndHz = 20.0f + std::clamp (releaseValue, 0.0f, 100.0f) * 2.3f;
+            const float hpfCoeff = (float) (1.0 - std::exp (-2.0 * 3.141592653589793 * lowEndHz / sampleRate));
+            const float makeupDb = -12.0f + std::clamp (makeupValue, 0.0f, 100.0f) * 0.24f;
             const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.01f;
 
             const float attackCoefficient = onePoleCoefficient (sampleRate, attackMs * 0.001);
@@ -506,7 +511,9 @@ namespace
             for (int i = 0; i < numSamples; ++i)
             {
                 const float input = data[i];
-                const float magnitude = std::abs (input);
+                detectorHpfState += hpfCoeff * (input - detectorHpfState);
+                const float highPassed = input - detectorHpfState;
+                const float magnitude = std::abs (highPassed);
                 const float detectorCoefficient = magnitude > envelope
                     ? attackCoefficient
                     : releaseCoefficient;
@@ -527,16 +534,29 @@ namespace
                                       * compressionSlope;
                 }
 
+                                maximumReductionDb = std::max (maximumReductionDb, gainReductionDb);
+
                 const float compressed = input
                     * decibelsToGain (-gainReductionDb)
                     * makeupGain;
                 data[i] = input + (compressed - input) * mix;
             }
+
+            blockGainReductionDb = maximumReductionDb;
+        }
+
+        float gainReductionDb() const
+        {
+            return blockGainReductionDb;
         }
 
     private:
         double sampleRate = 48000.0;
         float envelope = 0.0f;
+        float detectorHpfState = 0.0f;
+        float maximumReductionDb = 0.0f;
+        float blockGainReductionDb = 0.0f;
+
     };
 
     //==============================================================================
@@ -564,6 +584,8 @@ namespace
             fastPower = 0.0f;
             slowPower = 0.0f;
             appliedGainDb = 0.0f;
+            maximumReductionDb = 0.0f;
+            blockGainReductionDb = 0.0f;
         }
 
         void process (float* data, int numSamples,
@@ -574,12 +596,13 @@ namespace
             const float thresholdDb = -42.0f
                 + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
             const float ratio = 1.0f
-                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.07f;
+                + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.07f;
             const float attackMs = 1.0f
-                + std::clamp (attackValue, 0.0f, 100.0f) * 0.79f;
+                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.79f;
             const float releaseMs = 60.0f
-                + std::clamp (releaseValue, 0.0f, 100.0f) * 5.0f;
-            const float makeupDb = std::clamp (makeupValue, 0.0f, 100.0f) * 0.12f;
+                + std::clamp (attackValue, 0.0f, 100.0f) * 5.0f;
+            const float colorAmount = std::clamp (releaseValue, 0.0f, 100.0f) * 0.01f;
+            const float makeupDb = -12.0f + std::clamp (makeupValue, 0.0f, 100.0f) * 0.24f;
             const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.01f;
 
             const float attackCoefficient = onePoleCoefficient (sampleRate, attackMs * 0.001);
@@ -590,7 +613,7 @@ namespace
 
             constexpr float kneeWidthDb = 9.0f;
             constexpr float halfKneeDb = kneeWidthDb * 0.5f;
-            constexpr float saturationDrive = 1.08f;
+            const float saturationDrive = 1.0f + colorAmount * 0.5f;
             const float compressionSlope = 1.0f - 1.0f / ratio;
             const float makeupGain = decibelsToGain (makeupDb);
 
@@ -634,6 +657,8 @@ namespace
                     : gainReleaseCoefficient;
                 appliedGainDb += gainCoefficient * (targetGainDb - appliedGainDb);
 
+                maximumReductionDb = std::max (maximumReductionDb, gainReductionDb);
+
                 const float compressed = input
                     * decibelsToGain (appliedGainDb)
                     * makeupGain;
@@ -642,6 +667,13 @@ namespace
                 const float warm = std::tanh (compressed * saturationDrive) / saturationDrive;
                 data[i] = input + (warm - input) * mix;
             }
+
+            blockGainReductionDb = maximumReductionDb;
+        }
+
+        float gainReductionDb() const
+        {
+            return blockGainReductionDb;
         }
 
     private:
@@ -649,6 +681,8 @@ namespace
         float fastPower = 0.0f;
         float slowPower = 0.0f;
         float appliedGainDb = 0.0f;
+        float maximumReductionDb = 0.0f;
+        float blockGainReductionDb = 0.0f;
     };
 
     //==============================================================================
@@ -674,7 +708,10 @@ namespace
         void reset()
         {
             peakEnvelope = 0.0f;
+            detectorHpfState = 0.0f;
             appliedGainDb = 0.0f;
+            maximumReductionDb = 0.0f;
+            blockGainReductionDb = 0.0f;
         }
 
         void process (float* data, int numSamples,
@@ -685,13 +722,17 @@ namespace
             const float thresholdDb = -42.0f
                 + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
             const float ratio = 1.0f
-                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.19f;
-            const float attackMs = 0.05f
-                + std::clamp (attackValue, 0.0f, 100.0f) * 0.2995f;
-            const float releaseMs = 5.0f
-                + std::clamp (releaseValue, 0.0f, 100.0f) * 2.95f;
-            const float makeupDb = std::clamp (makeupValue, 0.0f, 100.0f) * 0.12f;
-            const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.01f;
+                + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.19f;
+            const float attackMs = 0.1f
+                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.499f;
+            const float releaseMs = 10.0f
+                + std::clamp (attackValue, 0.0f, 100.0f) * 4.9f;
+            const float maxReductionDb = std::clamp (releaseValue, 0.0f, 100.0f) * 0.24f;
+            const float detectorHpfHz = std::clamp (makeupValue, 0.0f, 100.0f) < 1.0f
+                ? 0.0f : 20.0f + std::clamp (makeupValue, 0.0f, 100.0f) * 2.8f;
+            const float hpfCoeff = detectorHpfHz <= 0.0f ? 0.0f :
+                (float) (1.0 - std::exp (-2.0 * 3.141592653589793 * detectorHpfHz / sampleRate));
+            const float makeupDb = -12.0f + std::clamp (mixValue, 0.0f, 100.0f) * 0.24f;
 
             const float detectorAttack = onePoleCoefficient (sampleRate, attackMs * 0.001);
             const float detectorRelease = onePoleCoefficient (sampleRate, releaseMs * 0.001);
@@ -706,7 +747,9 @@ namespace
             for (int i = 0; i < numSamples; ++i)
             {
                 const float input = data[i];
-                const float magnitude = std::abs (input);
+                detectorHpfState += hpfCoeff * (input - detectorHpfState);
+                const float highPassed = hpfCoeff > 0.0f ? (input - detectorHpfState) : input;
+                const float magnitude = std::abs (highPassed);
 
                 // Fast peak detector follows pick transients rather than the
                 // dual-time-constant RMS averaging used by Vintage Compressor.
@@ -731,7 +774,13 @@ namespace
                                       * compressionSlope;
                 }
 
-                const float targetGainDb = -gainReductionDb;
+                float limitedReductionDb = gainReductionDb;
+                if (limitedReductionDb > maxReductionDb)
+                    limitedReductionDb = maxReductionDb;
+
+                maximumReductionDb = std::max (maximumReductionDb, limitedReductionDb);
+
+                const float targetGainDb = -limitedReductionDb;
                 const float gainCoefficient = targetGainDb < appliedGainDb
                     ? gainAttack
                     : gainRelease;
@@ -740,16 +789,27 @@ namespace
                 const float compressed = input
                     * decibelsToGain (appliedGainDb)
                     * makeupGain;
-                data[i] = input + (compressed - input) * mix;
+                data[i] = compressed;
             }
+
+            blockGainReductionDb = maximumReductionDb;
+        }
+
+        float gainReductionDb() const
+        {
+            return blockGainReductionDb;
         }
 
     private:
         double sampleRate = 48000.0;
         float peakEnvelope = 0.0f;
+        float detectorHpfState = 0.0f;
         float appliedGainDb = 0.0f;
+        float maximumReductionDb = 0.0f;
+        float blockGainReductionDb = 0.0f;
     };
 
+    // Need gainReductionDb method in public section; add via separate edit below.
     //==============================================================================
     /* Tube-style variable-mu-inspired compressor.
      *
@@ -777,6 +837,8 @@ namespace
             fastPower = 0.0f;
             slowPower = 0.0f;
             appliedGainDb = 0.0f;
+            maximumReductionDb = 0.0f;
+            blockGainReductionDb = 0.0f;
         }
 
         void process (float* data, int numSamples,
@@ -784,17 +846,18 @@ namespace
                       float attackValue, float releaseValue,
                       float makeupValue, float mixValue)
         {
-            const float thresholdDb = -42.0f
-                + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
+            const float thresholdDb = -42.0f + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
+            const float bias = (std::clamp (ratioValue, 0.0f, 100.0f) - 50.0f) * 0.009f;
             const float baseRatio = 1.25f
-                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.035f;
+                + std::clamp (attackValue, 0.0f, 100.0f) * 0.035f;
             const float attackMs = 2.0f
                 + std::clamp (attackValue, 0.0f, 100.0f) * 0.48f;
-            const float releaseMs = 80.0f
-                + std::clamp (releaseValue, 0.0f, 100.0f) * 8.2f;
+            const float releaseMs = 50.0f
+                + std::clamp (releaseValue, 0.0f, 100.0f) * 14.5f;
+            const float harmonicsAmount = std::clamp (makeupValue, 0.0f, 100.0f) * 0.05f;
             const float makeupGain = decibelsToGain (
-                std::clamp (makeupValue, 0.0f, 100.0f) * 0.12f);
-            const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.01f;
+                -18.0f + std::clamp (mixValue, 0.0f, 100.0f) * 0.30f);
+            const float mix = 1.0f;
 
             const float detectorAttack = onePoleCoefficient (sampleRate, attackMs * 0.001);
             const float fastRelease = onePoleCoefficient (sampleRate, releaseMs * 0.00055);
@@ -803,7 +866,7 @@ namespace
             const float gainAttack = onePoleCoefficient (sampleRate, attackMs * 0.0008);
             constexpr float kneeWidthDb = 8.0f;
             constexpr float halfKneeDb = kneeWidthDb * 0.5f;
-            constexpr float tubeBias = 0.045f;
+            const float tubeBias = bias;
 
             for (int i = 0; i < numSamples; ++i)
             {
@@ -843,6 +906,8 @@ namespace
                                        / (2.0f * kneeWidthDb)) * compressionSlope;
                 }
 
+                maximumReductionDb = std::max (maximumReductionDb, gainReductionDb);
+
                 const float targetGainDb = -gainReductionDb;
 
                 // The slow/fast ratio estimates programme density. Sustained
@@ -859,7 +924,7 @@ namespace
                 appliedGainDb += gainCoefficient * (targetGainDb - appliedGainDb);
 
                 const float reduction = std::clamp (-appliedGainDb / 18.0f, 0.0f, 1.0f);
-                const float saturationDrive = 1.05f + reduction * 0.65f;
+                const float saturationDrive = 1.05f + reduction * 0.65f + harmonicsAmount * 0.5f;
                 const float biasOutput = std::tanh (tubeBias * saturationDrive);
                 const float smallSignalSlope = std::max (
                     saturationDrive * (1.0f - biasOutput * biasOutput), 1.0e-4f);
@@ -872,6 +937,13 @@ namespace
 
                 data[i] = input + (saturated - input) * mix;
             }
+
+            blockGainReductionDb = maximumReductionDb;
+        }
+
+        float gainReductionDb() const
+        {
+            return blockGainReductionDb;
         }
 
     private:
@@ -879,6 +951,8 @@ namespace
         float fastPower = 0.0f;
         float slowPower = 0.0f;
         float appliedGainDb = 0.0f;
+        float maximumReductionDb = 0.0f;
+        float blockGainReductionDb = 0.0f;
     };
 
     //==============================================================================
@@ -1182,6 +1256,10 @@ namespace
             peakEnvelope = 0.0f;
             rmsPower = 0.0f;
             appliedGainDb = 0.0f;
+            holdSamplesRemaining = 0;
+            lastReductionDb = 0.0f;
+            maximumReductionDb = 0.0f;
+            blockGainReductionDb = 0.0f;
         }
 
         void process (float* data, int numSamples,
@@ -1190,19 +1268,22 @@ namespace
                       float makeupValue, float mixValue,
                       float detectorModeValue, float kneeModeValue)
         {
-            const float thresholdDb = -48.0f
-                + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.42f;
-            const float ratio = 1.0f
-                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.19f;
-            const float attackMs = 0.1f
-                + std::clamp (attackValue, 0.0f, 100.0f) * 0.499f;
-            const float releaseMs = 10.0f
-                + std::clamp (releaseValue, 0.0f, 100.0f) * 9.9f;
-            const float makeupGain = decibelsToGain (
-                std::clamp (makeupValue, 0.0f, 100.0f) * 0.18f);
+            const float thresholdDb = -6.0f - std::clamp (thresholdValue, 0.0f, 100.0f) * 1.0f;
+            const float ratio = 4.0f;
+            const float attackMs = std::max (0.1f,
+                0.1f + std::clamp (ratioValue, 0.0f, 100.0f) * 0.999f
+                - std::clamp (releaseValue, 0.0f, 100.0f) * 0.05f);
+            const float releaseMs = 5.0f
+                + std::clamp (attackValue, 0.0f, 100.0f) * 19.95f;
+            const int holdSamples = (int) (std::clamp (makeupValue, 0.0f, 100.0f) * 5.0f * sampleRate / 1000.0f);
             const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.01f;
-            const bool useRmsDetector = detectorModeValue >= 50.0f;
-            const bool useSoftKnee = kneeModeValue >= 50.0f;
+            const int detectorMode = detectorModeValue < 25.0f ? 0 : (detectorModeValue < 75.0f ? 1 : 2);
+            const float outputGuardGain =
+                kneeModeValue < 12.5f ? 1.0f :
+                kneeModeValue < 37.5f ? decibelsToGain (-0.3f) :
+                kneeModeValue < 62.5f ? decibelsToGain (-1.0f) :
+                decibelsToGain (-3.0f);
+
 
             const float detectorAttack = onePoleCoefficient (sampleRate, attackMs * 0.001);
             const float detectorRelease = onePoleCoefficient (sampleRate, releaseMs * 0.001);
@@ -1230,29 +1311,46 @@ namespace
                 peakEnvelope += peakCoefficient * (magnitude - peakEnvelope);
                 rmsPower += rmsCoefficient * (inputPower - rmsPower);
 
-                const float detectorLevel = useRmsDetector
-                    ? std::sqrt (std::max (rmsPower, 1.0e-12f))
-                    : peakEnvelope;
+                float detectorLevel = peakEnvelope;
+                if (detectorMode == 1)
+                    detectorLevel = std::sqrt (std::max (rmsPower, 1.0e-12f));
+                else if (detectorMode == 2)
+                    detectorLevel = 0.5f * (peakEnvelope + std::sqrt (std::max (rmsPower, 1.0e-12f)));
                 const float detectorDb = 20.0f
                     * std::log10 (std::max (detectorLevel, 1.0e-7f));
                 const float overThresholdDb = detectorDb - thresholdDb;
                 float gainReductionDb = 0.0f;
 
-                if (! useSoftKnee)
+                if (overThresholdDb > 0.0f)
+                    holdSamplesRemaining = holdSamples;
+
+                if (overThresholdDb > 0.0f || holdSamplesRemaining > 0)
                 {
                     if (overThresholdDb > 0.0f)
-                        gainReductionDb = overThresholdDb * compressionSlope;
+                    {
+                        if (overThresholdDb >= halfKneeDb)
+                            gainReductionDb = overThresholdDb * compressionSlope;
+                        else if (overThresholdDb > -halfKneeDb)
+                        {
+                            const float kneePosition = overThresholdDb + halfKneeDb;
+                            gainReductionDb = (kneePosition * kneePosition
+                                / (2.0f * kneeWidthDb)) * compressionSlope;
+                        }
+                        lastReductionDb = gainReductionDb;
+                    }
+                    else
+                    {
+                        gainReductionDb = lastReductionDb;
+                    }
+                    if (holdSamplesRemaining > 0 && overThresholdDb <= 0.0f)
+                        --holdSamplesRemaining;
                 }
-                else if (overThresholdDb >= halfKneeDb)
+                else
                 {
-                    gainReductionDb = overThresholdDb * compressionSlope;
+                    lastReductionDb = 0.0f;
                 }
-                else if (overThresholdDb > -halfKneeDb)
-                {
-                    const float kneePosition = overThresholdDb + halfKneeDb;
-                    gainReductionDb = (kneePosition * kneePosition
-                        / (2.0f * kneeWidthDb)) * compressionSlope;
-                }
+
+                maximumReductionDb = std::max (maximumReductionDb, gainReductionDb);
 
                 const float targetGainDb = -gainReductionDb;
                 const float gainCoefficient = targetGainDb < appliedGainDb
@@ -1261,9 +1359,16 @@ namespace
                 appliedGainDb += gainCoefficient * (targetGainDb - appliedGainDb);
 
                 const float compressed = input
-                    * decibelsToGain (appliedGainDb) * makeupGain;
-                data[i] = input + (compressed - input) * mix;
+                    * decibelsToGain (appliedGainDb);
+                data[i] = (input + (compressed - input) * mix) * outputGuardGain;
             }
+
+            blockGainReductionDb = maximumReductionDb;
+        }
+
+        float gainReductionDb() const
+        {
+            return blockGainReductionDb;
         }
 
     private:
@@ -1271,6 +1376,10 @@ namespace
         float peakEnvelope = 0.0f;
         float rmsPower = 0.0f;
         float appliedGainDb = 0.0f;
+        int holdSamplesRemaining = 0;
+        float lastReductionDb = 0.0f;
+        float maximumReductionDb = 0.0f;
+        float blockGainReductionDb = 0.0f;
     };
 
     class StudioCompressor
@@ -1287,30 +1396,37 @@ namespace
             detectorPower = 0.0f;
             appliedGainDb = 0.0f;
             blockGainReductionDb = 0.0f;
+            sidechainHpfStateL = 0.0f;
+            sidechainHpfStateR = 0.0f;
         }
 
         void process (float* left, float* right, int numSamples,
                       float thresholdValue, float ratioValue,
                       float attackValue, float releaseValue,
-                      float makeupValue, float mixValue)
+                      float kneeValue, float makeupValue,
+                      float sidechainHpfValue)
         {
-            const float thresholdDb = -42.0f
+            const float thresholdDb = -36.0f
                 + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
-            const float ratio = 1.0f
-                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.09f;
+            const float ratio = 1.5f
+                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.085f;
             const float attackMs = 0.1f
-                + std::clamp (attackValue, 0.0f, 100.0f) * 0.799f;
+                + std::clamp (attackValue, 0.0f, 100.0f) * 0.999f;
             const float releaseMs = 10.0f
-                + std::clamp (releaseValue, 0.0f, 100.0f) * 3.9f;
-            const float makeupDb = std::clamp (makeupValue, 0.0f, 100.0f) * 0.12f;
-            const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.01f;
+                + std::clamp (releaseValue, 0.0f, 100.0f) * 9.9f;
+            const float kneeWidthDb = std::max (0.5f, std::clamp (kneeValue, 0.0f, 100.0f) * 0.18f);
+            const float halfKneeDb = kneeWidthDb * 0.5f;
+            const float makeupDb = -12.0f + std::clamp (makeupValue, 0.0f, 100.0f) * 0.30f;
+            const float sidechainHpfHz = std::clamp (sidechainHpfValue, 0.0f, 100.0f) < 1.0f
+                ? 0.0f : 20.0f + std::clamp (sidechainHpfValue, 0.0f, 100.0f) * 4.8f;
+            const float sidechainHpfCoeff = sidechainHpfHz <= 0.0f ? 0.0f :
+                (float) (1.0 - std::exp (-2.0 * 3.141592653589793 * sidechainHpfHz / sampleRate));
 
             const float detectorAttack = onePoleCoefficient (sampleRate, attackMs * 0.001);
             const float detectorRelease = onePoleCoefficient (sampleRate, releaseMs * 0.001);
             const float gainAttack = onePoleCoefficient (sampleRate, attackMs * 0.0007);
             const float gainRelease = onePoleCoefficient (sampleRate, releaseMs * 0.001);
-            constexpr float kneeWidthDb = 4.0f;
-            constexpr float halfKneeDb = kneeWidthDb * 0.5f;
+            // kneeWidthDb and halfKneeDb already computed above.
             const float compressionSlope = 1.0f - 1.0f / ratio;
             const float makeupGain = decibelsToGain (makeupDb);
             float maximumReductionDb = 0.0f;
@@ -1321,7 +1437,11 @@ namespace
                 const float dryRight = right[i];
 
                 // One linked detector: the louder side drives the common VCA.
-                const float sidechainPeak = std::max (std::abs (dryLeft), std::abs (dryRight));
+                sidechainHpfStateL += sidechainHpfCoeff * (dryLeft - sidechainHpfStateL);
+                sidechainHpfStateR += sidechainHpfCoeff * (dryRight - sidechainHpfStateR);
+                const float hpLeft = sidechainHpfCoeff > 0.0f ? (dryLeft - sidechainHpfStateL) : dryLeft;
+                const float hpRight = sidechainHpfCoeff > 0.0f ? (dryRight - sidechainHpfStateR) : dryRight;
+                const float sidechainPeak = std::max (std::abs (hpLeft), std::abs (hpRight));
                 const float inputPower = sidechainPeak * sidechainPeak;
                 const float detectorCoefficient = inputPower > detectorPower
                     ? detectorAttack
@@ -1357,8 +1477,8 @@ namespace
                 const float wetRight = dryRight * gain;
 
                 // Identical gain on both channels preserves the stereo image.
-                left[i] = dryLeft + (wetLeft - dryLeft) * mix;
-                right[i] = dryRight + (wetRight - dryRight) * mix;
+                left[i] = wetLeft;
+                right[i] = wetRight;
             }
 
             blockGainReductionDb = maximumReductionDb;
@@ -1374,6 +1494,8 @@ namespace
         float detectorPower = 0.0f;
         float appliedGainDb = 0.0f;
         float blockGainReductionDb = 0.0f;
+        float sidechainHpfStateL = 0.0f;
+        float sidechainHpfStateR = 0.0f;
     };
 
     //==============================================================================
@@ -1497,6 +1619,11 @@ struct tc::ToneChain::Impl
         bypassed[(size_t) ToneChain::Block::sidechainGate].store (true, std::memory_order_relaxed);
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
         gateGainReductionDb.store (0.0f, std::memory_order_relaxed);
+        opticalGainReductionDb.store (0.0f, std::memory_order_relaxed);
+        vintageGainReductionDb.store (0.0f, std::memory_order_relaxed);
+        vcaGainReductionDb.store (0.0f, std::memory_order_relaxed);
+        tubeGainReductionDb.store (0.0f, std::memory_order_relaxed);
+        digitalGainReductionDb.store (0.0f, std::memory_order_relaxed);
 
         reset();
     }
@@ -1522,6 +1649,11 @@ struct tc::ToneChain::Impl
         studioCompressor.reset();
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
         gateGainReductionDb.store (0.0f, std::memory_order_relaxed);
+        opticalGainReductionDb.store (0.0f, std::memory_order_relaxed);
+        vintageGainReductionDb.store (0.0f, std::memory_order_relaxed);
+        vcaGainReductionDb.store (0.0f, std::memory_order_relaxed);
+        tubeGainReductionDb.store (0.0f, std::memory_order_relaxed);
+        digitalGainReductionDb.store (0.0f, std::memory_order_relaxed);
         cab.reset();
         eq.reset();
         delay.reset();
@@ -1611,6 +1743,11 @@ struct tc::ToneChain::Impl
 
         float gateReductionDb = 0.0f;
         float studioReductionDb = 0.0f;
+        float opticalReductionDb = 0.0f;
+        float vintageReductionDb = 0.0f;
+        float vcaReductionDb = 0.0f;
+        float tubeReductionDb = 0.0f;
+        float digitalReductionDb = 0.0f;
 
         for (const int blockIndex : order)
         {
@@ -1670,24 +1807,32 @@ struct tc::ToneChain::Impl
                                            values[4], values[5], values[6], values[7]);
                     compressor[1].process (right, numSamples, values[2], values[3],
                                            values[4], values[5], values[6], values[7]);
+                    opticalReductionDb = std::max (opticalReductionDb,
+                        std::max (compressor[0].gainReductionDb(), compressor[1].gainReductionDb()));
                     break;
                 case ToneChain::Block::vintageCompressor:
                     vintageCompressor[0].process (left, numSamples, values[34], values[35],
                                                   values[36], values[37], values[38], values[39]);
                     vintageCompressor[1].process (right, numSamples, values[34], values[35],
                                                   values[36], values[37], values[38], values[39]);
+                    vintageReductionDb = std::max (vintageReductionDb,
+                        std::max (vintageCompressor[0].gainReductionDb(), vintageCompressor[1].gainReductionDb()));
                     break;
                 case ToneChain::Block::vcaCompressor:
                     vcaCompressor[0].process (left, numSamples, values[46], values[47],
                                               values[48], values[49], values[50], values[51]);
                     vcaCompressor[1].process (right, numSamples, values[46], values[47],
                                               values[48], values[49], values[50], values[51]);
+                    vcaReductionDb = std::max (vcaReductionDb,
+                        std::max (vcaCompressor[0].gainReductionDb(), vcaCompressor[1].gainReductionDb()));
                     break;
                 case ToneChain::Block::tubeCompressor:
                     tubeCompressor[0].process (left, numSamples, values[52], values[53],
                                                values[54], values[55], values[56], values[57]);
                     tubeCompressor[1].process (right, numSamples, values[52], values[53],
                                                values[54], values[55], values[56], values[57]);
+                    tubeReductionDb = std::max (tubeReductionDb,
+                        std::max (tubeCompressor[0].gainReductionDb(), tubeCompressor[1].gainReductionDb()));
                     break;
                 case ToneChain::Block::digitalCompressor:
                     digitalCompressor[0].process (left, numSamples,
@@ -1696,6 +1841,8 @@ struct tc::ToneChain::Impl
                     digitalCompressor[1].process (right, numSamples,
                                                   values[58], values[59], values[60], values[61],
                                                   values[62], values[63], values[64], values[65]);
+                    digitalReductionDb = std::max (digitalReductionDb,
+                        std::max (digitalCompressor[0].gainReductionDb(), digitalCompressor[1].gainReductionDb()));
                     break;
                 case ToneChain::Block::drive:
                     drive[0].process (left, numSamples, values[8], values[9], values[10]);
@@ -1718,7 +1865,8 @@ struct tc::ToneChain::Impl
                 case ToneChain::Block::studioCompressor:
                     studioCompressor.process (left, right, numSamples,
                                               values[40], values[41], values[42],
-                                              values[43], values[44], values[45]);
+                                              values[43], values[44], values[45],
+                                              values[84]);
                     studioReductionDb = studioCompressor.gainReductionDb();
                     break;
                 case ToneChain::Block::eq:
@@ -1747,6 +1895,16 @@ struct tc::ToneChain::Impl
         gateGainReductionDb.store (std::clamp (gateReductionDb, 0.0f, 80.0f),
                                    std::memory_order_relaxed);
         studioGainReductionDb.store (studioReductionDb, std::memory_order_relaxed);
+        opticalGainReductionDb.store (std::clamp (opticalReductionDb, 0.0f, 24.0f),
+                                     std::memory_order_relaxed);
+        vintageGainReductionDb.store (std::clamp (vintageReductionDb, 0.0f, 24.0f),
+                                      std::memory_order_relaxed);
+        vcaGainReductionDb.store (std::clamp (vcaReductionDb, 0.0f, 24.0f),
+                                  std::memory_order_relaxed);
+        tubeGainReductionDb.store (std::clamp (tubeReductionDb, 0.0f, 24.0f),
+                                   std::memory_order_relaxed);
+        digitalGainReductionDb.store (std::clamp (digitalReductionDb, 0.0f, 24.0f),
+                                      std::memory_order_relaxed);
 
         /* Make-up gain. The cab normalises its impulse, which costs most of the
          * level the amp puts in, so the chain brings it back here. Kept below
@@ -1810,13 +1968,18 @@ struct tc::ToneChain::Impl
     std::array<std::atomic<float>, ToneChain::parameterCount> parameterValues {};
     std::atomic<float> studioGainReductionDb { 0.0f };
     std::atomic<float> gateGainReductionDb { 0.0f };
+    std::atomic<float> opticalGainReductionDb { 0.0f };
+    std::atomic<float> vintageGainReductionDb { 0.0f };
+    std::atomic<float> vcaGainReductionDb { 0.0f };
+    std::atomic<float> tubeGainReductionDb { 0.0f };
+    std::atomic<float> digitalGainReductionDb { 0.0f };
     // Audio-thread-owned smoothed values; keeps slider movement from zippering.
     std::array<float, ToneChain::parameterCount> currentValues {};
     juce::Reverb::Parameters reverbParameters;
 
     static constexpr std::array<float, ToneChain::parameterCount> defaults {
         50.0f, 70.0f,
-        45.0f, 45.0f, 8.0f, 35.0f, 10.0f, 100.0f,
+        42.0f, 33.0f, 55.0f, 30.0f, 50.0f, 100.0f,
         10.0f, 50.0f, 50.0f,
         20.0f, 50.0f, 50.0f, 50.0f, 50.0f, 65.0f,
         65.0f,
@@ -1824,14 +1987,15 @@ struct tc::ToneChain::Impl
         32.0f, 30.0f, 20.0f,
         45.0f, 50.0f, 12.0f,
         100.0f,
-        48.0f, 35.0f, 22.0f, 36.0f, 10.0f, 100.0f,
-        48.0f, 35.0f, 30.0f, 34.0f, 8.0f, 100.0f,
-        45.0f, 25.0f, 18.0f, 30.0f, 6.0f, 100.0f,
-        48.0f, 30.0f, 28.0f, 42.0f, 8.0f, 100.0f,
-        48.0f, 35.0f, 18.0f, 24.0f, 8.0f, 100.0f, 0.0f, 100.0f,
+        35.0f, 55.0f, 50.0f, 25.0f, 50.0f, 100.0f,
+        50.0f, 18.0f, 30.0f, 33.0f, 50.0f, 13.0f,
+        35.0f, 40.0f, 18.0f, 33.0f, 29.0f, 50.0f,
+        25.0f, 50.0f, 40.0f, 21.0f, 25.0f, 50.0f,
+        22.0f, 10.0f, 5.0f, 10.0f, 0.0f, 50.0f, 25.0f, 0.0f,
         88.0f, 20.0f, 18.0f, 38.0f, 25.0f, 42.0f,
         90.0f, 60.0f, 22.0f, 18.0f, 42.0f, 30.0f,
-        60.0f, 35.0f, 18.0f, 18.0f, 42.0f, 25.0f
+        60.0f, 35.0f, 18.0f, 18.0f, 42.0f, 25.0f,
+        13.0f
     };
 
     std::atomic<float> peak { 0.0f };
@@ -1887,6 +2051,31 @@ namespace tc
     float ToneChain::takeStudioGainReductionDb()
     {
         return impl->studioGainReductionDb.load (std::memory_order_relaxed);
+    }
+
+    float ToneChain::takeOpticalGainReductionDb()
+    {
+        return impl->opticalGainReductionDb.load (std::memory_order_relaxed);
+    }
+
+    float ToneChain::takeVintageGainReductionDb()
+    {
+        return impl->vintageGainReductionDb.load (std::memory_order_relaxed);
+    }
+
+    float ToneChain::takeVcaGainReductionDb()
+    {
+        return impl->vcaGainReductionDb.load (std::memory_order_relaxed);
+    }
+
+    float ToneChain::takeTubeGainReductionDb()
+    {
+        return impl->tubeGainReductionDb.load (std::memory_order_relaxed);
+    }
+
+    float ToneChain::takeDigitalGainReductionDb()
+    {
+        return impl->digitalGainReductionDb.load (std::memory_order_relaxed);
     }
 
     float ToneChain::gateGainReductionDb()
