@@ -175,7 +175,7 @@ const _RigBlock _driveBlock = _RigBlock(
 );
 const _RigBlock _ampBlock = _RigBlock(
   id: 'amp',
-  name: 'Amp',
+  name: 'Clean Amp',
   family: 'Amp',
   icon: Icons.speaker_rounded,
   model: 'Clearroom Clean',
@@ -276,9 +276,9 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
   ],
   'Amp': [
     _ampBlock,
-    _RigBlock(id: 'amp_edge', name: 'Velvet Edge', family: 'Amp', icon: Icons.speaker_rounded, model: 'Edge-of-breakup amp'),
-    _RigBlock(id: 'amp_overdrive', name: 'Copper Drive', family: 'Amp', icon: Icons.speaker_rounded, model: 'Overdriven amp'),
-    _RigBlock(id: 'amp_lead', name: 'Iron Lead', family: 'Amp', icon: Icons.speaker_rounded, model: 'Lead amp'),
+    _RigBlock(id: 'amp_edge', name: 'Grit Amp', family: 'Amp', icon: Icons.speaker_rounded, model: 'Edge-of-breakup amp'),
+    _RigBlock(id: 'amp_overdrive', name: 'OD Amp', family: 'Amp', icon: Icons.speaker_rounded, model: 'Overdriven amp'),
+    _RigBlock(id: 'amp_lead', name: 'Lead Amp', family: 'Amp', icon: Icons.speaker_rounded, model: 'Lead amp'),
   ],
   'Cab': [
     _cabBlock,
@@ -1765,9 +1765,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                                         MainAxisSize.min,
                                                     children: [
                                                       Text(
-                                                        block.model.isEmpty
-                                                            ? block.name
-                                                            : block.model,
+                                                        block.name,
                                                         maxLines: 1,
                                                         overflow: TextOverflow
                                                             .ellipsis,
@@ -1778,20 +1776,6 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                                               FontWeight.w700,
                                                         ),
                                                       ),
-                                                      if (block.model
-                                                              .isNotEmpty &&
-                                                          block.model !=
-                                                              block.name)
-                                                        Text(
-                                                          block.name,
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                          style: const TextStyle(
-                                                            color: _rigMuted,
-                                                            fontSize: 9.5,
-                                                          ),
-                                                        ),
                                                     ],
                                                   ),
                                                 ),
@@ -1995,7 +1979,7 @@ class _FxLibraryPanel extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  block.model.isEmpty ? block.name : block.model,
+                                  block.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(color: _rigText, fontSize: 9, fontWeight: FontWeight.w600),

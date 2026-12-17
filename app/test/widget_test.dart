@@ -194,18 +194,18 @@ void main() {
     expect(find.text('MODULATION'), findsOneWidget);
     expect(find.text('PITCH'), findsOneWidget);
     expect(find.text('ROUTING'), findsOneWidget);
-    expect(find.text('Optical Compressor'), findsOneWidget);
-    expect(find.text('Vintage Compressor'), findsOneWidget);
-    expect(find.text('Studio Compressor'), findsOneWidget);
-    expect(find.text('VCA Compressor'), findsOneWidget);
-    expect(find.text('Tube Compressor'), findsOneWidget);
-    expect(find.text('Digital Compressor'), findsOneWidget);
+    expect(find.text('Compressor'), findsOneWidget);
+    expect(find.text('Vintage Comp'), findsOneWidget);
+    expect(find.text('Studio Comp'), findsOneWidget);
+    expect(find.text('VCA Comp'), findsOneWidget);
+    expect(find.text('Tube Comp'), findsOneWidget);
+    expect(find.text('Digital Comp'), findsOneWidget);
     expect(find.text('Simple Gate'), findsOneWidget);
     expect(find.text('Sidechain Gate'), findsOneWidget);
     expect(find.text('Utility Gate'), findsOneWidget);
     expect(find.text('Adaptive Gate'), findsOneWidget);
 
-    await tester.tap(find.text('Digital Compressor'));
+    await tester.tap(find.text('Digital Comp'));
     await tester.pump();
 
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
@@ -336,7 +336,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor-0-2')));
     await tester.pump();
 
-    expect(find.text('Optical Compressor'), findsNWidgets(2));
+    expect(find.text('Optical Compressor'), findsOneWidget);
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
     expect(find.text('SENSITIVITY'), findsOneWidget);
     expect(find.text('RECOVERY'), findsOneWidget);
@@ -440,7 +440,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor_vintage-0-3')));
     await tester.pump();
 
-    expect(find.text('Vintage Compressor'), findsNWidgets(2));
+    expect(find.text('Vintage Compressor'), findsOneWidget);
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
     expect(find.text('SUSTAIN'), findsOneWidget);
     expect(find.text('PICK ATTACK'), findsOneWidget);
@@ -483,7 +483,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor_studio-8-2')));
     await tester.pump();
 
-    expect(find.text('Studio Compressor'), findsNWidgets(2));
+    expect(find.text('Studio Compressor'), findsOneWidget);
     expect(find.text('GAIN REDUCTION'), findsOneWidget);
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
     expect(find.text('THRESHOLD'), findsOneWidget);
@@ -529,7 +529,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor_vca-0-4')));
     await tester.pump();
 
-    expect(find.text('VCA Compressor'), findsNWidgets(2));
+    expect(find.text('VCA Compressor'), findsOneWidget);
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
     expect(find.text('CLAMP'), findsOneWidget);
     expect(find.text('PUNCH'), findsOneWidget);
@@ -573,7 +573,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor_tube-0-5')));
     await tester.pump();
 
-    expect(find.text('Tube Compressor'), findsNWidgets(2));
+    expect(find.text('Tube Compressor'), findsOneWidget);
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
     expect(find.text('INPUT DRIVE'), findsOneWidget);
     expect(find.text('BIAS'), findsOneWidget);
@@ -601,7 +601,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor_digital-0-6')));
     await tester.pump();
 
-    expect(find.text('Digital Compressor'), findsNWidgets(2));
+    expect(find.text('Digital Compressor'), findsOneWidget);
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
     expect(find.text('REDUCTION'), findsOneWidget);
     expect(find.text('RESPONSE'), findsOneWidget);
