@@ -127,4 +127,9 @@ else()
     add_executable(tc_chain_test tests/chain_test.cpp)
     target_include_directories(tc_chain_test PRIVATE src)
     target_link_libraries(tc_chain_test PRIVATE tc_engine)
+
+    # Focused checks for native audio blocks.
+    add_executable(tc_routing_test tests/routing_test.cpp)
+    target_include_directories(tc_routing_test PRIVATE src)
+    target_link_libraries(tc_routing_test PRIVATE tc_engine)
 endif()
