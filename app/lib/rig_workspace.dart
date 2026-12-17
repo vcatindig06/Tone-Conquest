@@ -2434,56 +2434,31 @@ class _BottomParameter extends StatelessWidget {
                   child: ToggleButtons(
                     isSelected: [value < 25, value >= 25 && value < 75, value >= 75],
                     onPressed: (index) => onChanged(index == 0 ? 0 : (index == 1 ? 50 : 100)),
-                    constraints: const BoxConstraints(minWidth: 34, minHeight: 28),
+                    constraints: const BoxConstraints(minWidth: 28, minHeight: 24),
                     borderRadius: BorderRadius.circular(7),
                     borderColor: const Color(0x334B6178),
                     selectedBorderColor: _rigCyan,
                     selectedColor: _rigText,
                     color: _rigMuted,
                     fillColor: _rigCyan.withValues(alpha: 0.16),
-                    textStyle: const TextStyle(fontSize: 8, fontWeight: FontWeight.w800),
+                    textStyle: const TextStyle(fontSize: 7, fontWeight: FontWeight.w800),
                     children: const [
                       Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 3),
+                        padding: EdgeInsets.symmetric(horizontal: 2),
                         child: Text('PEAK'),
                       ),
                       Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 3),
+                        padding: EdgeInsets.symmetric(horizontal: 2),
                         child: Text('RMS'),
                       ),
                       Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 3),
+                        padding: EdgeInsets.symmetric(horizontal: 2),
                         child: Text('HYBRID'),
                       ),
                     ],
                   ),
                 )
-              : (id == 64 || id == 65)
-                  ? Center(
-                      child: ToggleButtons(
-                        isSelected: [value < 50, value >= 50],
-                        onPressed: (index) => onChanged(index == 0 ? 0 : 100),
-                        constraints: const BoxConstraints(minWidth: 43, minHeight: 28),
-                        borderRadius: BorderRadius.circular(7),
-                        borderColor: const Color(0x334B6178),
-                        selectedBorderColor: _rigCyan,
-                        selectedColor: _rigText,
-                        color: _rigMuted,
-                        fillColor: _rigCyan.withValues(alpha: 0.16),
-                        textStyle: const TextStyle(fontSize: 8, fontWeight: FontWeight.w800),
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 3),
-                            child: Text(id == 64 ? 'PEAK' : 'HARD'),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 3),
-                            child: Text(id == 64 ? 'RMS' : 'SOFT'),
-                          ),
-                        ],
-                      ),
-                    )
-                  : _SmartKnob(
+              : _SmartKnob(
                   key: ValueKey('rig-knob-$id'),
                   value: value,
                   color: accentColor,
