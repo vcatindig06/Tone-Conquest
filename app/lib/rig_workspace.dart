@@ -2538,6 +2538,7 @@ class _CabMicPositionPanel extends StatefulWidget {
 
 class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
   int _selectedMic = 0;
+  int? _draggingMic;
 
   List<int> get _micIds => _selectedMic == 0
       ? widget.block.parameterIds.sublist(5, 9)
@@ -2559,19 +2560,24 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          SizedBox(
-            width: size,
-            height: size,
-            child: Stack(
-              children: [
-                CustomPaint(size: Size(size, size), painter: _CabSpeakerPainter()),
-                for (var m = 0; m < 2; m++)
-                  _micDot(
-                    m,
-                    m == 0 ? widget.block.parameterIds.sublist(5, 9) : widget.block.parameterIds.sublist(9, 13),
-                    size,
-                  ),
-              ],
+          GestureDetector(
+            onPanStart: (d) => _startDrag(d.localPosition, size),
+            onPanUpdate: (d) => _updateDrag(d.localPosition, size),
+            onPanEnd: (_) => setState(() => _draggingMic = null),
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: Stack(
+                children: [
+                  CustomPaint(size: Size(size, size), painter: _CabSpeakerPainter()),
+                  for (var m = 0; m < 2; m++)
+                    _micDot(
+                      m,
+                      m == 0 ? widget.block.parameterIds.sublist(5, 9) : widget.block.parameterIds.sublist(9, 13),
+                      size,
+                    ),
+                ],
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -2603,27 +2609,65 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
     return Positioned(
       left: left,
       top: top,
-      child: GestureDetector(
-        onPanUpdate: (d) {
-          final box = context.findRenderObject() as RenderBox?;
-          // fallback: use local position within stack not available; use delta
-          final newPos = (pos + d.delta.dx).clamp(0.0, 100.0);
-          final newProx = (prox + d.delta.dy).clamp(0.0, 100.0);
-          widget.controller.setParameter(ids[0], newPos);
-          widget.controller.setParameter(ids[1], newProx);
-          setState(() {});
-        },
-        child: Container(
-          width: 20,
-          height: 20,
-          decoration: BoxDecoration(
-            color: index == _selectedMic ? _rigCyan : Colors.white,
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.black, width: 1),
-          ),
+      child: Container(
+        width: 20,
+        height: 20,
+        decoration: BoxDecoration(
+          color: index == _selectedMic ? _rigCyan : Colors.white,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.black, width: 1),
         ),
       ),
     );
+  }
+
+  void _startDrag(Offset local, double size) {
+    // pick nearest mic
+    double best = double.infinity;
+    int? bestIndex;
+    for (var m = 0; m < 2; m++) {
+      final ids = m == 0 ? widget.block.parameterIds.sublist(5, 9) : widget.block.parameterIds.sublist(9, 13);
+      final pos = widget.controller.parameter(ids[0]);
+      final prox = widget.controller.parameter(ids[1]);
+      final x = (pos / 100.0) * (size - 24) + 10;
+      final y = (prox / 100.0) * (size - 24) + 10;
+      final dist = (Offset(x, y) - local).distance;
+      if (dist < best) {
+        best = dist;
+        bestIndex = m;
+      }
+    }
+    if (bestIndex != null && best < 40) {
+      setState(() => _draggingMic = bestIndex);
+      _selectedMic = bestIndex!;
+      _applyDrag(local, size);
+    }
+  }
+
+  void _updateDrag(Offset local, double size) {
+    if (_draggingMic == null) return;
+    _applyDrag(local, size);
+  }
+
+  void _applyDrag(Offset local, double size) {
+    final ids = _draggingMic == 0 ? widget.block.parameterIds.sublist(5, 9) : widget.block.parameterIds.sublist(9, 13);
+    final center = Offset(size / 2, size / 2);
+    final radius = size / 2 - 12;
+    var dx = local.dx - center.dx;
+    var dy = local.dy - center.dy;
+    final dist = math.sqrt(dx * dx + dy * dy);
+    if (dist > radius) {
+      final scale = radius / dist;
+      dx *= scale;
+      dy *= scale;
+    }
+    final clampedX = center.dx + dx;
+    final clampedY = center.dy + dy;
+    final pos = ((clampedX / size) * 100).clamp(0.0, 100.0);
+    final prox = ((clampedY / size) * 100).clamp(0.0, 100.0);
+    widget.controller.setParameter(ids[0], pos);
+    widget.controller.setParameter(ids[1], prox);
+    setState(() {});
   }
 
   Widget _micSlider(String label, int id) {
