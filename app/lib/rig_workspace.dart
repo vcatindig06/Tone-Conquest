@@ -2425,7 +2425,8 @@ class _BottomParameter extends StatelessWidget {
                 style: const TextStyle(color: _rigMuted, fontSize: 9, fontWeight: FontWeight.w800),
               ),
             ),
-            Text(_displayValue, style: TextStyle(color: accentColor, fontSize: 9, fontWeight: FontWeight.w800)),
+            if (id != 63)
+              Text(_displayValue, style: TextStyle(color: accentColor, fontSize: 9, fontWeight: FontWeight.w800)),
           ],
         ),
                 Expanded(
@@ -2434,7 +2435,7 @@ class _BottomParameter extends StatelessWidget {
                   child: ToggleButtons(
                     isSelected: [value < 25, value >= 25 && value < 75, value >= 75],
                     onPressed: (index) => onChanged(index == 0 ? 0 : (index == 1 ? 50 : 100)),
-                    constraints: const BoxConstraints(minWidth: 28, minHeight: 24),
+                    constraints: const BoxConstraints(minWidth: 22, minHeight: 24),
                     borderRadius: BorderRadius.circular(7),
                     borderColor: const Color(0x334B6178),
                     selectedBorderColor: _rigCyan,
@@ -2444,15 +2445,15 @@ class _BottomParameter extends StatelessWidget {
                     textStyle: const TextStyle(fontSize: 7, fontWeight: FontWeight.w800),
                     children: const [
                       Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 2),
+                        padding: EdgeInsets.symmetric(horizontal: 1),
                         child: Text('PEAK'),
                       ),
                       Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 2),
+                        padding: EdgeInsets.symmetric(horizontal: 1),
                         child: Text('RMS'),
                       ),
                       Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 2),
+                        padding: EdgeInsets.symmetric(horizontal: 1),
                         child: Text('HYBRID'),
                       ),
                     ],
