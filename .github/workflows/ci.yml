@@ -47,6 +47,33 @@ jobs:
           channel: stable
           cache: true
 
+      # Patch the Flutter Gradle plugin so its Kotlin version matches the
+      # Kotlin embedded in Gradle 9.5.0; otherwise the included build cannot
+      # resolve its Kotlin DSL dependencies.
+      - name: Patch Flutter Gradle plugin Kotlin version
+        run: |
+          sed -i 's/kotlin("jvm") version "2.2.20"/kotlin("jvm") version "2.3.20"/' \
+            "$FLUTTER_ROOT/packages/flutter_tools/gradle/build.gradle.kts"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          p = Path(os.environ["FLUTTER_ROOT"]) / "packages/flutter_tools/gradle/settings.gradle.kts"
+          s = p.read_text()
+          if "pluginManagement" not in s:
+              s = (
+                  "pluginManagement {\n"
+                  "    repositories {\n"
+                  "        google()\n"
+                  "        mavenCentral()\n"
+                  "        gradlePluginPortal()\n"
+                  "    }\n"
+                  "}\n\n" + s
+              )
+          p.write_text(s)
+          PY
+          grep -n 'kotlin("jvm") version' \
+            "$FLUTTER_ROOT/packages/flutter_tools/gradle/build.gradle.kts"
+
       # Flutter 3.50 needs platform 36. The engine needs the NDK version that
       # app/android/app/build.gradle.kts names, and Gradle drives CMake.
       - name: Install Android SDK packages
