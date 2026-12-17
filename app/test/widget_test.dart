@@ -814,7 +814,7 @@ void main() {
 
     expect(find.text('Add effect'), findsNothing);
     expect(find.byKey(const ValueKey('rig-block-mod_chorus-8-6')), findsOneWidget);
-    expect(find.byTooltip('Wide Chorus'), findsOneWidget);
+    expect(find.byTooltip('Stereo Chorus'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-7')));
     await tester.pumpAndSettle();
@@ -864,10 +864,10 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('rig-remove-branch-1')));
     await tester.pump();
-    expect(find.byKey(const ValueKey('rig-block-mod_chorus-8-6')), findsNothing);
-    expect(find.byKey(const ValueKey('rig-block-empty-8-6')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-mod_chorus-8-6')), findsOneWidget);
     expect(controller.enabled('delay'), isFalse);
     expect(controller.enabled('reverb_hall'), isFalse);
+    expect(controller.enabled('mod_chorus'), isFalse);
 
     await tester.tap(find.byKey(const ValueKey('rig-remove-branch-1')));
     await tester.pump();
@@ -1355,10 +1355,10 @@ void main() {
       null,
     ]);
 
-    expect(order.length, 41);
-    expect(order.toSet().length, 41);
-    expect(order.sublist(0, 6), [0, 26, 2, 5, 4, 6]);
-    expect(order.indexOf(26), lessThan(order.indexOf(1)));
+    expect(order.length, 46);
+    expect(order.toSet().length, 46);
+    expect(order.sublist(0, 6), [0, 31, 2, 5, 4, 6]);
+    expect(order.indexOf(31), lessThan(order.indexOf(1)));
   });
 
   test('removed blocks stay bypassed in the engine when presets or scenes enable them',
@@ -1464,8 +1464,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(lastOrder, isNotNull);
-    expect(lastOrder!.length, 41);
-    expect(lastOrder!.toSet().length, 41);
+    expect(lastOrder!.length, 46);
+    expect(lastOrder!.toSet().length, 46);
     expect(lastOrder!.indexOf(4), greaterThan(lastOrder!.indexOf(17)));
   });
 

@@ -362,7 +362,7 @@ class ToneController extends ChangeNotifier {
     }
   }
 
-  static const int parameterCount = 328;
+  static const int parameterCount = 366;
   static const List<String?> defaultChainLayout = [
     'input',
     'gate',
@@ -418,6 +418,11 @@ class ToneController extends ChangeNotifier {
     'delay_tape',
     'delay_dual',
     'delay_slap',
+    'mod_chorus',
+    'mod_flanger',
+    'mod_phaser',
+    'mod_tremolo',
+    'mod_vibrato',
   };
   static const List<String> _gateBlockIds = [
     'gate',
@@ -489,6 +494,11 @@ class ToneController extends ChangeNotifier {
     'reverb_shimmer',
     'reverb_cloud',
     'reverb_bloom',
+    'mod_chorus',
+    'mod_flanger',
+    'mod_phaser',
+    'mod_tremolo',
+    'mod_vibrato',
   };
   static const Set<String> allVisibleBlockIds = {
     ...nativeBlockIds,
@@ -654,6 +664,16 @@ class ToneController extends ChangeNotifier {
     307: 25, 308: 6.14, 309: 8.23, 310: 0, 311: 0, 312: 50, 313: 30, 314: 35, 315: 25, 316: 0, 317: 12.82, 318: 13.33, 319: 100,
     // Slapback Delay
     320: 20, 321: 39.13, 322: 10, 323: 10.26, 324: 33.33, 325: 15, 326: 50, 327: 100,
+    // Stereo Chorus
+    328: 7.54, 329: 45, 330: 52, 331: 20, 332: 60, 333: 46.67, 334: 30, 335: 0,
+    // Flanger
+    336: 4.52, 337: 50, 338: 19.19, 339: 35, 340: 4.04, 341: 46.67, 342: 30, 343: 0,
+    // Phaser
+    344: 5.53, 345: 55, 346: 60, 347: 25, 348: 18.37, 349: 50, 350: 35, 351: 0,
+    // Tremolo
+    352: 24.14, 353: 50, 354: 0, 355: 50, 356: 100, 357: 50, 358: 0,
+    // Vibrato
+    359: 39.39, 360: 25, 361: 0, 362: 50, 363: 46.67, 364: 100, 365: 0,
   };
 
   final PresetRepository _repository;
@@ -807,6 +827,11 @@ class ToneController extends ChangeNotifier {
     'reverb_shimmer',
     'reverb_cloud',
     'reverb_bloom',
+    'mod_chorus',
+    'mod_flanger',
+    'mod_phaser',
+    'mod_tremolo',
+    'mod_vibrato',
     'compressor_vca',
     'compressor_tube',
     'compressor_digital',

@@ -73,7 +73,7 @@ int tc_engine_set_input_channel(int channel);
 int tc_engine_set_bypass(int block, int bypassed);
 
 /* Number of native DSP blocks in a chain order. */
-#define TC_BLOCK_COUNT 42
+#define TC_BLOCK_COUNT 47
 
 /* Set the order in which the native blocks process audio. blocks holds
  * TC_BLOCK_COUNT block IDs (0..16), each exactly once. The order takes effect

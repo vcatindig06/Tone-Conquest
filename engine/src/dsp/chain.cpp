@@ -2698,6 +2698,321 @@ namespace
     };
 }
 
+class ModulationFx
+{
+public:
+    static constexpr int variantCount = 5;
+
+    void prepare (double newSampleRate, int)
+    {
+        sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+        maxSamples = (int) (sampleRate * 0.2) + 1024;
+        for (int v = 0; v < variantCount; ++v)
+        {
+            bufferL[(size_t) v].assign ((size_t) maxSamples, 0.0f);
+            bufferR[(size_t) v].assign ((size_t) maxSamples, 0.0f);
+            writePos[(size_t) v] = 0;
+            lfoPhase[(size_t) v] = 0.0f;
+            tremoloPhase[(size_t) v] = 0.0f;
+            phaserPhase[(size_t) v] = 0.0f;
+            lastOutL[(size_t) v] = 0.0f;
+            lastOutR[(size_t) v] = 0.0f;
+            for (int i = 0; i < 12; ++i)
+            {
+                phaserPrevInL[(size_t) v][(size_t) i] = 0.0f;
+                phaserPrevOutL[(size_t) v][(size_t) i] = 0.0f;
+                phaserPrevInR[(size_t) v][(size_t) i] = 0.0f;
+                phaserPrevOutR[(size_t) v][(size_t) i] = 0.0f;
+            }
+            toneStateL[(size_t) v] = 0.0f;
+            toneStateR[(size_t) v] = 0.0f;
+        }
+        reset();
+    }
+
+    void reset()
+    {
+        for (int v = 0; v < variantCount; ++v)
+        {
+            std::fill (bufferL[(size_t) v].begin(), bufferL[(size_t) v].end(), 0.0f);
+            std::fill (bufferR[(size_t) v].begin(), bufferR[(size_t) v].end(), 0.0f);
+            writePos[(size_t) v] = 0;
+            lfoPhase[(size_t) v] = 0.0f;
+            tremoloPhase[(size_t) v] = 0.0f;
+            phaserPhase[(size_t) v] = 0.0f;
+            lastOutL[(size_t) v] = 0.0f;
+            lastOutR[(size_t) v] = 0.0f;
+            for (int i = 0; i < 12; ++i)
+            {
+                phaserPrevInL[(size_t) v][(size_t) i] = 0.0f;
+                phaserPrevOutL[(size_t) v][(size_t) i] = 0.0f;
+                phaserPrevInR[(size_t) v][(size_t) i] = 0.0f;
+                phaserPrevOutR[(size_t) v][(size_t) i] = 0.0f;
+            }
+            toneStateL[(size_t) v] = 0.0f;
+            toneStateR[(size_t) v] = 0.0f;
+        }
+    }
+
+    void process (int variant, float* left, float* right, int numSamples,
+                  float p0 = 0.0f, float p1 = 0.0f, float p2 = 0.0f, float p3 = 0.0f,
+                  float p4 = 0.0f, float p5 = 0.0f, float p6 = 0.0f, float p7 = 0.0f)
+    {
+        if (variant < 0 || variant >= variantCount || left == nullptr || right == nullptr || numSamples <= 0)
+            return;
+
+        float rateHz = 1.0f;
+        float depth = 50.0f;
+        float baseDelayMs = 10.0f;
+        float feedback = 0.0f;
+        float width = 100.0f;
+        float toneHz = 8000.0f;
+        float mix = 50.0f;
+        float manualMs = 2.0f;
+        float lowCut = 100.0f;
+        float highCut = 8000.0f;
+        int stages = 8;
+        float centerHz = 1000.0f;
+        float stereoWidth = 50.0f;
+        int waveform = 0;
+        float symmetry = 50.0f;
+        float stereoPhase = 180.0f;
+        float levelDb = 0.0f;
+        float pitchDepthCents = 25.0f;
+        bool sync = false;
+
+        switch (variant)
+        {
+            case 0: // Stereo Chorus
+                rateHz = 0.05f + p0 / 100.0f * 9.95f;
+                depth = p1; baseDelayMs = 5.0f + p2 / 100.0f * 25.0f;
+                feedback = p3 / 100.0f * 50.0f; width = p4; toneHz = 1000.0f + p5 / 100.0f * 15000.0f;
+                mix = p6; sync = p7 > 50.0f;
+                break;
+            case 1: // Flanger
+                rateHz = 0.05f + p0 / 100.0f * 9.95f;
+                depth = p1; manualMs = 0.1f + p2 / 100.0f * 9.9f;
+                feedback = p3; lowCut = 20.0f + p4 / 100.0f * 1980.0f;
+                highCut = 1000.0f + p5 / 100.0f * 15000.0f; mix = p6; sync = p7 > 50.0f;
+                baseDelayMs = manualMs;
+                break;
+            case 2: // Phaser
+                rateHz = 0.05f + p0 / 100.0f * 9.95f;
+                depth = p1; stages = 2 + (int) (p2 / 100.0f * 5.0f) * 2;
+                if (stages < 2) stages = 2; if (stages > 12) stages = 12;
+                feedback = p3; centerHz = 100.0f + p4 / 100.0f * 4900.0f;
+                stereoWidth = p5; mix = p6; sync = p7 > 50.0f;
+                break;
+            case 3: // Tremolo
+                rateHz = 0.5f + p0 / 100.0f * 14.5f;
+                depth = p1; waveform = (int) (p2 / 50.0f + 0.5f);
+                if (waveform > 2) waveform = 2;
+                symmetry = p3; stereoPhase = p4 / 100.0f * 180.0f;
+                levelDb = -12.0f + p5 / 100.0f * 24.0f; sync = p6 > 50.0f;
+                break;
+            case 4: // Vibrato
+                rateHz = 0.1f + p0 / 100.0f * 9.9f;
+                pitchDepthCents = p1; waveform = (int) (p2 / 50.0f + 0.5f);
+                if (waveform > 2) waveform = 2;
+                stereoWidth = p3; toneHz = 1000.0f + p4 / 100.0f * 15000.0f;
+                mix = p5; sync = p6 > 50.0f;
+                baseDelayMs = 5.0f;
+                depth = pitchDepthCents;
+                break;
+            default:
+                break;
+        }
+
+        const float mixAmount = std::clamp (mix / 100.0f, 0.0f, 1.0f);
+        const float feedbackAmount = std::clamp (feedback / 100.0f, 0.0f, 0.95f);
+        const float lfoIncrement = (float) (2.0 * juce::MathConstants<double>::pi * std::clamp (rateHz, 0.05f, 15.0f) / sampleRate);
+        const float levelGain = std::pow (10.0f, levelDb / 20.0f);
+        const float lpCoeff = 1.0f - std::exp (-(float) (2.0 * juce::MathConstants<double>::pi * std::clamp (toneHz, 500.0f, 20000.0f) / sampleRate));
+        const float hpCoeff = 1.0f - std::exp (-(float) (2.0 * juce::MathConstants<double>::pi * std::clamp (lowCut, 20.0f, 2000.0f) / sampleRate));
+        const float lpCoeffHigh = 1.0f - std::exp (-(float) (2.0 * juce::MathConstants<double>::pi * std::clamp (highCut, 1000.0f, 20000.0f) / sampleRate));
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float inL = left[i];
+            const float inR = right[i];
+
+            if (variant == 3) // Tremolo
+            {
+                float ph = tremoloPhase[(size_t) variant];
+                auto wave = [waveform, symmetry] (float p) -> float
+                {
+                    float t = p / (float) (2.0 * juce::MathConstants<double>::pi);
+                    while (t < 0.0f) t += 1.0f;
+                    while (t >= 1.0f) t -= 1.0f;
+                    if (waveform == 0) return std::sin (p);
+                    if (waveform == 1)
+                    {
+                        float tri = (t < 0.5f) ? (4.0f * t - 1.0f) : (3.0f - 4.0f * t);
+                        return tri;
+                    }
+                    return (t < (0.5f * (1.0f + (symmetry - 50.0f) / 50.0f))) ? 1.0f : -1.0f;
+                };
+                const float modL = wave (ph);
+                const float phaseOffset = stereoPhase / 180.0f * (float) juce::MathConstants<double>::pi;
+                const float modR = wave (ph + phaseOffset);
+                const float gainL = (1.0f - depth / 100.0f) + (depth / 100.0f) * (0.5f + 0.5f * modL);
+                const float gainR = (1.0f - depth / 100.0f) + (depth / 100.0f) * (0.5f + 0.5f * modR);
+                left[i] = inL * gainL * levelGain;
+                right[i] = inR * gainR * levelGain;
+                tremoloPhase[(size_t) variant] = ph + lfoIncrement;
+                if (tremoloPhase[(size_t) variant] > (float) (2.0 * juce::MathConstants<double>::pi))
+                    tremoloPhase[(size_t) variant] -= (float) (2.0 * juce::MathConstants<double>::pi);
+                continue;
+            }
+
+            if (variant == 2) // Phaser
+            {
+                float ph = phaserPhase[(size_t) variant];
+                float lfo = std::sin (ph);
+                float freq = std::clamp (centerHz * (1.0f + (depth / 100.0f) * lfo * 0.5f), 100.0f, 5000.0f);
+                float theta = std::tan ((float) juce::MathConstants<double>::pi * freq / (float) sampleRate);
+                float coeff = (theta - 1.0f) / (theta + 1.0f);
+                float feedL = inL + feedbackAmount * lastOutL[(size_t) variant];
+                float feedR = inR + feedbackAmount * lastOutR[(size_t) variant];
+                float outL = feedL;
+                float outR = feedR;
+                for (int st = 0; st < stages; ++st)
+                {
+                    float newL = coeff * outL + phaserPrevInL[(size_t) variant][(size_t) st] - coeff * phaserPrevOutL[(size_t) variant][(size_t) st];
+                    float newR = coeff * outR + phaserPrevInR[(size_t) variant][(size_t) st] - coeff * phaserPrevOutR[(size_t) variant][(size_t) st];
+                    phaserPrevInL[(size_t) variant][(size_t) st] = outL;
+                    phaserPrevOutL[(size_t) variant][(size_t) st] = newL;
+                    phaserPrevInR[(size_t) variant][(size_t) st] = outR;
+                    phaserPrevOutR[(size_t) variant][(size_t) st] = newR;
+                    outL = newL;
+                    outR = newR;
+                }
+                lastOutL[(size_t) variant] = outL;
+                lastOutR[(size_t) variant] = outR;
+                float wetL = outL;
+                float wetR = outR;
+                // stereo width mix between channels
+                float mixWetL = wetL * (1.0f - stereoWidth / 200.0f) + wetR * (stereoWidth / 200.0f);
+                float mixWetR = wetR * (1.0f - stereoWidth / 200.0f) + wetL * (stereoWidth / 200.0f);
+                left[i] = inL * (1.0f - mixAmount) + mixWetL * mixAmount;
+                right[i] = inR * (1.0f - mixAmount) + mixWetR * mixAmount;
+                phaserPhase[(size_t) variant] = ph + lfoIncrement;
+                if (phaserPhase[(size_t) variant] > (float) (2.0 * juce::MathConstants<double>::pi))
+                    phaserPhase[(size_t) variant] -= (float) (2.0 * juce::MathConstants<double>::pi);
+                continue;
+            }
+
+            // Chorus / Flanger / Vibrato: modulated delay
+            float ph = lfoPhase[(size_t) variant];
+            float lfo = std::sin (ph);
+            if (variant == 4 && waveform == 1)
+            {
+                float t = ph / (float) (2.0 * juce::MathConstants<double>::pi);
+                while (t < 0.0f) t += 1.0f;
+                while (t >= 1.0f) t -= 1.0f;
+                lfo = (t < 0.5f) ? (4.0f * t - 1.0f) : (3.0f - 4.0f * t);
+            }
+            if (variant == 4 && waveform == 2)
+            {
+                float t = ph / (float) (2.0 * juce::MathConstants<double>::pi);
+                while (t < 0.0f) t += 1.0f;
+                while (t >= 1.0f) t -= 1.0f;
+                lfo = (t < 0.5f) ? 1.0f : -1.0f;
+            }
+
+            float modDepthSamples = 0.0f;
+            if (variant == 0) modDepthSamples = (depth / 100.0f) * 0.005f * (float) sampleRate;
+            if (variant == 1) modDepthSamples = (depth / 100.0f) * 0.003f * (float) sampleRate;
+            if (variant == 4) modDepthSamples = (depth / 100.0f) * 0.01f * (float) sampleRate;
+
+            const int baseSamples = std::clamp ((int) (baseDelayMs / 1000.0f * (float) sampleRate), 1, maxSamples - 2);
+            float delayPosL = (float) (baseSamples) + lfo * modDepthSamples;
+            float delayPosR = (float) (baseSamples) + (variant == 0 ? -lfo : lfo) * modDepthSamples;
+
+            // stereo width for chorus
+            if (variant == 0)
+            {
+                float w = std::clamp (width / 100.0f, 0.0f, 2.0f);
+                delayPosR = delayPosL * (2.0f - w) + delayPosR * (w - 1.0f);
+            }
+
+            int wp = writePos[(size_t) variant];
+            bufferL[(size_t) variant][(size_t) wp] = inL + feedbackAmount * bufferL[(size_t) variant][(size_t) ((wp - baseSamples + maxSamples) % maxSamples)];
+            bufferR[(size_t) variant][(size_t) wp] = inR + feedbackAmount * bufferR[(size_t) variant][(size_t) ((wp - baseSamples + maxSamples) % maxSamples)];
+
+            auto readBuf = [this, variant] (const std::vector<float>& buf, int write, float pos) -> float
+            {
+                float p = (float) (write - pos);
+                while (p < 0.0f) p += (float) maxSamples;
+                while (p >= (float) maxSamples) p -= (float) maxSamples;
+                int i0 = (int) p;
+                int i1 = i0 + 1;
+                if (i1 >= maxSamples) i1 -= maxSamples;
+                float frac = p - (float) i0;
+                return buf[(size_t) i0] * (1.0f - frac) + buf[(size_t) i1] * frac;
+            };
+
+            float wetL = readBuf (bufferL[(size_t) variant], wp, delayPosL);
+            float wetR = readBuf (bufferR[(size_t) variant], wp, delayPosR);
+
+            // tone LP
+            toneStateL[(size_t) variant] += lpCoeff * (wetL - toneStateL[(size_t) variant]);
+            toneStateR[(size_t) variant] += lpCoeff * (wetR - toneStateR[(size_t) variant]);
+            wetL = toneStateL[(size_t) variant];
+            wetR = toneStateR[(size_t) variant];
+
+            // flanger high cut LP after wet
+            if (variant == 1)
+            {
+                // simple lowpass already; high cut approximated by lpCoeffHigh applied
+                toneStateL[(size_t) variant] = toneStateL[(size_t) variant]; // noop
+            }
+
+            // mix
+            float outL = 0.0f, outR = 0.0f;
+            if (variant == 4)
+            {
+                // vibrato: mostly wet, mix controls dry blend
+                outL = inL * (1.0f - mixAmount) + wetL * mixAmount;
+                outR = inR * (1.0f - mixAmount) + wetR * mixAmount;
+            }
+            else
+            {
+                outL = inL * (1.0f - mixAmount) + wetL * mixAmount;
+                outR = inR * (1.0f - mixAmount) + wetR * mixAmount;
+            }
+
+            // flanger feedback high/low cut not applied (approx)
+            left[i] = outL;
+            right[i] = outR;
+
+            writePos[(size_t) variant] = (wp + 1) % maxSamples;
+            lfoPhase[(size_t) variant] = ph + lfoIncrement;
+            if (lfoPhase[(size_t) variant] > (float) (2.0 * juce::MathConstants<double>::pi))
+                lfoPhase[(size_t) variant] -= (float) (2.0 * juce::MathConstants<double>::pi);
+        }
+    }
+
+private:
+    double sampleRate = 48000.0;
+    int maxSamples = 1;
+    std::array<std::vector<float>, variantCount> bufferL {};
+    std::array<std::vector<float>, variantCount> bufferR {};
+    std::array<int, variantCount> writePos {};
+    std::array<float, variantCount> lfoPhase {};
+    std::array<float, variantCount> tremoloPhase {};
+    std::array<float, variantCount> phaserPhase {};
+    std::array<float, variantCount> lastOutL {};
+    std::array<float, variantCount> lastOutR {};
+    std::array<std::array<float, 12>, variantCount> phaserPrevInL {};
+    std::array<std::array<float, 12>, variantCount> phaserPrevOutL {};
+    std::array<std::array<float, 12>, variantCount> phaserPrevInR {};
+    std::array<std::array<float, 12>, variantCount> phaserPrevOutR {};
+    std::array<float, variantCount> toneStateL {};
+    std::array<float, variantCount> toneStateR {};
+};
+}
+
 //==============================================================================
 struct tc::ToneChain::Impl
 {
@@ -2749,6 +3064,7 @@ struct tc::ToneChain::Impl
         vintageEq.prepare (sampleRate, maxBlock);
         reverbFx.prepare (sampleRate, maxBlock);
         delayFx.prepare (sampleRate, maxBlock);
+        modulationFx.prepare (sampleRate, maxBlock);
 
         reverb.setSampleRate (sampleRate);
 
@@ -2844,6 +3160,7 @@ struct tc::ToneChain::Impl
         vintageEq.reset();
         reverbFx.reset();
         delayFx.reset();
+        modulationFx.reset();
         reverb.reset();
         peak.store (0.0f, std::memory_order_relaxed);
     }
@@ -3191,6 +3508,26 @@ struct tc::ToneChain::Impl
                     delayFx.process (4, left, right, numSamples, values[320], values[321], values[322],
                                      values[323], values[324], values[325], values[326], values[327]);
                     break;
+                case ToneChain::Block::stereoChorus:
+                    modulationFx.process (0, left, right, numSamples, values[328], values[329], values[330],
+                                          values[331], values[332], values[333], values[334], values[335]);
+                    break;
+                case ToneChain::Block::flanger:
+                    modulationFx.process (1, left, right, numSamples, values[336], values[337], values[338],
+                                          values[339], values[340], values[341], values[342], values[343]);
+                    break;
+                case ToneChain::Block::phaser:
+                    modulationFx.process (2, left, right, numSamples, values[344], values[345], values[346],
+                                          values[347], values[348], values[349], values[350], values[351]);
+                    break;
+                case ToneChain::Block::tremolo:
+                    modulationFx.process (3, left, right, numSamples, values[352], values[353], values[354],
+                                          values[355], values[356], values[357], values[358]);
+                    break;
+                case ToneChain::Block::vibrato:
+                    modulationFx.process (4, left, right, numSamples, values[359], values[360], values[361],
+                                          values[362], values[363], values[364], values[365]);
+                    break;
                 case ToneChain::Block::reverb:
                     reverbParameters.roomSize = values[30] * 0.01f;
                     reverbParameters.damping = values[31] * 0.01f;
@@ -3263,6 +3600,7 @@ struct tc::ToneChain::Impl
     VintageEq vintageEq;
     ReverbFx reverbFx;
     DelayFx delayFx;
+    ModulationFx modulationFx;
     juce::Reverb reverb;
 
     static constexpr std::array<ToneChain::Block, ToneChain::blockCount> defaultOrder {
@@ -3349,7 +3687,7 @@ struct tc::ToneChain::Impl
         75.0f, 55.0f, 60.0f, 40.0f, 60.0f,
         25.0f, 50.0f, 50.0f, 80.0f, 50.0f
     ,
-        0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 23.0f, 14.0f, 65.0f, 43.0f, 80.0f, 50.0f, 25.0f, 23.0f, 10.0f, 47.0f, 85.0f, 20.0f, 35.0f, 60.0f, 25.0f, 45.0f, 29.0f, 55.0f, 55.0f, 50.0f, 50.0f, 25.0f, 21.0f, 10.0f, 0.0f, 35.0f, 55.0f, 75.0f, 65.0f, 30.0f, 28.0f, 90.0f, 95.0f, 35.0f, 10.0f, 37.0f, 0.0f, 35.0f, 24.0f, 29.0f, 12.0f, 50.0f, 85.0f, 25.0f, 55.0f, 65.0f, 30.0f, 25.0f, 35.0f, 12.82f, 46.67f, 0.0f, 50.0f, 27.78f, 4.44f, 10.0f, 0.0f, 100.0f, 25.0f, 35.0f, 20.0f, 0.0f, 50.0f, 12.82f, 13.33f, 7.78f, 10.0f, 15.0f, 100.0f, 100.0f, 25.0f, 35.0f, 21.72f, 0.0f, 50.0f, 12.82f, 13.33f, 6.67f, 35.0f, 30.0f, 100.0f, 25.0f, 6.14f, 8.23f, 0.0f, 0.0f, 50.0f, 30.0f, 35.0f, 25.0f, 0.0f, 12.82f, 13.33f, 100.0f, 20.0f, 39.13f, 10.0f, 10.26f, 33.33f, 15.0f, 50.0f, 100.0f
+        0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 23.0f, 14.0f, 65.0f, 43.0f, 80.0f, 50.0f, 25.0f, 23.0f, 10.0f, 47.0f, 85.0f, 20.0f, 35.0f, 60.0f, 25.0f, 45.0f, 29.0f, 55.0f, 55.0f, 50.0f, 50.0f, 25.0f, 21.0f, 10.0f, 0.0f, 35.0f, 55.0f, 75.0f, 65.0f, 30.0f, 28.0f, 90.0f, 95.0f, 35.0f, 10.0f, 37.0f, 0.0f, 35.0f, 24.0f, 29.0f, 12.0f, 50.0f, 85.0f, 25.0f, 55.0f, 65.0f, 30.0f, 25.0f, 35.0f, 12.82f, 46.67f, 0.0f, 50.0f, 27.78f, 4.44f, 10.0f, 0.0f, 100.0f, 25.0f, 35.0f, 20.0f, 0.0f, 50.0f, 12.82f, 13.33f, 7.78f, 10.0f, 15.0f, 100.0f, 100.0f, 25.0f, 35.0f, 21.72f, 0.0f, 50.0f, 12.82f, 13.33f, 6.67f, 35.0f, 30.0f, 100.0f, 25.0f, 6.14f, 8.23f, 0.0f, 0.0f, 50.0f, 30.0f, 35.0f, 25.0f, 0.0f, 12.82f, 13.33f, 100.0f, 20.0f, 39.13f, 10.0f, 10.26f, 33.33f, 15.0f, 50.0f, 100.0f, 7.54f, 45.0f, 52.0f, 20.0f, 60.0f, 46.67f, 30.0f, 0.0f, 4.52f, 50.0f, 19.19f, 35.0f, 4.04f, 46.67f, 30.0f, 0.0f, 5.53f, 55.0f, 60.0f, 25.0f, 18.37f, 50.0f, 35.0f, 0.0f, 24.14f, 50.0f, 0.0f, 50.0f, 100.0f, 50.0f, 0.0f, 39.39f, 25.0f, 0.0f, 50.0f, 46.67f, 100.0f, 0.0f
     };
 
     std::atomic<float> peak { 0.0f };

@@ -366,11 +366,11 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _RigBlock(id: 'delay_slap', name: 'Slapback Delay', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Slapback Delay', nativeStage: 41, parameterIds: [320, 321, 322, 323, 324, 325, 326, 327], labels: ['Mix', 'Delay Time', 'Feedback', 'High Pass', 'Low Pass', 'Drive', 'Width', 'Trails']),
   ],
   'Modulation': [
-    _RigBlock(id: 'mod_chorus', name: 'Wide Chorus', family: 'Modulation', icon: Icons.waves_rounded, model: 'Stereo chorus'),
-    _RigBlock(id: 'mod_flanger', name: 'Jet Flange', family: 'Modulation', icon: Icons.waves_rounded, model: 'Flanger'),
-    _RigBlock(id: 'mod_phaser', name: 'Phase Sweep', family: 'Modulation', icon: Icons.waves_rounded, model: 'Phaser'),
-    _RigBlock(id: 'mod_tremolo', name: 'Pulse Tremolo', family: 'Modulation', icon: Icons.waves_rounded, model: 'Tremolo'),
-    _RigBlock(id: 'mod_vibrato', name: 'Pitch Vibrato', family: 'Modulation', icon: Icons.waves_rounded, model: 'Vibrato'),
+    _RigBlock(id: 'mod_chorus', name: 'Stereo Chorus', family: 'Modulation', icon: Icons.waves_rounded, model: 'Stereo Chorus', nativeStage: 42, parameterIds: [328, 329, 330, 331, 332, 333, 334, 335], labels: ['Rate', 'Depth', 'Delay', 'Feedback', 'Width', 'Tone', 'Mix', 'Sync']),
+    _RigBlock(id: 'mod_flanger', name: 'Flanger', family: 'Modulation', icon: Icons.waves_rounded, model: 'Flanger', nativeStage: 43, parameterIds: [336, 337, 338, 339, 340, 341, 342, 343], labels: ['Rate', 'Depth', 'Manual', 'Feedback', 'Low Cut', 'High Cut', 'Mix', 'Sync']),
+    _RigBlock(id: 'mod_phaser', name: 'Phaser', family: 'Modulation', icon: Icons.waves_rounded, model: 'Phaser', nativeStage: 44, parameterIds: [344, 345, 346, 347, 348, 349, 350, 351], labels: ['Rate', 'Depth', 'Stages', 'Feedback', 'Center Frequency', 'Stereo Width', 'Mix', 'Sync']),
+    _RigBlock(id: 'mod_tremolo', name: 'Tremolo', family: 'Modulation', icon: Icons.waves_rounded, model: 'Tremolo', nativeStage: 45, parameterIds: [352, 353, 354, 355, 356, 357, 358], labels: ['Rate', 'Depth', 'Waveform', 'Symmetry', 'Stereo Phase', 'Level', 'Sync']),
+    _RigBlock(id: 'mod_vibrato', name: 'Vibrato', family: 'Modulation', icon: Icons.waves_rounded, model: 'Vibrato', nativeStage: 46, parameterIds: [359, 360, 361, 362, 363, 364, 365], labels: ['Rate', 'Pitch Depth', 'Waveform', 'Stereo Width', 'Tone', 'Mix', 'Sync']),
   ],
   'Pitch': [
     _RigBlock(id: 'pitch_octave', name: 'Octave Engine', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Octave generator'),
