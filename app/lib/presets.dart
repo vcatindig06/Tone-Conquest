@@ -362,7 +362,7 @@ class ToneController extends ChangeNotifier {
     }
   }
 
-  static const int parameterCount = 85;
+  static const int parameterCount = 89;
   static const List<String?> defaultChainLayout = [
     'input',
     'gate',
@@ -456,7 +456,7 @@ class ToneController extends ChangeNotifier {
 
   static const Map<int, double> _defaultParameters = {
     0: 50, // Input gain
-    1: 70, // Gate threshold
+    1: 44, // Simple Gate threshold
     2: 42, // Optical Sensitivity
     3: 33, // Optical Recovery
     4: 55, // Optical Memory
@@ -521,25 +521,29 @@ class ToneController extends ChangeNotifier {
     63: 50, // Digital Detector (RMS)
     64: 25, // Digital Transient Keep
     65: 0, // Digital Output Guard (Off)
-    66: 88, // Utility Gate threshold
-    67: 20, // Utility Gate attack
-    68: 18, // Utility Gate hold
-    69: 38, // Utility Gate release
-    70: 25, // Utility Gate range attenuation
-    71: 42, // Utility Gate hysteresis
-    72: 90, // Adaptive Gate base threshold
-    73: 60, // Adaptive Gate sensitivity
-    74: 22, // Adaptive Gate attack
-    75: 18, // Adaptive Gate hold
-    76: 42, // Adaptive Gate release
-    77: 30, // Adaptive Gate range attenuation
-    78: 60, // Sidechain Gate threshold
-    79: 35, // Internal sidechain detector HPF
-    80: 18, // Sidechain Gate attack
-    81: 18, // Sidechain Gate hold
-    82: 42, // Sidechain Gate release
-    83: 25, // Sidechain Gate range attenuation
+    66: 48, // Utility Gate threshold
+    67: 1, // Utility Gate attack
+    68: 16, // Utility Gate decay
+    69: 15, // Utility Gate release
+    70: 25, // Utility Gate floor
+    71: 30, // Utility Gate softness
+    72: 44, // Adaptive Gate threshold
+    73: 50, // Adaptive Gate sensitivity
+    74: 12, // Adaptive Gate adapt speed
+    75: 16, // Adaptive Gate hold
+    76: 13, // Adaptive Gate release
+    77: 0, // Adaptive Gate noise learn (Off)
+    78: 50, // Sidechain Gate threshold
+    79: 0, // Sidechain Gate source (Input)
+    80: 0, // Sidechain Gate detector (Peak)
+    81: 35, // Sidechain Gate filter
+    82: 1, // Sidechain Gate attack
+    83: 12, // Sidechain Gate release
     84: 13, // Studio Sidechain HPF
+    85: 2, // Simple Gate attack
+    86: 10, // Simple Gate hold
+    87: 12, // Simple Gate release
+    88: 75, // Simple Gate depth
   };
 
   final PresetRepository _repository;

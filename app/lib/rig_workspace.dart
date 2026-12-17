@@ -80,8 +80,8 @@ const _RigBlock _gateBlock = _RigBlock(
   icon: Icons.shield_outlined,
   model: 'Simple Gate',
   nativeStage: 1,
-  parameterIds: [1],
-  labels: ['Threshold'],
+  parameterIds: [1, 85, 86, 87, 88],
+  labels: ['Threshold', 'Attack', 'Hold', 'Release', 'Depth'],
 );
 const _RigBlock _utilityGateBlock = _RigBlock(
   id: 'gate_utility',
@@ -91,7 +91,7 @@ const _RigBlock _utilityGateBlock = _RigBlock(
   model: 'Utility Gate',
   nativeStage: 14,
   parameterIds: [66, 67, 68, 69, 70, 71],
-  labels: ['Threshold', 'Attack', 'Hold', 'Release', 'Range', 'Hysteresis'],
+  labels: ['Threshold', 'Attack', 'Decay', 'Release', 'Floor', 'Softness'],
 );
 const _RigBlock _adaptiveGateBlock = _RigBlock(
   id: 'gate_adaptive',
@@ -100,8 +100,8 @@ const _RigBlock _adaptiveGateBlock = _RigBlock(
   icon: Icons.shield_outlined,
   model: 'Adaptive Gate',
   nativeStage: 15,
-  parameterIds: [72, 73, 74, 75, 76, 77],
-  labels: ['Base Threshold', 'Sensitivity', 'Attack', 'Hold', 'Release', 'Range'],
+  parameterIds: [73, 77, 74, 72, 75, 76],
+  labels: ['Sensitivity', 'Noise Learn', 'Adapt Speed', 'Threshold', 'Hold', 'Release'],
 );
 const _RigBlock _sidechainGateBlock = _RigBlock(
   id: 'gate_sidechain',
@@ -111,7 +111,7 @@ const _RigBlock _sidechainGateBlock = _RigBlock(
   model: 'Sidechain Gate',
   nativeStage: 16,
   parameterIds: [78, 79, 80, 81, 82, 83],
-  labels: ['Threshold', 'SC HPF', 'Attack', 'Hold', 'Release', 'Range'],
+  labels: ['Threshold', 'Sidechain Source', 'Detector', 'Sidechain Filter', 'Attack', 'Release'],
 );
 const _RigBlock _compressorBlock = _RigBlock(
   id: 'compressor',
@@ -2331,7 +2331,7 @@ class _BottomParameter extends StatelessWidget {
 
   String get _displayValue {
     if (id == 0) return ((value - 50) * 0.48).toStringAsFixed(1) + ' dB';
-    if (id == 1) return (-60 + value * 0.5).toStringAsFixed(1) + ' dB';
+    if (id == 1) return (-80 + value * 0.8).toStringAsFixed(1) + ' dBFS';
     // Optical Compressor
     if (id == 2) return value.round().toString() + '%';
     if (id == 3) return (80 + value * 11.2).round().toString() + ' ms';
@@ -2392,16 +2392,36 @@ class _BottomParameter extends StatelessWidget {
       if (value < 62.5) return '-1 dBFS';
       return '-3 dBFS';
     }
-    if (id == 66 || id == 72 || id == 78) return (-72 + value * 0.5).toStringAsFixed(1) + ' dB';
-    if (id == 67 || id == 74 || id == 80) return (0.2 + value * 0.198).toStringAsFixed(1) + ' ms';
-    if (id == 68 || id == 75) return (5 + value * 2.95).round().toString() + ' ms';
-    if (id == 81) return (5 + value * 5.95).round().toString() + ' ms';
-    if (id == 69 || id == 76) return (10 + value * 4.9).round().toString() + ' ms';
-    if (id == 82) return (10 + value * 9.9).round().toString() + ' ms';
-    if (id == 70 || id == 77 || id == 83) return (-80 + value * 0.8).toStringAsFixed(1) + ' dB';
+    if (id == 66 || id == 72 || id == 78) return (-80 + value * 0.8).toStringAsFixed(1) + ' dBFS';
+    if (id == 67) return (0.1 + value * 0.999).toStringAsFixed(1) + ' ms';
+    if (id == 68) return (1 + value * 4.99).round().toString() + ' ms';
+    if (id == 69) return (5 + value * 9.95).round().toString() + ' ms';
+    if (id == 70) return (-80 + value * 0.8).toStringAsFixed(1) + ' dB';
     if (id == 71) return (2 + value * 0.18).toStringAsFixed(1) + ' dB';
     if (id == 73) return value.round().toString() + '%';
-    if (id == 79) return (50 * math.pow(80, value / 100)).round().toString() + ' Hz';
+    if (id == 74) return (10 + value * 19.9).round().toString() + ' ms';
+    if (id == 75) return (value * 5).round().toString() + ' ms';
+    if (id == 76) return (5 + value * 14.95).round().toString() + ' ms';
+    if (id == 77) {
+      if (value < 50) return 'Off';
+      return 'On';
+    }
+    if (id == 79) {
+      if (value < 33) return 'Input';
+      if (value < 66) return 'External';
+      return 'Internal';
+    }
+    if (id == 80) {
+      if (value < 50) return 'Peak';
+      return 'RMS';
+    }
+    if (id == 81) return (20 * math.pow(100, value / 100)).round().toString() + ' Hz';
+    if (id == 82) return (0.1 + value * 0.999).toStringAsFixed(1) + ' ms';
+    if (id == 83) return (5 + value * 9.95).round().toString() + ' ms';
+    if (id == 85) return (0.1 + value * 0.999).toStringAsFixed(1) + ' ms';
+    if (id == 86) return (value * 5).round().toString() + ' ms';
+    if (id == 87) return (5 + value * 9.95).round().toString() + ' ms';
+    if (id == 88) return (value * 0.8).toStringAsFixed(1) + ' dB';
     if ((id >= 12 && id <= 15) || (id >= 18 && id <= 26)) {
       return ((value - 50) * 0.24).toStringAsFixed(1) + ' dB';
     }

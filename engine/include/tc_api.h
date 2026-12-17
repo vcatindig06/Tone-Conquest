@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 13
+#define TC_API_VERSION 14
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -110,8 +110,11 @@ int tc_engine_set_chain_order(const int* blocks, int count);
  * 69 release, 70 range attenuation (-80..0 dB), 71 hysteresis (2..20 dB)
  * 72 Adaptive Gate base threshold (-72..-22 dB), 73 sensitivity,
  * 74 attack, 75 hold, 76 release, 77 range attenuation (-80..0 dB)
- * 78 Sidechain Gate threshold (-72..-22 dB), 79 internal detector HPF (50..4000 Hz),
- * 80 attack, 81 hold (5..600 ms), 82 release (10..1000 ms), 83 range attenuation (-80..0 dB)
+ * 78 Sidechain Gate threshold (-80..0 dBFS), 79 sidechain source (Input/External/Internal),
+ * 80 detector (Peak/RMS), 81 sidechain filter (20..2000 Hz),
+ * 82 attack, 83 release
+ * 84 Studio Sidechain HPF
+ * 85 Simple Gate attack, 86 hold, 87 release, 88 depth
  */
 int tc_engine_set_parameter(int parameter, float value);
 

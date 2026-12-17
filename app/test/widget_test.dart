@@ -233,7 +233,7 @@ void main() {
     expect(find.text('GATE REDUCTION'), findsOneWidget);
     expect(find.text('IDLE'), findsOneWidget);
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    for (final label in ['THRESHOLD', 'ATTACK', 'HOLD', 'RELEASE', 'RANGE', 'HYSTERESIS']) {
+    for (final label in ['THRESHOLD', 'ATTACK', 'DECAY', 'RELEASE', 'FLOOR', 'SOFTNESS']) {
       expect(find.text(label), findsOneWidget);
     }
     expect(controller.enabled('gate_utility'), isTrue);
@@ -256,7 +256,7 @@ void main() {
     expect(controller.enabled('gate'), isFalse);
     expect(controller.enabled('gate_adaptive'), isTrue);
     expect(find.text('ADAPTIVE NOISE-FLOOR TRACKING'), findsOneWidget);
-    for (final label in ['BASE THRESHOLD', 'SENSITIVITY', 'ATTACK', 'HOLD', 'RELEASE', 'RANGE']) {
+    for (final label in ['SENSITIVITY', 'NOISE LEARN', 'ADAPT SPEED', 'THRESHOLD', 'HOLD', 'RELEASE']) {
       expect(find.text(label), findsOneWidget);
     }
     controller.dispose();
@@ -278,7 +278,7 @@ void main() {
     expect(controller.enabled('gate'), isFalse);
     expect(controller.enabled('gate_sidechain'), isTrue);
     expect(find.text('INTERNAL SIDECHAIN DETECTOR · HPF APPLIES TO DETECTION ONLY'), findsOneWidget);
-    expect(find.text('SC HPF'), findsOneWidget);
+    expect(find.text('SIDECHAIN FILTER'), findsOneWidget);
     controller.dispose();
   });
 
