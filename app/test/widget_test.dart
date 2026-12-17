@@ -120,7 +120,7 @@ void main() {
       'rig-block-compressor_digital-0-6',
       'rig-block-drive-0-7',
       'rig-block-amp-8-0',
-      'rig-block-cab-8-1',
+      'rig-block-cab_chime-8-1',
       'rig-block-compressor_studio-8-2',
       'rig-block-eq-8-3',
       'rig-block-delay-8-4',
@@ -200,7 +200,7 @@ void main() {
     expect(find.text('VCA Comp'), findsOneWidget);
     expect(find.text('Tube Comp'), findsOneWidget);
     expect(find.text('Digital Comp'), findsOneWidget);
-    expect(find.text('Simple Gate'), findsOneWidget);
+    expect(find.text('Gate'), findsOneWidget);
     expect(find.text('Sidechain Gate'), findsOneWidget);
     expect(find.text('Utility Gate'), findsOneWidget);
     expect(find.text('Adaptive Gate'), findsOneWidget);
@@ -313,7 +313,7 @@ void main() {
     expect(controller.enabled('gate_utility'), isFalse);
     expect(controller.enabled('gate'), isFalse);
 
-    await tester.tap(find.text('Simple Gate'));
+    await tester.tap(find.text('Gate'));
     await tester.pump();
     expect(controller.enabled('gate'), isTrue);
     expect(controller.enabled('gate_sidechain'), isFalse);
@@ -1355,8 +1355,8 @@ void main() {
       null,
     ]);
 
-    expect(order.length, 17);
-    expect(order.toSet().length, 17);
+    expect(order.length, 23);
+    expect(order.toSet().length, 23);
     expect(order.sublist(0, 6), [0, 14, 2, 5, 4, 6]);
     expect(order.indexOf(14), lessThan(order.indexOf(1)));
   });
@@ -1464,8 +1464,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(lastOrder, isNotNull);
-    expect(lastOrder!.length, 17);
-    expect(lastOrder!.toSet().length, 17);
+    expect(lastOrder!.length, 23);
+    expect(lastOrder!.toSet().length, 23);
     expect(lastOrder!.indexOf(4), greaterThan(lastOrder!.indexOf(10)));
   });
 
