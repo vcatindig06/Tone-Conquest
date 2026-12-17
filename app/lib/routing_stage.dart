@@ -9,13 +9,11 @@ const Color _stageLit = Color(0xFF50ACB8);
 
 const double _blockSize = 52;
 
-const double _stageCorner = 9;
 const double _topBarLeft = 6;
 const double _cardLeft = 7;
 const double _cardWidth = 42;
 const double _cardHeight = 58;
 const double _wireStartX = 49;
-const double _leftLoopX = 51;
 const double _inlineAddX = 166;
 const double _branchVisualSize = 18;
 
@@ -1060,14 +1058,6 @@ class _RoutingWirePainter extends CustomPainter {
     required double splitX,
     required bool closed,
   }) {
-    const corner = _stageCorner;
-    const leftX = _leftLoopX;
-    const addLeft = _inlineAddX - _blockSize / 2;
-    const addRight = _inlineAddX + _blockSize / 2;
-    final topY = mainY + layout.loopDrop;
-    final branchWire = closed ? closedWire : wire;
-    final branchNode = closed ? closedNode : node;
-
     // Straight signal chain line, left to right through the blocks and output.
     canvas.drawLine(
       Offset(_wireStartX, mainY),

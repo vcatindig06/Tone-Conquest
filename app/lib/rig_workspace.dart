@@ -31,7 +31,6 @@ class _RigBlock {
     required this.icon,
     this.model = '',
     this.nativeStage,
-    this.parameterOnly = false,
     this.parameterIds = const [],
     this.labels = const [],
   });
@@ -42,11 +41,10 @@ class _RigBlock {
   final IconData icon;
   final String model;
   final int? nativeStage;
-  final bool parameterOnly;
   final List<int> parameterIds;
   final List<String> labels;
 
-  bool get isNative => nativeStage != null || parameterOnly;
+  bool get isNative => nativeStage != null;
   bool get hasBypass => nativeStage != null;
 }
 
@@ -2679,10 +2677,6 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
   int _selectedMic = 0;
   int? _draggingMic;
 
-  List<int> get _micIds => _selectedMic == 0
-      ? widget.block.parameterIds.sublist(5, 9)
-      : widget.block.parameterIds.sublist(9, 13);
-
   @override
   Widget build(BuildContext context) {
     final ids = _selectedMic == 0
@@ -2693,7 +2687,6 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
     final levelId = ids[2];
     final panId = ids[3];
     final pos = widget.controller.parameter(posId);
-    final prox = widget.controller.parameter(proxId);
     final size = 180.0;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -2778,7 +2771,7 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
     }
     if (bestIndex != null && best < 40) {
       setState(() => _draggingMic = bestIndex);
-      _selectedMic = bestIndex!;
+             _selectedMic = bestIndex;
       _applyDrag(local, size);
     }
   }
