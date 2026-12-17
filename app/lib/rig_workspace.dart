@@ -383,20 +383,28 @@ class RigWorkspaceScreen extends StatefulWidget {
     super.key,
     required this.controller,
     this.mode = RigMode.preset,
+    this.initialChain,
   });
 
   final ToneController controller;
   final RigMode mode;
+  final List<String?>? initialChain;
 
   @override
   State<RigWorkspaceScreen> createState() => _RigWorkspaceScreenState();
 }
 
 class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
-  late final List<_RigBlock?> _chain = [
-    ..._initialRig,
-    ...List<_RigBlock?>.filled(32, null),
-  ];
+  late final List<_RigBlock?> _chain = () {
+    final layout = widget.initialChain;
+    final chain = List<_RigBlock?>.filled(32, null);
+    if (layout != null) {
+      for (var i = 0; i < layout.length && i < chain.length; i++) {
+        chain[i] = _blockById(layout[i]);
+      }
+    }
+    return chain;
+  }();
 
   final GlobalKey _presetTriggerKey = GlobalKey();
   final List<PresetScene?> _scenes = List<PresetScene?>.filled(8, null);
@@ -456,7 +464,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   void _applyPresetRigState() {
     final controller = widget.controller;
     final layout = controller.chainLayout;
-    final restored = List<_RigBlock?>.filled(16, null);
+    final restored = List<_RigBlock?>.filled(32, null);
     for (var i = 0; i < layout.length && i < restored.length; i++) {
       restored[i] = _blockById(layout[i]);
     }
@@ -582,6 +590,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       return;
     }
 
+    if (block.hasBypass && !widget.controller.enabled(block.id)) {
+      widget.controller.setEnabled(block.id, true);
+    }
     setState(() {
       _chain[index] = block;
       _selectedSlot = index;
@@ -1167,7 +1178,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       await widget.controller.deletePreset(id);
       if (!mounted) return;
       setState(() {
-        _draftPresetName = 'Basic Routing';
+        _draftPresetName = '1A';
         _selectedBank = 'A';
         _showAllBanks = false;
         _activeScene = 0;

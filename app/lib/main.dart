@@ -288,9 +288,14 @@ class _StartupScreenState extends State<StartupScreen> {
 }
 
 class ToneConquestShell extends StatefulWidget {
-  const ToneConquestShell({super.key, required this.controller});
+  const ToneConquestShell({
+    super.key,
+    required this.controller,
+    this.initialChain,
+  });
 
   final ToneController controller;
+  final List<String?>? initialChain;
 
   @override
   State<ToneConquestShell> createState() => _ToneConquestShellState();
@@ -324,6 +329,7 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
       rig.RigWorkspaceScreen(
         controller: widget.controller,
         mode: _rigMode,
+        initialChain: widget.initialChain,
       ),
       CommunityScreen(controller: widget.controller),
       LibraryScreen(controller: widget.controller),

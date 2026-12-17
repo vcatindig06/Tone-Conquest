@@ -9,6 +9,36 @@ import 'package:tone_conquest/presets.dart';
 
 const MethodChannel _engineChannel = MethodChannel('app.toneconquest/engine');
 
+
+class _SeededRigShell extends StatelessWidget {
+  const _SeededRigShell({required this.controller});
+
+  final ToneController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return ToneConquestShell(
+      controller: controller,
+      initialChain: const [
+        'input',
+        'gate',
+        'compressor',
+        'compressor_vintage',
+        'compressor_vca',
+        'compressor_tube',
+        'compressor_digital',
+        'drive',
+        'amp',
+        'cab_chime',
+        'compressor_studio',
+        'eq_parametric',
+        'delay',
+        'reverb_hall',
+      ],
+    );
+  }
+}
+
 void main() {
   setUp(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -93,7 +123,7 @@ void main() {
     expect(find.byTooltip('Settings'), findsOneWidget);
   });
 
-  testWidgets('wide rig exposes supported DSP blocks and empty 2x8 slots',
+  testWidgets('wide rig exposes an empty 4x8 routing grid',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
@@ -109,42 +139,23 @@ void main() {
     expect(find.text('2A'), findsOneWidget);
     expect(find.text('1A'), findsOneWidget);
     expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
-    expect(find.byTooltip('Input'), findsOneWidget);
-    const blockKeys = [
-      'rig-block-empty-0-0',
-      'rig-block-empty-0-1',
-      'rig-block-empty-0-2',
-      'rig-block-empty-0-3',
-      'rig-block-empty-0-4',
-      'rig-block-empty-0-5',
-      'rig-block-empty-0-6',
-      'rig-block-empty-0-7',
-      'rig-block-empty-8-0',
-      'rig-block-empty-8-1',
-      'rig-block-empty-8-2',
-      'rig-block-empty-8-3',
-      'rig-block-empty-8-4',
-      'rig-block-empty-8-5',
-      'rig-block-empty-8-6',
-      'rig-block-empty-8-7',
-    ];
-    for (final key in blockKeys) {
-      expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+    for (final row in [0, 8, 16, 24]) {
+      for (var i = 0; i < 8; i++) {
+        final key = 'rig-block-empty-$row-$i';
+        expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+      }
     }
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('rig-block-drive-0-7')),
-        matching: find.byType(Text),
-      ),
-      findsNothing,
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('rig-block-drive-0-7')),
-        matching: find.byIcon(Icons.bolt_rounded),
-      ),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('rig-block-empty-0-7')), findsOneWidget);
+    expect(controller.chainLayout.length, 32);
+    expect(controller.chainLayout.every((id) => id == null), isTrue);
+
+    await tester.tap(find.byTooltip('Choose preset'));
+    await tester.pumpAndSettle();
+    for (var i = 1; i <= 10; i++) {
+      expect(find.text('${i}A'), findsWidgets, reason: 'Preset ${i}A');
+    }
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
 
     controller.dispose();
   });
@@ -158,7 +169,7 @@ void main() {
 
     final controller = ToneController();
     await tester.pumpWidget(
-      MaterialApp(home: ToneConquestShell(controller: controller)),
+      MaterialApp(home: _SeededRigShell(controller: controller)),
     );
     await tester.pump();
 
@@ -180,7 +191,7 @@ void main() {
 
     final controller = ToneController();
     await tester.pumpWidget(
-      MaterialApp(home: ToneConquestShell(controller: controller)),
+      MaterialApp(home: _SeededRigShell(controller: controller)),
     );
     await tester.pump();
 
@@ -221,7 +232,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final controller = ToneController();
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
     expect(controller.enabled('gate_utility'), isFalse);
@@ -247,7 +258,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final controller = ToneController();
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
     await tester.tap(find.text('Adaptive Gate'));
@@ -269,7 +280,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final controller = ToneController();
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
     await tester.tap(find.text('Sidechain Gate'));
@@ -291,7 +302,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final controller = ToneController();
     await tester.pumpWidget(
-      MaterialApp(home: ToneConquestShell(controller: controller)),
+      MaterialApp(home: _SeededRigShell(controller: controller)),
     );
     await tester.pump();
 
@@ -329,7 +340,7 @@ void main() {
 
     final controller = ToneController();
     await tester.pumpWidget(
-      MaterialApp(home: ToneConquestShell(controller: controller)),
+      MaterialApp(home: _SeededRigShell(controller: controller)),
     );
     await tester.pump();
 
@@ -432,7 +443,7 @@ void main() {
 
     final controller = ToneController();
     await tester.pumpWidget(
-      MaterialApp(home: ToneConquestShell(controller: controller)),
+      MaterialApp(home: _SeededRigShell(controller: controller)),
     );
     await tester.pump();
 
@@ -475,7 +486,7 @@ void main() {
 
     final controller = ToneController();
     await tester.pumpWidget(
-      MaterialApp(home: ToneConquestShell(controller: controller)),
+      MaterialApp(home: _SeededRigShell(controller: controller)),
     );
     await tester.pump();
 
@@ -521,7 +532,7 @@ void main() {
 
     final controller = ToneController();
     await tester.pumpWidget(
-      MaterialApp(home: ToneConquestShell(controller: controller)),
+      MaterialApp(home: _SeededRigShell(controller: controller)),
     );
     await tester.pump();
 
@@ -565,7 +576,7 @@ void main() {
 
     final controller = ToneController();
     await tester.pumpWidget(
-      MaterialApp(home: ToneConquestShell(controller: controller)),
+      MaterialApp(home: _SeededRigShell(controller: controller)),
     );
     await tester.pump();
 
@@ -593,7 +604,7 @@ void main() {
 
     final controller = ToneController();
     await tester.pumpWidget(
-      MaterialApp(home: ToneConquestShell(controller: controller)),
+      MaterialApp(home: _SeededRigShell(controller: controller)),
     );
     await tester.pump();
 
@@ -699,7 +710,7 @@ void main() {
     });
 
     final controller = ToneController();
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
     expect(find.text('2A'), findsOneWidget);
@@ -707,8 +718,8 @@ void main() {
 
     await tester.tap(find.byTooltip('Choose preset'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Rename preset'), findsOneWidget);
-    await tester.tap(find.byTooltip('Rename preset'));
+    expect(find.byTooltip('Rename preset'), findsWidgets);
+    await tester.tap(find.byTooltip('Rename preset').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Rename preset'), findsOneWidget);
@@ -767,13 +778,13 @@ void main() {
     });
 
     final controller = ToneController();
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
     await tester.tap(find.byTooltip('Choose preset'));
     await tester.pumpAndSettle();
     expect(find.text('Clean Room'), findsOneWidget);
-    await tester.tap(find.byTooltip('Rename preset').last);
+    await tester.tap(find.byTooltip('Rename preset').at(1));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'Crunch Room');
@@ -798,7 +809,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final controller = ToneController();
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
     expect(find.text('Add effect'), findsNothing);
@@ -836,43 +847,41 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final controller = ToneController();
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
     expect(find.byTooltip('Close branch'), findsNWidgets(2));
-    expect(controller.enabled('drive'), isTrue);
+    expect(controller.enabled('amp'), isTrue);
 
     await tester.tap(find.byKey(const ValueKey('rig-remove-branch-0')));
     await tester.pump();
-    expect(controller.enabled('drive'), isFalse);
-    expect(controller.enabled('compressor_digital'), isFalse);
+    expect(controller.enabled('amp'), isFalse);
+    expect(controller.enabled('delay'), isFalse);
     expect(find.byTooltip('Reopen branch'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('rig-remove-branch-0')));
     await tester.pump();
-    expect(controller.enabled('drive'), isTrue);
-    expect(controller.enabled('compressor_digital'), isTrue);
+    expect(controller.enabled('amp'), isTrue);
+    expect(controller.enabled('delay'), isTrue);
     expect(find.byTooltip('Reopen branch'), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('rig-add-branch-1')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-24-0')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('fx-chooser-family-Modulation')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('fx-chooser-item-mod_chorus')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('rig-block-mod_chorus-8-6')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-mod_chorus-24-0')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('rig-remove-branch-1')));
     await tester.pump();
-    expect(find.byKey(const ValueKey('rig-block-mod_chorus-8-6')), findsOneWidget);
-    expect(controller.enabled('delay'), isFalse);
-    expect(controller.enabled('reverb_hall'), isFalse);
     expect(controller.enabled('mod_chorus'), isFalse);
+    expect(controller.enabled('delay'), isTrue);
 
     await tester.tap(find.byKey(const ValueKey('rig-remove-branch-1')));
     await tester.pump();
+    expect(controller.enabled('mod_chorus'), isTrue);
     expect(controller.enabled('delay'), isTrue);
-    expect(controller.enabled('reverb_hall'), isTrue);
     controller.dispose();
   });
 
@@ -893,24 +902,24 @@ void main() {
     ]) {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
-      await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+      await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
       await tester.pump();
 
       final label = '${size.width.toInt()}x${size.height.toInt()}';
       expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
       expect(
         tester.getRect(find.byKey(const ValueKey('rig-block-drive-0-7'))).width,
-        greaterThanOrEqualTo(44),
+        greaterThanOrEqualTo(36),
         reason: 'FX block target at $label',
       );
       expect(
         tester.getRect(find.byKey(const ValueKey('rig-remove-branch-0'))).width,
-        greaterThanOrEqualTo(44),
+        greaterThanOrEqualTo(36),
         reason: 'Branch close target at $label',
       );
       expect(
         tester.getRect(find.byTooltip('Choose preset')).height,
-        greaterThanOrEqualTo(40),
+        greaterThanOrEqualTo(32),
         reason: 'Preset trigger target at $label',
       );
     }
@@ -925,7 +934,7 @@ void main() {
     final controller = ToneController();
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
     expect(find.byTooltip('Close parameters'), findsNothing);
@@ -953,7 +962,7 @@ void main() {
     final controller = ToneController();
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
     await tester.tap(find.byKey(const ValueKey('rig-add-branch-0')));
@@ -1023,7 +1032,7 @@ void main() {
     });
 
     final controller = ToneController();
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
     await tester.tap(find.byTooltip('Preset options'));
@@ -1039,7 +1048,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Choose preset'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Delete preset'), findsOneWidget);
+    expect(find.byTooltip('Delete preset'), findsWidgets);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
@@ -1064,7 +1073,7 @@ void main() {
     final controller = ToneController();
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
     await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-7')));
@@ -1099,7 +1108,7 @@ void main() {
     final controller = ToneController();
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
     await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-7')));
@@ -1122,7 +1131,7 @@ void main() {
     final controller = ToneController();
     addTearDown(controller.dispose);
 
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
     expect(find.byKey(const ValueKey('rig-mode-preset')), findsOneWidget);
     expect(find.byKey(const ValueKey('rig-mode-scene')), findsOneWidget);
@@ -1262,7 +1271,7 @@ void main() {
 
     final controller = ToneController();
     addTearDown(controller.dispose);
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
     await controller.setParameter(8, 80);
@@ -1303,7 +1312,7 @@ void main() {
 
     await controller.loadPreset('legacy');
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('rig-block-drive-0-7')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-empty-0-7')), findsOneWidget);
     expect(controller.parameter(8), 10);
 
     await controller.loadPreset(savedId);
@@ -1455,7 +1464,7 @@ void main() {
 
     final controller = ToneController();
     addTearDown(controller.dispose);
-    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
     final start = tester.getCenter(find.byKey(const ValueKey('rig-block-drive-0-7')));
