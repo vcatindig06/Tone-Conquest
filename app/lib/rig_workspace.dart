@@ -371,7 +371,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     setState(() => _selectedSlot = index);
   }
 
-  void _addBlock(_RigBlock block) {
+  void _addBlock(_RigBlock block, {int? preferredSlot}) {
     // Gate variants are alternatives in the existing Gate slot. Selecting one
     // swaps the active gate without consuming another position in the chain.
     final isGateChoice = block.id == 'gate' || block.id.startsWith('gate_');
@@ -411,7 +411,12 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       }
     }
 
-    var index = _chain.indexWhere((item) => item == null, _initialRig.length);
+    var index = preferredSlot != null &&
+            preferredSlot >= 0 &&
+            preferredSlot < _chain.length &&
+            _chain[preferredSlot] == null
+        ? preferredSlot
+        : _chain.indexWhere((item) => item == null, _initialRig.length);
     if (index < 0) index = _chain.indexWhere((item) => item == null);
     if (index < 0) {
       _showRigNotice(context, 'All 16 slots are occupied. Remove a catalog preview block first.');
@@ -435,32 +440,62 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     });
   }
 
-  void _addFromLibrary() {
-    final variants = _fxCatalog[_selectedFamily] ?? const <_RigBlock>[];
-    final existingIds = _chain.whereType<_RigBlock>().map((block) => block.id).toSet();
-    for (final block in variants) {
-      if (!existingIds.contains(block.id)) {
-        _addBlock(block);
-        return;
-      }
-    }
-    _showRigNotice(context, 'All $_selectedFamily blocks are already in the chain.');
+  Future<void> _openFxChooser({int? preferredSlot}) async {
+    final block = await showDialog<_RigBlock>(
+      context: context,
+      builder: (_) => _FxChooserDialog(
+        families: _fxFamilies,
+        catalog: _fxCatalog,
+        initialFamily: _selectedFamily,
+      ),
+    );
+    if (!mounted || block == null) return;
+    setState(() => _selectedFamily = block.family);
+    _addBlock(block, preferredSlot: preferredSlot);
   }
 
-  void _removeBranch(int group) {
-    final slots = group == 0 ? const [6, 7] : const [12, 13, 14, 15];
-    final removable = slots
-        .where((slot) => _chain[slot] != null && !_chain[slot]!.isNative)
+  List<int> _branchSlots(int group) =>
+      group == 0 ? const [6, 7] : const [12, 13, 14, 15];
+
+  bool _branchClosed(int group, ToneController controller) {
+    final bypassable = _branchSlots(group)
+        .map((slot) => _chain[slot])
+        .whereType<_RigBlock>()
+        .where((block) => block.hasBypass)
         .toList();
-    if (removable.isEmpty) {
-      _showRigNotice(context, 'Remove catalog preview blocks individually from the parameter panel.');
+    return bypassable.isNotEmpty &&
+        bypassable.every((block) => !controller.enabled(block.id));
+  }
+
+  void _toggleBranch(int group) {
+    final slots = _branchSlots(group);
+    final blocks = slots
+        .map((slot) => _chain[slot])
+        .whereType<_RigBlock>()
+        .toList();
+    final bypassable = blocks.where((block) => block.hasBypass).toList();
+    final closed = bypassable.isNotEmpty &&
+        bypassable.every((block) => !widget.controller.enabled(block.id));
+
+    if (closed) {
+      for (final block in bypassable) {
+        widget.controller.setEnabled(block.id, true);
+      }
       return;
     }
+
+    final previewSlots = slots
+        .where((slot) => _chain[slot] != null && !_chain[slot]!.isNative)
+        .toList();
+    for (final block in bypassable) {
+      widget.controller.setEnabled(block.id, false);
+    }
+    if (previewSlots.isEmpty) return;
     setState(() {
-      for (final slot in removable) {
+      for (final slot in previewSlots) {
         _chain[slot] = null;
       }
-      if (_selectedSlot != null && removable.contains(_selectedSlot)) {
+      if (_selectedSlot != null && previewSlots.contains(_selectedSlot)) {
         _selectedSlot = null;
       }
     });
@@ -799,10 +834,15 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                           selectedBank: _selectedBank,
                           showAllBanks: _showAllBanks,
                           triggerKey: _presetTriggerKey,
+                          branchClosed: [
+                            _branchClosed(0, controller),
+                            _branchClosed(1, controller),
+                          ],
                           onSlotTap: _selectSlot,
+                          onEmptySlotTap: (slot) => _openFxChooser(preferredSlot: slot),
                           onOutputTap: () => setState(() => _selectedSlot = -1),
-                          onAddTap: _addFromLibrary,
-                          onRemoveBranch: _removeBranch,
+                          onAddTap: () => _openFxChooser(),
+                          onToggleBranch: _toggleBranch,
                           onPresetTap: _openPresetMenu,
                           onSave: _savePreset,
                           onPrevious: () => _stepPreset(-1),
@@ -947,6 +987,295 @@ Color _routingColor(_RigBlock block) {
       return const Color(0xFFB24BF3);
     default:
       return const Color(0xFFC9CED3);
+  }
+}
+
+class _FxChooserDialog extends StatefulWidget {
+  const _FxChooserDialog({
+    required this.families,
+    required this.catalog,
+    required this.initialFamily,
+  });
+
+  final List<_FxFamily> families;
+  final Map<String, List<_RigBlock>> catalog;
+  final String initialFamily;
+
+  @override
+  State<_FxChooserDialog> createState() => _FxChooserDialogState();
+}
+
+class _FxChooserDialogState extends State<_FxChooserDialog> {
+  late String _family = widget.initialFamily;
+
+  @override
+  Widget build(BuildContext context) {
+    final variants = widget.catalog[_family] ?? const <_RigBlock>[];
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final height = constraints.maxHeight.isFinite
+              ? math.min(430.0, constraints.maxHeight)
+              : 430.0;
+          return SizedBox(
+            width: 720,
+            height: height,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0D1520),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0x24FFFFFF)),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x99000000),
+                    blurRadius: 32,
+                    offset: Offset(0, 12),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: _rigCyan.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: const Icon(Icons.add_rounded, color: _rigCyan, size: 20),
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Add effect',
+                              style: TextStyle(
+                                color: _rigText,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Choose an effect to place on the routing stage.',
+                              style: TextStyle(color: _rigMuted, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Close FX chooser',
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close_rounded, color: _rigMuted),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Divider(height: 1, color: Color(0x1AFFFFFF)),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(
+                          width: 150,
+                          child: ListView.separated(
+                            padding: EdgeInsets.zero,
+                            itemCount: widget.families.length,
+                            separatorBuilder: (_, _) => const SizedBox(height: 4),
+                            itemBuilder: (context, index) {
+                              final family = widget.families[index];
+                              final selected = family.name == _family;
+                              return Material(
+                                color: selected
+                                    ? _rigCyan.withValues(alpha: 0.16)
+                                    : _rigCard,
+                                borderRadius: BorderRadius.circular(8),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  key: ValueKey('fx-chooser-family-${family.name}'),
+                                  onTap: () => setState(() => _family = family.name),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 8,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          family.icon,
+                                          size: 15,
+                                          color: selected ? _rigCyan : _rigMuted,
+                                        ),
+                                        const SizedBox(width: 7),
+                                        Expanded(
+                                          child: Text(
+                                            family.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: selected ? _rigText : _rigMuted,
+                                              fontSize: 11,
+                                              fontWeight: selected
+                                                  ? FontWeight.w800
+                                                  : FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    _family.toUpperCase(),
+                                    style: const TextStyle(
+                                      color: _rigText,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 1,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    '${variants.length} FX',
+                                    style: const TextStyle(
+                                      color: _rigMuted,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Expanded(
+                                child: ListView.separated(
+                                  padding: EdgeInsets.zero,
+                                  itemCount: variants.length,
+                                  separatorBuilder: (_, _) => const SizedBox(height: 4),
+                                  itemBuilder: (context, index) {
+                                    final block = variants[index];
+                                    return Material(
+                                      color: _rigCard,
+                                      borderRadius: BorderRadius.circular(8),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: InkWell(
+                                        key: ValueKey('fx-chooser-item-${block.id}'),
+                                        onTap: () => Navigator.of(context).pop(block),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 8,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                block.icon,
+                                                color: _routingColor(block),
+                                                size: 18,
+                                              ),
+                                              const SizedBox(width: 9),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    Text(
+                                                      block.model.isEmpty
+                                                          ? block.name
+                                                          : block.model,
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        color: _rigText,
+                                                        fontSize: 11,
+                                                        fontWeight: FontWeight.w700,
+                                                      ),
+                                                    ),
+                                                    if (block.model.isNotEmpty &&
+                                                        block.model != block.name)
+                                                      Text(
+                                                        block.name,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: const TextStyle(
+                                                          color: _rigMuted,
+                                                          fontSize: 9,
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
+                                              ),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(
+                                                  horizontal: 6,
+                                                  vertical: 2,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: block.isNative
+                                                      ? _rigTeal.withValues(alpha: 0.14)
+                                                      : Colors.amber.withValues(alpha: 0.12),
+                                                  borderRadius: BorderRadius.circular(5),
+                                                ),
+                                                child: Text(
+                                                  block.isNative ? 'DSP' : 'PREVIEW',
+                                                  style: TextStyle(
+                                                    color: block.isNative
+                                                        ? _rigTeal
+                                                        : Colors.amber.shade600,
+                                                    fontSize: 8,
+                                                    fontWeight: FontWeight.w800,
+                                                    letterSpacing: 0.4,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              const Icon(
+                                                Icons.add_circle_outline_rounded,
+                                                color: _rigCyan,
+                                                size: 17,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 }
 

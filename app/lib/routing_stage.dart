@@ -58,10 +58,12 @@ class RoutingStage extends StatelessWidget {
     required this.selectedBank,
     required this.showAllBanks,
     required this.triggerKey,
+    required this.branchClosed,
     required this.onSlotTap,
+    required this.onEmptySlotTap,
     required this.onOutputTap,
     required this.onAddTap,
-    required this.onRemoveBranch,
+    required this.onToggleBranch,
     required this.onPresetTap,
     required this.onSave,
     required this.onPrevious,
@@ -79,10 +81,12 @@ class RoutingStage extends StatelessWidget {
   final String selectedBank;
   final bool showAllBanks;
   final GlobalKey triggerKey;
+  final List<bool> branchClosed;
   final ValueChanged<int> onSlotTap;
+  final ValueChanged<int> onEmptySlotTap;
   final VoidCallback onOutputTap;
   final VoidCallback onAddTap;
-  final ValueChanged<int> onRemoveBranch;
+  final ValueChanged<int> onToggleBranch;
   final VoidCallback onPresetTap;
   final VoidCallback onSave;
   final VoidCallback onPrevious;
@@ -129,7 +133,7 @@ class RoutingStage extends StatelessWidget {
                   child: IgnorePointer(
                     child: CustomPaint(
                       key: const ValueKey('routing-wires'),
-                      painter: const _RoutingWirePainter(),
+                      painter: _RoutingWirePainter(branchClosed: branchClosed),
                     ),
                   ),
                 ),
@@ -260,7 +264,9 @@ class RoutingStage extends StatelessWidget {
       child: _SignalBlockTile(
         key: ValueKey('rig-block-${block?.id ?? 'empty'}-$rowOffset-$index'),
         block: block,
-        onTap: () => onSlotTap(slot),
+        onTap: block == null
+            ? () => onEmptySlotTap(slot)
+            : () => onSlotTap(slot),
       ),
     );
   }
@@ -325,9 +331,10 @@ class RoutingStage extends StatelessWidget {
     return Positioned(
       left: _outputX + _blockSize / 2 - 13,
       top: centerY - _blockSize / 2 - 9,
-      child: _RemoveBranchButton(
+      child: _BranchToggleButton(
         key: ValueKey('rig-remove-branch-$group'),
-        onTap: () => onRemoveBranch(group),
+        closed: branchClosed[group],
+        onTap: () => onToggleBranch(group),
       ),
     );
   }
@@ -690,28 +697,33 @@ class _AddTile extends StatelessWidget {
   }
 }
 
-class _RemoveBranchButton extends StatelessWidget {
-  const _RemoveBranchButton({super.key, required this.onTap});
+class _BranchToggleButton extends StatelessWidget {
+  const _BranchToggleButton({
+    super.key,
+    required this.closed,
+    required this.onTap,
+  });
 
+  final bool closed;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: 'Remove branch preview blocks',
+      message: closed ? 'Reopen branch' : 'Close branch',
       child: Material(
-        color: const Color(0xFFC9C9C9),
+        color: closed ? _stageAccent : const Color(0xFFC9C9C9),
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: const SizedBox(
+          child: SizedBox(
             width: 18,
             height: 18,
             child: Icon(
-              Icons.close_rounded,
+              closed ? Icons.add_rounded : Icons.close_rounded,
               size: 13,
-              color: Color(0xFF1A1A1A),
+              color: const Color(0xFF1A1A1A),
             ),
           ),
         ),
@@ -758,51 +770,75 @@ class _FadersPainter extends CustomPainter {
 }
 
 class _RoutingWirePainter extends CustomPainter {
-  const _RoutingWirePainter();
+  const _RoutingWirePainter({required this.branchClosed});
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final wire = Paint()
-      ..color = _stageWire
+  final List<bool> branchClosed;
+
+  bool _isClosed(int index) =>
+      index < branchClosed.length && branchClosed[index];
+
+  Paint _wirePaint(Color color) {
+    return Paint()
+      ..color = color
       ..strokeWidth = 1.9
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final wire = _wirePaint(_stageWire);
+    final closedWire = _wirePaint(const Color(0xFF565656));
     final node = Paint()
       ..color = const Color(0xFFE6E6E6)
+      ..style = PaintingStyle.fill;
+    final closedNode = Paint()
+      ..color = const Color(0xFF6A6A6A)
       ..style = PaintingStyle.fill;
 
     _drawPathGroup(
       canvas,
       wire,
+      closedWire,
       node,
+      closedNode,
       mainY: _main0Y,
       branchY: _branch0Y,
       splitX: _split0X,
+      closed: _isClosed(0),
     );
     _drawPathGroup(
       canvas,
       wire,
+      closedWire,
       node,
+      closedNode,
       mainY: _main1Y,
       branchY: _branch1Y,
       splitX: _split1X,
+      closed: _isClosed(1),
     );
   }
 
   void _drawPathGroup(
     Canvas canvas,
     Paint wire,
-    Paint node, {
+    Paint closedWire,
+    Paint node,
+    Paint closedNode, {
     required double mainY,
     required double branchY,
     required double splitX,
+    required bool closed,
   }) {
     const corner = 9.0;
     const leftX = 51.0;
     const addLeft = _inlineAddX - _blockSize / 2;
     const addRight = _inlineAddX + _blockSize / 2;
     final topY = mainY + 28;
+    final branchWire = closed ? closedWire : wire;
+    final branchNode = closed ? closedNode : node;
 
     // Upper lane, left to right through the blocks and the output.
     canvas.drawLine(
@@ -814,7 +850,7 @@ class _RoutingWirePainter extends CustomPainter {
     canvas.drawLine(
       Offset(addRight, branchY),
       Offset(_outputLabelX, branchY),
-      wire,
+      branchWire,
     );
 
     // Split from the upper lane, loop down and back to the left, then enter
@@ -828,12 +864,19 @@ class _RoutingWirePainter extends CustomPainter {
       ..lineTo(leftX, branchY - corner)
       ..quadraticBezierTo(leftX, branchY, leftX + corner, branchY)
       ..lineTo(addLeft, branchY);
-    canvas.drawPath(loop, wire);
+    canvas.drawPath(loop, branchWire);
 
     canvas.drawCircle(Offset(splitX, mainY), 4.1, node);
     canvas.drawCircle(Offset(_outputNodeX, mainY), 4.1, node);
+    canvas.drawCircle(Offset(_outputNodeX, branchY), 4.1, branchNode);
   }
 
   @override
-  bool shouldRepaint(covariant _RoutingWirePainter oldDelegate) => false;
+  bool shouldRepaint(covariant _RoutingWirePainter oldDelegate) {
+    if (oldDelegate.branchClosed.length != branchClosed.length) return true;
+    for (var i = 0; i < branchClosed.length; i++) {
+      if (oldDelegate.branchClosed[i] != branchClosed[i]) return true;
+    }
+    return false;
+  }
 }

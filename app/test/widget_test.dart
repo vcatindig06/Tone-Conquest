@@ -793,6 +793,92 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('routing add tiles open the FX chooser and place the selected effect',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pump();
+
+    expect(find.text('Add effect'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('rig-add-branch-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add effect'), findsOneWidget);
+    expect(find.text('Choose an effect to place on the routing stage.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-family-Modulation')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-mod_chorus')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add effect'), findsNothing);
+    expect(find.byKey(const ValueKey('rig-block-mod_chorus-8-6')), findsOneWidget);
+    expect(find.byTooltip('Wide Chorus'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-7')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add effect'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-family-EQ')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-eq_parametric')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('rig-block-eq_parametric-8-7')), findsOneWidget);
+    controller.dispose();
+  });
+
+  testWidgets('branch close buttons bypass the current branch and remove preview blocks',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pump();
+
+    expect(find.byTooltip('Close branch'), findsNWidgets(2));
+    expect(controller.enabled('drive'), isTrue);
+
+    await tester.tap(find.byKey(const ValueKey('rig-remove-branch-0')));
+    await tester.pump();
+    expect(controller.enabled('drive'), isFalse);
+    expect(controller.enabled('compressor_digital'), isFalse);
+    expect(find.byTooltip('Reopen branch'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('rig-remove-branch-0')));
+    await tester.pump();
+    expect(controller.enabled('drive'), isTrue);
+    expect(controller.enabled('compressor_digital'), isTrue);
+    expect(find.byTooltip('Reopen branch'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('rig-add-branch-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-family-Modulation')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-mod_chorus')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rig-block-mod_chorus-8-6')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('rig-remove-branch-1')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('rig-block-mod_chorus-8-6')), findsNothing);
+    expect(find.byKey(const ValueKey('rig-block-empty-8-6')), findsOneWidget);
+    expect(controller.enabled('delay'), isFalse);
+    expect(controller.enabled('reverb'), isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('rig-remove-branch-1')));
+    await tester.pump();
+    expect(controller.enabled('delay'), isTrue);
+    expect(controller.enabled('reverb'), isTrue);
+    controller.dispose();
+  });
+
   testWidgets('native parameter controls retain editable state locally',
       (WidgetTester tester) async {
     final controller = ToneController();
