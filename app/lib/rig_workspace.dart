@@ -72,6 +72,20 @@ const _RigBlock _inputBlock = _RigBlock(
   parameterIds: [0],
   labels: ['Gain'],
 );
+const _RigBlock _output1Block = _RigBlock(
+  id: 'output_1',
+  name: 'Out 1',
+  family: 'Routing',
+  icon: Icons.call_made_rounded,
+  model: 'Output 1',
+);
+const _RigBlock _output2Block = _RigBlock(
+  id: 'output_2',
+  name: 'Out 2',
+  family: 'Routing',
+  icon: Icons.call_made_rounded,
+  model: 'Output 2',
+);
 const _RigBlock _gateBlock = _RigBlock(
   id: 'gate',
   name: 'Gate',
@@ -360,6 +374,8 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
   ],
   'Routing': [
     _inputBlock,
+    _output1Block,
+    _output2Block,
     _RigBlock(id: 'route_split', name: 'Signal Split', family: 'Routing', icon: Icons.call_split_rounded, model: 'Splitter'),
     _RigBlock(id: 'route_stereo', name: 'Stereo Merge', family: 'Routing', icon: Icons.call_merge_rounded, model: 'Stereo mixer'),
     _RigBlock(id: 'route_parallel', name: 'Parallel Blend', family: 'Routing', icon: Icons.account_tree_outlined, model: 'Parallel chain'),
@@ -370,6 +386,8 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _RigBlock(id: 'send', name: 'Send', family: 'Routing', icon: Icons.call_made_rounded, model: 'Send'),
     _RigBlock(id: 'return', name: 'Return', family: 'Routing', icon: Icons.call_received_rounded, model: 'Return'),
     _RigBlock(id: 'sidechain', name: 'Sidechain', family: 'Routing', icon: Icons.alt_route_rounded, model: 'Sidechain'),
+  ],
+  'Utility': [
     _RigBlock(id: 'volume', name: 'Volume', family: 'Utility', icon: Icons.volume_up_rounded, model: 'Volume', nativeStage: 61, parameterIds: [382], labels: ['Volume']),
     _RigBlock(id: 'gain', name: 'Gain', family: 'Utility', icon: Icons.tune_rounded, model: 'Gain', nativeStage: 62, parameterIds: [383], labels: ['Level']),
     _RigBlock(id: 'phase_doctor', name: 'Phase Doctor', family: 'Utility', icon: Icons.sync_rounded, model: 'Phase Doctor', nativeStage: 63, parameterIds: [384, 385], labels: ['Phase Alignment', 'Additional Phase Adjustment']),
@@ -421,7 +439,8 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   String _selectedFamily = 'Dynamics';
   int? _selectedSlot;
   int _activeScene = 0;
-  String _draftPresetName = '1A';
+  final Map<int, String> _draftPresetNames = {};
+  int _selectedPresetSlot = 0;
   String _selectedBank = 'A';
   bool _showAllBanks = false;
   int _appliedRigRevision = 0;
@@ -468,7 +487,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     for (var i = 0; i < layout.length && i < restored.length; i++) {
       restored[i] = _blockById(layout[i]);
     }
-    if (restored[0] == null) restored[0] = _inputBlock;
     for (var i = 0; i < _chain.length; i++) {
       _chain[i] = restored[i];
     }
@@ -868,51 +886,54 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 
   List<_PresetEntry> _presetEntries(ToneController controller) {
+    final presets = controller.presets;
     final entries = <_PresetEntry>[];
     for (var i = 0; i < 10; i++) {
-      final preset = i < controller.presets.length ? controller.presets[i] : null;
+      final preset = i < presets.length ? presets[i] : null;
+      final code = '${i + 1}A';
       entries.add(
         _PresetEntry(
           id: preset?.id,
-          name: preset?.name ?? 'Unnamed preset',
-          code: '${i + 1}A',
+          name: preset?.name ?? _draftPresetNames[i] ?? code,
+          code: code,
           bank: 'A',
+          slot: i,
         ),
       );
     }
     final currentId = controller.currentPresetId;
-    if (currentId == null) {
-      entries.insert(
-        0,
-        _PresetEntry(
-          id: null,
-          name: _draftPresetName,
-          code: '2A',
-          bank: 'A',
-        ),
-      );
-    } else if (!entries.any((entry) => entry.id == currentId)) {
-      entries.insert(
-        0,
-        _PresetEntry(
-          id: currentId,
-          name: controller.currentPresetName ?? 'Untitled preset',
-          code: '2A',
-          bank: 'A',
-        ),
+    if (currentId != null && !entries.any((entry) => entry.id == currentId)) {
+      final slot = _selectedPresetSlot.clamp(0, 9);
+      entries[slot] = _PresetEntry(
+        id: currentId,
+        name: controller.currentPresetName ?? 'Untitled preset',
+        code: '${slot + 1}A',
+        bank: 'A',
+        slot: slot,
       );
     }
     return entries;
   }
 
   _PresetEntry _activeEntry(ToneController controller, List<_PresetEntry> entries) {
-    for (final entry in entries) {
-      if (entry.id != null && entry.id == controller.currentPresetId) return entry;
+    final currentId = controller.currentPresetId;
+    if (currentId != null) {
+      for (final entry in entries) {
+        if (entry.id == currentId) return entry;
+      }
+      return entries.first;
     }
-    for (final entry in entries) {
-      if (entry.id == null) return entry;
-    }
-    return entries.first;
+    final slot = _selectedPresetSlot.clamp(0, entries.length - 1);
+    final entry = entries[slot];
+    if (entry.id == null) return entry;
+    // A saved preset in the current slot is not active until it is loaded.
+    return _PresetEntry(
+      id: null,
+      name: _draftPresetNames[slot] ?? entry.code,
+      code: entry.code,
+      bank: entry.bank,
+      slot: slot,
+    );
   }
 
   Future<void> _openPresetMenu() async {
@@ -927,6 +948,11 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     final visible = _showAllBanks
         ? entries
         : entries.where((entry) => entry.bank == _selectedBank).toList();
+    final activeSlot = controller.currentPresetId != null
+        ? _activeEntry(controller, entries).slot
+        : entries[_selectedPresetSlot.clamp(0, entries.length - 1)].id == null
+            ? _selectedPresetSlot.clamp(0, entries.length - 1)
+            : null;
     final offset = box.localToGlobal(Offset.zero, ancestor: overlay);
     final position = RelativeRect.fromLTRB(
       offset.dx,
@@ -979,17 +1005,17 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: entry.id == controller.currentPresetId || entry.id == null
+                      color: entry.slot == activeSlot
                           ? const Color(0xFFF1F1F1)
                           : const Color(0xFFC5C5C5),
                       fontSize: 12.5,
-                      fontWeight: entry.id == controller.currentPresetId || entry.id == null
+                      fontWeight: entry.slot == activeSlot
                           ? FontWeight.w700
                           : FontWeight.w500,
                     ),
                   ),
                 ),
-                if (entry.id == controller.currentPresetId || entry.id == null)
+                if (entry.slot == activeSlot)
                   const Padding(
                     padding: EdgeInsets.only(left: 4),
                     child: Icon(Icons.check_rounded, size: 15, color: Color(0xFFF4D21C)),
@@ -1042,14 +1068,26 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   Future<void> _selectPreset(_PresetEntry entry) async {
     final id = entry.id;
-    if (id == null) return;
     try {
+      if (id == null) {
+        await widget.controller.loadEmptyPreset();
+        if (!mounted) return;
+        setState(() {
+          _selectedPresetSlot = entry.slot;
+          _draftPresetNames.putIfAbsent(entry.slot, () => entry.name);
+          _selectedBank = entry.bank;
+          _showAllBanks = false;
+          _selectedSlot = null;
+        });
+        _showRigNotice(context, 'Loaded ${entry.name}.');
+        return;
+      }
       await widget.controller.loadPreset(id);
       if (!mounted) return;
       setState(() {
+        _selectedPresetSlot = entry.slot;
         _selectedBank = entry.bank;
         _showAllBanks = false;
-        _draftPresetName = entry.name;
       });
       _showRigNotice(context, 'Loaded ${entry.name}.');
     } catch (error) {
@@ -1080,7 +1118,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       return;
     }
     if (entry.id == null) {
-      setState(() => _draftPresetName = name);
+      setState(() => _draftPresetNames[entry.slot] = name);
       return;
     }
     try {
@@ -1105,6 +1143,14 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         activeScene: _activeScene,
       );
       if (!mounted) return;
+      final savedEntries = _presetEntries(controller);
+      final savedActive = _activeEntry(controller, savedEntries);
+      setState(() {
+        _selectedPresetSlot = savedActive.slot;
+        _draftPresetNames.remove(savedActive.slot);
+        _selectedBank = savedActive.bank;
+        _showAllBanks = false;
+      });
       _showRigNotice(context, 'Preset saved.');
     } catch (error) {
       if (mounted) _showRigNotice(context, 'Could not save preset: $error');
@@ -1134,6 +1180,8 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       final entries = _presetEntries(widget.controller);
       final active = _activeEntry(widget.controller, entries);
       setState(() {
+        _selectedPresetSlot = active.slot;
+        _draftPresetNames.remove(active.slot);
         _selectedBank = active.bank;
         _showAllBanks = false;
       });
@@ -1178,7 +1226,8 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       await widget.controller.deletePreset(id);
       if (!mounted) return;
       setState(() {
-        _draftPresetName = '1A';
+        _selectedPresetSlot = 0;
+        _draftPresetNames.clear();
         _selectedBank = 'A';
         _showAllBanks = false;
         _activeScene = 0;
@@ -1198,15 +1247,12 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   Future<void> _stepPreset(int delta) async {
     final controller = widget.controller;
-    final presets = controller.presets;
-    if (presets.isEmpty) return;
-    final currentIndex = presets.indexWhere((preset) => preset.id == controller.currentPresetId);
-    final targetIndex = currentIndex < 0
-        ? (delta > 0 ? 0 : presets.length - 1)
-        : (currentIndex + delta + presets.length) % presets.length;
     final entries = _presetEntries(controller);
-    final target = entries.firstWhere((entry) => entry.id == presets[targetIndex].id);
-    await _selectPreset(target);
+    if (entries.isEmpty) return;
+    final active = _activeEntry(controller, entries);
+    final currentIndex = entries.indexWhere((entry) => entry.slot == active.slot);
+    final targetIndex = (currentIndex + delta + entries.length) % entries.length;
+    await _selectPreset(entries[targetIndex]);
   }
 
   Future<void> _handleMenuAction(String action) async {
@@ -1231,14 +1277,15 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     bool selected = false,
     String? id,
   }) {
+    final isOutput = output || block.id == 'output' || block.id.startsWith('output_');
     return RoutingStageBlock(
       id: id ?? block.id,
       label: block.name,
       color: _routingColor(block),
       enabled: block.hasBypass ? controller.enabled(block.id) : true,
       selected: selected,
-      icon: output ? null : block.icon,
-      output: output,
+      icon: isOutput ? null : block.icon,
+      output: isOutput,
     );
   }
 
@@ -1421,12 +1468,14 @@ class _PresetEntry {
     required this.name,
     required this.code,
     required this.bank,
+    required this.slot,
   });
 
   final String? id;
   final String name;
   final String code;
   final String bank;
+  final int slot;
 }
 
 enum _PresetMenuAction { select, rename, delete }
@@ -1502,7 +1551,9 @@ class _PresetNameDialogState extends State<_PresetNameDialog> {
 
 Color _routingColor(_RigBlock block) {
   if (block.id == 'input') return const Color(0xFFF4D21C);
-  if (block.id == 'output') return const Color(0xFF206CFF);
+  if (block.id == 'output' || block.id.startsWith('output_')) {
+    return const Color(0xFF206CFF);
+  }
   // Keep the first lane close to the reference palette: yellow input,
   // orange gate, red compressor, then neutral dynamics blocks.
   if (block.id == 'gate' || block.id.startsWith('gate_')) {
@@ -1671,6 +1722,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                         SizedBox(
                           width: familyWidth,
                           child: ListView.separated(
+                            key: const ValueKey('fx-chooser-families'),
                             controller: _familyScroll,
                             padding: EdgeInsets.zero,
                             itemCount: widget.families.length,
@@ -2332,6 +2384,14 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 Expanded(
                   child: block != null && block!.id.startsWith('cab_') && _cabPage == 1
                       ? _CabMicPositionPanel(block: block!, controller: controller)
+                      : block != null && (block!.id == 'output' || block!.id.startsWith('output_'))
+                      ? const Center(
+                          child: Text(
+                            'Output block. This lane sends audio to the selected output.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: _rigMuted, fontSize: 10),
+                          ),
+                        )
                       : block!.isNative
                       ? block!.parameterIds.isEmpty
                           ? const Center(
@@ -2930,9 +2990,11 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
     final pos = widget.controller.parameter(posId);
     final size = 180.0;
     return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
+      scrollDirection: Axis.vertical,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
           GestureDetector(
             onPanStart: (d) => _startDrag(d.localPosition, size),
             onPanUpdate: (d) => _updateDrag(d.localPosition, size),
@@ -2969,7 +3031,8 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
               Text('Pos ${pos.round()}', style: const TextStyle(color: _rigMuted, fontSize: 9)),
             ],
           ),
-        ],
+          ],
+        ),
       ),
     );
   }

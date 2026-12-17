@@ -202,8 +202,8 @@ class TonePreset {
 
   static List<String?>? _parseChainLayout(Object? raw) {
     if (raw is! List) return null;
-    final result = List<String?>.filled(16, null);
-    for (var i = 0; i < raw.length && i < 16; i++) {
+    final result = List<String?>.filled(32, null);
+    for (var i = 0; i < raw.length && i < 32; i++) {
       final value = raw[i];
       if (value is String && value.isNotEmpty) result[i] = value;
     }
@@ -493,6 +493,8 @@ class ToneController extends ChangeNotifier {
   static const Set<String> allVisibleBlockIds = {
     ...nativeBlockIds,
     'output',
+    'output_1',
+    'output_2',
   };
 
   static const Map<int, double> _defaultParameters = {
@@ -1050,6 +1052,32 @@ class ToneController extends ChangeNotifier {
     _presetRigRevision++;
     _currentPresetId = id;
     _currentPresetName = preset.name;
+    await syncControls();
+    notifyListeners();
+  }
+
+  Future<void> loadEmptyPreset() async {
+    _parameters
+      ..clear()
+      ..addAll(_defaultParameters);
+    for (final block in nativeBlockIds) {
+      _enabled[block] = _defaultEnabledForPresetBlock(block);
+    }
+    for (final id in allVisibleBlockIds) {
+      _enabled.putIfAbsent(id, () => true);
+    }
+    _enabled.addAll(_normalizeGateSelection({
+      for (final id in _gateBlockIds) id: true,
+    }));
+    _chainLayout = List<String?>.from(defaultChainLayout);
+    _scenes = List<PresetScene?>.filled(8, null);
+    _stompAssignments = [
+      for (final ids in defaultStompAssignments) List<String>.from(ids),
+    ];
+    _activeScene = 0;
+    _presetRigRevision++;
+    _currentPresetId = null;
+    _currentPresetName = null;
     await syncControls();
     notifyListeners();
   }

@@ -112,8 +112,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('2A'), findsOneWidget);
-    expect(find.text('1A'), findsOneWidget);
+    expect(find.text('1A'), findsNWidgets(2));
     expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
     expect(find.byKey(const ValueKey('preset-save-button')), findsOneWidget);
     expect(find.text('FX LIBRARY'), findsOneWidget);
@@ -136,8 +135,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('2A'), findsOneWidget);
-    expect(find.text('1A'), findsOneWidget);
+    expect(find.text('1A'), findsNWidgets(2));
     expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
     for (final row in [0, 8, 16, 24]) {
       for (var i = 0; i < 8; i++) {
@@ -713,8 +711,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
-    expect(find.text('2A'), findsOneWidget);
-    expect(find.text('1A'), findsOneWidget);
+    expect(find.text('1A'), findsNWidgets(2));
 
     await tester.tap(find.byTooltip('Choose preset'));
     await tester.pumpAndSettle();
@@ -728,7 +725,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Lead Tone'), findsOneWidget);
-    expect(find.text('1A'), findsNothing);
+    expect(find.text('1A'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('preset-save-button')));
     await tester.pumpAndSettle();
@@ -784,7 +781,7 @@ void main() {
     await tester.tap(find.byTooltip('Choose preset'));
     await tester.pumpAndSettle();
     expect(find.text('Clean Room'), findsOneWidget);
-    await tester.tap(find.byTooltip('Rename preset').at(1));
+    await tester.tap(find.byTooltip('Rename preset').first);
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'Crunch Room');
@@ -1060,7 +1057,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(controller.presets, isEmpty);
-    expect(find.text('1A'), findsOneWidget);
+    expect(find.text('1A'), findsNWidgets(2));
     controller.dispose();
   });
 
@@ -1476,6 +1473,105 @@ void main() {
     expect(lastOrder!.length, 54);
     expect(lastOrder!.toSet().length, 54);
     expect(lastOrder!.indexOf(4), greaterThan(lastOrder!.indexOf(17)));
+  });
+
+  testWidgets('preset dropdown loads empty slots and arrows cycle through all ten presets',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('rig-block-drive-0-7')), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Choose preset'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3A').last);
+    await tester.pumpAndSettle();
+
+    expect(controller.currentPresetId, isNull);
+    expect(find.byKey(const ValueKey('rig-block-drive-0-7')), findsNothing);
+    expect(find.byKey(const ValueKey('rig-block-empty-0-7')), findsOneWidget);
+    expect(find.text('3A'), findsNWidgets(2));
+
+    await tester.tap(find.byTooltip('Next preset'));
+    await tester.pumpAndSettle();
+    expect(find.text('4A'), findsNWidgets(2));
+
+    await tester.tap(find.byTooltip('Previous preset'));
+    await tester.pumpAndSettle();
+    expect(find.text('3A'), findsNWidgets(2));
+  });
+
+  testWidgets('Routing catalog adds Out 1 and Out 2 and Utility lists its effects',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('rig-add-branch-0')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('fx-chooser-family-Routing')),
+      80,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('fx-chooser-families')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-family-Routing')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fx-chooser-item-output_1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('fx-chooser-item-output_2')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-output_2')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rig-block-output_2-8-6')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-7')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('fx-chooser-family-Utility')),
+      80,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('fx-chooser-families')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-family-Utility')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fx-chooser-item-volume')), findsOneWidget);
+    expect(find.byKey(const ValueKey('fx-chooser-item-doubler')), findsOneWidget);
+  });
+
+  testWidgets('Cab MIC page does not overflow on a compact landscape screen',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('rig-block-cab_chime-8-1')));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(915, 412);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('MIC'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Proximity'), findsOneWidget);
   });
 
   testWidgets('native parameter controls retain editable state locally',
