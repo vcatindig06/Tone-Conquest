@@ -2661,10 +2661,10 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
       dx *= scale;
       dy *= scale;
     }
-    final clampedX = center.dx + dx;
-    final clampedY = center.dy + dy;
-    final pos = ((clampedX / size) * 100).clamp(0.0, 100.0);
-    final prox = ((clampedY / size) * 100).clamp(0.0, 100.0);
+    final dotCenterX = center.dx + dx;
+    final dotCenterY = center.dy + dy;
+    final pos = (((dotCenterX - 10) / (size - 24)) * 100).clamp(0.0, 100.0);
+    final prox = (((dotCenterY - 10) / (size - 24)) * 100).clamp(0.0, 100.0);
     widget.controller.setParameter(ids[0], pos);
     widget.controller.setParameter(ids[1], prox);
     setState(() {});
