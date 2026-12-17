@@ -1103,7 +1103,7 @@ namespace
             const float alpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * cutoff / (sampleRate * 2.0)));
             const float presence = 1.0f + std::clamp (presenceValue, 0.0f, 100.0f) * 0.008f;
             const float level = std::clamp (levelValue, 0.0f, 100.0f) / 50.0f * 0.8f;
-            const int mode = (int) std::clamp (clippingValue, 0.0f, 2.0f);
+            const int mode = clippingValue < 33.33f ? 0 : (clippingValue < 66.67f ? 1 : 2);
             for (int i = 0; i < count; ++i)
             {
                 float x = s[i] * drive;
@@ -2774,7 +2774,7 @@ struct tc::ToneChain::Impl
         12.5f, 30.6f, 33.3f, 55.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f,
         60.0f,
         30.0f, 55.0f, 65.0f, 50.0f, 75.0f,
-        45.0f, 55.0f, 50.0f, 2.0f, 65.0f,
+        45.0f, 55.0f, 50.0f, 100.0f, 65.0f,
         55.0f, 40.0f, 65.0f, 0.0f,
         65.0f, 50.0f, 60.0f, 65.0f, 30.0f,
         75.0f, 55.0f, 60.0f, 40.0f, 60.0f,
