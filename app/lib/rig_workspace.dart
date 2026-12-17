@@ -165,13 +165,13 @@ const _RigBlock _digitalCompressorBlock = _RigBlock(
 );
 const _RigBlock _driveBlock = _RigBlock(
   id: 'drive',
-  name: 'Drive',
+  name: 'TS808 Drive',
   family: 'Drive',
   icon: Icons.bolt_rounded,
-  model: 'Soft-Clip Drive',
+  model: 'TS808 Drive',
   nativeStage: 4,
-  parameterIds: [8, 9, 10],
-  labels: ['Gain', 'Tone', 'Level'],
+  parameterIds: [8, 9, 10, 134],
+  labels: ['Drive', 'Tone', 'Level', 'Mid Push'],
 );
 const _RigBlock _ampBlock = _RigBlock(
   id: 'amp',
@@ -314,13 +314,12 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
   ],
   'Drive': [
     _driveBlock,
-    _RigBlock(id: 'drive_sage', name: 'Sage OD', family: 'Drive', icon: Icons.bolt_rounded, model: 'Mid-focused overdrive'),
-    _RigBlock(id: 'drive_gilded', name: 'Gilded OD', family: 'Drive', icon: Icons.bolt_rounded, model: 'Transparent overdrive'),
-    _RigBlock(id: 'drive_open_circuit', name: 'Open Circuit', family: 'Drive', icon: Icons.bolt_rounded, model: 'Open-clipping overdrive'),
-    _RigBlock(id: 'drive_feral', name: 'Feral Distortion', family: 'Drive', icon: Icons.bolt_rounded, model: 'Hard-clipping distortion'),
-    _RigBlock(id: 'drive_velvet_fuzz', name: 'Velvet Fuzz', family: 'Drive', icon: Icons.bolt_rounded, model: 'Vintage fuzz'),
-    _RigBlock(id: 'drive_sustain_fuzz', name: 'Sustain Fuzz', family: 'Drive', icon: Icons.bolt_rounded, model: 'Sustaining fuzz'),
-    _RigBlock(id: 'drive_clean_lift', name: 'Clean Lift', family: 'Drive', icon: Icons.bolt_rounded, model: 'Clean booster'),
+    _RigBlock(id: 'drive_gold', name: 'Gold OD', family: 'Drive', icon: Icons.bolt_rounded, model: 'Gold OD', nativeStage: 23, parameterIds: [135, 136, 137, 138, 139], labels: ['Gain', 'Treble', 'Output', 'Clean Blend', 'Headroom']),
+    _RigBlock(id: 'drive_timmy', name: 'Timmy OD', family: 'Drive', icon: Icons.bolt_rounded, model: 'Timmy OD', nativeStage: 24, parameterIds: [140, 141, 142, 143, 144], labels: ['Drive', 'Tone', 'Presence', 'Clipping', 'Level']),
+    _RigBlock(id: 'drive_rat', name: 'Rat DS', family: 'Drive', icon: Icons.bolt_rounded, model: 'Rat DS', nativeStage: 25, parameterIds: [145, 146, 147, 148], labels: ['Distortion', 'Filter', 'Volume', 'Clipping']),
+    _RigBlock(id: 'drive_vintage_fuzz', name: 'Vintage Fuzz', family: 'Drive', icon: Icons.bolt_rounded, model: 'Vintage Fuzz', nativeStage: 26, parameterIds: [149, 150, 151, 152, 153], labels: ['Fuzz', 'Tone', 'Volume', 'Bias', 'Cleanup']),
+    _RigBlock(id: 'drive_sustain_fuzz', name: 'Sustain Fuzz', family: 'Drive', icon: Icons.bolt_rounded, model: 'Sustain Fuzz', nativeStage: 27, parameterIds: [154, 155, 156, 157, 158], labels: ['Sustain', 'Tone', 'Compression', 'Texture', 'Level']),
+    _RigBlock(id: 'drive_clean_booster', name: 'Clean Booster', family: 'Drive', icon: Icons.bolt_rounded, model: 'Clean Booster', nativeStage: 28, parameterIds: [159, 160, 161, 162, 163], labels: ['Boost', 'Bass', 'Treble', 'Headroom', 'Output']),
   ],
   'Reverb': [
     _reverbBlock,

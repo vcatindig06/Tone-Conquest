@@ -163,7 +163,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Select an effect block to show its parameters here.'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-7')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-amp-8-0')));
     await tester.pump();
 
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
@@ -1355,8 +1355,8 @@ void main() {
       null,
     ]);
 
-    expect(order.length, 23);
-    expect(order.toSet().length, 23);
+    expect(order.length, 29);
+    expect(order.toSet().length, 29);
     expect(order.sublist(0, 6), [0, 14, 2, 5, 4, 6]);
     expect(order.indexOf(14), lessThan(order.indexOf(1)));
   });
@@ -1464,8 +1464,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(lastOrder, isNotNull);
-    expect(lastOrder!.length, 23);
-    expect(lastOrder!.toSet().length, 23);
+    expect(lastOrder!.length, 29);
+    expect(lastOrder!.toSet().length, 29);
     expect(lastOrder!.indexOf(4), greaterThan(lastOrder!.indexOf(10)));
   });
 

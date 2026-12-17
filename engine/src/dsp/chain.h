@@ -31,7 +31,7 @@ namespace tc
         static constexpr int maxBlockSize = 256;
 
         /* Number of native processing blocks (one entry per Block value). */
-        static constexpr int blockCount = 23;
+        static constexpr int blockCount = 29;
 
         /* Every native processing stage has an independent bypass. The host
          * test compares renders with a stage active and bypassed. */
@@ -59,7 +59,13 @@ namespace tc
             leadAmp,           // Appended to preserve bypass IDs 0..18.
             chimeCab,          // Appended to preserve bypass IDs 0..19.
             americanCab,       // Appended to preserve bypass IDs 0..20.
-            britishCab         // Appended to preserve bypass IDs 0..21.
+            britishCab,         // Appended to preserve bypass IDs 0..21.
+            goldDrive,          // Appended to preserve bypass IDs 0..22.
+            timmyDrive,         // Appended to preserve bypass IDs 0..23.
+            ratDrive,           // Appended to preserve bypass IDs 0..24.
+            vintageFuzzDrive,   // Appended to preserve bypass IDs 0..25.
+            sustainFuzzDrive,   // Appended to preserve bypass IDs 0..26.
+            cleanBoosterDrive    // Appended to preserve bypass IDs 0..27.
         };
 
         ToneChain();
@@ -83,7 +89,7 @@ namespace tc
          * block at most once; any block not in order is appended in its default
          * position. Safe to call from the UI thread while process() runs. */
         void setBlockOrder (const Block* order, int count);
-        static constexpr int parameterCount = 134;
+        static constexpr int parameterCount = 164;
 
         /* Processes numSamples (at most maxBlockSize).
          *

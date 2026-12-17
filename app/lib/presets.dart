@@ -362,7 +362,7 @@ class ToneController extends ChangeNotifier {
     }
   }
 
-  static const int parameterCount = 89;
+  static const int parameterCount = 164;
   static const List<String?> defaultChainLayout = [
     'input',
     'gate',
@@ -372,6 +372,12 @@ class ToneController extends ChangeNotifier {
     'compressor_tube',
     'compressor_digital',
     'drive',
+    'drive_gold',
+    'drive_timmy',
+    'drive_rat',
+    'drive_vintage_fuzz',
+    'drive_sustain_fuzz',
+    'drive_clean_booster',
     'amp',
     'cab',
     'compressor_studio',
@@ -443,6 +449,12 @@ class ToneController extends ChangeNotifier {
     'gate_adaptive',
     'gate_sidechain',
     'drive',
+    'drive_gold',
+    'drive_timmy',
+    'drive_rat',
+    'drive_vintage_fuzz',
+    'drive_sustain_fuzz',
+    'drive_clean_booster',
     'amp',
     'amp_edge',
     'amp_overdrive',
@@ -573,6 +585,13 @@ class ToneController extends ChangeNotifier {
     124: 55, // British Thump
     125: 50, // British Bite
     126: 50, 127: 50, 128: 50, 129: 50, 130: 50, 131: 50, 132: 50, 133: 50, // British Mic
+    134: 60, // TS808 Mid Push
+    135: 30, 136: 55, 137: 65, 138: 50, 139: 75, // Gold OD
+    140: 45, 141: 55, 142: 50, 143: 2, 144: 65, // Timmy OD
+    145: 55, 146: 40, 147: 65, 148: 0, // Rat DS
+    149: 65, 150: 50, 151: 60, 152: 65, 153: 30, // Vintage Fuzz
+    154: 75, 155: 55, 156: 60, 157: 40, 158: 60, // Sustain Fuzz
+    159: 25, 160: 50, 161: 50, 162: 80, 163: 50, // Clean Booster
   };
 
   final PresetRepository _repository;
@@ -726,6 +745,12 @@ class ToneController extends ChangeNotifier {
     'cab_chime',
     'cab_american',
     'cab_british',
+    'drive_gold',
+    'drive_timmy',
+    'drive_rat',
+    'drive_vintage_fuzz',
+    'drive_sustain_fuzz',
+    'drive_clean_booster',
   ];
 
   int? _nativeBlockIndex(String block) {

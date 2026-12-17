@@ -1004,7 +1004,7 @@ namespace
             toneState = 0.0f;
         }
 
-        void process (float* data, int numSamples, float gainValue, float toneValue, float levelValue)
+        void process (float* data, int numSamples, float gainValue, float toneValue, float levelValue, float midPushValue)
         {
             float* channels[1] = { data };
             juce::dsp::AudioBlock<float> block (channels, 1, (size_t) numSamples);
@@ -1013,6 +1013,7 @@ namespace
             const int count = (int) upsampled.getNumSamples();
 
             const float preGain = 1.0f + std::clamp (gainValue, 0.0f, 100.0f) * 0.075f;
+            const float midBoost = 1.0f + std::clamp (midPushValue, 0.0f, 100.0f) * 0.006f;
             const float cutoff = 1100.0f + std::clamp (toneValue, 0.0f, 100.0f) * 69.0f;
             const float alpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi
                                                         * cutoff / (sampleRate * 2.0)));
@@ -1020,7 +1021,7 @@ namespace
 
             for (int i = 0; i < count; ++i)
             {
-                const float clipped = std::tanh (samples[i] * preGain);
+                const float clipped = std::tanh (samples[i] * preGain * midBoost);
                 toneState += alpha * (clipped - toneState);
                 samples[i] = toneState * outputGain;
             }
@@ -1032,6 +1033,261 @@ namespace
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
         double sampleRate = 48000.0;
         float toneState = 0.0f;
+    };
+
+    //==============================================================================
+    /* Gold Drive (Klon-style): clean blend and headroom. */
+    class GoldDrive
+    {
+    public:
+        void prepare (double newSampleRate, int maxBlockSize)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            oversampling = std::make_unique<juce::dsp::Oversampling<float>> (1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
+            oversampling->initProcessing ((size_t) maxBlockSize);
+            toneState = 0.0f;
+            reset();
+        }
+        void reset() { if (oversampling) oversampling->reset(); toneState = 0.0f; }
+        void process (float* data, int numSamples, float gainValue, float trebleValue, float outputValue, float cleanBlendValue, float headroomValue)
+        {
+            float* channels[1] = { data };
+            juce::dsp::AudioBlock<float> block (channels, 1, (size_t) numSamples);
+            auto up = oversampling->processSamplesUp (block);
+            float* s = up.getChannelPointer (0);
+            const int count = (int) up.getNumSamples();
+            const float gain = 1.0f + std::clamp (gainValue, 0.0f, 100.0f) * 0.12f;
+            const float treble = 800.0f + std::clamp (trebleValue, 0.0f, 100.0f) * 40.0f;
+            const float alpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * treble / (sampleRate * 2.0)));
+            const float outGain = std::clamp (outputValue, 0.0f, 100.0f) / 50.0f * 0.8f;
+            const float blend = std::clamp (cleanBlendValue, 0.0f, 100.0f) / 100.0f;
+            const float headroom = 1.0f + std::clamp (headroomValue, 0.0f, 100.0f) * 0.01f;
+            for (int i = 0; i < count; ++i)
+            {
+                const float dry = s[i];
+                const float wet = std::tanh (s[i] * gain * headroom);
+                toneState += alpha * (wet - toneState);
+                s[i] = (dry * (1.0f - blend) + toneState * blend) * outGain;
+            }
+            oversampling->processSamplesDown (block);
+        }
+    private:
+        std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
+        double sampleRate = 48000.0;
+        float toneState = 0.0f;
+    };
+
+    //==============================================================================
+    /* Timmy-style open clipping drive. */
+    class TimmyDrive
+    {
+    public:
+        void prepare (double newSampleRate, int maxBlockSize)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            oversampling = std::make_unique<juce::dsp::Oversampling<float>> (1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
+            oversampling->initProcessing ((size_t) maxBlockSize);
+            toneState = 0.0f;
+            reset();
+        }
+        void reset() { if (oversampling) oversampling->reset(); toneState = 0.0f; }
+        void process (float* data, int numSamples, float driveValue, float toneValue, float presenceValue, float clippingValue, float levelValue)
+        {
+            float* channels[1] = { data };
+            juce::dsp::AudioBlock<float> block (channels, 1, (size_t) numSamples);
+            auto up = oversampling->processSamplesUp (block);
+            float* s = up.getChannelPointer (0);
+            const int count = (int) up.getNumSamples();
+            const float drive = 1.0f + std::clamp (driveValue, 0.0f, 100.0f) * 0.15f;
+            const float cutoff = 900.0f + std::clamp (toneValue, 0.0f, 100.0f) * 80.0f;
+            const float alpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * cutoff / (sampleRate * 2.0)));
+            const float presence = 1.0f + std::clamp (presenceValue, 0.0f, 100.0f) * 0.008f;
+            const float level = std::clamp (levelValue, 0.0f, 100.0f) / 50.0f * 0.8f;
+            const int mode = (int) std::clamp (clippingValue, 0.0f, 2.0f);
+            for (int i = 0; i < count; ++i)
+            {
+                float x = s[i] * drive;
+                if (mode == 1) x = std::tanh (x);
+                else if (mode == 2) x = (x >= 0 ? std::tanh (x) : std::tanh (x * 0.7f));
+                else x = x / (1.0f + std::abs (x));
+                toneState += alpha * (x * presence - toneState);
+                s[i] = toneState * level;
+            }
+            oversampling->processSamplesDown (block);
+        }
+    private:
+        std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
+        double sampleRate = 48000.0;
+        float toneState = 0.0f;
+    };
+
+    //==============================================================================
+    /* Rat-style distortion. */
+    class RatDrive
+    {
+    public:
+        void prepare (double newSampleRate, int maxBlockSize)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            oversampling = std::make_unique<juce::dsp::Oversampling<float>> (1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
+            oversampling->initProcessing ((size_t) maxBlockSize);
+            toneState = 0.0f;
+            reset();
+        }
+        void reset() { if (oversampling) oversampling->reset(); toneState = 0.0f; }
+        void process (float* data, int numSamples, float distortionValue, float filterValue, float volumeValue, float clippingValue)
+        {
+            float* channels[1] = { data };
+            juce::dsp::AudioBlock<float> block (channels, 1, (size_t) numSamples);
+            auto up = oversampling->processSamplesUp (block);
+            float* s = up.getChannelPointer (0);
+            const int count = (int) up.getNumSamples();
+            const float dist = 1.0f + std::clamp (distortionValue, 0.0f, 100.0f) * 0.3f;
+            const float filter = 200.0f + std::clamp (filterValue, 0.0f, 100.0f) * 80.0f;
+            const float alpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * filter / (sampleRate * 2.0)));
+            const float vol = std::clamp (volumeValue, 0.0f, 100.0f) / 50.0f * 0.7f;
+            const bool led = clippingValue >= 50.0f;
+            for (int i = 0; i < count; ++i)
+            {
+                float x = s[i] * dist;
+                x = std::tanh (x);
+                if (led) x = std::tanh (x * 1.5f);
+                toneState += alpha * (x - toneState);
+                s[i] = toneState * vol;
+            }
+            oversampling->processSamplesDown (block);
+        }
+    private:
+        std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
+        double sampleRate = 48000.0;
+        float toneState = 0.0f;
+    };
+
+    //==============================================================================
+    /* Vintage fuzz. */
+    class VintageFuzzDrive
+    {
+    public:
+        void prepare (double newSampleRate, int maxBlockSize)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            oversampling = std::make_unique<juce::dsp::Oversampling<float>> (1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
+            oversampling->initProcessing ((size_t) maxBlockSize);
+            toneState = 0.0f;
+            reset();
+        }
+        void reset() { if (oversampling) oversampling->reset(); toneState = 0.0f; }
+        void process (float* data, int numSamples, float fuzzValue, float toneValue, float volumeValue, float biasValue, float cleanupValue)
+        {
+            float* channels[1] = { data };
+            juce::dsp::AudioBlock<float> block (channels, 1, (size_t) numSamples);
+            auto up = oversampling->processSamplesUp (block);
+            float* s = up.getChannelPointer (0);
+            const int count = (int) up.getNumSamples();
+            const float fuzz = 1.0f + std::clamp (fuzzValue, 0.0f, 100.0f) * 0.25f;
+            const float cutoff = 500.0f + std::clamp (toneValue, 0.0f, 100.0f) * 100.0f;
+            const float alpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * cutoff / (sampleRate * 2.0)));
+            const float vol = std::clamp (volumeValue, 0.0f, 100.0f) / 50.0f * 0.7f;
+            const float bias = (std::clamp (biasValue, 0.0f, 100.0f) - 50.0f) * 0.02f;
+            const float cleanup = 1.0f - std::clamp (cleanupValue, 0.0f, 100.0f) * 0.008f;
+            for (int i = 0; i < count; ++i)
+            {
+                float x = s[i] * fuzz * cleanup;
+                x = std::tanh (x + bias);
+                toneState += alpha * (x - toneState);
+                s[i] = toneState * vol;
+            }
+            oversampling->processSamplesDown (block);
+        }
+    private:
+        std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
+        double sampleRate = 48000.0;
+        float toneState = 0.0f;
+    };
+
+    //==============================================================================
+    /* Sustain fuzz. */
+    class SustainFuzzDrive
+    {
+    public:
+        void prepare (double newSampleRate, int maxBlockSize)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            oversampling = std::make_unique<juce::dsp::Oversampling<float>> (1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
+            oversampling->initProcessing ((size_t) maxBlockSize);
+            toneState = 0.0f;
+            reset();
+        }
+        void reset() { if (oversampling) oversampling->reset(); toneState = 0.0f; }
+        void process (float* data, int numSamples, float sustainValue, float toneValue, float compressionValue, float textureValue, float levelValue)
+        {
+            float* channels[1] = { data };
+            juce::dsp::AudioBlock<float> block (channels, 1, (size_t) numSamples);
+            auto up = oversampling->processSamplesUp (block);
+            float* s = up.getChannelPointer (0);
+            const int count = (int) up.getNumSamples();
+            const float sustain = 1.0f + std::clamp (sustainValue, 0.0f, 100.0f) * 0.2f;
+            const float cutoff = 600.0f + std::clamp (toneValue, 0.0f, 100.0f) * 90.0f;
+            const float alpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * cutoff / (sampleRate * 2.0)));
+            const float comp = 1.0f + std::clamp (compressionValue, 0.0f, 100.0f) * 0.01f;
+            const float texture = std::clamp (textureValue, 0.0f, 100.0f) * 0.01f;
+            const float level = std::clamp (levelValue, 0.0f, 100.0f) / 50.0f * 0.7f;
+            for (int i = 0; i < count; ++i)
+            {
+                float x = s[i] * sustain;
+                x = std::tanh (x * comp);
+                x += texture * x * x;
+                toneState += alpha * (x - toneState);
+                s[i] = toneState * level;
+            }
+            oversampling->processSamplesDown (block);
+        }
+    private:
+        std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
+        double sampleRate = 48000.0;
+        float toneState = 0.0f;
+    };
+
+    //==============================================================================
+    /* Clean booster. Boost is 0..24 dB. */
+    class CleanBoosterDrive
+    {
+    public:
+        void prepare (double newSampleRate, int maxBlockSize)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            oversampling = std::make_unique<juce::dsp::Oversampling<float>> (1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
+            oversampling->initProcessing ((size_t) maxBlockSize);
+            lowState = highState = 0.0f;
+            reset();
+        }
+        void reset() { if (oversampling) oversampling->reset(); lowState = highState = 0.0f; }
+        void process (float* data, int numSamples, float boostValue, float bassValue, float trebleValue, float headroomValue, float outputValue)
+        {
+            float* channels[1] = { data };
+            juce::dsp::AudioBlock<float> block (channels, 1, (size_t) numSamples);
+            auto up = oversampling->processSamplesUp (block);
+            float* s = up.getChannelPointer (0);
+            const int count = (int) up.getNumSamples();
+            const float boostDb = std::clamp (boostValue, 0.0f, 100.0f) / 100.0f * 24.0f;
+            const float boostGain = decibelsToGain (boostDb);
+            const float bassGain = decibelsToGain ((std::clamp (bassValue, 0.0f, 100.0f) - 50.0f) * 0.24f);
+            const float trebleGain = decibelsToGain ((std::clamp (trebleValue, 0.0f, 100.0f) - 50.0f) * 0.24f);
+            const float headroom = 1.0f + std::clamp (headroomValue, 0.0f, 100.0f) * 0.01f;
+            const float outDb = (std::clamp (outputValue, 0.0f, 100.0f) - 50.0f) / 50.0f * 12.0f;
+            const float outGain = decibelsToGain (outDb);
+            for (int i = 0; i < count; ++i)
+            {
+                float x = s[i] * boostGain * headroom;
+                x *= bassGain * 0.5f + trebleGain * 0.5f;
+                s[i] = std::tanh (x) * outGain;
+            }
+        }
+    private:
+        std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
+        double sampleRate = 48000.0;
+        float lowState = 0.0f;
+        float highState = 0.0f;
     };
 
     //==============================================================================
@@ -1972,6 +2228,12 @@ struct tc::ToneChain::Impl
             tubeCompressor[channel].prepare (sampleRate, maxBlock);
             digitalCompressor[channel].prepare (sampleRate, maxBlock);
             drive[channel].prepare (sampleRate, maxBlock);
+            goldDrive[channel].prepare (sampleRate, maxBlock);
+            timmyDrive[channel].prepare (sampleRate, maxBlock);
+            ratDrive[channel].prepare (sampleRate, maxBlock);
+            vintageFuzzDrive[channel].prepare (sampleRate, maxBlock);
+            sustainFuzzDrive[channel].prepare (sampleRate, maxBlock);
+            cleanBoosterDrive[channel].prepare (sampleRate, maxBlock);
             amp[channel].prepare (sampleRate, maxBlock);
             gritAmp[channel].prepare (sampleRate, maxBlock);
             odAmp[channel].prepare (sampleRate, maxBlock);
@@ -2014,6 +2276,12 @@ struct tc::ToneChain::Impl
         bypassed[(size_t) ToneChain::Block::gritAmp].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::odAmp].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::leadAmp].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::goldDrive].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::timmyDrive].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::ratDrive].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::vintageFuzzDrive].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::sustainFuzzDrive].store (true, std::memory_order_relaxed);
+        bypassed[(size_t) ToneChain::Block::cleanBoosterDrive].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::chimeCab].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::americanCab].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::britishCab].store (true, std::memory_order_relaxed);
@@ -2044,6 +2312,12 @@ struct tc::ToneChain::Impl
             tubeCompressor[channel].reset();
             digitalCompressor[channel].reset();
             drive[channel].reset();
+            goldDrive[channel].reset();
+            timmyDrive[channel].reset();
+            ratDrive[channel].reset();
+            vintageFuzzDrive[channel].reset();
+            sustainFuzzDrive[channel].reset();
+            cleanBoosterDrive[channel].reset();
             amp[channel].reset();
             gritAmp[channel].reset();
             odAmp[channel].reset();
@@ -2251,8 +2525,32 @@ struct tc::ToneChain::Impl
                         std::max (digitalCompressor[0].gainReductionDb(), digitalCompressor[1].gainReductionDb()));
                     break;
                 case ToneChain::Block::drive:
-                    drive[0].process (left, numSamples, values[8], values[9], values[10]);
-                    drive[1].process (right, numSamples, values[8], values[9], values[10]);
+                    drive[0].process (left, numSamples, values[8], values[9], values[10], values[134]);
+                    drive[1].process (right, numSamples, values[8], values[9], values[10], values[134]);
+                    break;
+                case ToneChain::Block::goldDrive:
+                    goldDrive[0].process (left, numSamples, values[135], values[136], values[137], values[138], values[139]);
+                    goldDrive[1].process (right, numSamples, values[135], values[136], values[137], values[138], values[139]);
+                    break;
+                case ToneChain::Block::timmyDrive:
+                    timmyDrive[0].process (left, numSamples, values[140], values[141], values[142], values[143], values[144]);
+                    timmyDrive[1].process (right, numSamples, values[140], values[141], values[142], values[143], values[144]);
+                    break;
+                case ToneChain::Block::ratDrive:
+                    ratDrive[0].process (left, numSamples, values[145], values[146], values[147], values[148]);
+                    ratDrive[1].process (right, numSamples, values[145], values[146], values[147], values[148]);
+                    break;
+                case ToneChain::Block::vintageFuzzDrive:
+                    vintageFuzzDrive[0].process (left, numSamples, values[149], values[150], values[151], values[152], values[153]);
+                    vintageFuzzDrive[1].process (right, numSamples, values[149], values[150], values[151], values[152], values[153]);
+                    break;
+                case ToneChain::Block::sustainFuzzDrive:
+                    sustainFuzzDrive[0].process (left, numSamples, values[154], values[155], values[156], values[157], values[158]);
+                    sustainFuzzDrive[1].process (right, numSamples, values[154], values[155], values[156], values[157], values[158]);
+                    break;
+                case ToneChain::Block::cleanBoosterDrive:
+                    cleanBoosterDrive[0].process (left, numSamples, values[159], values[160], values[161], values[162], values[163]);
+                    cleanBoosterDrive[1].process (right, numSamples, values[159], values[160], values[161], values[162], values[163]);
                     break;
                 case ToneChain::Block::amp:
                     amp[0].process (left, numSamples, values[11], values[12], values[13],
@@ -2380,6 +2678,12 @@ struct tc::ToneChain::Impl
     DigitalCompressor digitalCompressor[2];
     StudioCompressor studioCompressor;
     Drive drive[2];
+    GoldDrive goldDrive[2];
+    TimmyDrive timmyDrive[2];
+    RatDrive ratDrive[2];
+    VintageFuzzDrive vintageFuzzDrive[2];
+    SustainFuzzDrive sustainFuzzDrive[2];
+    CleanBoosterDrive cleanBoosterDrive[2];
     CleanAmp amp[2];
     GritAmp gritAmp[2];
     ODAmp odAmp[2];
@@ -2404,6 +2708,12 @@ struct tc::ToneChain::Impl
         ToneChain::Block::tubeCompressor,
         ToneChain::Block::digitalCompressor,
         ToneChain::Block::drive,
+        ToneChain::Block::goldDrive,
+        ToneChain::Block::timmyDrive,
+        ToneChain::Block::ratDrive,
+        ToneChain::Block::vintageFuzzDrive,
+        ToneChain::Block::sustainFuzzDrive,
+        ToneChain::Block::cleanBoosterDrive,
         ToneChain::Block::amp,
         ToneChain::Block::gritAmp,
         ToneChain::Block::odAmp,
@@ -2461,7 +2771,14 @@ struct tc::ToneChain::Impl
         40.0f, 50.0f, 45.0f, 55.0f, 33.0f,
         12.5f, 33.3f, 55.0f, 25.0f, 10.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f,
         14.6f, 38.9f, 55.0f, 45.0f, 8.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f,
-        12.5f, 30.6f, 33.3f, 55.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f
+        12.5f, 30.6f, 33.3f, 55.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f,
+        60.0f,
+        30.0f, 55.0f, 65.0f, 50.0f, 75.0f,
+        45.0f, 55.0f, 50.0f, 2.0f, 65.0f,
+        55.0f, 40.0f, 65.0f, 0.0f,
+        65.0f, 50.0f, 60.0f, 65.0f, 30.0f,
+        75.0f, 55.0f, 60.0f, 40.0f, 60.0f,
+        25.0f, 50.0f, 50.0f, 80.0f, 50.0f
     };
 
     std::atomic<float> peak { 0.0f };
