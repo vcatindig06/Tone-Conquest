@@ -362,7 +362,7 @@ class ToneController extends ChangeNotifier {
     }
   }
 
-  static const int parameterCount = 366;
+  static const int parameterCount = 382;
   static const List<String?> defaultChainLayout = [
     'input',
     'gate',
@@ -423,6 +423,9 @@ class ToneController extends ChangeNotifier {
     'mod_phaser',
     'mod_tremolo',
     'mod_vibrato',
+    'pitch_octave',
+    'pitch_chromatic',
+    'pitch_expression',
   };
   static const List<String> _gateBlockIds = [
     'gate',
@@ -499,6 +502,9 @@ class ToneController extends ChangeNotifier {
     'mod_phaser',
     'mod_tremolo',
     'mod_vibrato',
+    'pitch_octave',
+    'pitch_chromatic',
+    'pitch_expression',
   };
   static const Set<String> allVisibleBlockIds = {
     ...nativeBlockIds,
@@ -674,6 +680,12 @@ class ToneController extends ChangeNotifier {
     352: 24.14, 353: 50, 354: 0, 355: 50, 356: 100, 357: 50, 358: 0,
     // Vibrato
     359: 39.39, 360: 25, 361: 0, 362: 50, 363: 46.67, 364: 100, 365: 0,
+    // Octaver
+    366: 100, 367: 45, 368: 30, 369: 0, 370: 46.67,
+    // Pitch Shifter
+    371: 75, 372: 50, 373: 100, 374: 50, 375: 50,
+    // Whammy
+    376: 50, 377: 75, 378: 0, 379: 100, 380: 50, 381: 0,
   };
 
   final PresetRepository _repository;
@@ -850,6 +862,9 @@ class ToneController extends ChangeNotifier {
     'drive_vintage_fuzz',
     'drive_sustain_fuzz',
     'drive_clean_booster',
+    'pitch_octave',
+    'pitch_chromatic',
+    'pitch_expression',
   ];
 
   int? _nativeBlockIndex(String block) {

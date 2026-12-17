@@ -373,9 +373,9 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _RigBlock(id: 'mod_vibrato', name: 'Vibrato', family: 'Modulation', icon: Icons.waves_rounded, model: 'Vibrato', nativeStage: 46, parameterIds: [359, 360, 361, 362, 363, 364, 365], labels: ['Rate', 'Pitch Depth', 'Waveform', 'Stereo Width', 'Tone', 'Mix', 'Sync']),
   ],
   'Pitch': [
-    _RigBlock(id: 'pitch_octave', name: 'Octave Engine', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Octave generator'),
-    _RigBlock(id: 'pitch_chromatic', name: 'Chromatic Shift', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Pitch shifter'),
-    _RigBlock(id: 'pitch_expression', name: 'Expression Pitch', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Expression-controlled pitch'),
+    _RigBlock(id: 'pitch_octave', name: 'Octaver', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Octaver', nativeStage: 47, parameterIds: [366, 367, 368, 369, 370], labels: ['Dry', 'Sub Octave', 'Octave Up', 'Octave -2', 'Tone']),
+    _RigBlock(id: 'pitch_chromatic', name: 'Pitch Shifter', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Pitch Shifter', nativeStage: 48, parameterIds: [371, 372, 373, 374, 375], labels: ['Pitch', 'Fine Tune', 'Mode', 'Mix', 'Level']),
+    _RigBlock(id: 'pitch_expression', name: 'Whammy', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Whammy', nativeStage: 49, parameterIds: [376, 377, 378, 379, 380, 381], labels: ['Heel Pitch', 'Toe Pitch', 'Pedal Position', 'Mix', 'Level', 'Pedal Curve']),
   ],
   'Routing': [
     _inputBlock,
