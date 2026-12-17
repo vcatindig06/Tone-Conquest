@@ -395,7 +395,7 @@ class RigWorkspaceScreen extends StatefulWidget {
 class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   late final List<_RigBlock?> _chain = [
     ..._initialRig,
-    ...List<_RigBlock?>.filled(16, null),
+    ...List<_RigBlock?>.filled(32, null),
   ];
 
   final GlobalKey _presetTriggerKey = GlobalKey();
@@ -578,7 +578,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         ? preferredSlot
         : _chain.indexWhere((item) => item == null);
     if (index < 0) {
-      _showRigNotice(context, 'All 16 slots are occupied. Remove an effect block first.');
+      _showRigNotice(context, 'All 32 slots are occupied. Remove an effect block first.');
       return;
     }
 
@@ -591,7 +591,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   void _removeSelected() {
     final index = _selectedSlot;
-    if (index == null || index <= 0) return;
+    if (index == null || index < 0) return;
     final block = _chain[index];
     if (block == null || block.id == 'input') return;
     if (block.hasBypass) {
@@ -605,7 +605,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 
   void _moveBlock(int from, int to) {
-    if (from == to || from <= 0 || to <= 0) return;
+    if (from == to || from < 0 || to < 0) return;
     if (from >= _chain.length || to >= _chain.length) return;
     setState(() {
       final moved = _chain[from];
@@ -809,7 +809,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 
   List<int> _branchSlots(int group) =>
-      group == 0 ? const [6, 7] : const [12, 13, 14, 15];
+      group == 0 ? const [8, 9, 10, 11, 12, 13, 14, 15] : const [24, 25, 26, 27, 28, 29, 30, 31];
 
   bool _branchClosed(int group, ToneController controller) {
     final bypassable = _branchSlots(group)

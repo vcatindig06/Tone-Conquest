@@ -363,23 +363,8 @@ class ToneController extends ChangeNotifier {
   }
 
   static const int parameterCount = 394;
-  static const List<String?> defaultChainLayout = [
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
+  static final List<String?> defaultChainLayout = [
+    for (var i = 0; i < 32; i++) null,
   ];
   static const List<List<String>> defaultStompAssignments = [
     ['gate'],
