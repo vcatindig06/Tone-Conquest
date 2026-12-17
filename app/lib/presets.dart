@@ -203,7 +203,7 @@ class TonePreset {
   static List<String?>? _parseChainLayout(Object? raw) {
     if (raw is! List) return null;
     final result = List<String?>.filled(32, null);
-    for (var i = 0; i < raw.length && i < 16; i++) {
+    for (var i = 0; i < raw.length && i < 32; i++) {
       final value = raw[i];
       if (value is String && value.isNotEmpty) result[i] = value;
     }
