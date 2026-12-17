@@ -3066,6 +3066,7 @@ private:
             float subGain = 0.45f;
             float upGain = 0.30f;
             float down2Gain = 0.0f;
+            bool polyMode = true;
 
             switch (variant)
             {
@@ -3088,7 +3089,7 @@ private:
                     depthMs = absSt * 2.0f + 2.0f;
                     lfoRate = 0.5f + absSt * 0.5f;
                     toneHz = 8000.0f;
-                    (void) p2;
+                    polyMode = std::clamp (p2, 0.0f, 100.0f) > 50.0f;
                     break;
                 }
                 case 2: // Whammy
@@ -3138,8 +3139,8 @@ private:
                                  + std::fabs (inR) * upGain * 0.5f
                                  + inR * down2Gain * 0.4f;
                     toneStateR[(size_t) variant] += lpCoeff * (outR - toneStateR[(size_t) variant]);
-                    left[i] = toneStateL[(size_t) variant];
-                    right[i] = toneStateR[(size_t) variant];
+                    left[i] = std::clamp (toneStateL[(size_t) variant], -1.0f, 1.0f);
+                    right[i] = std::clamp (toneStateR[(size_t) variant], -1.0f, 1.0f);
                     continue;
                 }
 
@@ -3157,7 +3158,7 @@ private:
                 float frac = readPos - (float) i0;
                 float wetL = bufferL[(size_t) variant][(size_t) i0] * (1.0f - frac)
                             + bufferL[(size_t) variant][(size_t) i1] * frac;
-                float readPosR = (float) (wp - delaySamples) - mod;
+                float readPosR = (float) (wp - delaySamples) + (polyMode ? -mod : mod);
                 while (readPosR < 0.0f) readPosR += (float) maxSamples;
                 while (readPosR >= (float) maxSamples) readPosR -= (float) maxSamples;
                 int j0 = (int) readPosR;
@@ -3172,8 +3173,8 @@ private:
                 wetL = toneStateL[(size_t) variant];
                 wetR = toneStateR[(size_t) variant];
 
-                left[i] = inL * (1.0f - mixAmount) + wetL * mixAmount * levelGain;
-                right[i] = inR * (1.0f - mixAmount) + wetR * mixAmount * levelGain;
+                left[i] = std::clamp (inL * (1.0f - mixAmount) + wetL * mixAmount * levelGain, -1.0f, 1.0f);
+                right[i] = std::clamp (inR * (1.0f - mixAmount) + wetR * mixAmount * levelGain, -1.0f, 1.0f);
 
                 wp++;
                 if (wp >= maxSamples) wp = 0;
