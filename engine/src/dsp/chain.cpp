@@ -1436,24 +1436,34 @@ namespace
 //==============================================================================
 struct tc::ToneChain::Impl
 {
+    Impl()
+    {
+        for (int i = 0; i < ToneChain::blockCount; ++i)
+            orderedBlocks[(size_t) i].store (static_cast<int> (defaultOrder[(size_t) i]),
+                                             std::memory_order_relaxed);
+    }
+
     void prepare (double newSampleRate, int blockSize)
     {
         sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
         maxBlock = std::clamp (blockSize, 1, maxBlockSize);
 
         tone.prepare (sampleRate);
-        input.prepare (sampleRate, maxBlock);
-        gate.prepare (sampleRate, maxBlock);
-        utilityGate.prepare (sampleRate, maxBlock);
-        adaptiveGate.prepare (sampleRate, maxBlock);
-        sidechainGate.prepare (sampleRate, maxBlock);
-        compressor.prepare (sampleRate, maxBlock);
-        vintageCompressor.prepare (sampleRate, maxBlock);
-        vcaCompressor.prepare (sampleRate, maxBlock);
-        tubeCompressor.prepare (sampleRate, maxBlock);
-        digitalCompressor.prepare (sampleRate, maxBlock);
-        drive.prepare (sampleRate, maxBlock);
-        amp.prepare (sampleRate, maxBlock);
+        for (int channel = 0; channel < 2; ++channel)
+        {
+            input[channel].prepare (sampleRate, maxBlock);
+            gate[channel].prepare (sampleRate, maxBlock);
+            utilityGate[channel].prepare (sampleRate, maxBlock);
+            adaptiveGate[channel].prepare (sampleRate, maxBlock);
+            sidechainGate[channel].prepare (sampleRate, maxBlock);
+            compressor[channel].prepare (sampleRate, maxBlock);
+            vintageCompressor[channel].prepare (sampleRate, maxBlock);
+            vcaCompressor[channel].prepare (sampleRate, maxBlock);
+            tubeCompressor[channel].prepare (sampleRate, maxBlock);
+            digitalCompressor[channel].prepare (sampleRate, maxBlock);
+            drive[channel].prepare (sampleRate, maxBlock);
+            amp[channel].prepare (sampleRate, maxBlock);
+        }
         cab.prepare (sampleRate, maxBlock);
         studioCompressor.prepare (sampleRate, maxBlock);
         eq.prepare (sampleRate, maxBlock);
@@ -1488,33 +1498,68 @@ struct tc::ToneChain::Impl
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
         gateGainReductionDb.store (0.0f, std::memory_order_relaxed);
 
-        mono.assign ((size_t) maxBlock, 0.0f);
         reset();
     }
 
     void reset()
     {
         tone.reset();
-        input.reset();
-        gate.reset();
-        utilityGate.reset();
-        adaptiveGate.reset();
-        sidechainGate.reset();
-        compressor.reset();
-        vintageCompressor.reset();
-        vcaCompressor.reset();
-        tubeCompressor.reset();
-        digitalCompressor.reset();
+        for (int channel = 0; channel < 2; ++channel)
+        {
+            input[channel].reset();
+            gate[channel].reset();
+            utilityGate[channel].reset();
+            adaptiveGate[channel].reset();
+            sidechainGate[channel].reset();
+            compressor[channel].reset();
+            vintageCompressor[channel].reset();
+            vcaCompressor[channel].reset();
+            tubeCompressor[channel].reset();
+            digitalCompressor[channel].reset();
+            drive[channel].reset();
+            amp[channel].reset();
+        }
         studioCompressor.reset();
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
         gateGainReductionDb.store (0.0f, std::memory_order_relaxed);
-        drive.reset();
-        amp.reset();
         cab.reset();
         eq.reset();
         delay.reset();
         reverb.reset();
         peak.store (0.0f, std::memory_order_relaxed);
+    }
+
+    void setBlockOrder (const ToneChain::Block* order, int count)
+    {
+        if (order == nullptr || count <= 0)
+            return;
+
+        std::array<int, ToneChain::blockCount> next {};
+        std::array<bool, ToneChain::blockCount> seen {};
+        int written = 0;
+
+        for (int i = 0; i < count && written < ToneChain::blockCount; ++i)
+        {
+            const int value = static_cast<int> (order[i]);
+            if (value < 0 || value >= ToneChain::blockCount || seen[(size_t) value])
+                continue;
+            seen[(size_t) value] = true;
+            next[(size_t) written++] = value;
+        }
+
+        for (int i = 0; i < ToneChain::blockCount && written < ToneChain::blockCount; ++i)
+        {
+            const int value = static_cast<int> (defaultOrder[(size_t) i]);
+            if (seen[(size_t) value])
+                continue;
+            seen[(size_t) value] = true;
+            next[(size_t) written++] = value;
+        }
+
+        orderVersion.fetch_add (1, std::memory_order_acq_rel);
+        for (int i = 0; i < ToneChain::blockCount; ++i)
+            orderedBlocks[(size_t) i].store (next[(size_t) i], std::memory_order_relaxed);
+        orderVersion.fetch_add (1, std::memory_order_release);
     }
 
     void process (const float* source, float* left, float* right, int numSamples)
@@ -1539,121 +1584,169 @@ struct tc::ToneChain::Impl
         /* The guitar fills the chain when the device has an input. Without one
          * the test tone stands in, so the app still makes sound. */
         if (source != nullptr)
-            juce::FloatVectorOperations::copy (mono.data(), source, numSamples);
-        else
-            tone.render (mono.data(), numSamples);
-
-        if (! skipped (ToneChain::Block::inputGain))
         {
-            input.setGainDecibels ((values[0] - 50.0f) * 0.48f);
-            input.process (mono.data(), numSamples);
+            juce::FloatVectorOperations::copy (left, source, numSamples);
+            juce::FloatVectorOperations::copy (right, source, numSamples);
+        }
+        else
+        {
+            tone.render (left, numSamples);
+            juce::FloatVectorOperations::copy (right, left, numSamples);
+        }
+
+        /* Read a stable snapshot of the block order. The UI thread publishes
+         * it with a sequence counter; process() only retries on a torn read. */
+        std::array<int, ToneChain::blockCount> order {};
+        for (;;)
+        {
+            const auto versionBefore = orderVersion.load (std::memory_order_acquire);
+            if ((versionBefore & 1u) != 0u)
+                continue;
+            for (int i = 0; i < ToneChain::blockCount; ++i)
+                order[(size_t) i] = orderedBlocks[(size_t) i].load (std::memory_order_relaxed);
+            std::atomic_thread_fence (std::memory_order_acquire);
+            if (versionBefore == orderVersion.load (std::memory_order_acquire))
+                break;
         }
 
         float gateReductionDb = 0.0f;
-        if (! skipped (ToneChain::Block::gate))
-        {
-            gate.process (mono.data(), numSamples, -60.0f + values[1] * 0.5f);
-            gateReductionDb += gate.gainReductionDb();
-        }
+        float studioReductionDb = 0.0f;
 
-        if (! skipped (ToneChain::Block::utilityGate))
+        for (const int blockIndex : order)
         {
-            utilityGate.process (mono.data(), numSamples,
-                                 values[66], values[67], values[68],
-                                 values[69], values[70], values[71]);
-            gateReductionDb += utilityGate.gainReductionDb();
-        }
+            const auto block = static_cast<ToneChain::Block> (blockIndex);
+            if (skipped (block))
+                continue;
 
-        if (! skipped (ToneChain::Block::adaptiveGate))
-        {
-            adaptiveGate.process (mono.data(), numSamples,
-                                  values[72], values[73], values[74],
-                                  values[75], values[76], values[77]);
-            gateReductionDb += adaptiveGate.gainReductionDb();
-        }
-
-        if (! skipped (ToneChain::Block::sidechainGate))
-        {
-            sidechainGate.process (mono.data(), numSamples,
-                                   values[78], values[79], values[80],
-                                   values[81], values[82], values[83]);
-            gateReductionDb += sidechainGate.gainReductionDb();
+            switch (block)
+            {
+                case ToneChain::Block::inputGain:
+                {
+                    const float gainDecibels = (values[0] - 50.0f) * 0.48f;
+                    input[0].setGainDecibels (gainDecibels);
+                    input[1].setGainDecibels (gainDecibels);
+                    input[0].process (left, numSamples);
+                    input[1].process (right, numSamples);
+                    break;
+                }
+                case ToneChain::Block::gate:
+                    gate[0].process (left, numSamples, -60.0f + values[1] * 0.5f);
+                    gate[1].process (right, numSamples, -60.0f + values[1] * 0.5f);
+                    gateReductionDb = std::max (gateReductionDb,
+                        std::max (gate[0].gainReductionDb(), gate[1].gainReductionDb()));
+                    break;
+                case ToneChain::Block::utilityGate:
+                    utilityGate[0].process (left, numSamples,
+                                            values[66], values[67], values[68],
+                                            values[69], values[70], values[71]);
+                    utilityGate[1].process (right, numSamples,
+                                            values[66], values[67], values[68],
+                                            values[69], values[70], values[71]);
+                    gateReductionDb = std::max (gateReductionDb,
+                        std::max (utilityGate[0].gainReductionDb(), utilityGate[1].gainReductionDb()));
+                    break;
+                case ToneChain::Block::adaptiveGate:
+                    adaptiveGate[0].process (left, numSamples,
+                                             values[72], values[73], values[74],
+                                             values[75], values[76], values[77]);
+                    adaptiveGate[1].process (right, numSamples,
+                                             values[72], values[73], values[74],
+                                             values[75], values[76], values[77]);
+                    gateReductionDb = std::max (gateReductionDb,
+                        std::max (adaptiveGate[0].gainReductionDb(), adaptiveGate[1].gainReductionDb()));
+                    break;
+                case ToneChain::Block::sidechainGate:
+                    sidechainGate[0].process (left, numSamples,
+                                              values[78], values[79], values[80],
+                                              values[81], values[82], values[83]);
+                    sidechainGate[1].process (right, numSamples,
+                                              values[78], values[79], values[80],
+                                              values[81], values[82], values[83]);
+                    gateReductionDb = std::max (gateReductionDb,
+                        std::max (sidechainGate[0].gainReductionDb(), sidechainGate[1].gainReductionDb()));
+                    break;
+                case ToneChain::Block::compressor:
+                    compressor[0].process (left, numSamples, values[2], values[3],
+                                           values[4], values[5], values[6], values[7]);
+                    compressor[1].process (right, numSamples, values[2], values[3],
+                                           values[4], values[5], values[6], values[7]);
+                    break;
+                case ToneChain::Block::vintageCompressor:
+                    vintageCompressor[0].process (left, numSamples, values[34], values[35],
+                                                  values[36], values[37], values[38], values[39]);
+                    vintageCompressor[1].process (right, numSamples, values[34], values[35],
+                                                  values[36], values[37], values[38], values[39]);
+                    break;
+                case ToneChain::Block::vcaCompressor:
+                    vcaCompressor[0].process (left, numSamples, values[46], values[47],
+                                              values[48], values[49], values[50], values[51]);
+                    vcaCompressor[1].process (right, numSamples, values[46], values[47],
+                                              values[48], values[49], values[50], values[51]);
+                    break;
+                case ToneChain::Block::tubeCompressor:
+                    tubeCompressor[0].process (left, numSamples, values[52], values[53],
+                                               values[54], values[55], values[56], values[57]);
+                    tubeCompressor[1].process (right, numSamples, values[52], values[53],
+                                               values[54], values[55], values[56], values[57]);
+                    break;
+                case ToneChain::Block::digitalCompressor:
+                    digitalCompressor[0].process (left, numSamples,
+                                                  values[58], values[59], values[60], values[61],
+                                                  values[62], values[63], values[64], values[65]);
+                    digitalCompressor[1].process (right, numSamples,
+                                                  values[58], values[59], values[60], values[61],
+                                                  values[62], values[63], values[64], values[65]);
+                    break;
+                case ToneChain::Block::drive:
+                    drive[0].process (left, numSamples, values[8], values[9], values[10]);
+                    drive[1].process (right, numSamples, values[8], values[9], values[10]);
+                    break;
+                case ToneChain::Block::amp:
+                    amp[0].process (left, numSamples, values[11], values[12], values[13],
+                                    values[14], values[15], values[16]);
+                    amp[1].process (right, numSamples, values[11], values[12], values[13],
+                                    values[14], values[15], values[16]);
+                    break;
+                case ToneChain::Block::cab:
+                {
+                    cab.process (left, right, numSamples);
+                    const float cabGain = values[17] / 65.0f;
+                    juce::FloatVectorOperations::multiply (left, cabGain, numSamples);
+                    juce::FloatVectorOperations::multiply (right, cabGain, numSamples);
+                    break;
+                }
+                case ToneChain::Block::studioCompressor:
+                    studioCompressor.process (left, right, numSamples,
+                                              values[40], values[41], values[42],
+                                              values[43], values[44], values[45]);
+                    studioReductionDb = studioCompressor.gainReductionDb();
+                    break;
+                case ToneChain::Block::eq:
+                {
+                    std::array<float, Eq::bandCount> eqValues {};
+                    for (int i = 0; i < Eq::bandCount; ++i)
+                        eqValues[(size_t) i] = values[(size_t) (18 + i)];
+                    eq.process (left, right, numSamples, eqValues);
+                    break;
+                }
+                case ToneChain::Block::delay:
+                    delay.process (left, right, numSamples, values[27], values[28], values[29]);
+                    break;
+                case ToneChain::Block::reverb:
+                    reverbParameters.roomSize = values[30] * 0.01f;
+                    reverbParameters.damping = values[31] * 0.01f;
+                    reverbParameters.wetLevel = values[32] * 0.006f;
+                    reverb.setParameters (reverbParameters);
+                    reverb.processStereo (left, right, numSamples);
+                    break;
+                default:
+                    break;
+            }
         }
 
         gateGainReductionDb.store (std::clamp (gateReductionDb, 0.0f, 80.0f),
                                    std::memory_order_relaxed);
-
-        if (! skipped (ToneChain::Block::compressor))
-            compressor.process (mono.data(), numSamples, values[2], values[3],
-                                values[4], values[5], values[6], values[7]);
-
-        if (! skipped (ToneChain::Block::vintageCompressor))
-            vintageCompressor.process (mono.data(), numSamples, values[34], values[35],
-                                       values[36], values[37], values[38], values[39]);
-
-        if (! skipped (ToneChain::Block::vcaCompressor))
-            vcaCompressor.process (mono.data(), numSamples, values[46], values[47],
-                                   values[48], values[49], values[50], values[51]);
-
-        if (! skipped (ToneChain::Block::tubeCompressor))
-            tubeCompressor.process (mono.data(), numSamples, values[52], values[53],
-                                    values[54], values[55], values[56], values[57]);
-
-        if (! skipped (ToneChain::Block::digitalCompressor))
-            digitalCompressor.process (mono.data(), numSamples,
-                                       values[58], values[59], values[60], values[61],
-                                       values[62], values[63], values[64], values[65]);
-
-        if (! skipped (ToneChain::Block::drive))
-            drive.process (mono.data(), numSamples, values[8], values[9], values[10]);
-
-        if (! skipped (ToneChain::Block::amp))
-            amp.process (mono.data(), numSamples, values[11], values[12], values[13],
-                         values[14], values[15], values[16]);
-
-        juce::FloatVectorOperations::copy (left, mono.data(), numSamples);
-        juce::FloatVectorOperations::copy (right, mono.data(), numSamples);
-
-        if (! skipped (ToneChain::Block::cab))
-        {
-            cab.process (left, right, numSamples);
-            const float cabGain = values[17] / 65.0f;
-            juce::FloatVectorOperations::multiply (left, cabGain, numSamples);
-            juce::FloatVectorOperations::multiply (right, cabGain, numSamples);
-        }
-
-        if (! skipped (ToneChain::Block::studioCompressor))
-        {
-            studioCompressor.process (left, right, numSamples,
-                                      values[40], values[41], values[42],
-                                      values[43], values[44], values[45]);
-            studioGainReductionDb.store (studioCompressor.gainReductionDb(),
-                                         std::memory_order_relaxed);
-        }
-        else
-        {
-            studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
-        }
-
-        if (! skipped (ToneChain::Block::eq))
-        {
-            std::array<float, Eq::bandCount> eqValues {};
-            for (int i = 0; i < Eq::bandCount; ++i)
-                eqValues[(size_t) i] = values[(size_t) (18 + i)];
-            eq.process (left, right, numSamples, eqValues);
-        }
-
-        if (! skipped (ToneChain::Block::delay))
-            delay.process (left, right, numSamples, values[27], values[28], values[29]);
-
-        if (! skipped (ToneChain::Block::reverb))
-        {
-            reverbParameters.roomSize = values[30] * 0.01f;
-            reverbParameters.damping = values[31] * 0.01f;
-            reverbParameters.wetLevel = values[32] * 0.006f;
-            reverb.setParameters (reverbParameters);
-            reverb.processStereo (left, right, numSamples);
-        }
+        studioGainReductionDb.store (studioReductionDb, std::memory_order_relaxed);
 
         /* Make-up gain. The cab normalises its impulse, which costs most of the
          * level the amp puts in, so the chain brings it back here. Kept below
@@ -1669,23 +1762,45 @@ struct tc::ToneChain::Impl
     }
 
     tc::TestTone tone;
-    InputGain input;
-    Gate gate;
-    UtilityGate utilityGate;
-    AdaptiveGate adaptiveGate;
-    SidechainGate sidechainGate;
-    OpticalCompressor compressor;
-    VintageCompressor vintageCompressor;
-    VCACompressor vcaCompressor;
-    TubeCompressor tubeCompressor;
-    DigitalCompressor digitalCompressor;
+    InputGain input[2];
+    Gate gate[2];
+    UtilityGate utilityGate[2];
+    AdaptiveGate adaptiveGate[2];
+    SidechainGate sidechainGate[2];
+    OpticalCompressor compressor[2];
+    VintageCompressor vintageCompressor[2];
+    VCACompressor vcaCompressor[2];
+    TubeCompressor tubeCompressor[2];
+    DigitalCompressor digitalCompressor[2];
     StudioCompressor studioCompressor;
-    Drive drive;
-    CleanAmp amp;
+    Drive drive[2];
+    CleanAmp amp[2];
     Cab cab;
     Eq eq;
     Delay delay;
     juce::Reverb reverb;
+
+    static constexpr std::array<ToneChain::Block, ToneChain::blockCount> defaultOrder {
+        ToneChain::Block::inputGain,
+        ToneChain::Block::gate,
+        ToneChain::Block::utilityGate,
+        ToneChain::Block::adaptiveGate,
+        ToneChain::Block::sidechainGate,
+        ToneChain::Block::compressor,
+        ToneChain::Block::vintageCompressor,
+        ToneChain::Block::vcaCompressor,
+        ToneChain::Block::tubeCompressor,
+        ToneChain::Block::digitalCompressor,
+        ToneChain::Block::drive,
+        ToneChain::Block::amp,
+        ToneChain::Block::cab,
+        ToneChain::Block::studioCompressor,
+        ToneChain::Block::eq,
+        ToneChain::Block::delay,
+        ToneChain::Block::reverb
+    };
+    std::array<std::atomic<int>, ToneChain::blockCount> orderedBlocks {};
+    std::atomic<std::uint32_t> orderVersion { 0 };
 
     // Reserve output headroom for the optical compressor's makeup gain.
     static constexpr float outputTrimDecibels = 9.0f;
@@ -1719,7 +1834,6 @@ struct tc::ToneChain::Impl
         60.0f, 35.0f, 18.0f, 18.0f, 42.0f, 25.0f
     };
 
-    std::vector<float> mono;
     std::atomic<float> peak { 0.0f };
 
     double sampleRate = 48000.0;
@@ -1758,6 +1872,11 @@ namespace tc
             return;
 
         impl->parameterValues[(size_t) parameter].store (value, std::memory_order_relaxed);
+    }
+
+    void ToneChain::setBlockOrder (const Block* order, int count)
+    {
+        impl->setBlockOrder (order, count);
     }
 
     float ToneChain::takePeakLevel()

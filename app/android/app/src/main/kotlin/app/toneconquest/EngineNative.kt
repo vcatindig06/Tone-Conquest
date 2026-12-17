@@ -28,6 +28,7 @@ object EngineNative {
     external fun nativeSetInputChannel(channel: Int): Int
     external fun nativeSetBypass(block: Int, bypassed: Boolean): Int
     external fun nativeSetParameter(parameter: Int, value: Float): Int
+    external fun nativeSetChainOrder(blocks: IntArray): Int
     external fun nativeTakePeakLevel(): Float
     external fun nativeTakeStudioGainReductionDb(): Float
     external fun nativeGateGainReductionDb(): Float

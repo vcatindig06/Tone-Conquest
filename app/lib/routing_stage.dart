@@ -5,6 +5,7 @@ const Color _stageBar = Color(0xFF171717);
 const Color _stageCard = Color(0xFF1B1B1B);
 const Color _stageWire = Color(0xFFD7D7D7);
 const Color _stageAccent = Color(0xFFF4D21C);
+const Color _stageLit = Color(0xFF50ACB8);
 
 const double _blockSize = 52;
 
@@ -154,6 +155,10 @@ class RoutingStage extends StatelessWidget {
     required this.onBankSelected,
     required this.onAllBanks,
     required this.onMenuAction,
+    this.onMoveSlot,
+    this.litSwitches = const {},
+    this.allBanksLabel = 'All',
+    this.allBanksSubLabel = 'BANKS',
   });
 
   final List<RoutingStageBlock?> chain;
@@ -177,22 +182,26 @@ class RoutingStage extends StatelessWidget {
   final ValueChanged<String> onBankSelected;
   final VoidCallback onAllBanks;
   final ValueChanged<String> onMenuAction;
+  final void Function(int from, int to)? onMoveSlot;
+  final Set<String> litSwitches;
+  final String allBanksLabel;
+  final String allBanksSubLabel;
 
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
       color: _stageBg,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final useCompact =
-                constraints.maxHeight < 420 ||
-                (constraints.maxHeight < 560 && constraints.maxWidth < 830);
-            final layout = useCompact
-                ? _StageLayout.compact
-                : _StageLayout.regular;
-            return FittedBox(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final useCompact =
+              constraints.maxHeight < 420 ||
+              (constraints.maxHeight < 560 && constraints.maxWidth < 830);
+          final layout = useCompact
+              ? _StageLayout.compact
+              : _StageLayout.regular;
+          return Padding(
+            padding: EdgeInsets.all(layout.isCompact ? 4 : 8),
+            child: FittedBox(
               fit: BoxFit.contain,
               child: SizedBox(
                 width: layout.width,
@@ -211,6 +220,9 @@ class RoutingStage extends StatelessWidget {
                         activeName: activeName,
                         selectedBank: selectedBank,
                         showAllBanks: showAllBanks,
+                        litSwitches: litSwitches,
+                        allBanksLabel: allBanksLabel,
+                        allBanksSubLabel: allBanksSubLabel,
                         triggerKey: triggerKey,
                         onPresetTap: onPresetTap,
                         onSave: onSave,
@@ -283,9 +295,9 @@ class RoutingStage extends StatelessWidget {
                   ],
                 ),
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -355,16 +367,69 @@ class RoutingStage extends StatelessWidget {
     required int index,
   }) {
     final block = chain[slot];
+    final tile = _SignalBlockTile(
+      key: ValueKey('rig-block-${block?.id ?? 'empty'}-$rowOffset-$index'),
+      block: block,
+      onTap: block == null
+          ? () => onEmptySlotTap(slot)
+          : () => onSlotTap(slot),
+    );
+    final canMove = onMoveSlot != null && slot != 0;
+    final child = DragTarget<int>(
+      key: ValueKey('rig-slot-$slot'),
+      onWillAcceptWithDetails: (details) =>
+          canMove && details.data != slot,
+      onAcceptWithDetails: (details) => onMoveSlot!(details.data, slot),
+      builder: (context, candidates, rejected) {
+        final moving = block != null && canMove
+            ? Draggable<int>(
+                data: slot,
+                rootOverlay: true,
+                feedback: Material(
+                  type: MaterialType.transparency,
+                  child: _SignalBlockTile(
+                    key: const ValueKey('rig-drag-feedback'),
+                    block: block,
+                    onTap: () {},
+                  ),
+                ),
+                childWhenDragging: Opacity(opacity: 0.25, child: tile),
+                child: tile,
+              )
+            : tile;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            moving,
+            if (candidates.isNotEmpty)
+              Positioned(
+                left: -4,
+                top: -4,
+                right: -4,
+                bottom: -4,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _stageAccent, width: 2),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _stageAccent.withValues(alpha: 0.45),
+                          blurRadius: 12,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
     return Positioned(
       left: centerX - _blockSize / 2,
       top: centerY - _blockSize / 2,
-      child: _SignalBlockTile(
-        key: ValueKey('rig-block-${block?.id ?? 'empty'}-$rowOffset-$index'),
-        block: block,
-        onTap: block == null
-            ? () => onEmptySlotTap(slot)
-            : () => onSlotTap(slot),
-      ),
+      child: child,
     );
   }
 
@@ -450,6 +515,9 @@ class _RoutingTopBar extends StatelessWidget {
     required this.activeName,
     required this.selectedBank,
     required this.showAllBanks,
+    required this.litSwitches,
+    required this.allBanksLabel,
+    required this.allBanksSubLabel,
     required this.triggerKey,
     required this.onPresetTap,
     required this.onSave,
@@ -465,6 +533,9 @@ class _RoutingTopBar extends StatelessWidget {
   final String activeName;
   final String selectedBank;
   final bool showAllBanks;
+  final Set<String> litSwitches;
+  final String allBanksLabel;
+  final String allBanksSubLabel;
   final GlobalKey triggerKey;
   final VoidCallback onPresetTap;
   final VoidCallback onSave;
@@ -588,6 +659,18 @@ class _RoutingTopBar extends StatelessWidget {
               onSelected: onMenuAction,
               itemBuilder: (context) => const [
                 PopupMenuItem<String>(
+                  key: ValueKey('preset-menu-add'),
+                  value: 'add',
+                  height: 38,
+                  child: Text('Add preset', style: TextStyle(fontSize: 12)),
+                ),
+                PopupMenuItem<String>(
+                  key: ValueKey('preset-menu-delete'),
+                  value: 'delete',
+                  height: 38,
+                  child: Text('Delete current preset', style: TextStyle(fontSize: 12)),
+                ),
+                PopupMenuItem<String>(
                   value: 'rename',
                   height: 38,
                   child: Text('Rename preset', style: TextStyle(fontSize: 12)),
@@ -622,25 +705,25 @@ class _RoutingTopBar extends StatelessWidget {
               child: SizedBox(
                 width: allWidth,
                 height: allHeight,
-                child: const Center(
+                child: Center(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'All',
-                          style: TextStyle(
+                          allBanksLabel,
+                          style: const TextStyle(
                             color: Color(0xFFE4E4E4),
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
                             height: 1.0,
                           ),
                         ),
-                        SizedBox(height: 2),
+                        const SizedBox(height: 2),
                         Text(
-                          'BANKS',
-                          style: TextStyle(
+                          allBanksSubLabel,
+                          style: const TextStyle(
                             color: Color(0xFF8F8F8F),
                             fontSize: 5.6,
                             fontWeight: FontWeight.w700,
@@ -663,10 +746,16 @@ class _RoutingTopBar extends StatelessWidget {
 
   Widget _bankButton(String letter, double width, double height, bool compact) {
     final selected = !showAllBanks && selectedBank == letter;
+    final lit = !selected && litSwitches.contains(letter);
+    final background = selected
+        ? _stageAccent
+        : lit
+            ? _stageLit
+            : const Color(0xFF262626);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 1.5),
       child: Material(
-        color: selected ? _stageAccent : const Color(0xFF262626),
+        color: background,
         borderRadius: BorderRadius.circular(4),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -679,7 +768,7 @@ class _RoutingTopBar extends StatelessWidget {
               child: Text(
                 letter,
                 style: TextStyle(
-                  color: selected
+                  color: selected || lit
                       ? const Color(0xFF141414)
                       : const Color(0xFFD0D0D0),
                   fontSize: compact ? 12.5 : 11.5,

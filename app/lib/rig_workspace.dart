@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'presets.dart';
@@ -12,6 +13,8 @@ const Color _rigText = Color(0xFFE2E8F0);
 const Color _rigMuted = Color(0xFF94A3B8);
 const Color _rigCyan = Color(0xFF38BDF8);
 const Color _rigTeal = Color(0xFF50ACB8);
+
+enum RigMode { preset, scene, stomp }
 
 class _FxFamily {
   const _FxFamily(this.name, this.icon);
@@ -340,9 +343,14 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
 };
 
 class RigWorkspaceScreen extends StatefulWidget {
-  const RigWorkspaceScreen({super.key, required this.controller});
+  const RigWorkspaceScreen({
+    super.key,
+    required this.controller,
+    this.mode = RigMode.preset,
+  });
 
   final ToneController controller;
+  final RigMode mode;
 
   @override
   State<RigWorkspaceScreen> createState() => _RigWorkspaceScreenState();
@@ -351,15 +359,138 @@ class RigWorkspaceScreen extends StatefulWidget {
 class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   late final List<_RigBlock?> _chain = [
     ..._initialRig,
-    ...List<_RigBlock?>.filled(3, null),
+    ...List<_RigBlock?>.filled(2, null),
   ];
 
   final GlobalKey _presetTriggerKey = GlobalKey();
+  final List<PresetScene?> _scenes = List<PresetScene?>.filled(8, null);
+  final List<List<String>> _stompAssignments = [
+    ['gate'],
+    ['compressor'],
+    ['drive'],
+    ['amp'],
+    ['cab'],
+    ['eq'],
+    ['delay'],
+    ['reverb'],
+  ];
   String _selectedFamily = 'Dynamics';
   int? _selectedSlot;
+  int _activeScene = 0;
   String _draftPresetName = 'Basic Routing';
   String _selectedBank = 'A';
   bool _showAllBanks = false;
+  int _appliedRigRevision = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onControllerChanged);
+    _appliedRigRevision = widget.controller.presetRigRevision;
+    if (_appliedRigRevision > 0) _applyPresetRigState();
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    if (!mounted ||
+        widget.controller.presetRigRevision == _appliedRigRevision) {
+      return;
+    }
+    setState(_applyPresetRigState);
+  }
+
+  _RigBlock? _blockById(String? id) {
+    if (id == null) return null;
+    for (final block in _initialRig) {
+      if (block.id == id) return block;
+    }
+    for (final family in _fxCatalog.values) {
+      for (final block in family) {
+        if (block.id == id) return block;
+      }
+    }
+    return null;
+  }
+
+  void _applyPresetRigState() {
+    final controller = widget.controller;
+    final layout = controller.chainLayout;
+    final restored = List<_RigBlock?>.filled(16, null);
+    for (var i = 0; i < layout.length && i < restored.length; i++) {
+      restored[i] = _blockById(layout[i]);
+    }
+    if (restored[0] == null) restored[0] = _inputBlock;
+    for (var i = 0; i < _chain.length; i++) {
+      _chain[i] = restored[i];
+    }
+    final scenes = controller.scenes;
+    for (var i = 0; i < _scenes.length; i++) {
+      final scene = i < scenes.length ? scenes[i] : null;
+      _scenes[i] = scene == null
+          ? null
+          : PresetScene(
+              parameters: Map<int, double>.from(scene.parameters),
+              enabled: Map<String, bool>.from(scene.enabled),
+            );
+    }
+    final assignments = controller.stompAssignments;
+    for (var i = 0; i < _stompAssignments.length; i++) {
+      _stompAssignments[i] = i < assignments.length
+          ? List<String>.from(assignments[i])
+          : <String>[];
+    }
+    _activeScene = controller.activeScene;
+    _selectedSlot = null;
+    _appliedRigRevision = controller.presetRigRevision;
+  }
+
+  List<String?> _chainIds() => [
+        for (final block in _chain) block?.id,
+      ];
+
+  void _syncRigState() {
+    widget.controller.updateRigState(
+      chainLayout: _chainIds(),
+      scenes: _scenes,
+      stompAssignments: _stompAssignments,
+      activeScene: _activeScene,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant RigWorkspaceScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      widget.controller.addListener(_onControllerChanged);
+      _appliedRigRevision = widget.controller.presetRigRevision;
+      _applyPresetRigState();
+    }
+    if (widget.mode == RigMode.scene &&
+        oldWidget.mode != RigMode.scene &&
+        _scenes[_activeScene] == null) {
+      _scenes[_activeScene] = _captureSnapshot();
+      _syncRigState();
+    }
+  }
+
+  PresetScene _captureSnapshot() => PresetScene(
+        parameters: widget.controller.captureParameterState(),
+        enabled: widget.controller.captureEnabledState(),
+      );
+
+  void _resetScenes() {
+    for (var i = 0; i < _scenes.length; i++) {
+      _scenes[i] = null;
+    }
+    _activeScene = 0;
+    _syncRigState();
+  }
 
   _RigBlock? get _selectedBlock {
     if (_selectedSlot == -1) return _outputBlock;
@@ -398,6 +529,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
           _chain[gateSlot] = block;
           _selectedSlot = gateSlot;
         });
+        _syncRigState();
         return;
       }
     }
@@ -411,15 +543,14 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       }
     }
 
-    var index = preferredSlot != null &&
+    final index = preferredSlot != null &&
             preferredSlot >= 0 &&
             preferredSlot < _chain.length &&
             _chain[preferredSlot] == null
         ? preferredSlot
-        : _chain.indexWhere((item) => item == null, _initialRig.length);
-    if (index < 0) index = _chain.indexWhere((item) => item == null);
+        : _chain.indexWhere((item) => item == null);
     if (index < 0) {
-      _showRigNotice(context, 'All 16 slots are occupied. Remove a catalog preview block first.');
+      _showRigNotice(context, 'All 16 slots are occupied. Remove an effect block first.');
       return;
     }
 
@@ -427,17 +558,212 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       _chain[index] = block;
       _selectedSlot = index;
     });
+    _syncRigState();
   }
 
   void _removeSelected() {
     final index = _selectedSlot;
-    if (index == null || index < 0) return;
+    if (index == null || index <= 0) return;
     final block = _chain[index];
-    if (block == null || block.isNative) return;
+    if (block == null || block.id == 'input') return;
+    if (block.hasBypass) {
+      widget.controller.setEnabled(block.id, false);
+    }
     setState(() {
       _chain[index] = null;
       _selectedSlot = null;
     });
+    _syncRigState();
+  }
+
+  void _moveBlock(int from, int to) {
+    if (from == to || from <= 0 || to <= 0) return;
+    if (from >= _chain.length || to >= _chain.length) return;
+    setState(() {
+      final moved = _chain[from];
+      _chain[from] = _chain[to];
+      _chain[to] = moved;
+      if (_selectedSlot == from) {
+        _selectedSlot = to;
+      } else if (_selectedSlot == to) {
+        _selectedSlot = from;
+      }
+    });
+    _syncRigState();
+  }
+
+  Future<void> _selectScene(int index) async {
+    final letter = String.fromCharCode(65 + index);
+    final snapshot = _scenes[index];
+    if (snapshot == null) {
+      _scenes[index] = _captureSnapshot();
+      setState(() => _activeScene = index);
+      _syncRigState();
+      _showRigNotice(context, 'Saved scene $letter.');
+      return;
+    }
+    setState(() => _activeScene = index);
+    _syncRigState();
+    await widget.controller.applyState(
+      parameters: snapshot.parameters,
+      enabledStates: snapshot.enabled,
+    );
+    if (mounted) _showRigNotice(context, 'Loaded scene $letter.');
+  }
+
+  void _saveActiveScene() {
+    _scenes[_activeScene] = _captureSnapshot();
+    final letter = String.fromCharCode(65 + _activeScene);
+    setState(() {});
+    _syncRigState();
+    _showRigNotice(context, 'Saved scene $letter.');
+  }
+
+  bool _isAssignedToSwitch(int index, _RigBlock block) {
+    for (final id in _stompAssignments[index]) {
+      if (id == block.id) return true;
+      if (id == 'gate' && block.id.startsWith('gate_')) return true;
+    }
+    return false;
+  }
+
+  List<_RigBlock> _stompBlocksFor(int index, ToneController controller) {
+    final result = <_RigBlock>[];
+    for (final id in _stompAssignments[index]) {
+      for (final block in _chain) {
+        if (block == null || !block.hasBypass || result.contains(block)) {
+          continue;
+        }
+        final matches = id == 'gate'
+            ? block.id == 'gate' || block.id.startsWith('gate_')
+            : block.id == id;
+        if (matches) {
+          result.add(block);
+          break;
+        }
+      }
+    }
+    return result;
+  }
+
+  Future<void> _toggleStompSwitch(int index) async {
+    final blocks = _stompBlocksFor(index, widget.controller);
+    final letter = String.fromCharCode(65 + index);
+    if (blocks.isEmpty) {
+      _showRigNotice(context, 'No active effect is assigned to switch $letter.');
+      return;
+    }
+    final enable = blocks.every((block) => !widget.controller.enabled(block.id));
+    for (final block in blocks) {
+      await widget.controller.setEnabled(block.id, enable);
+    }
+  }
+
+  Set<String> _litStomps(ToneController controller) {
+    final lit = <String>{};
+    for (var i = 0; i < _stompAssignments.length; i++) {
+      final blocks = _stompBlocksFor(i, controller);
+      if (blocks.any((block) => controller.enabled(block.id))) {
+        lit.add(String.fromCharCode(65 + i));
+      }
+    }
+    return lit;
+  }
+
+  Future<void> _openStompAssignDialog() async {
+    final block = _selectedBlock;
+    if (block == null || !block.hasBypass) {
+      _showRigNotice(context, 'Select a DSP effect block to assign it to a footswitch.');
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            backgroundColor: const Color(0xFF171717),
+            title: Text(
+              'Assign ${block.name} to footswitch',
+              style: const TextStyle(color: _rigText, fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            content: SizedBox(
+              width: 320,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < 8; i++)
+                    Builder(builder: (context) {
+                      final letter = String.fromCharCode(65 + i);
+                      final assigned = _isAssignedToSwitch(i, block);
+                      return ListTile(
+                        key: ValueKey('stomp-assign-$letter'),
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          assigned ? Icons.check_circle_rounded : Icons.circle_outlined,
+                          color: assigned ? _rigTeal : _rigMuted,
+                          size: 20,
+                        ),
+                        title: Text(
+                          'Switch $letter',
+                          style: const TextStyle(color: _rigText, fontSize: 13),
+                        ),
+                        onTap: () {
+                          setDialogState(() {
+                            if (assigned) {
+                              _stompAssignments[i].removeWhere(
+                                (id) =>
+                                    id == block.id ||
+                                    (id == 'gate' && block.id.startsWith('gate_')),
+                              );
+                            } else {
+                              _stompAssignments[i].add(block.id);
+                            }
+                          });
+                          setState(() {});
+                          _syncRigState();
+                        },
+                      );
+                    }),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Done'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _handleFootswitch(String letter) {
+    final index = letter.codeUnitAt(0) - 65;
+    switch (widget.mode) {
+      case RigMode.preset:
+        setState(() {
+          _selectedBank = letter;
+          _showAllBanks = false;
+        });
+      case RigMode.scene:
+        _selectScene(index);
+      case RigMode.stomp:
+        _toggleStompSwitch(index);
+    }
+  }
+
+  void _handleAllBanksAction() {
+    switch (widget.mode) {
+      case RigMode.preset:
+        setState(() => _showAllBanks = true);
+      case RigMode.scene:
+        _saveActiveScene();
+      case RigMode.stomp:
+        _openStompAssignDialog();
+    }
   }
 
   Future<void> _openFxChooser({int? preferredSlot}) async {
@@ -499,6 +825,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         _selectedSlot = null;
       }
     });
+    _syncRigState();
   }
 
   List<_PresetEntry> _presetEntries(ToneController controller) {
@@ -582,11 +909,11 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         ),
       for (final entry in visible)
         PopupMenuItem<_PresetMenuResult>(
-          value: _PresetMenuResult.select(entry),
+          value: _PresetMenuResult(entry, _PresetMenuAction.select),
           height: 42,
           padding: EdgeInsets.zero,
           child: SizedBox(
-            width: 314,
+            width: 352,
             child: Row(
               children: [
                 const SizedBox(width: 7),
@@ -633,8 +960,19 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                   tooltip: 'Rename preset',
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-                  onPressed: () => Navigator.of(context).pop(_PresetMenuResult.rename(entry)),
+                  onPressed: () => Navigator.of(context).pop(
+                    _PresetMenuResult(entry, _PresetMenuAction.rename),
+                  ),
                   icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFFBDBDBD)),
+                ),
+                IconButton(
+                  tooltip: 'Delete preset',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                  onPressed: () => Navigator.of(context).pop(
+                    _PresetMenuResult(entry, _PresetMenuAction.delete),
+                  ),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 17, color: Color(0xFFBDBDBD)),
                 ),
               ],
             ),
@@ -654,10 +992,13 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       ),
     );
     if (!mounted || result == null) return;
-    if (result.rename) {
-      await _renamePreset(result.entry);
-    } else {
-      await _selectPreset(result.entry);
+    switch (result.action) {
+      case _PresetMenuAction.rename:
+        await _renamePreset(result.entry);
+      case _PresetMenuAction.delete:
+        await _deletePreset(result.entry);
+      case _PresetMenuAction.select:
+        await _selectPreset(result.entry);
     }
   }
 
@@ -670,6 +1011,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       setState(() {
         _selectedBank = entry.bank;
         _showAllBanks = false;
+        _draftPresetName = entry.name;
       });
       _showRigNotice(context, 'Loaded ${entry.name}.');
     } catch (error) {
@@ -677,10 +1019,18 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     }
   }
 
-  Future<String?> _askPresetName(String title, String initial) {
+  Future<String?> _askPresetName(
+    String title,
+    String initial, {
+    String confirmLabel = 'Rename',
+  }) {
     return showDialog<String>(
       context: context,
-      builder: (_) => _PresetNameDialog(title: title, initialName: initial),
+      builder: (_) => _PresetNameDialog(
+        title: title,
+        initialName: initial,
+        confirmLabel: confirmLabel,
+      ),
     );
   }
 
@@ -709,12 +1059,103 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     final entries = _presetEntries(controller);
     final active = _activeEntry(controller, entries);
     try {
-      await controller.saveCurrentPreset(active.name);
+      await controller.saveCurrentPreset(
+        active.name,
+        chainLayout: _chainIds(),
+        scenes: _scenes,
+        stompAssignments: _stompAssignments,
+        activeScene: _activeScene,
+      );
       if (!mounted) return;
       _showRigNotice(context, 'Preset saved.');
     } catch (error) {
       if (mounted) _showRigNotice(context, 'Could not save preset: $error');
     }
+  }
+
+  Future<void> _addPreset() async {
+    final name = await _askPresetName(
+      'Add preset',
+      'New preset',
+      confirmLabel: 'Add',
+    );
+    if (!mounted || name == null || name.isEmpty) return;
+    if (name.length > 80) {
+      _showRigNotice(context, 'Preset name must be 80 characters or fewer.');
+      return;
+    }
+    try {
+      await widget.controller.createPreset(
+        name,
+        chainLayout: _chainIds(),
+        scenes: _scenes,
+        stompAssignments: _stompAssignments,
+        activeScene: _activeScene,
+      );
+      if (!mounted) return;
+      final entries = _presetEntries(widget.controller);
+      final active = _activeEntry(widget.controller, entries);
+      setState(() {
+        _selectedBank = active.bank;
+        _showAllBanks = false;
+      });
+      _showRigNotice(context, 'Preset added.');
+    } catch (error) {
+      if (mounted) _showRigNotice(context, 'Could not add preset: $error');
+    }
+  }
+
+  Future<void> _deletePreset(_PresetEntry entry) async {
+    final id = entry.id;
+    if (id == null) {
+      _showRigNotice(context, 'Save this preset before deleting it.');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF171717),
+        title: const Text(
+          'Delete preset?',
+          style: TextStyle(color: _rigText, fontSize: 17, fontWeight: FontWeight.w700),
+        ),
+        content: Text(
+          'Delete "${entry.name}" from this device?',
+          style: const TextStyle(color: _rigMuted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    try {
+      await widget.controller.deletePreset(id);
+      if (!mounted) return;
+      setState(() {
+        _draftPresetName = 'Basic Routing';
+        _selectedBank = 'A';
+        _showAllBanks = false;
+        _activeScene = 0;
+        _resetScenes();
+      });
+      _showRigNotice(context, 'Preset deleted.');
+    } catch (error) {
+      if (mounted) _showRigNotice(context, 'Could not delete preset: $error');
+    }
+  }
+
+  Future<void> _deleteCurrentPreset() async {
+    final controller = widget.controller;
+    final entries = _presetEntries(controller);
+    await _deletePreset(_activeEntry(controller, entries));
   }
 
   Future<void> _stepPreset(int delta) async {
@@ -731,14 +1172,17 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 
   Future<void> _handleMenuAction(String action) async {
-    if (action == 'refresh') {
-      await widget.controller.loadPresets();
-      return;
-    }
-    if (action == 'rename') {
-      final controller = widget.controller;
-      final entries = _presetEntries(controller);
-      await _renamePreset(_activeEntry(controller, entries));
+    switch (action) {
+      case 'add':
+        await _addPreset();
+      case 'delete':
+        await _deleteCurrentPreset();
+      case 'rename':
+        final controller = widget.controller;
+        final entries = _presetEntries(controller);
+        await _renamePreset(_activeEntry(controller, entries));
+      case 'refresh':
+        await widget.controller.loadPresets();
     }
   }
 
@@ -778,6 +1222,27 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
             final libraryWidth = compact ? 166.0 : 188.0;
             final parameterHeight =
                 (constraints.maxHeight * 0.36).clamp(116.0, 188.0).toDouble();
+            final sceneLetter = String.fromCharCode(65 + _activeScene);
+            final selectedBank = switch (widget.mode) {
+              RigMode.preset => _selectedBank,
+              RigMode.scene => sceneLetter,
+              RigMode.stomp => '',
+            };
+            final allBanksLabel = switch (widget.mode) {
+              RigMode.preset => 'All',
+              RigMode.scene => 'Save',
+              RigMode.stomp => 'Assign',
+            };
+            final allBanksSubLabel = switch (widget.mode) {
+              RigMode.preset => 'BANKS',
+              RigMode.scene => 'SCENE',
+              RigMode.stomp => 'SWITCH',
+            };
+            final canRemoveSelected = selected != null &&
+                _selectedSlot != null &&
+                _selectedSlot! >= 0 &&
+                selected.id != 'input' &&
+                selected.id != 'output';
 
             final stage = RoutingStage(
               chain: [
@@ -814,8 +1279,13 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               selectedSlot: _selectedSlot,
               activeCode: active.code,
               activeName: active.name,
-              selectedBank: _selectedBank,
-              showAllBanks: _showAllBanks,
+              selectedBank: selectedBank,
+              showAllBanks: widget.mode == RigMode.preset && _showAllBanks,
+              litSwitches: widget.mode == RigMode.stomp
+                  ? _litStomps(controller)
+                  : const {},
+              allBanksLabel: allBanksLabel,
+              allBanksSubLabel: allBanksSubLabel,
               triggerKey: _presetTriggerKey,
               branchClosed: [
                 _branchClosed(0, controller),
@@ -830,12 +1300,10 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               onSave: _savePreset,
               onPrevious: () => _stepPreset(-1),
               onNext: () => _stepPreset(1),
-              onBankSelected: (bank) => setState(() {
-                _selectedBank = bank;
-                _showAllBanks = false;
-              }),
-              onAllBanks: () => setState(() => _showAllBanks = true),
+              onBankSelected: _handleFootswitch,
+              onAllBanks: _handleAllBanksAction,
               onMenuAction: _handleMenuAction,
+              onMoveSlot: _moveBlock,
             );
 
             if (compactLandscape) {
@@ -860,7 +1328,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                           child: _BottomParameterPanel(
                             block: selected,
                             controller: controller,
-                            onRemove: !selected.isNative ? _removeSelected : null,
+                            onRemove: canRemoveSelected ? _removeSelected : null,
                             onClose: () => setState(() => _selectedSlot = null),
                           ),
                         ),
@@ -894,7 +1362,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                         child: _BottomParameterPanel(
                           block: selected,
                           controller: controller,
-                          onRemove: selected != null && !selected.isNative ? _removeSelected : null,
+                          onRemove: canRemoveSelected ? _removeSelected : null,
                         ),
                       ),
                     ],
@@ -923,19 +1391,25 @@ class _PresetEntry {
   final String bank;
 }
 
+enum _PresetMenuAction { select, rename, delete }
+
 class _PresetMenuResult {
-  const _PresetMenuResult.select(this.entry) : rename = false;
-  const _PresetMenuResult.rename(this.entry) : rename = true;
+  const _PresetMenuResult(this.entry, this.action);
 
   final _PresetEntry entry;
-  final bool rename;
+  final _PresetMenuAction action;
 }
 
 class _PresetNameDialog extends StatefulWidget {
-  const _PresetNameDialog({required this.title, required this.initialName});
+  const _PresetNameDialog({
+    required this.title,
+    required this.initialName,
+    required this.confirmLabel,
+  });
 
   final String title;
   final String initialName;
+  final String confirmLabel;
 
   @override
   State<_PresetNameDialog> createState() => _PresetNameDialogState();
@@ -981,7 +1455,7 @@ class _PresetNameDialogState extends State<_PresetNameDialog> {
         ),
         FilledButton(
           onPressed: _submit,
-          child: const Text('Rename'),
+          child: Text(widget.confirmLabel),
         ),
       ],
     );
@@ -1643,14 +2117,19 @@ class _BottomParameterPanel extends StatelessWidget {
                         activeTrackColor: _rigCyan,
                         onChanged: (value) => controller.setEnabled(block!.id, value),
                       ),
-                    ] else if (!block!.isNative) ...[
-                      IconButton(
-                        tooltip: 'Remove preview block',
-                        onPressed: onRemove,
-                        icon: const Icon(Icons.delete_outline_rounded, color: _rigMuted, size: 18),
-                        visualDensity: VisualDensity.compact,
-                      ),
                     ],
+                    if (onRemove != null)
+                      IconButton(
+                        key: const ValueKey('rig-remove-selected'),
+                        tooltip: 'Remove effect',
+                        onPressed: onRemove,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 40,
+                          height: 40,
+                        ),
+                        icon: const Icon(Icons.delete_outline_rounded, color: _rigMuted, size: 19),
+                      ),
                     if (onClose != null)
                       IconButton(
                         tooltip: 'Close parameters',
@@ -1778,11 +2257,12 @@ class _BottomParameterPanel extends StatelessWidget {
                               itemBuilder: (context, index) {
                                 final id = block!.parameterIds[index];
                                 return SizedBox(
-                                  width: block!.parameterIds.length > 6 ? 112 : 138,
+                                  width: block!.parameterIds.length > 6 ? 96 : 112,
                                   child: _BottomParameter(
                                     id: id,
                                     label: block!.labels[index],
                                     value: controller.parameter(id),
+                                    accentColor: _routingColor(block!),
                                     onChanged: (value) => controller.setParameter(id, value),
                                   ),
                                 );
@@ -1814,12 +2294,14 @@ class _BottomParameter extends StatelessWidget {
     required this.id,
     required this.label,
     required this.value,
+    required this.accentColor,
     required this.onChanged,
   });
 
   final int id;
   final String label;
   final double value;
+  final Color accentColor;
   final ValueChanged<double> onChanged;
 
   String get _displayValue {
@@ -1887,7 +2369,7 @@ class _BottomParameter extends StatelessWidget {
                 style: const TextStyle(color: _rigMuted, fontSize: 9, fontWeight: FontWeight.w800),
               ),
             ),
-            Text(_displayValue, style: const TextStyle(color: _rigCyan, fontSize: 9, fontWeight: FontWeight.w800)),
+            Text(_displayValue, style: TextStyle(color: accentColor, fontSize: 9, fontWeight: FontWeight.w800)),
           ],
         ),
         Expanded(
@@ -1916,16 +2398,143 @@ class _BottomParameter extends StatelessWidget {
                     ],
                   ),
                 )
-              : Slider(
+              : _SmartKnob(
+                  key: ValueKey('rig-knob-$id'),
                   value: value,
-                  min: 0,
-                  max: 100,
+                  color: accentColor,
                   onChanged: onChanged,
                 ),
         ),
       ],
     );
   }
+}
+
+class _SmartKnob extends StatefulWidget {
+  const _SmartKnob({
+    super.key,
+    required this.value,
+    required this.color,
+    required this.onChanged,
+  });
+
+  final double value;
+  final Color color;
+  final ValueChanged<double> onChanged;
+
+  @override
+  State<_SmartKnob> createState() => _SmartKnobState();
+}
+
+class _SmartKnobState extends State<_SmartKnob> {
+  double? _dragValue;
+
+  void _setValue(double value) {
+    widget.onChanged(value.clamp(0.0, 100.0).toDouble());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.hasBoundedHeight
+            ? math.min(constraints.maxWidth, constraints.maxHeight)
+            : constraints.maxWidth;
+        final size = available.clamp(38.0, 56.0).toDouble();
+        return Center(
+          child: SizedBox.square(
+            dimension: size,
+            child: Listener(
+              onPointerSignal: (event) {
+                if (event is PointerScrollEvent) {
+                  _setValue(widget.value - event.scrollDelta.dy * 0.6);
+                }
+              },
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onPanStart: (_) => _dragValue = widget.value,
+                onPanUpdate: (details) {
+                  final next = (_dragValue ?? widget.value) -
+                      details.delta.dy * 0.65 +
+                      details.delta.dx * 0.35;
+                  _dragValue = next.clamp(0.0, 100.0).toDouble();
+                  _setValue(_dragValue!);
+                },
+                onPanEnd: (_) => _dragValue = null,
+                onPanCancel: () => _dragValue = null,
+                child: CustomPaint(
+                  painter: _KnobPainter(
+                    value: widget.value,
+                    color: widget.color,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _KnobPainter extends CustomPainter {
+  const _KnobPainter({required this.value, required this.color});
+
+  final double value;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.shortestSide / 2;
+    const start = math.pi * 0.75;
+    const sweep = math.pi * 1.5;
+    final ringRadius = radius - 3.5;
+    final ringRect = Rect.fromCircle(center: center, radius: ringRadius);
+    final background = Paint()
+      ..color = const Color(0xFF263345)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
+    final active = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(ringRect, start, sweep, false, background);
+    canvas.drawArc(ringRect, start, sweep * (value / 100), false, active);
+
+    final bodyRadius = radius * 0.56;
+    canvas.drawCircle(
+      center,
+      bodyRadius,
+      Paint()..color = const Color(0xFF101A27),
+    );
+    canvas.drawCircle(
+      center,
+      bodyRadius,
+      Paint()
+        ..color = const Color(0xFF3A4E66)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+
+    final angle = start + sweep * (value / 100);
+    final direction = Offset(math.cos(angle), math.sin(angle));
+    canvas.drawLine(
+      center + direction * bodyRadius * 0.25,
+      center + direction * bodyRadius * 0.82,
+      Paint()
+        ..color = color
+        ..strokeWidth = 2.6
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawCircle(center, 2.2, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _KnobPainter oldDelegate) =>
+      oldDelegate.value != value || oldDelegate.color != color;
 }
 
 void _showRigNotice(BuildContext context, String message) {

@@ -63,6 +63,10 @@ class MainActivity : FlutterActivity() {
                             val value = call.argument<Double>("value")?.toFloat() ?: Float.NaN
                             result.success(EngineNative.nativeSetParameter(parameter, value) == 0)
                         }
+                        "setChainOrder" -> {
+                            val blocks = call.argument<List<Int>>("blocks") ?: emptyList()
+                            result.success(EngineNative.nativeSetChainOrder(blocks.toIntArray()) == 0)
+                        }
                         "takePeakLevel" -> result.success(EngineNative.nativeTakePeakLevel().toDouble())
                         "takeStudioGainReductionDb" -> result.success(EngineNative.nativeTakeStudioGainReductionDb().toDouble())
                         "gateGainReductionDb" -> result.success(EngineNative.nativeGateGainReductionDb().toDouble())

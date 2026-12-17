@@ -82,6 +82,41 @@ namespace
         return out;
     }
 
+    Render renderWithOrder (const std::vector<tc::ToneChain::Block>& order,
+                            const Bypass& bypass)
+    {
+        tc::ToneChain chain;
+        chain.prepare (sampleRate, blockSize);
+        chain.setBlockOrder (order.data(), (int) order.size());
+        chain.setBypass (tc::ToneChain::Block::gate, bypass.gate);
+        chain.setBypass (tc::ToneChain::Block::compressor, bypass.compressor);
+        chain.setBypass (tc::ToneChain::Block::vintageCompressor, bypass.vintageCompressor);
+        chain.setBypass (tc::ToneChain::Block::studioCompressor, bypass.studioCompressor);
+        chain.setBypass (tc::ToneChain::Block::vcaCompressor, bypass.vcaCompressor);
+        chain.setBypass (tc::ToneChain::Block::tubeCompressor, bypass.tubeCompressor);
+        chain.setBypass (tc::ToneChain::Block::digitalCompressor, bypass.digitalCompressor);
+        chain.setBypass (tc::ToneChain::Block::utilityGate, bypass.utilityGate);
+        chain.setBypass (tc::ToneChain::Block::adaptiveGate, bypass.adaptiveGate);
+        chain.setBypass (tc::ToneChain::Block::sidechainGate, bypass.sidechainGate);
+        chain.setBypass (tc::ToneChain::Block::delay, bypass.delay);
+        chain.setBypass (tc::ToneChain::Block::reverb, bypass.reverb);
+        chain.reset();
+
+        Render out;
+        out.left.assign ((size_t) sampleCount, 0.0f);
+        out.right.assign ((size_t) sampleCount, 0.0f);
+
+        for (int block = 0; block < blockCount; ++block)
+        {
+            const size_t offset = (size_t) block * (size_t) blockSize;
+            chain.process (nullptr, out.left.data() + offset, out.right.data() + offset, blockSize);
+            out.maxStudioGainReductionDb = std::max (out.maxStudioGainReductionDb,
+                                                     chain.takeStudioGainReductionDb());
+        }
+
+        return out;
+    }
+
     Render renderWithParameter (int parameter, float value,
                                 bool enableVintageCompressor = false,
                                 bool enableStudioCompressor = false,
@@ -842,6 +877,57 @@ int main()
     {
         std::printf ("FAIL: amp tone parameter does not change the sound\n");
         ++failures;
+    }
+
+    //==========================================================================
+    /* Block order: swapping two active blocks must change the render, so the
+     * engine follows the saved layout rather than a fixed signal path. */
+    {
+        const std::vector<tc::ToneChain::Block> defaultChain = {
+            tc::ToneChain::Block::inputGain,
+            tc::ToneChain::Block::gate,
+            tc::ToneChain::Block::compressor,
+            tc::ToneChain::Block::vintageCompressor,
+            tc::ToneChain::Block::vcaCompressor,
+            tc::ToneChain::Block::tubeCompressor,
+            tc::ToneChain::Block::digitalCompressor,
+            tc::ToneChain::Block::drive,
+            tc::ToneChain::Block::amp,
+            tc::ToneChain::Block::cab,
+            tc::ToneChain::Block::studioCompressor,
+            tc::ToneChain::Block::eq,
+            tc::ToneChain::Block::delay,
+            tc::ToneChain::Block::reverb,
+        };
+        const std::vector<tc::ToneChain::Block> swapped = {
+            tc::ToneChain::Block::inputGain,
+            tc::ToneChain::Block::gate,
+            tc::ToneChain::Block::vintageCompressor,
+            tc::ToneChain::Block::vcaCompressor,
+            tc::ToneChain::Block::tubeCompressor,
+            tc::ToneChain::Block::digitalCompressor,
+            tc::ToneChain::Block::drive,
+            tc::ToneChain::Block::amp,
+            tc::ToneChain::Block::cab,
+            tc::ToneChain::Block::studioCompressor,
+            tc::ToneChain::Block::eq,
+            tc::ToneChain::Block::delay,
+            tc::ToneChain::Block::reverb,
+            tc::ToneChain::Block::compressor,
+        };
+        const Bypass orderBypass {};
+        const Render defaultOrderRender = renderWithOrder (defaultChain, orderBypass);
+        const Render swappedOrderRender = renderWithOrder (swapped, orderBypass);
+        const double orderDifference = differenceRms (defaultOrderRender, swappedOrderRender);
+
+        std::printf ("block order: change %.4f, smallest allowed %.4f\n",
+                     orderDifference, smallestChange);
+
+        if (orderDifference < smallestChange)
+        {
+            std::printf ("FAIL: moving the optical compressor after reverb does not change the render\n");
+            ++failures;
+        }
     }
 
     //==========================================================================

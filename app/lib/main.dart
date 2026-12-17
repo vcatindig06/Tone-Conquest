@@ -299,6 +299,7 @@ class ToneConquestShell extends StatefulWidget {
 class _ToneConquestShellState extends State<ToneConquestShell> {
   static const _labels = ['Rig', 'Community', 'Library', 'Settings'];
   int _selectedIndex = 0;
+  rig.RigMode _rigMode = rig.RigMode.preset;
 
   @override
   void initState() {
@@ -320,7 +321,10 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
     final shortLandscape = isLandscape && screen.height < 520;
 
     final pages = <Widget>[
-      rig.RigWorkspaceScreen(controller: widget.controller),
+      rig.RigWorkspaceScreen(
+        controller: widget.controller,
+        mode: _rigMode,
+      ),
       CommunityScreen(controller: widget.controller),
       LibraryScreen(controller: widget.controller),
       SettingsScreen(controller: widget.controller),
@@ -332,7 +336,7 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
         final audioReady = widget.controller.status?.audioOpen ?? false;
         return Scaffold(
           appBar: AppBar(
-            toolbarHeight: shortLandscape ? 38 : kToolbarHeight,
+            toolbarHeight: shortLandscape ? 48 : kToolbarHeight,
             title: Text(
               _labels[_selectedIndex],
               style: TextStyle(
@@ -341,6 +345,13 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
               ),
             ),
             actions: [
+              if (_selectedIndex == 0) ...[
+                _RigModeSwitch(
+                  mode: _rigMode,
+                  onChanged: (mode) => setState(() => _rigMode = mode),
+                ),
+                SizedBox(width: shortLandscape ? 6 : 10),
+              ],
               Padding(
                 padding: EdgeInsets.only(right: shortLandscape ? 10 : 18),
                 child: Container(
@@ -404,6 +415,67 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
                 ),
         );
       },
+    );
+  }
+}
+
+class _RigModeSwitch extends StatelessWidget {
+  const _RigModeSwitch({required this.mode, required this.onChanged});
+
+  final rig.RigMode mode;
+  final ValueChanged<rig.RigMode> onChanged;
+
+  static const _modes = [
+    (rig.RigMode.preset, 'PRESET', 'rig-mode-preset'),
+    (rig.RigMode.scene, 'SCENE', 'rig-mode-scene'),
+    (rig.RigMode.stomp, 'STOMP', 'rig-mode-stomp'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: _slate1.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _white.withValues(alpha: 0.08)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final entry in _modes)
+            Tooltip(
+              message: '${entry.$2} mode',
+              child: Material(
+                color: mode == entry.$1
+                    ? _cyan.withValues(alpha: 0.2)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(6),
+                child: InkWell(
+                  key: ValueKey(entry.$3),
+                  onTap: () => onChanged(entry.$1),
+                  borderRadius: BorderRadius.circular(6),
+                  child: SizedBox(
+                    width: 58,
+                    height: 36,
+                    child: Center(
+                      child: Text(
+                        entry.$2,
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: mode == entry.$1 ? _white : _slate2,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

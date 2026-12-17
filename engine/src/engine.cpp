@@ -18,6 +18,7 @@
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_dsp/juce_dsp.h>
 
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <memory>
@@ -144,6 +145,14 @@ namespace
         void setParameter (int parameter, float value)
         {
             chain.setParameter (parameter, value);
+        }
+
+        void setChainOrder (const int* blocks, int count)
+        {
+            std::array<tc::ToneChain::Block, tc::ToneChain::blockCount> order {};
+            for (int i = 0; i < count && i < tc::ToneChain::blockCount; ++i)
+                order[(size_t) i] = static_cast<tc::ToneChain::Block> (blocks[i]);
+            chain.setBlockOrder (order.data(), count);
         }
 
         float takePeakLevel()
@@ -325,6 +334,24 @@ extern "C"
             return 1;
 
         outputCallback.setParameter (parameter, value);
+        return 0;
+    }
+
+    int tc_engine_set_chain_order(const int* blocks, int count)
+    {
+        if (blocks == nullptr || count != TC_BLOCK_COUNT)
+            return 1;
+
+        bool seen[TC_BLOCK_COUNT] = {};
+        for (int i = 0; i < count; ++i)
+        {
+            const int block = blocks[i];
+            if (block < 0 || block >= TC_BLOCK_COUNT || seen[block])
+                return 1;
+            seen[block] = true;
+        }
+
+        outputCallback.setChainOrder (blocks, count);
         return 0;
     }
 

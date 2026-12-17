@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +34,7 @@ void main() {
           return <Map<String, Object?>>[];
         case 'setParameter':
         case 'setBypass':
+        case 'setChainOrder':
         case 'stop':
           return true;
         case 'takePeakLevel':
@@ -418,7 +421,7 @@ void main() {
     expect(preset.parameters[33], 91); // Old Master level.
     expect(preset.parameters.containsKey(2), isFalse);
     expect(preset.enabled['drive'], isTrue);
-    expect(preset.toJson(), contains('"schemaVersion":8'));
+    expect(preset.toJson(), contains('"schemaVersion":9'));
   });
 
   testWidgets('vintage compressor exposes its own six native controls',
@@ -461,7 +464,7 @@ void main() {
     expect(preset.parameters[34], isNull);
     expect(preset.enabled['compressor'], isTrue);
     expect(preset.enabled['compressor_vintage'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":8'));
+    expect(preset.toJson(), contains('"schemaVersion":9'));
   });
 
   testWidgets('studio compressor exposes linked gain reduction and six controls',
@@ -506,7 +509,7 @@ void main() {
     expect(preset.parameters[40], isNull);
     expect(preset.enabled['compressor_vintage'], isTrue);
     expect(preset.enabled['compressor_studio'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":8'));
+    expect(preset.toJson(), contains('"schemaVersion":9'));
   });
 
   testWidgets('VCA compressor exposes six native controls and starts bypassed',
@@ -550,7 +553,7 @@ void main() {
     expect(preset.parameters[46], isNull);
     expect(preset.enabled['compressor_studio'], isTrue);
     expect(preset.enabled['compressor_vca'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":8'));
+    expect(preset.toJson(), contains('"schemaVersion":9'));
   });
 
   testWidgets('tube compressor exposes six native controls and starts bypassed',
@@ -639,7 +642,7 @@ void main() {
     expect(preset.parameters[52], isNull);
     expect(preset.enabled['compressor_vca'], isTrue);
     expect(preset.enabled['compressor_tube'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":8'));
+    expect(preset.toJson(), contains('"schemaVersion":9'));
   });
 
   test('version-6 presets retain Tube parameters and accept the Digital parameter range', () {
@@ -654,7 +657,7 @@ void main() {
     expect(preset.parameters[58], isNull);
     expect(preset.enabled['compressor_tube'], isTrue);
     expect(preset.enabled['compressor_digital'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":8'));
+    expect(preset.toJson(), contains('"schemaVersion":9'));
   });
 
   test('version-7 presets retain Digital settings and accept the new gate schema', () {
@@ -670,7 +673,7 @@ void main() {
     expect(preset.enabled['gate_utility'], isNull);
     expect(preset.enabled['gate_adaptive'], isNull);
     expect(preset.enabled['gate_sidechain'], isNull);
-    expect(preset.toJson(), contains('"schemaVersion":8'));
+    expect(preset.toJson(), contains('"schemaVersion":9'));
   });
 
   testWidgets('preset bar renames the default routing preset and saves it beside the dropdown',
@@ -987,6 +990,489 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Add effect'), findsNothing);
     expect(find.byKey(const ValueKey('rig-block-eq_parametric-8-6')), findsOneWidget);
+  });
+
+  testWidgets('preset three-dot menu adds and deletes presets',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var presets = <Map<String, Object?>>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_engineChannel, (call) async {
+      switch (call.method) {
+        case 'listPresets':
+          return presets;
+        case 'savePreset':
+          final arguments = call.arguments as Map<Object?, Object?>;
+          final id = arguments['id'] as String;
+          final name = arguments['name'] as String;
+          presets = [
+            ...presets.where((preset) => preset['id'] != id),
+            {'id': id, 'name': name, 'updatedAt': 0},
+          ];
+          return true;
+        case 'deletePreset':
+          final arguments = call.arguments as Map<Object?, Object?>;
+          presets = [
+            ...presets.where((preset) => preset['id'] != arguments['id']),
+          ];
+          return true;
+        case 'setParameter':
+        case 'setBypass':
+          return true;
+        default:
+          return null;
+      }
+    });
+
+    final controller = ToneController();
+    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Preset options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('preset-menu-add')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add preset'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Lead Preset');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+    expect(controller.presets.single.name, 'Lead Preset');
+    expect(find.text('Lead Preset'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Choose preset'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Delete preset'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Preset options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('preset-menu-delete')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete preset?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(controller.presets, isEmpty);
+    expect(find.text('Basic Routing'), findsOneWidget);
+    controller.dispose();
+  });
+
+  testWidgets('effect blocks can be removed, re-added, and dragged to another slot',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-7')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-remove-selected')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rig-block-empty-0-7')), findsOneWidget);
+    expect(controller.enabled('drive'), isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-0-7')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-family-Drive')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-drive')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rig-block-drive-0-7')), findsOneWidget);
+
+    final start = tester.getCenter(find.byKey(const ValueKey('rig-block-drive-0-7')));
+    final end = tester.getCenter(find.byKey(const ValueKey('rig-block-empty-8-6')));
+    await tester.dragFrom(start, end - start);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rig-block-drive-8-6')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-empty-0-7')), findsOneWidget);
+  });
+
+  testWidgets('effect parameters use rotary knobs that change on drag',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-7')));
+    await tester.pumpAndSettle();
+    final knob = find.byKey(const ValueKey('rig-knob-8'));
+    expect(knob, findsOneWidget);
+    expect(find.byType(Slider), findsNothing);
+    final before = controller.parameter(8);
+    await tester.drag(knob, const Offset(0, -60));
+    await tester.pumpAndSettle();
+    expect(controller.parameter(8), greaterThan(before));
+  });
+
+  testWidgets('preset, scene, and stomp modes follow their footswitch rules',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('rig-mode-preset')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mode-scene')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mode-stomp')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('rig-mode-scene')));
+    await tester.pumpAndSettle();
+    expect(find.text('Save'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('preset-bank-B')));
+    await tester.pumpAndSettle();
+    await controller.setParameter(8, 80);
+    await controller.setEnabled('drive', false);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('preset-bank-A')));
+    await tester.pumpAndSettle();
+    expect(controller.parameter(8), 10);
+    expect(controller.enabled('drive'), isTrue);
+
+    await tester.tap(find.byKey(const ValueKey('rig-mode-stomp')));
+    await tester.pumpAndSettle();
+    expect(controller.enabled('gate'), isTrue);
+    await tester.tap(find.byKey(const ValueKey('preset-bank-A')));
+    await tester.pumpAndSettle();
+    expect(controller.enabled('gate'), isFalse);
+    await tester.tap(find.byKey(const ValueKey('preset-bank-A')));
+    await tester.pumpAndSettle();
+    expect(controller.enabled('gate'), isTrue);
+  });
+
+  test('preset schema 9 stores layout, scenes, and stomp assignments and keeps old presets valid', () {
+    final saved = TonePreset(
+      name: 'Full preset',
+      parameters: {8: 73},
+      enabled: {'drive': true},
+      createdAt: DateTime.utc(2026, 1, 1),
+      updatedAt: DateTime.utc(2026, 1, 2),
+      chainLayout: [
+        'input',
+        'gate',
+        'drive',
+        null,
+        null,
+        null,
+        null,
+        null,
+        'amp',
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+      ],
+      scenes: [
+        PresetScene(parameters: {8: 40}, enabled: {'drive': false}),
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+      ],
+      stompAssignments: [
+        ['gate', 'drive'],
+        ['compressor'],
+        ['amp'],
+        ['cab'],
+        ['eq'],
+        ['delay'],
+        ['reverb'],
+        ['drive'],
+      ],
+      activeScene: 2,
+    );
+    final json = saved.toJson();
+    expect(json, contains('"schemaVersion":9'));
+    final restored = TonePreset.fromJson(json);
+    expect(restored.chainLayout![2], 'drive');
+    expect(restored.chainLayout![3], isNull);
+    expect(restored.scenes![0]!.parameters[8], 40);
+    expect(restored.scenes![0]!.enabled['drive'], isFalse);
+    expect(restored.scenes![1], isNull);
+    expect(restored.stompAssignments![0], ['gate', 'drive']);
+    expect(restored.stompAssignments![7], ['drive']);
+    expect(restored.activeScene, 2);
+
+    final legacy = TonePreset.fromJson(
+      '{"schemaVersion":8,"name":"Old tone","parameters":{"8":55},"bypass":{}}',
+    );
+    expect(legacy.parameters[8], 55);
+    expect(legacy.chainLayout, isNull);
+    expect(legacy.scenes, isNull);
+    expect(legacy.stompAssignments, isNull);
+    expect(legacy.activeScene, isNull);
+  });
+
+  testWidgets('preset save and load restore layout, scenes, and stomp assignments',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const legacyPreset =
+        '{"schemaVersion":8,"name":"Legacy","parameters":{},"bypass":{}}';
+    var presets = <Map<String, Object?>>[];
+    var savedId = '';
+    var savedJson = '';
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_engineChannel, (call) async {
+      switch (call.method) {
+        case 'listPresets':
+          return presets;
+        case 'savePreset':
+          final arguments = call.arguments as Map<Object?, Object?>;
+          savedId = arguments['id'] as String;
+          final name = arguments['name'] as String;
+          savedJson = arguments['json'] as String;
+          presets = [
+            ...presets.where((preset) => preset['id'] != savedId),
+            {'id': savedId, 'name': name, 'updatedAt': 0},
+          ];
+          return true;
+        case 'loadPreset':
+          final arguments = call.arguments as Map<Object?, Object?>;
+          if (arguments['id'] == 'legacy') return legacyPreset;
+          return savedJson;
+        case 'setParameter':
+        case 'setBypass':
+          return true;
+        default:
+          return null;
+      }
+    });
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pump();
+
+    await controller.setParameter(8, 80);
+    await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-7')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-remove-selected')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rig-block-empty-0-7')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('rig-mode-scene')));
+    await tester.pumpAndSettle();
+    await controller.setParameter(8, 35);
+    await tester.tap(find.byKey(const ValueKey('preset-bank-B')));
+    await tester.pumpAndSettle();
+    await controller.setParameter(8, 99);
+
+    await tester.tap(find.byKey(const ValueKey('rig-mode-stomp')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-block-reverb-8-5')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('preset-bank-All')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('stomp-assign-A')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('rig-mode-preset')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('preset-save-button')));
+    await tester.pumpAndSettle();
+    expect(savedJson, contains('"schemaVersion":9'));
+    final saved = TonePreset.fromJson(savedJson);
+    expect(saved.chainLayout![7], isNull);
+    expect(saved.scenes![1]!.parameters[8], 35);
+    expect(saved.stompAssignments![0], contains('reverb'));
+    expect(saved.activeScene, 1);
+
+    await controller.loadPreset('legacy');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rig-block-drive-0-7')), findsOneWidget);
+    expect(controller.parameter(8), 10);
+
+    await controller.loadPreset(savedId);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rig-block-empty-0-7')), findsOneWidget);
+    expect(controller.parameter(8), 99);
+    expect(controller.activeScene, 1);
+
+    await tester.tap(find.byKey(const ValueKey('rig-mode-scene')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('preset-bank-B')));
+    await tester.pumpAndSettle();
+    expect(controller.parameter(8), 35);
+
+    await tester.tap(find.byKey(const ValueKey('rig-mode-stomp')));
+    await tester.pumpAndSettle();
+    expect(controller.enabled('gate'), isTrue);
+    expect(controller.enabled('reverb'), isTrue);
+    await tester.tap(find.byKey(const ValueKey('preset-bank-A')));
+    await tester.pumpAndSettle();
+    expect(controller.enabled('gate'), isFalse);
+    expect(controller.enabled('reverb'), isFalse);
+    await tester.tap(find.byKey(const ValueKey('preset-bank-A')));
+    await tester.pumpAndSettle();
+    expect(controller.enabled('gate'), isTrue);
+    expect(controller.enabled('reverb'), isTrue);
+  });
+
+  test('engine chain order follows the layout and includes every native block', () {
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+
+    final order = controller.engineChainOrder([
+      'input',
+      'gate_utility',
+      'compressor',
+      null,
+      'amp',
+      'drive',
+      'cab',
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+
+    expect(order.length, 17);
+    expect(order.toSet().length, 17);
+    expect(order.sublist(0, 6), [0, 14, 2, 5, 4, 6]);
+    expect(order.indexOf(14), lessThan(order.indexOf(1)));
+  });
+
+  test('removed blocks stay bypassed in the engine when presets or scenes enable them',
+      () async {
+    List<String?> layout({required bool drive}) => [
+          'input',
+          'gate',
+          'compressor',
+          'compressor_vintage',
+          'compressor_vca',
+          'compressor_tube',
+          'compressor_digital',
+          if (drive) 'drive' else null,
+          'amp',
+          'cab',
+          'compressor_studio',
+          'eq',
+          'delay',
+          'reverb',
+          null,
+          null,
+        ];
+    final presetJson = jsonEncode({
+      'schemaVersion': 9,
+      'name': 'Removed Drive',
+      'parameters': <String, Object>{},
+      'bypass': <String, Object>{},
+      'chain': layout(drive: false),
+    });
+    final bypasses = <int, bool>{};
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_engineChannel, (call) async {
+      switch (call.method) {
+        case 'loadPreset':
+          return presetJson;
+        case 'setBypass':
+          final arguments = call.arguments as Map<Object?, Object?>;
+          bypasses[arguments['block'] as int] =
+              arguments['bypassed'] as bool;
+          return true;
+        case 'setParameter':
+        case 'setChainOrder':
+          return true;
+        default:
+          return null;
+      }
+    });
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await controller.loadPreset('removed-drive');
+    expect(controller.enabled('drive'), isTrue);
+    expect(bypasses[4], isTrue);
+
+    await controller.setEnabled('drive', true);
+    expect(bypasses[4], isTrue);
+
+    await controller.applyState(
+      parameters: const {8: 60},
+      enabledStates: const {'drive': true, 'amp': true},
+    );
+    expect(bypasses[4], isTrue);
+    expect(bypasses[5], isFalse);
+
+    controller.updateRigState(chainLayout: layout(drive: true));
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+    expect(bypasses[4], isFalse);
+  });
+
+  testWidgets('moving a block sends the new DSP order to the engine',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    List<int>? lastOrder;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_engineChannel, (call) async {
+      switch (call.method) {
+        case 'listPresets':
+          return <Map<String, Object?>>[];
+        case 'setChainOrder':
+          final arguments = call.arguments as Map<Object?, Object?>;
+          lastOrder = (arguments['blocks'] as List).cast<int>();
+          return true;
+        case 'setParameter':
+        case 'setBypass':
+          return true;
+        default:
+          return null;
+      }
+    });
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
+    await tester.pump();
+
+    final start = tester.getCenter(find.byKey(const ValueKey('rig-block-drive-0-7')));
+    final end = tester.getCenter(find.byKey(const ValueKey('rig-block-empty-8-6')));
+    await tester.dragFrom(start, end - start);
+    await tester.pumpAndSettle();
+
+    expect(lastOrder, isNotNull);
+    expect(lastOrder!.length, 17);
+    expect(lastOrder!.toSet().length, 17);
+    expect(lastOrder!.indexOf(4), greaterThan(lastOrder!.indexOf(10)));
   });
 
   testWidgets('native parameter controls retain editable state locally',

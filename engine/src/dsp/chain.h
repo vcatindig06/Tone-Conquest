@@ -30,6 +30,9 @@ namespace tc
          * buffers into pieces of this size. */
         static constexpr int maxBlockSize = 256;
 
+        /* Number of native processing blocks (one entry per Block value). */
+        static constexpr int blockCount = 17;
+
         /* Every native processing stage has an independent bypass. The host
          * test compares renders with a stage active and bypassed. */
         enum class Block
@@ -69,6 +72,11 @@ namespace tc
          * audio callback. No locks or allocations occur in process(). */
         void setBypass (Block block, bool shouldBypass);
         void setParameter (int parameter, float value);
+
+        /* Sets the order in which the native blocks process audio. Pass each
+         * block at most once; any block not in order is appended in its default
+         * position. Safe to call from the UI thread while process() runs. */
+        void setBlockOrder (const Block* order, int count);
         static constexpr int parameterCount = 84;
 
         /* Processes numSamples (at most maxBlockSize).

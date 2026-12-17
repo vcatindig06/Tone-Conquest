@@ -29,6 +29,50 @@ class PresetSummary {
   }
 }
 
+class PresetScene {
+  const PresetScene({required this.parameters, required this.enabled});
+
+  final Map<int, double> parameters;
+  final Map<String, bool> enabled;
+
+  factory PresetScene.fromJson(Map<Object?, Object?> raw) {
+    final parameters = <int, double>{};
+    final enabled = <String, bool>{};
+    final parametersJson = raw['parameters'];
+    if (parametersJson is Map) {
+      for (final entry in parametersJson.entries) {
+        final id = int.tryParse(entry.key.toString());
+        final value = entry.value;
+        if (id == null || value is! num) continue;
+        if (id >= 0 && id < ToneController.parameterCount) {
+          parameters[id] = value.toDouble().clamp(0, 100).toDouble();
+        }
+      }
+    }
+    final enabledJson = raw['enabled'];
+    if (enabledJson is Map) {
+      for (final entry in enabledJson.entries) {
+        final id = entry.key.toString();
+        if (ToneController.nativeBlockIds.contains(id) &&
+            entry.value is bool) {
+          enabled[id] = entry.value as bool;
+        }
+      }
+    }
+    return PresetScene(parameters: parameters, enabled: enabled);
+  }
+
+  Map<String, Object?> toJson() {
+    return {
+      'parameters': {
+        for (final entry in parameters.entries)
+          entry.key.toString(): entry.value,
+      },
+      'enabled': enabled,
+    };
+  }
+}
+
 class TonePreset {
   const TonePreset({
     required this.name,
@@ -36,6 +80,10 @@ class TonePreset {
     required this.enabled,
     required this.createdAt,
     required this.updatedAt,
+    this.chainLayout,
+    this.scenes,
+    this.stompAssignments,
+    this.activeScene,
   });
 
   final String name;
@@ -43,6 +91,10 @@ class TonePreset {
   final Map<String, bool> enabled;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final List<String?>? chainLayout;
+  final List<PresetScene?>? scenes;
+  final List<List<String>>? stompAssignments;
+  final int? activeScene;
 
   static const Map<int, int> _legacyV1ParameterMap = {
     0: 0,
@@ -90,7 +142,8 @@ class TonePreset {
             schemaVersion.toInt() != 5 &&
             schemaVersion.toInt() != 6 &&
             schemaVersion.toInt() != 7 &&
-            schemaVersion.toInt() != 8)) {
+            schemaVersion.toInt() != 8 &&
+            schemaVersion.toInt() != 9)) {
       throw const FormatException('This preset version is not supported.');
     }
     final sourceVersion = schemaVersion.toInt();
@@ -140,12 +193,60 @@ class TonePreset {
       enabled: enabled,
       createdAt: created ?? DateTime.now(),
       updatedAt: updated ?? DateTime.now(),
+      chainLayout: _parseChainLayout(decoded['chain']),
+      scenes: _parseScenes(decoded['scenes']),
+      stompAssignments: _parseStompAssignments(decoded['stompAssignments']),
+      activeScene: _parseActiveScene(decoded['activeScene']),
     );
+  }
+
+  static List<String?>? _parseChainLayout(Object? raw) {
+    if (raw is! List) return null;
+    final result = List<String?>.filled(16, null);
+    for (var i = 0; i < raw.length && i < 16; i++) {
+      final value = raw[i];
+      if (value is String && value.isNotEmpty) result[i] = value;
+    }
+    return result;
+  }
+
+  static List<PresetScene?>? _parseScenes(Object? raw) {
+    if (raw is! List) return null;
+    final result = List<PresetScene?>.filled(8, null);
+    for (var i = 0; i < raw.length && i < 8; i++) {
+      final entry = raw[i];
+      if (entry is Map) result[i] = PresetScene.fromJson(entry);
+    }
+    return result;
+  }
+
+  static List<List<String>>? _parseStompAssignments(Object? raw) {
+    if (raw is! List) return null;
+    final result = <List<String>>[];
+    for (var i = 0; i < 8; i++) {
+      final ids = <String>[];
+      if (i < raw.length && raw[i] is List) {
+        for (final item in raw[i] as List) {
+          if (item is String &&
+              ToneController.allVisibleBlockIds.contains(item) &&
+              !ids.contains(item)) {
+            ids.add(item);
+          }
+        }
+      }
+      result.add(ids);
+    }
+    return result;
+  }
+
+  static int? _parseActiveScene(Object? raw) {
+    if (raw is! num) return null;
+    return raw.toInt().clamp(0, 7);
   }
 
   String toJson() {
     return jsonEncode({
-      'schemaVersion': 8,
+      'schemaVersion': 9,
       'name': name,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
@@ -157,6 +258,14 @@ class TonePreset {
         for (final entry in enabled.entries)
           entry.key: !entry.value,
       },
+      if (chainLayout != null) 'chain': chainLayout,
+      if (scenes != null)
+        'scenes': [for (final scene in scenes!) scene?.toJson()],
+      if (stompAssignments != null)
+        'stompAssignments': [
+          for (final ids in stompAssignments!) List<String>.from(ids),
+        ],
+      if (activeScene != null) 'activeScene': activeScene,
     });
   }
 
@@ -167,6 +276,14 @@ class TonePreset {
       enabled: Map<String, bool>.from(enabled),
       createdAt: createdAt,
       updatedAt: updatedAt ?? DateTime.now(),
+      chainLayout: chainLayout == null ? null : List<String?>.from(chainLayout!),
+      scenes: scenes == null ? null : List<PresetScene?>.from(scenes!),
+      stompAssignments: stompAssignments == null
+          ? null
+          : [
+              for (final ids in stompAssignments!) List<String>.from(ids),
+            ],
+      activeScene: activeScene,
     );
   }
 }
@@ -246,6 +363,34 @@ class ToneController extends ChangeNotifier {
   }
 
   static const int parameterCount = 84;
+  static const List<String?> defaultChainLayout = [
+    'input',
+    'gate',
+    'compressor',
+    'compressor_vintage',
+    'compressor_vca',
+    'compressor_tube',
+    'compressor_digital',
+    'drive',
+    'amp',
+    'cab',
+    'compressor_studio',
+    'eq',
+    'delay',
+    'reverb',
+    null,
+    null,
+  ];
+  static const List<List<String>> defaultStompAssignments = [
+    ['gate'],
+    ['compressor'],
+    ['drive'],
+    ['amp'],
+    ['cab'],
+    ['eq'],
+    ['delay'],
+    ['reverb'],
+  ];
   static const Set<String> _optionalBlocksDisabledWhenMissing = {
     'compressor_vintage',
     'compressor_studio',
@@ -403,6 +548,13 @@ class ToneController extends ChangeNotifier {
   EngineStatus? _status;
   String? _currentPresetId;
   String? _currentPresetName;
+  List<String?> _chainLayout = List<String?>.from(defaultChainLayout);
+  List<PresetScene?> _scenes = List<PresetScene?>.filled(8, null);
+  List<List<String>> _stompAssignments = [
+    for (final ids in defaultStompAssignments) List<String>.from(ids),
+  ];
+  int _activeScene = 0;
+  int _presetRigRevision = 0;
   double _peak = 0;
   double _studioGainReductionDb = 0;
   double _gateGainReductionDb = 0;
@@ -419,6 +571,39 @@ class ToneController extends ChangeNotifier {
   double get gateGainReductionDb => _gateGainReductionDb;
   bool get busy => _busy;
   bool get isRunning => _status?.running ?? false;
+  List<String?> get chainLayout => List.unmodifiable(_chainLayout);
+  List<PresetScene?> get scenes => List.unmodifiable(_scenes);
+  List<List<String>> get stompAssignments => [
+        for (final ids in _stompAssignments) List<String>.unmodifiable(ids),
+      ];
+  int get activeScene => _activeScene;
+  int get presetRigRevision => _presetRigRevision;
+
+  void updateRigState({
+    List<String?>? chainLayout,
+    List<PresetScene?>? scenes,
+    List<List<String>>? stompAssignments,
+    int? activeScene,
+  }) {
+    if (chainLayout != null) {
+      final next = List<String?>.from(chainLayout);
+      final changed = !listEquals(_chainLayout, next);
+      _chainLayout = next;
+      if (changed) {
+        EngineChannel.setChainOrder(engineChainOrder());
+        _pushBypassStates();
+      }
+    }
+    if (scenes != null) {
+      _scenes = List<PresetScene?>.from(scenes);
+    }
+    if (stompAssignments != null) {
+      _stompAssignments = [
+        for (final ids in stompAssignments) List<String>.from(ids),
+      ];
+    }
+    if (activeScene != null) _activeScene = activeScene.clamp(0, 7);
+  }
 
   double parameter(int id) => _parameters[id] ?? 50;
   bool enabled(String block) => _enabled[block] ?? true;
@@ -469,24 +654,85 @@ class ToneController extends ChangeNotifier {
     notifyListeners();
     final nativeIndex = _nativeBlockIndex(block);
     if (nativeIndex != null) {
-      await EngineChannel.setBypass(nativeIndex, !value);
+      await EngineChannel.setBypass(nativeIndex, !_engineEnabled(block));
     }
   }
 
+  static const List<String> nativeBlockOrder = [
+    'input',
+    'gate',
+    'compressor',
+    'compressor_vintage',
+    'drive',
+    'amp',
+    'cab',
+    'compressor_studio',
+    'eq',
+    'delay',
+    'reverb',
+    'compressor_vca',
+    'compressor_tube',
+    'compressor_digital',
+    'gate_utility',
+    'gate_adaptive',
+    'gate_sidechain',
+  ];
+
   int? _nativeBlockIndex(String block) {
-    const order = ['input', 'gate', 'compressor', 'compressor_vintage', 'drive', 'amp', 'cab', 'compressor_studio', 'eq', 'delay', 'reverb', 'compressor_vca', 'compressor_tube', 'compressor_digital', 'gate_utility', 'gate_adaptive', 'gate_sidechain'];
-    final index = order.indexOf(block);
+    final index = nativeBlockOrder.indexOf(block);
     return index < 0 ? null : index;
   }
 
+  /// Maps the UI chain layout to native block indexes in signal order. Blocks
+  /// the layout does not contain are appended so the engine still gets a full
+  /// order; their bypass state keeps them silent.
+  List<int> engineChainOrder([List<String?>? layout]) {
+    final source = layout ?? _chainLayout;
+    final order = <int>[];
+    final seen = <int>{};
+    for (final id in source) {
+      if (id == null) continue;
+      final index = _nativeBlockIndex(id);
+      if (index != null && seen.add(index)) order.add(index);
+    }
+    for (var i = 0; i < nativeBlockOrder.length; i++) {
+      if (seen.add(i)) order.add(i);
+    }
+    return order;
+  }
+
+  bool _nativeBlockInLayout(int index) {
+    for (final id in _chainLayout) {
+      if (id != null && _nativeBlockIndex(id) == index) return true;
+    }
+    return false;
+  }
+
+  /// A native block only plays when its UI slot holds it and it is enabled.
+  /// Removed blocks that stay appended in the engine order remain bypassed.
+  bool _engineEnabled(String block) {
+    final index = _nativeBlockIndex(block);
+    if (index == null) return false;
+    return _nativeBlockInLayout(index) && enabled(block);
+  }
+
+  void _pushBypassStates() {
+    for (final id in nativeBlockIds) {
+      final index = _nativeBlockIndex(id);
+      if (index == null) continue;
+      EngineChannel.setBypass(index, !_engineEnabled(id));
+    }
+  }
+
   Future<void> syncControls() async {
+    await EngineChannel.setChainOrder(engineChainOrder());
     for (final entry in _parameters.entries) {
       await EngineChannel.setParameter(entry.key, entry.value);
     }
     for (final entry in _enabled.entries) {
       final index = _nativeBlockIndex(entry.key);
       if (index != null) {
-        await EngineChannel.setBypass(index, !entry.value);
+        await EngineChannel.setBypass(index, !_engineEnabled(entry.key));
       }
     }
   }
@@ -512,14 +758,32 @@ class ToneController extends ChangeNotifier {
       },
       createdAt: now,
       updatedAt: now,
+      chainLayout: List<String?>.from(_chainLayout),
+      scenes: List<PresetScene?>.from(_scenes),
+      stompAssignments: [
+        for (final ids in _stompAssignments) List<String>.from(ids),
+      ],
+      activeScene: _activeScene,
     );
   }
 
-  Future<void> saveCurrentPreset(String name) async {
+  Future<void> saveCurrentPreset(
+    String name, {
+    List<String?>? chainLayout,
+    List<PresetScene?>? scenes,
+    List<List<String>>? stompAssignments,
+    int? activeScene,
+  }) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty || trimmed.length > 80) {
       throw ArgumentError('Preset name must be between 1 and 80 characters.');
     }
+    updateRigState(
+      chainLayout: chainLayout,
+      scenes: scenes,
+      stompAssignments: stompAssignments,
+      activeScene: activeScene,
+    );
     final id = _currentPresetId ??
         'preset_${DateTime.now().microsecondsSinceEpoch}';
     final snapshot = _currentSnapshot(trimmed);
@@ -527,6 +791,52 @@ class ToneController extends ChangeNotifier {
     _currentPresetId = id;
     _currentPresetName = trimmed;
     await loadPresets();
+  }
+
+  Future<void> createPreset(
+    String name, {
+    List<String?>? chainLayout,
+    List<PresetScene?>? scenes,
+    List<List<String>>? stompAssignments,
+    int? activeScene,
+  }) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || trimmed.length > 80) {
+      throw ArgumentError('Preset name must be between 1 and 80 characters.');
+    }
+    updateRigState(
+      chainLayout: chainLayout,
+      scenes: scenes,
+      stompAssignments: stompAssignments,
+      activeScene: activeScene,
+    );
+    final id = 'preset_${DateTime.now().microsecondsSinceEpoch}';
+    final snapshot = _currentSnapshot(trimmed);
+    await _repository.save(id, trimmed, snapshot.toJson());
+    _currentPresetId = id;
+    _currentPresetName = trimmed;
+    await loadPresets();
+  }
+
+  Map<int, double> captureParameterState() => Map.unmodifiable(_parameters);
+
+  Map<String, bool> captureEnabledState() => {
+        for (final id in nativeBlockIds) id: enabled(id),
+      };
+
+  Future<void> applyState({
+    required Map<int, double> parameters,
+    required Map<String, bool> enabledStates,
+  }) async {
+    _parameters
+      ..clear()
+      ..addAll(_defaultParameters)
+      ..addAll(parameters);
+    for (final id in nativeBlockIds) {
+      _enabled[id] = enabledStates[id] ?? enabled(id);
+    }
+    notifyListeners();
+    await syncControls();
   }
 
   Future<void> loadPreset(String id) async {
@@ -545,6 +855,16 @@ class ToneController extends ChangeNotifier {
     _enabled.addAll(_normalizeGateSelection({
       for (final id in _gateBlockIds) id: _enabled[id] ?? false,
     }));
+    _chainLayout = List<String?>.from(preset.chainLayout ?? defaultChainLayout);
+    _scenes = List<PresetScene?>.from(
+      preset.scenes ?? List<PresetScene?>.filled(8, null),
+    );
+    _stompAssignments = [
+      for (final ids in preset.stompAssignments ?? defaultStompAssignments)
+        List<String>.from(ids),
+    ];
+    _activeScene = preset.activeScene ?? 0;
+    _presetRigRevision++;
     _currentPresetId = id;
     _currentPresetName = preset.name;
     await syncControls();
@@ -588,6 +908,13 @@ class ToneController extends ChangeNotifier {
       }),
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
+      chainLayout: imported.chainLayout ?? List<String?>.from(defaultChainLayout),
+      scenes: imported.scenes ?? List<PresetScene?>.filled(8, null),
+      stompAssignments: imported.stompAssignments ??
+          [
+            for (final ids in defaultStompAssignments) List<String>.from(ids),
+          ],
+      activeScene: imported.activeScene ?? 0,
     );
     await _repository.save(id, imported.name, normalized.toJson());
     await loadPresets();

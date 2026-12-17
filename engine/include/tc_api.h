@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 12
+#define TC_API_VERSION 13
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -71,6 +71,14 @@ int tc_engine_set_input_channel(int channel);
 /* Seventeen native bypass IDs. Existing IDs 0..13 are unchanged; IDs 14..16
  * are Utility, Adaptive, and Sidechain Gate alternatives for the Gate slot. */
 int tc_engine_set_bypass(int block, int bypassed);
+
+/* Number of native DSP blocks in a chain order. */
+#define TC_BLOCK_COUNT 17
+
+/* Set the order in which the native blocks process audio. blocks holds
+ * TC_BLOCK_COUNT block IDs (0..16), each exactly once. The order takes effect
+ * on the next audio callback. Call from the UI thread. Returns 0 on success. */
+int tc_engine_set_chain_order(const int* blocks, int count);
 
 /* Parameter identifiers are stable across the C/JNI/Dart boundary.
  * Slider values are normalized 0..100; 50 is neutral for tone controls.

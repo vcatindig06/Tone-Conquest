@@ -121,6 +121,21 @@ extern "C"
         return (jint) tc_engine_set_parameter ((int) parameter, (float) value);
     }
 
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetChainOrder (JNIEnv* env, jobject, jintArray blocks)
+    {
+        if (blocks == nullptr)
+            return 1;
+
+        const jsize count = env->GetArrayLength (blocks);
+        if (count != TC_BLOCK_COUNT)
+            return 1;
+
+        jint values[TC_BLOCK_COUNT] {};
+        env->GetIntArrayRegion (blocks, 0, count, values);
+        return (jint) tc_engine_set_chain_order (values, (int) count);
+    }
+
     JNIEXPORT jfloat JNICALL
     Java_app_toneconquest_EngineNative_nativeTakePeakLevel (JNIEnv*, jobject)
     {

@@ -146,6 +146,19 @@ class EngineChannel {
     }
   }
 
+  /// Sets the native DSP block order. [blocks] holds every native block index
+  /// once, in signal order.
+  static Future<bool> setChainOrder(List<int> blocks) async {
+    try {
+      return await _channel.invokeMethod<bool>('setChainOrder', {
+            'blocks': blocks,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<double> takePeakLevel() async {
     try {
       return await _channel.invokeMethod<double>('takePeakLevel') ?? 0.0;
