@@ -1321,13 +1321,26 @@ namespace
                       float lowCutValue, float highCutValue, float chimeValue,
                       float speakerEdgeValue, float roomValue,
                       float mic1Pos, float mic1Prox, float mic1Level, float mic1Pan,
-                      float mic2Pos, float mic2Prox, float mic2Level, float mic2Pan)
+                      float mic2Pos, float mic2Prox, float mic2Level, float mic2Pan,
+                      int channel)
         {
             const float lowCutoff = 20.0f + std::clamp (lowCutValue, 0.0f, 100.0f) / 100.0f * 480.0f;
             const float highCutoff = 2000.0f + std::clamp (highCutValue, 0.0f, 100.0f) / 100.0f * 18000.0f;
             const float chimeGain = 1.0f + std::clamp (chimeValue, 0.0f, 100.0f) * 0.012f;
             const float edgeGain = 1.0f + std::clamp (speakerEdgeValue, 0.0f, 100.0f) * 0.008f;
             const float roomMix = std::clamp (roomValue, 0.0f, 100.0f) / 100.0f * 0.35f;
+            const auto micGain = [channel] (float pos, float prox, float level, float pan) {
+                float p = std::clamp (pos, 0.0f, 100.0f) / 100.0f;
+                float d = std::clamp (prox, 0.0f, 100.0f) / 100.0f;
+                float l = std::clamp (level, 0.0f, 100.0f) / 100.0f;
+                float pn = std::clamp (pan, 0.0f, 100.0f) / 100.0f;
+                float panGain = (channel == 0) ? std::cos (pn * 1.5708f) : std::sin (pn * 1.5708f);
+                float tone = 1.0f + (1.0f - p) * 0.4f + (1.0f - d) * 0.3f;
+                return l * panGain * tone;
+            };
+            float micMix = micGain (mic1Pos, mic1Prox, mic1Level, mic1Pan)
+                         + micGain (mic2Pos, mic2Prox, mic2Level, mic2Pan);
+            if (micMix < 0.001f) micMix = 1.0f;
             const float lowAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * lowCutoff / sampleRate));
             const float highAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * highCutoff / sampleRate));
             const float roomCoeff = 0.35f;
@@ -1340,10 +1353,8 @@ namespace
                 float shaped = lp - lowState;
                 shaped *= chimeGain * edgeGain;
                 roomState = roomState * roomCoeff + shaped * 0.15f;
-                data[i] = shaped * (1.0f - roomMix) + roomState * roomMix;
+                data[i] = (shaped * (1.0f - roomMix) + roomState * roomMix) * micMix;
                 (void) hp;
-                (void) mic1Pos; (void) mic1Prox; (void) mic1Level; (void) mic1Pan;
-                (void) mic2Pos; (void) mic2Prox; (void) mic2Level; (void) mic2Pan;
             }
         }
     private:
@@ -1366,13 +1377,26 @@ namespace
                       float lowCutValue, float highCutValue, float bodyValue,
                       float tightnessValue, float roomValue,
                       float mic1Pos, float mic1Prox, float mic1Level, float mic1Pan,
-                      float mic2Pos, float mic2Prox, float mic2Level, float mic2Pan)
+                      float mic2Pos, float mic2Prox, float mic2Level, float mic2Pan,
+                      int channel)
         {
             const float lowCutoff = 20.0f + std::clamp (lowCutValue, 0.0f, 100.0f) / 100.0f * 480.0f;
             const float highCutoff = 2000.0f + std::clamp (highCutValue, 0.0f, 100.0f) / 100.0f * 18000.0f;
             const float bodyGain = 1.0f + std::clamp (bodyValue, 0.0f, 100.0f) * 0.012f;
             const float tightCutoff = 60.0f + std::clamp (tightnessValue, 0.0f, 100.0f) * 3.0f;
             const float roomMix = std::clamp (roomValue, 0.0f, 100.0f) / 100.0f * 0.25f;
+            const auto micGain = [channel] (float pos, float prox, float level, float pan) {
+                float p = std::clamp (pos, 0.0f, 100.0f) / 100.0f;
+                float d = std::clamp (prox, 0.0f, 100.0f) / 100.0f;
+                float l = std::clamp (level, 0.0f, 100.0f) / 100.0f;
+                float pn = std::clamp (pan, 0.0f, 100.0f) / 100.0f;
+                float panGain = (channel == 0) ? std::cos (pn * 1.5708f) : std::sin (pn * 1.5708f);
+                float tone = 1.0f + (1.0f - p) * 0.4f + (1.0f - d) * 0.3f;
+                return l * panGain * tone;
+            };
+            float micMix = micGain (mic1Pos, mic1Prox, mic1Level, mic1Pan)
+                         + micGain (mic2Pos, mic2Prox, mic2Level, mic2Pan);
+            if (micMix < 0.001f) micMix = 1.0f;
             const float lowAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * lowCutoff / sampleRate));
             const float highAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * highCutoff / sampleRate));
             const float tightAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * tightCutoff / sampleRate));
@@ -1385,10 +1409,8 @@ namespace
                 const float tighted = data[i] - bodyState;
                 float shaped = highState - lowState;
                 shaped = shaped * bodyGain + tighted * 0.2f;
-                data[i] = shaped * (1.0f - roomMix) + shaped * roomMix * 0.5f;
+                data[i] = (shaped * (1.0f - roomMix) + shaped * roomMix * 0.5f) * micMix;
                 (void) hp;
-                (void) mic1Pos; (void) mic1Prox; (void) mic1Level; (void) mic1Pan;
-                (void) mic2Pos; (void) mic2Prox; (void) mic2Level; (void) mic2Pan;
             }
         }
     private:
@@ -1411,13 +1433,26 @@ namespace
                       float lowCutValue, float highCutValue, float resonanceValue,
                       float thumpValue, float biteValue,
                       float mic1Pos, float mic1Prox, float mic1Level, float mic1Pan,
-                      float mic2Pos, float mic2Prox, float mic2Level, float mic2Pan)
+                      float mic2Pos, float mic2Prox, float mic2Level, float mic2Pan,
+                      int channel)
         {
             const float lowCutoff = 20.0f + std::clamp (lowCutValue, 0.0f, 100.0f) / 100.0f * 480.0f;
             const float highCutoff = 2000.0f + std::clamp (highCutValue, 0.0f, 100.0f) / 100.0f * 18000.0f;
             const float resonanceFreq = 60.0f + std::clamp (resonanceValue, 0.0f, 100.0f) / 100.0f * 120.0f;
             const float thumpGain = 1.0f + std::clamp (thumpValue, 0.0f, 100.0f) * 0.012f;
             const float biteGain = 1.0f + std::clamp (biteValue, 0.0f, 100.0f) * 0.01f;
+            const auto micGain = [channel] (float pos, float prox, float level, float pan) {
+                float p = std::clamp (pos, 0.0f, 100.0f) / 100.0f;
+                float d = std::clamp (prox, 0.0f, 100.0f) / 100.0f;
+                float l = std::clamp (level, 0.0f, 100.0f) / 100.0f;
+                float pn = std::clamp (pan, 0.0f, 100.0f) / 100.0f;
+                float panGain = (channel == 0) ? std::cos (pn * 1.5708f) : std::sin (pn * 1.5708f);
+                float tone = 1.0f + (1.0f - p) * 0.4f + (1.0f - d) * 0.3f;
+                return l * panGain * tone;
+            };
+            float micMix = micGain (mic1Pos, mic1Prox, mic1Level, mic1Pan)
+                         + micGain (mic2Pos, mic2Prox, mic2Level, mic2Pan);
+            if (micMix < 0.001f) micMix = 1.0f;
             const float lowAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * lowCutoff / sampleRate));
             const float highAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * highCutoff / sampleRate));
             const float resAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * resonanceFreq / sampleRate));
@@ -1429,9 +1464,7 @@ namespace
                 const float band = resState - lowState;
                 float shaped = highState - lowState;
                 shaped = shaped * thumpGain + band * biteGain * 0.5f;
-                data[i] = shaped;
-                (void) mic1Pos; (void) mic1Prox; (void) mic1Level; (void) mic1Pan;
-                (void) mic2Pos; (void) mic2Prox; (void) mic2Level; (void) mic2Pan;
+                data[i] = shaped * micMix;
             }
         }
     private:
@@ -2248,26 +2281,26 @@ struct tc::ToneChain::Impl
                 case ToneChain::Block::chimeCab:
                     chimeCab[0].process (left, numSamples, values[95], values[96], values[97],
                                          values[98], values[99], values[100], values[101], values[102], values[103],
-                                         values[104], values[105], values[106], values[107]);
+                                         values[104], values[105], values[106], values[107], 0);
                     chimeCab[1].process (right, numSamples, values[95], values[96], values[97],
                                          values[98], values[99], values[100], values[101], values[102], values[103],
-                                         values[104], values[105], values[106], values[107]);
+                                         values[104], values[105], values[106], values[107], 1);
                     break;
                 case ToneChain::Block::americanCab:
                     americanCab[0].process (left, numSamples, values[108], values[109], values[110],
                                             values[111], values[112], values[113], values[114], values[115], values[116],
-                                            values[117], values[118], values[119], values[120]);
+                                            values[117], values[118], values[119], values[120], 0);
                     americanCab[1].process (right, numSamples, values[108], values[109], values[110],
                                             values[111], values[112], values[113], values[114], values[115], values[116],
-                                            values[117], values[118], values[119], values[120]);
+                                            values[117], values[118], values[119], values[120], 1);
                     break;
                 case ToneChain::Block::britishCab:
                     britishCab[0].process (left, numSamples, values[121], values[122], values[123],
                                            values[124], values[125], values[126], values[127], values[128], values[129],
-                                           values[130], values[131], values[132], values[133]);
+                                           values[130], values[131], values[132], values[133], 0);
                     britishCab[1].process (right, numSamples, values[121], values[122], values[123],
                                            values[124], values[125], values[126], values[127], values[128], values[129],
-                                           values[130], values[131], values[132], values[133]);
+                                           values[130], values[131], values[132], values[133], 1);
                     break;
                 case ToneChain::Block::cab:
                 {
