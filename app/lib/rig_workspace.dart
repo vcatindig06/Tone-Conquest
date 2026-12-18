@@ -464,7 +464,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   int _selectedPresetSlot = 0;
   String _selectedBank = 'A';
   bool _showAllBanks = false;
-  bool _paramsExpanded = false;
+  double _paramsHeight = 0.36;
   int _appliedRigRevision = 0;
 
   @override
@@ -1351,9 +1351,8 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
             final compactLandscape =
                 constraints.maxHeight < 620 && constraints.maxWidth > constraints.maxHeight;
             final libraryWidth = compact ? 166.0 : 188.0;
-            final parameterHeight = _paramsExpanded
-                ? (constraints.maxHeight * 0.62).clamp(220.0, 420.0).toDouble()
-                : (constraints.maxHeight * 0.36).clamp(116.0, 188.0).toDouble();
+            final parameterHeight =
+                (constraints.maxHeight * _paramsHeight).clamp(116.0, 420.0).toDouble();
             final sceneLetter = String.fromCharCode(65 + _activeScene);
             final selectedBank = switch (widget.mode) {
               RigMode.preset => _selectedBank,
@@ -1486,13 +1485,12 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                         children: [
                           GestureDetector(
                             key: const ValueKey('params-expand-handle'),
-                            onVerticalDragUpdate: (details) {
-                              if (details.delta.dy < -4) {
-                                setState(() => _paramsExpanded = true);
-                              } else if (details.delta.dy > 4) {
-                                setState(() => _paramsExpanded = false);
-                              }
-                            },
+                                                      onVerticalDragUpdate: (details) {
+                            setState(() {
+                              _paramsHeight = (_paramsHeight - details.delta.dy / constraints.maxHeight)
+                                  .clamp(0.18, 0.72);
+                            });
+                          },
                             child: Container(
                               height: 14,
                               alignment: Alignment.center,
