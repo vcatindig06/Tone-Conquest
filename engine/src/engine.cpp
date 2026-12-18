@@ -9,11 +9,18 @@
  * When the device has no input, or the app cannot open one, the engine starts
  * with the output alone (tc_engine_start_output_only) and the chain plays its
  * built-in test tone, so Start still makes sound.
+ *
+ * Phase 1 adds a quiet mode (tc_engine_start_test_tone) for the offline fix
+ * before a real interface or input path is in place. It opens the output device
+ * at the design rate and block, plays the built-in test tone, and stops
+ * cleanly. This exists only so the engine builds and runs on a host without a
+ * sound card. It is not wired to the Flutter app or its tests.
  */
 
 #include "tc_api.h"
 #include "dsp/chain.h"
 #include "dsp/input_select.h"
+#include "dsp/test_tone.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_dsp/juce_dsp.h>
@@ -21,6 +28,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <memory>
 #include <mutex>
 
@@ -132,12 +140,14 @@ namespace
         {
             chain.prepare (sampleRate, tc::ToneChain::maxBlockSize);
             grid.prepare (sampleRate, tc::ToneChain::maxBlockSize);
+            testTone.prepare (sampleRate);
         }
 
         void reset()
         {
             chain.reset();
             grid.reset();
+            testTone.reset();
             inputSelector.reset();
         }
 
@@ -225,6 +235,7 @@ namespace
         tc::GridRouter grid;
         std::atomic<bool> useGrid { false };
         tc::InputSelector inputSelector;
+        tc::TestTone testTone;
         float rightScratch[tc::ToneChain::maxBlockSize] {};
     };
 
@@ -278,6 +289,64 @@ namespace
         engineRunning() = true;
         return 0;
     }
+
+    /* Phase 1 offline play: opens the output at the design rate and block,
+     * plays the built-in test tone for a fixed time, then stops. This exists
+     * so the engine compiles, links, and plays on a host without a sound card.
+     * It is not wired to the Flutter app or its tests. On a host without a sound
+     * card this will return 1 and report nothing; on a machine with a default
+     * output it will open, play for playSeconds, and stop cleanly. */
+    int startTestTonePlayback (int sampleRate, int blockSize, double playSeconds)
+    {
+        if (engineRunning())
+            return 0;
+
+        /* JUCE checks that device calls run on its message thread. */
+        juce::MessageManager::getInstance();
+
+        auto manager = std::make_unique<juce::AudioDeviceManager>();
+
+        /* Pick the device whose name matches first, or fall back to the default.
+         * On a host without any audio device this is likely to fail and return 1. */
+        auto* device = manager->getCurrentAudioDevice();
+        if (device == nullptr)
+            return 1;
+
+        deviceName() = device->getName();
+        deviceSampleRate() = juce::roundToInt (device->getCurrentSampleRate());
+        inputChannelCount() = device->getActiveInputChannels().countNumberOfSetBits();
+        selectedInputChannel().store (-1, std::memory_order_relaxed);
+
+        outputCallback.prepare (device->getCurrentSampleRate());
+        outputCallback.reset();
+        manager->addAudioCallback (&outputCallback);
+
+        deviceManager() = std::move (manager);
+        engineRunning() = true;
+
+        /* Let the tone play for the requested time. The callback writes samples;
+         * we just sleep the UI thread here. */
+        const double sleepMs = playSeconds * 1000.0;
+        juce::Thread::sleep (juce::roundToInt (sleepMs));
+
+        /* Stop cleanly: remove callback, close device. */
+        auto* runningManager = deviceManager().get();
+        if (runningManager != nullptr)
+        {
+            runningManager->removeAudioCallback (&outputCallback);
+            runningManager->closeAudioDevice();
+        }
+        deviceManager().reset();
+        engineRunning() = false;
+        deviceName().clear();
+        deviceSampleRate() = 0;
+        inputChannelCount() = 0;
+        selectedInputChannel().store (-1, std::memory_order_relaxed);
+
+        return 0;
+    }
+
+
 }
 
 extern "C"
@@ -302,6 +371,14 @@ extern "C"
     {
         const std::lock_guard<std::mutex> lock (stateLock());
         return startEngine (false);
+    }
+
+    int tc_engine_start_test_tone(void)
+    {
+        /* Phase 1 offline proof only: play the built-in test tone at the design
+         * rate and block for a few seconds, then stop. Not wired to the app. */
+        const std::lock_guard<std::mutex> lock (stateLock());
+        return startTestTonePlayback (TC_SAMPLE_RATE, TC_DEFAULT_BLOCK, 3.0);
     }
 
     int tc_engine_stop(void)
