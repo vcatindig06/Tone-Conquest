@@ -2440,7 +2440,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 ],
                 if (block != null && block!.id == 'eq_parametric')
                   SizedBox(
-                    height: 82,
+                    height: 64,
                     child: CustomPaint(
                       key: const ValueKey('eq-graph'),
                       painter: _EqGraphPainter(block!, controller),
