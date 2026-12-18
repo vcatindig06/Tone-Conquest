@@ -498,29 +498,29 @@ class _RigModeSwitch extends StatelessWidget {
                     child: SizedBox(
                       width: 62,
                       height: 36,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              entry.$4,
-                              size: 12,
-                              color: mode == entry.$1 ? _cyan : _slate2,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            entry.$4,
+                            size: 11,
+                            color: mode == entry.$1 ? _cyan : _slate2,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
                               entry.$2,
                               maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: mode == entry.$1 ? _white : _slate2,
-                                fontSize: 9,
+                                fontSize: 8.5,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: 0.25,
+                                letterSpacing: 0.2,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
