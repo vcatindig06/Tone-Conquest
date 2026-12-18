@@ -1849,7 +1849,7 @@ class _FxChooserDialog extends StatefulWidget {
 }
 
 class _FxChooserDialogState extends State<_FxChooserDialog> {
-  static const _familyRowHeight = 48.0;
+  static const _familyRowHeight = 44.0;
   static const _familyRowGap = 4.0;
 
   late String _family = widget.initialFamily;
@@ -1900,7 +1900,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 660;
-          final height = math.min(500.0, constraints.maxHeight);
+          final height = math.min(560.0, constraints.maxHeight);
           final familyWidth = compact ? 128.0 : 150.0;
           return SizedBox(
             width: 760,

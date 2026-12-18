@@ -498,26 +498,29 @@ class _RigModeSwitch extends StatelessWidget {
                     child: SizedBox(
                       width: 62,
                       height: 36,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            entry.$4,
-                            size: 12,
-                            color: mode == entry.$1 ? _cyan : _slate2,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            entry.$2,
-                            maxLines: 1,
-                            style: TextStyle(
-                              color: mode == entry.$1 ? _white : _slate2,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.25,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              entry.$4,
+                              size: 12,
+                              color: mode == entry.$1 ? _cyan : _slate2,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 5),
+                            Text(
+                              entry.$2,
+                              maxLines: 1,
+                              style: TextStyle(
+                                color: mode == entry.$1 ? _white : _slate2,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.25,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
