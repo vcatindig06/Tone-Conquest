@@ -632,6 +632,26 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     _undoIndex = _undoHistory.length - 1;
   }
 
+  Future<void> _openMidiLearn() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF171717),
+        title: const Text('MIDI Learn', style: TextStyle(color: _rigText)),
+        content: const Text(
+          'Press a control to learn a MIDI message.',
+          style: TextStyle(color: _rigMuted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _undo() {
     if (_undoIndex <= 0) return;
     _isUndoing = true;
@@ -1622,6 +1642,12 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                                 key: const ValueKey('rig-redo'),
                                 icon: const Icon(Icons.redo_rounded, size: 16),
                                 onPressed: _redo,
+                                color: _rigMuted,
+                              ),
+                              IconButton(
+                                key: const ValueKey('rig-midi-learn'),
+                                icon: const Icon(Icons.piano_rounded, size: 16),
+                                onPressed: _openMidiLearn,
                                 color: _rigMuted,
                               ),
                               Expanded(
