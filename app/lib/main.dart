@@ -966,7 +966,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       leading: Icon(Icons.graphic_eq_rounded, color: _cyan),
                       title: Text('NAM models'),
                       subtitle: Text(
-                        'Model file management is not part of the current native engine API.',
+                        'Load or replace a .nam capture from the Amp block in Rig.',
                         style: TextStyle(color: _slate2, fontSize: 11),
                       ),
                     ),

@@ -2394,7 +2394,11 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            block!.model.isEmpty ? block!.name : block!.model,
+                            isNamAmp
+                                ? 'NAM Amp + Cab'
+                                : block!.model.isEmpty
+                                    ? block!.name
+                                    : block!.model,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: _rigText, fontSize: 12, fontWeight: FontWeight.w800),

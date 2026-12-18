@@ -8,6 +8,7 @@ import 'package:tone_conquest/main.dart';
 import 'package:tone_conquest/presets.dart';
 
 const MethodChannel _engineChannel = MethodChannel('app.toneconquest/engine');
+final List<Map<Object?, Object?>> _parameterWrites = [];
 
 
 class _SeededRigShell extends StatelessWidget {
@@ -41,6 +42,7 @@ class _SeededRigShell extends StatelessWidget {
 
 void main() {
   setUp(() {
+    _parameterWrites.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_engineChannel, (call) async {
       switch (call.method) {
@@ -62,7 +64,13 @@ void main() {
           return -1;
         case 'listPresets':
           return <Map<String, Object?>>[];
+        case 'selectNamModel':
+          return 'Test Capture.nam';
         case 'setParameter':
+          _parameterWrites.add(
+            Map<Object?, Object?>.from(call.arguments as Map),
+          );
+          return true;
         case 'setBypass':
         case 'setChainOrder':
         case 'stop':
@@ -178,6 +186,62 @@ void main() {
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
     expect(find.text('GAIN'), findsOneWidget);
     controller.dispose();
+  });
+
+  testWidgets('loaded NAM amp exposes seven capture controls and sends native values',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: _SeededRigShell(controller: controller)),
+    );
+    await tester.pump();
+
+    expect(await controller.selectNamModel(), isTrue);
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('rig-block-amp-8-0')));
+    await tester.pump();
+
+    expect(find.text('NAM Amp + Cab'), findsOneWidget);
+    expect(find.text('NAM AMP + CAB CAPTURE'), findsOneWidget);
+    for (final label in [
+      'GAIN',
+      'BASS',
+      'MID',
+      'TREBLE',
+      'LOW CUT',
+      'HIGH CUT',
+      'VOLUME',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: '$label control');
+    }
+
+    // Neutral post-capture EQ, 80 Hz low cut, 10 kHz high cut, 0 dB output.
+    expect(find.text('80 Hz'), findsOneWidget);
+    expect(find.text('10.0 kHz'), findsOneWidget);
+    expect(find.text('0.0 dB'), findsNWidgets(5));
+    for (final id in [394, 395, 396, 397, 398, 399, 400]) {
+      expect(find.byKey(ValueKey('rig-knob-$id')), findsOneWidget);
+    }
+
+    // The Gain knob is routed to native parameter 394 and spans -12..+12 dB.
+    await controller.setParameter(394, 100);
+    await tester.pump();
+    expect(controller.parameter(394), 100);
+    expect(find.text('+12.0 dB'), findsOneWidget);
+    expect(
+      _parameterWrites.any(
+        (write) => write['parameter'] == 394 && write['value'] == 100.0,
+      ),
+      isTrue,
+      reason: 'NAM Gain must reach native parameter 394',
+    );
   });
 
   testWidgets('catalog includes generic effect families and opens native Digital Compressor',
