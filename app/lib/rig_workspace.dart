@@ -3078,8 +3078,10 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
     final levelId = ids[2];
     final panId = ids[3];
     final pos = widget.controller.parameter(posId);
-    final size = 180.0;
-    return SingleChildScrollView(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = math.min(160.0, math.min(constraints.maxHeight - 90, constraints.maxWidth * 0.45)).clamp(120.0, 160.0).toDouble();
+        return SingleChildScrollView(
       scrollDirection: Axis.vertical,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -3124,6 +3126,8 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
           ],
         ),
       ),
+      );
+      },
     );
   }
 
