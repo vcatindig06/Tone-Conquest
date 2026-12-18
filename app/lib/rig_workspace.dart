@@ -79,8 +79,8 @@ const _RigBlock _input1Block = _RigBlock(
   icon: Icons.input_rounded,
   model: 'Input 1',
   nativeStage: 0,
-  parameterIds: [0],
-  labels: ['Gain'],
+  parameterIds: [0, 382, 383, 384],
+  labels: ['Gain', 'HPF', 'Phase', 'Pan'],
 );
 const _RigBlock _input2Block = _RigBlock(
   id: 'input_2',
@@ -89,8 +89,8 @@ const _RigBlock _input2Block = _RigBlock(
   icon: Icons.input_rounded,
   model: 'Input 2',
   nativeStage: 0,
-  parameterIds: [0],
-  labels: ['Gain'],
+  parameterIds: [0, 382, 383, 384],
+  labels: ['Gain', 'HPF', 'Phase', 'Pan'],
 );
 const _RigBlock _output1Block = _RigBlock(
   id: 'output_1',
@@ -99,8 +99,8 @@ const _RigBlock _output1Block = _RigBlock(
   icon: Icons.call_made_rounded,
   model: 'Output 1',
   nativeStage: 50,
-  parameterIds: [382],
-  labels: ['Level'],
+  parameterIds: [382, 385, 386, 387],
+  labels: ['Level', 'Pan', 'Phase', 'Delay'],
 );
 const _RigBlock _output2Block = _RigBlock(
   id: 'output_2',
@@ -109,8 +109,8 @@ const _RigBlock _output2Block = _RigBlock(
   icon: Icons.call_made_rounded,
   model: 'Output 2',
   nativeStage: 50,
-  parameterIds: [382],
-  labels: ['Level'],
+  parameterIds: [382, 385, 386, 387],
+  labels: ['Level', 'Pan', 'Phase', 'Delay'],
 );
 const _RigBlock _gateBlock = _RigBlock(
   id: 'gate',
