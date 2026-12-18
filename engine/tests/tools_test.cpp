@@ -23,7 +23,7 @@ int main()
     tuner.setEnabled(true);
 
     std::array<float, 256> input {};
-    for (int block = 0; block < 24; ++block)
+    for (int block = 0; block < 40; ++block)
     {
         for (int i = 0; i < static_cast<int>(input.size()); ++i)
         {

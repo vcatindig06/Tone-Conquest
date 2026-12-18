@@ -150,7 +150,8 @@ namespace tc
                 {
                     selectedLag = lag;
                     while (selectedLag < maximumLag &&
-                           normalizedDifference[static_cast<std::size_t>(selectedLag + 1)] < value)
+                           normalizedDifference[static_cast<std::size_t>(selectedLag + 1)] <
+                               normalizedDifference[static_cast<std::size_t>(selectedLag)])
                     {
                         ++selectedLag;
                     }
