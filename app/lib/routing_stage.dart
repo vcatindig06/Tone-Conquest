@@ -148,7 +148,6 @@ class RoutingStage extends StatelessWidget {
     required this.onToggleBranch,
     required this.onPresetTap,
     required this.onSave,
-    required this.onAddTap,
     required this.onPrevious,
     required this.onNext,
     required this.onBankSelected,
@@ -176,7 +175,6 @@ class RoutingStage extends StatelessWidget {
   final ValueChanged<int> onToggleBranch;
   final VoidCallback onPresetTap;
   final VoidCallback onSave;
-  final VoidCallback onAddTap;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final ValueChanged<String> onBankSelected;
@@ -565,6 +563,7 @@ class _RoutingTopBar extends StatelessWidget {
     required this.triggerKey,
     required this.onPresetTap,
     required this.onSave,
+    required this.onAddTap,
     required this.onPrevious,
     required this.onNext,
     required this.onBankSelected,
@@ -583,6 +582,7 @@ class _RoutingTopBar extends StatelessWidget {
   final GlobalKey triggerKey;
   final VoidCallback onPresetTap;
   final VoidCallback onSave;
+  final VoidCallback onAddTap;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final ValueChanged<String> onBankSelected;
