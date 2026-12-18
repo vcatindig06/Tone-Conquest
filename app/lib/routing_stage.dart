@@ -170,7 +170,7 @@ class RoutingStage extends StatelessWidget {
   final List<bool> branchClosed;
   final ValueChanged<int> onSlotTap;
   final ValueChanged<int> onEmptySlotTap;
-  final VoidCallback onOutputTap;
+  final ValueChanged<int> onOutputTap;
   final VoidCallback onAddTap;
   final ValueChanged<int> onToggleBranch;
   final VoidCallback onPresetTap;
@@ -282,10 +282,10 @@ class RoutingStage extends StatelessWidget {
                     _outputBlock(1, layout.branch0Y, layout),
                     _outputBlock(2, layout.main1Y, layout),
                     _outputBlock(3, layout.branch1Y, layout),
-                    _outputLabel('Out', '1', layout.main0Y, layout),
-                    _outputLabel('Out', '1', layout.branch0Y, layout),
-                    _outputLabel('Out', '2', layout.main1Y, layout),
-                    _outputLabel('Out', '2', layout.branch1Y, layout),
+                    _outputLabel(0, layout.main0Y, layout),
+                    _outputLabel(1, layout.branch0Y, layout),
+                    _outputLabel(2, layout.main1Y, layout),
+                    _outputLabel(3, layout.branch1Y, layout),
                     _inlineAdd(0, layout.branch0Y),
                     _inlineAdd(1, layout.branch1Y),
                     _removeBranchButton(0, layout.branch0Y, layout),
@@ -438,17 +438,17 @@ class RoutingStage extends StatelessWidget {
       child: _SignalBlockTile(
         key: ValueKey('rig-output-$group'),
         block: outputs[group],
-        onTap: onOutputTap,
+        onTap: () => onOutputTap(group),
       ),
     );
   }
 
-  Widget _outputLabel(
-    String topLabel,
-    String bottomLabel,
-    double centerY,
-    _StageLayout layout,
-  ) {
+  Widget _outputLabel(int group, double centerY, _StageLayout layout) {
+    final parts = outputs[group].label.trim().split(' ');
+    final topLabel = parts.length > 1
+        ? parts.sublist(0, parts.length - 1).join(' ')
+        : outputs[group].label;
+    final bottomLabel = parts.length > 1 ? parts.last : '';
     return Positioned(
       left: layout.outputLabelX,
       top: centerY - 17,

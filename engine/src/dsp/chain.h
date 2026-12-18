@@ -157,6 +157,45 @@ namespace tc
         struct Impl;
         std::unique_ptr<Impl> impl;
     };
+
+    /* Processes the four-row grid as parallel lanes and sends each row to its
+     * selected output bus: route 0 is Out 1 (left), route 1 is Out 2 (right). */
+    class GridRouter
+    {
+    public:
+        static constexpr int rowCount = 4;
+        static constexpr int columnCount = 8;
+
+        GridRouter();
+        ~GridRouter();
+
+        GridRouter (const GridRouter&) = delete;
+        GridRouter& operator= (const GridRouter&) = delete;
+
+        void prepare (double sampleRate, int blockSize);
+        void reset();
+        void setParameter (int parameter, float value);
+        void setBypass (ToneChain::Block block, bool shouldBypass);
+
+        /* slots holds rowCount * columnCount native block IDs, -1 for empty.
+         * outputs holds rowCount route IDs: 0 for Out 1, 1 for Out 2. */
+        void setGrid (const int* slots, const int* outputs, int rows, int columns);
+
+        void process (const float* source, float* left, float* right, int numSamples);
+
+        float takePeakLevel();
+        float takeStudioGainReductionDb();
+        float takeOpticalGainReductionDb();
+        float takeVintageGainReductionDb();
+        float takeVcaGainReductionDb();
+        float takeTubeGainReductionDb();
+        float takeDigitalGainReductionDb();
+        float gateGainReductionDb();
+
+    private:
+        struct Impl;
+        std::unique_ptr<Impl> impl;
+    };
 }
 
 #endif /* TC_CHAIN_H */

@@ -159,6 +159,26 @@ class EngineChannel {
     }
   }
 
+  /// Sets the 4x8 grid layout and the output route for each row. Slots hold
+  /// native block IDs, or -1 for empty slots. Output routes use 0 for Out 1
+  /// and 1 for Out 2.
+  static Future<bool> setGridRouting({
+    required List<int> slots,
+    required List<int> outputs,
+  }) async {
+    try {
+      return await _channel.invokeMethod<bool>('setGridRouting', {
+            'slots': slots,
+            'outputs': outputs,
+            'rows': 4,
+            'columns': 8,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<double> takePeakLevel() async {
     try {
       return await _channel.invokeMethod<double>('takePeakLevel') ?? 0.0;

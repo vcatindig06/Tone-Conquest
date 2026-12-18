@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 14
+#define TC_API_VERSION 15
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -79,6 +79,18 @@ int tc_engine_set_bypass(int block, int bypassed);
  * TC_BLOCK_COUNT block IDs (0..16), each exactly once. The order takes effect
  * on the next audio callback. Call from the UI thread. Returns 0 on success. */
 int tc_engine_set_chain_order(const int* blocks, int count);
+
+/* Number of rows and columns in the rig grid. */
+#define TC_GRID_ROWS 4
+#define TC_GRID_COLUMNS 8
+
+/* Set the four-row grid routing. slots holds TC_GRID_ROWS * TC_GRID_COLUMNS
+ * native block IDs, one per slot, or -1 for an empty slot. outputs holds
+ * TC_GRID_ROWS route IDs: 0 sends the row to Out 1 (left), 1 sends it to
+ * Out 2 (right). Rows are processed as parallel lanes. Call from the UI
+ * thread. Returns 0 on success. */
+int tc_engine_set_grid_routing(const int* slots, const int* outputs,
+                               int rows, int columns);
 
 /* Parameter identifiers are stable across the C/JNI/Dart boundary.
  * Slider values are normalized 0..100; 50 is neutral for tone controls.

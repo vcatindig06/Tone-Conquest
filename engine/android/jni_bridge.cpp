@@ -136,6 +136,25 @@ extern "C"
         return (jint) tc_engine_set_chain_order (values, (int) count);
     }
 
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetGridRouting (
+        JNIEnv* env, jobject, jintArray slots, jintArray outputs, jint rows, jint columns)
+    {
+        if (slots == nullptr || outputs == nullptr
+            || rows != TC_GRID_ROWS || columns != TC_GRID_COLUMNS)
+            return 1;
+        if (env->GetArrayLength (slots) != TC_GRID_ROWS * TC_GRID_COLUMNS
+            || env->GetArrayLength (outputs) != TC_GRID_ROWS)
+            return 1;
+
+        jint slotValues[TC_GRID_ROWS * TC_GRID_COLUMNS] {};
+        jint outputValues[TC_GRID_ROWS] {};
+        env->GetIntArrayRegion (slots, 0, TC_GRID_ROWS * TC_GRID_COLUMNS, slotValues);
+        env->GetIntArrayRegion (outputs, 0, TC_GRID_ROWS, outputValues);
+        return (jint) tc_engine_set_grid_routing (
+            slotValues, outputValues, (int) rows, (int) columns);
+    }
+
     JNIEXPORT jfloat JNICALL
     Java_app_toneconquest_EngineNative_nativeTakePeakLevel (JNIEnv*, jobject)
     {

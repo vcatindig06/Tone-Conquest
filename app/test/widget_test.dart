@@ -1536,6 +1536,17 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('fx-chooser-item-output_2')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('rig-block-output_2-8-6')), findsOneWidget);
+    expect(
+      tester
+          .widget<Tooltip>(
+            find.descendant(
+              of: find.byKey(const ValueKey('rig-output-1')),
+              matching: find.byType(Tooltip),
+            ),
+          )
+          .message,
+      'Out 2',
+    );
 
     await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-7')));
     await tester.pumpAndSettle();
@@ -1551,6 +1562,75 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('fx-chooser-item-volume')), findsOneWidget);
     expect(find.byKey(const ValueKey('fx-chooser-item-doubler')), findsOneWidget);
+  });
+
+  testWidgets('placed output blocks set each row output and fixed row-end output',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    String outputLabel(int row) {
+      return tester
+          .widget<Tooltip>(
+            find.descendant(
+              of: find.byKey(ValueKey('rig-output-$row')),
+              matching: find.byType(Tooltip),
+            ),
+          )
+          .message!;
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-0-0')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('fx-chooser-family-Routing')),
+      80,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('fx-chooser-families')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-family-Routing')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-output_2')));
+    await tester.pumpAndSettle();
+
+    expect(outputLabel(0), 'Out 2');
+    expect(outputLabel(1), 'Out 1');
+    expect(outputLabel(2), 'Out 2');
+    expect(outputLabel(3), 'Out 2');
+
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-16-0')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('fx-chooser-family-Routing')),
+      80,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('fx-chooser-families')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-output_1')));
+    await tester.pumpAndSettle();
+
+    expect(outputLabel(0), 'Out 2');
+    expect(outputLabel(2), 'Out 1');
+    expect(outputLabel(3), 'Out 2');
+
+    await tester.tap(find.byKey(const ValueKey('rig-output-2')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Output block. This lane sends audio to Out 1.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Cab MIC page does not overflow on a compact landscape screen',
@@ -1572,6 +1652,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Proximity'), findsOneWidget);
+  });
+
+  test('controller sends grid layout and output routes to the engine', () async {
+    List<int>? sentSlots;
+    List<int>? sentRoutes;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_engineChannel, (call) async {
+      switch (call.method) {
+        case 'setChainOrder':
+          return true;
+        case 'setGridRouting':
+          final arguments = call.arguments as Map<Object?, Object?>;
+          sentSlots = (arguments['slots'] as List).cast<int>();
+          sentRoutes = (arguments['outputs'] as List).cast<int>();
+          return true;
+        default:
+          return true;
+      }
+    });
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    final layout = List<String?>.filled(32, null);
+    layout[1] = 'output_2';
+    layout[2] = 'amp';
+    layout[17] = 'output_1';
+    controller.updateRigState(chainLayout: layout);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(sentRoutes, [1, 0, 0, 1]);
+    expect(sentSlots, isNotNull);
+    expect(sentSlots!.length, 32);
+    expect(sentSlots![1], -1);
+    expect(sentSlots![2], 5);
+    expect(sentSlots![17], -1);
   });
 
   testWidgets('native parameter controls retain editable state locally',

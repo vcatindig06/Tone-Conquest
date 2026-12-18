@@ -296,14 +296,6 @@ const _RigBlock _reverbHallBlock = _RigBlock(
   parameterIds: [226, 227, 228, 229, 230, 231, 232],
   labels: ['Decay', 'Pre-Delay', 'Size', 'Damping', 'Diffusion', 'Stereo Width', 'Mix'],
 );
-const _RigBlock _outputBlock = _RigBlock(
-  id: 'output',
-  name: 'Output',
-  family: 'Routing',
-  icon: Icons.call_made_rounded,
-  model: 'Master Output',
-);
-
 const List<_RigBlock> _initialRig = [];
 
 const Map<String, List<_RigBlock>> _fxCatalog = {
@@ -438,6 +430,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   ];
   String _selectedFamily = 'Dynamics';
   int? _selectedSlot;
+  int? _selectedOutputRow;
   int _activeScene = 0;
   final Map<int, String> _draftPresetNames = {};
   int _selectedPresetSlot = 0;
@@ -508,6 +501,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     }
     _activeScene = controller.activeScene;
     _selectedSlot = null;
+    _selectedOutputRow = null;
     _appliedRigRevision = controller.presetRigRevision;
   }
 
@@ -554,14 +548,37 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     _syncRigState();
   }
 
+  List<_RigBlock> _rowOutputTargets() {
+    final targets = <_RigBlock>[];
+    for (var row = 0; row < 4; row++) {
+      var target = row < 2 ? _output1Block : _output2Block;
+      for (var i = 0; i < 8; i++) {
+        final block = _chain[row * 8 + i];
+        if (block?.id == 'output_1') {
+          target = _output1Block;
+        } else if (block?.id == 'output_2') {
+          target = _output2Block;
+        }
+      }
+      targets.add(target);
+    }
+    return targets;
+  }
+
   _RigBlock? get _selectedBlock {
-    if (_selectedSlot == -1) return _outputBlock;
+    if (_selectedSlot == -1) {
+      final row = (_selectedOutputRow ?? 0).clamp(0, 3);
+      return _rowOutputTargets()[row];
+    }
     if (_selectedSlot == null) return null;
     return _chain[_selectedSlot!];
   }
 
   void _selectSlot(int index) {
-    setState(() => _selectedSlot = index);
+    setState(() {
+      _selectedSlot = index;
+      _selectedOutputRow = null;
+    });
   }
 
   void _addBlock(_RigBlock block, {int? preferredSlot}) {
@@ -1329,37 +1346,27 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                 selected.id != 'input' &&
                 selected.id != 'output';
 
+            final outputTargets = _rowOutputTargets();
             final stage = RoutingStage(
               chain: [
                 for (final block in _chain)
                   block == null ? null : _stageBlock(block, controller),
               ],
               outputs: [
-                _stageBlock(
-                  _outputBlock,
-                  controller,
-                  output: true,
-                  selected: _selectedSlot == -1,
-                  id: 'output_left',
-                ),
-                _stageBlock(
-                  _outputBlock,
-                  controller,
-                  output: true,
-                  id: 'output_branch_left',
-                ),
-                _stageBlock(
-                  _outputBlock,
-                  controller,
-                  output: true,
-                  id: 'output_right',
-                ),
-                _stageBlock(
-                  _outputBlock,
-                  controller,
-                  output: true,
-                  id: 'output_branch_right',
-                ),
+                for (var row = 0; row < 4; row++)
+                  _stageBlock(
+                    outputTargets[row],
+                    controller,
+                    output: true,
+                    selected: _selectedSlot == -1 &&
+                        (_selectedOutputRow ?? 0) == row,
+                    id: const [
+                      'output_left',
+                      'output_branch_left',
+                      'output_right',
+                      'output_branch_right',
+                    ][row],
+                  ),
               ],
               selectedSlot: _selectedSlot,
               activeCode: active.code,
@@ -1378,7 +1385,10 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               ],
               onSlotTap: _selectSlot,
               onEmptySlotTap: (slot) => _openFxChooser(preferredSlot: slot),
-              onOutputTap: () => setState(() => _selectedSlot = -1),
+              onOutputTap: (row) => setState(() {
+                _selectedSlot = -1;
+                _selectedOutputRow = row;
+              }),
               onAddTap: () => _openFxChooser(),
               onToggleBranch: _toggleBranch,
               onPresetTap: _openPresetMenu,
@@ -2385,11 +2395,11 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                   child: block != null && block!.id.startsWith('cab_') && _cabPage == 1
                       ? _CabMicPositionPanel(block: block!, controller: controller)
                       : block != null && (block!.id == 'output' || block!.id.startsWith('output_'))
-                      ? const Center(
+                      ? Center(
                           child: Text(
-                            'Output block. This lane sends audio to the selected output.',
+                            'Output block. This lane sends audio to ${block!.name}.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: _rigMuted, fontSize: 10),
+                            style: const TextStyle(color: _rigMuted, fontSize: 10),
                           ),
                         )
                       : block!.isNative

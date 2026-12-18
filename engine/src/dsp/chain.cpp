@@ -4043,4 +4043,193 @@ namespace tc
     {
         return impl->gateGainReductionDb.load (std::memory_order_relaxed);
     }
+
+    struct GridRouter::Impl
+    {
+        std::array<ToneChain, (size_t) GridRouter::rowCount> chains;
+        std::array<std::array<bool, (size_t) ToneChain::blockCount>, (size_t) GridRouter::rowCount> present {};
+        std::array<std::atomic<bool>, (size_t) ToneChain::blockCount> bypassed {};
+        std::array<std::atomic<int>, (size_t) GridRouter::rowCount> routes {};
+        std::array<std::atomic<bool>, (size_t) GridRouter::rowCount> active {};
+        std::atomic<float> peak { 0.0f };
+
+        Impl()
+        {
+            for (auto& value : bypassed)
+                value.store (false, std::memory_order_relaxed);
+            for (int row = 0; row < GridRouter::rowCount; ++row)
+            {
+                routes[(size_t) row].store (row < 2 ? 0 : 1, std::memory_order_relaxed);
+                active[(size_t) row].store (row % 2 == 0, std::memory_order_relaxed);
+            }
+        }
+
+        void applyBypass()
+        {
+            for (int row = 0; row < GridRouter::rowCount; ++row)
+            {
+                bool anyActive = false;
+                for (int block = 0; block < ToneChain::blockCount; ++block)
+                {
+                    const bool off = bypassed[(size_t) block].load (std::memory_order_relaxed);
+                    const bool inRow = present[(size_t) row][(size_t) block];
+                    chains[(size_t) row].setBypass (
+                        static_cast<ToneChain::Block> (block), off || ! inRow);
+                    if (inRow && ! off)
+                        anyActive = true;
+                }
+                active[(size_t) row].store (
+                    row % 2 == 0 || anyActive, std::memory_order_relaxed);
+            }
+        }
+    };
+
+    GridRouter::GridRouter() : impl (std::make_unique<Impl>()) {}
+    GridRouter::~GridRouter() = default;
+
+    void GridRouter::prepare (double sampleRate, int blockSize)
+    {
+        for (auto& chain : impl->chains)
+            chain.prepare (sampleRate, blockSize);
+    }
+
+    void GridRouter::reset()
+    {
+        for (auto& chain : impl->chains)
+            chain.reset();
+        impl->peak.store (0.0f, std::memory_order_relaxed);
+    }
+
+    void GridRouter::setParameter (int parameter, float value)
+    {
+        for (auto& chain : impl->chains)
+            chain.setParameter (parameter, value);
+    }
+
+    void GridRouter::setBypass (ToneChain::Block block, bool shouldBypass)
+    {
+        const int index = static_cast<int> (block);
+        if (index < 0 || index >= ToneChain::blockCount)
+            return;
+        impl->bypassed[(size_t) index].store (shouldBypass, std::memory_order_relaxed);
+        impl->applyBypass();
+    }
+
+    void GridRouter::setGrid (const int* slots, const int* outputs, int rows, int columns)
+    {
+        if (slots == nullptr || outputs == nullptr
+            || rows != GridRouter::rowCount || columns != GridRouter::columnCount)
+            return;
+
+        for (int row = 0; row < GridRouter::rowCount; ++row)
+        {
+            impl->present[(size_t) row].fill (false);
+            std::array<ToneChain::Block, (size_t) ToneChain::blockCount> order {};
+            int count = 0;
+            for (int column = 0; column < columns; ++column)
+            {
+                const int block = slots[row * columns + column];
+                if (block >= 0 && block < ToneChain::blockCount
+                    && ! impl->present[(size_t) row][(size_t) block])
+                {
+                    impl->present[(size_t) row][(size_t) block] = true;
+                    order[(size_t) count++] = static_cast<ToneChain::Block> (block);
+                }
+            }
+            if (count > 0)
+                impl->chains[(size_t) row].setBlockOrder (order.data(), count);
+            impl->routes[(size_t) row].store (
+                std::clamp (outputs[row], 0, 1), std::memory_order_relaxed);
+        }
+        impl->applyBypass();
+    }
+
+    void GridRouter::process (const float* source, float* left, float* right, int numSamples)
+    {
+        if (left == nullptr || right == nullptr || numSamples <= 0)
+            return;
+        numSamples = std::min (numSamples, ToneChain::maxBlockSize);
+        std::fill (left, left + numSamples, 0.0f);
+        std::fill (right, right + numSamples, 0.0f);
+
+        std::array<float, (size_t) ToneChain::maxBlockSize> rowLeft {};
+        std::array<float, (size_t) ToneChain::maxBlockSize> rowRight {};
+        for (int row = 0; row < GridRouter::rowCount; ++row)
+        {
+            if (! impl->active[(size_t) row].load (std::memory_order_relaxed))
+                continue;
+            impl->chains[(size_t) row].process (
+                source, rowLeft.data(), rowRight.data(), numSamples);
+            const int route = impl->routes[(size_t) row].load (std::memory_order_relaxed);
+            float* destination = route == 0 ? left : right;
+            for (int i = 0; i < numSamples; ++i)
+                destination[i] += 0.5f * (rowLeft[(size_t) i] + rowRight[(size_t) i]);
+        }
+
+        const float blockPeak = std::max (peakOf (left, numSamples), peakOf (right, numSamples));
+        impl->peak.store (
+            std::max (impl->peak.load (std::memory_order_relaxed), blockPeak),
+            std::memory_order_relaxed);
+    }
+
+    float GridRouter::takePeakLevel()
+    {
+        return impl->peak.exchange (0.0f, std::memory_order_relaxed);
+    }
+
+    float GridRouter::takeStudioGainReductionDb()
+    {
+        float result = 0.0f;
+        for (auto& chain : impl->chains)
+            result = std::max (result, chain.takeStudioGainReductionDb());
+        return result;
+    }
+
+    float GridRouter::takeOpticalGainReductionDb()
+    {
+        float result = 0.0f;
+        for (auto& chain : impl->chains)
+            result = std::max (result, chain.takeOpticalGainReductionDb());
+        return result;
+    }
+
+    float GridRouter::takeVintageGainReductionDb()
+    {
+        float result = 0.0f;
+        for (auto& chain : impl->chains)
+            result = std::max (result, chain.takeVintageGainReductionDb());
+        return result;
+    }
+
+    float GridRouter::takeVcaGainReductionDb()
+    {
+        float result = 0.0f;
+        for (auto& chain : impl->chains)
+            result = std::max (result, chain.takeVcaGainReductionDb());
+        return result;
+    }
+
+    float GridRouter::takeTubeGainReductionDb()
+    {
+        float result = 0.0f;
+        for (auto& chain : impl->chains)
+            result = std::max (result, chain.takeTubeGainReductionDb());
+        return result;
+    }
+
+    float GridRouter::takeDigitalGainReductionDb()
+    {
+        float result = 0.0f;
+        for (auto& chain : impl->chains)
+            result = std::max (result, chain.takeDigitalGainReductionDb());
+        return result;
+    }
+
+    float GridRouter::gateGainReductionDb()
+    {
+        float result = 0.0f;
+        for (auto& chain : impl->chains)
+            result = std::max (result, chain.gateGainReductionDb());
+        return result;
+    }
 }

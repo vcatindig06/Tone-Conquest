@@ -739,6 +739,10 @@ class ToneController extends ChangeNotifier {
       _chainLayout = next;
       if (changed) {
         EngineChannel.setChainOrder(engineChainOrder());
+        EngineChannel.setGridRouting(
+          slots: engineGridSlots(),
+          outputs: engineOutputRouting(),
+        );
         _pushBypassStates();
       }
     }
@@ -886,6 +890,37 @@ class ToneController extends ChangeNotifier {
     return order;
   }
 
+  /// Native block IDs for the 4x8 grid, -1 for an empty slot.
+  List<int> engineGridSlots() {
+    final slots = List<int>.filled(32, -1);
+    for (var i = 0; i < _chainLayout.length && i < slots.length; i++) {
+      final id = _chainLayout[i];
+      if (id == null) continue;
+      final index = _nativeBlockIndex(id);
+      if (index != null) slots[i] = index;
+    }
+    return slots;
+  }
+
+  /// Output route for each grid row: 0 for Out 1, 1 for Out 2.
+  List<int> engineOutputRouting([List<String?>? layout]) {
+    final source = layout ?? _chainLayout;
+    final routes = <int>[0, 0, 1, 1];
+    for (var row = 0; row < 4; row++) {
+      for (var column = 0; column < 8; column++) {
+        final index = row * 8 + column;
+        if (index >= source.length) break;
+        final id = source[index];
+        if (id == 'output_1') {
+          routes[row] = 0;
+        } else if (id == 'output_2') {
+          routes[row] = 1;
+        }
+      }
+    }
+    return routes;
+  }
+
   bool _nativeBlockInLayout(int index) {
     for (final id in _chainLayout) {
       if (id != null && _nativeBlockIndex(id) == index) return true;
@@ -911,6 +946,10 @@ class ToneController extends ChangeNotifier {
 
   Future<void> syncControls() async {
     await EngineChannel.setChainOrder(engineChainOrder());
+    await EngineChannel.setGridRouting(
+      slots: engineGridSlots(),
+      outputs: engineOutputRouting(),
+    );
     for (final entry in _parameters.entries) {
       await EngineChannel.setParameter(entry.key, entry.value);
     }

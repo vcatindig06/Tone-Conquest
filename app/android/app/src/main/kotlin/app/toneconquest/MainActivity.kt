@@ -67,6 +67,20 @@ class MainActivity : FlutterActivity() {
                             val blocks = call.argument<List<Int>>("blocks") ?: emptyList()
                             result.success(EngineNative.nativeSetChainOrder(blocks.toIntArray()) == 0)
                         }
+                        "setGridRouting" -> {
+                            val slots = call.argument<List<Int>>("slots") ?: emptyList()
+                            val outputs = call.argument<List<Int>>("outputs") ?: emptyList()
+                            val rows = call.argument<Int>("rows") ?: 0
+                            val columns = call.argument<Int>("columns") ?: 0
+                            result.success(
+                                EngineNative.nativeSetGridRouting(
+                                    slots.toIntArray(),
+                                    outputs.toIntArray(),
+                                    rows,
+                                    columns,
+                                ) == 0
+                            )
+                        }
                         "takePeakLevel" -> result.success(EngineNative.nativeTakePeakLevel().toDouble())
                         "takeStudioGainReductionDb" -> result.success(EngineNative.nativeTakeStudioGainReductionDb().toDouble())
                         "takeOpticalGainReductionDb" -> result.success(EngineNative.nativeTakeOpticalGainReductionDb().toDouble())

@@ -29,6 +29,12 @@ object EngineNative {
     external fun nativeSetBypass(block: Int, bypassed: Boolean): Int
     external fun nativeSetParameter(parameter: Int, value: Float): Int
     external fun nativeSetChainOrder(blocks: IntArray): Int
+    external fun nativeSetGridRouting(
+        slots: IntArray,
+        outputs: IntArray,
+        rows: Int,
+        columns: Int,
+    ): Int
     external fun nativeTakePeakLevel(): Float
     external fun nativeTakeStudioGainReductionDb(): Float
     external fun nativeTakeOpticalGainReductionDb(): Float

@@ -132,4 +132,9 @@ else()
     add_executable(tc_routing_test tests/routing_test.cpp)
     target_include_directories(tc_routing_test PRIVATE src)
     target_link_libraries(tc_routing_test PRIVATE tc_engine)
+
+    # Checks that grid rows route to Out 1 and Out 2.
+    add_executable(tc_grid_routing_test tests/grid_routing_test.cpp)
+    target_include_directories(tc_grid_routing_test PRIVATE src)
+    target_link_libraries(tc_grid_routing_test PRIVATE tc_engine)
 endif()

@@ -116,7 +116,10 @@ namespace
                 float* left = outputChannelData[0] + done;
                 float* right = hasRightChannel ? outputChannelData[1] + done : rightScratch;
 
-                chain.process (source != nullptr ? source + done : nullptr, left, right, chunk);
+                if (useGrid.load (std::memory_order_acquire))
+                    grid.process (source != nullptr ? source + done : nullptr, left, right, chunk);
+                else
+                    chain.process (source != nullptr ? source + done : nullptr, left, right, chunk);
                 done += chunk;
             }
         }
@@ -128,23 +131,30 @@ namespace
         void prepare (double sampleRate)
         {
             chain.prepare (sampleRate, tc::ToneChain::maxBlockSize);
+            grid.prepare (sampleRate, tc::ToneChain::maxBlockSize);
         }
 
         void reset()
         {
             chain.reset();
+            grid.reset();
             inputSelector.reset();
         }
 
         void setBypass (int block, bool bypassed)
         {
             if (block >= 0 && block < TC_BLOCK_COUNT)
-                chain.setBypass (static_cast<tc::ToneChain::Block> (block), bypassed);
+            {
+                const auto native = static_cast<tc::ToneChain::Block> (block);
+                chain.setBypass (native, bypassed);
+                grid.setBypass (native, bypassed);
+            }
         }
 
         void setParameter (int parameter, float value)
         {
             chain.setParameter (parameter, value);
+            grid.setParameter (parameter, value);
         }
 
         void setChainOrder (const int* blocks, int count)
@@ -153,50 +163,67 @@ namespace
             for (int i = 0; i < count && i < tc::ToneChain::blockCount; ++i)
                 order[(size_t) i] = static_cast<tc::ToneChain::Block> (blocks[i]);
             chain.setBlockOrder (order.data(), count);
+            useGrid.store (false, std::memory_order_release);
+        }
+
+        void setGridRouting (const int* slots, const int* outputs)
+        {
+            grid.setGrid (slots, outputs, TC_GRID_ROWS, TC_GRID_COLUMNS);
+            useGrid.store (true, std::memory_order_release);
         }
 
         float takePeakLevel()
         {
-            return chain.takePeakLevel();
+            return useGrid.load (std::memory_order_acquire)
+                ? grid.takePeakLevel() : chain.takePeakLevel();
         }
 
         float takeStudioGainReductionDb()
         {
-            return chain.takeStudioGainReductionDb();
+            return useGrid.load (std::memory_order_acquire)
+                ? grid.takeStudioGainReductionDb() : chain.takeStudioGainReductionDb();
         }
 
         float takeOpticalGainReductionDb()
         {
-            return chain.takeOpticalGainReductionDb();
+            return useGrid.load (std::memory_order_acquire)
+                ? grid.takeOpticalGainReductionDb() : chain.takeOpticalGainReductionDb();
         }
 
         float takeVintageGainReductionDb()
         {
-            return chain.takeVintageGainReductionDb();
+            return useGrid.load (std::memory_order_acquire)
+                ? grid.takeVintageGainReductionDb() : chain.takeVintageGainReductionDb();
         }
 
         float takeVcaGainReductionDb()
         {
-            return chain.takeVcaGainReductionDb();
+            return useGrid.load (std::memory_order_acquire)
+                ? grid.takeVcaGainReductionDb() : chain.takeVcaGainReductionDb();
         }
 
         float takeTubeGainReductionDb()
         {
-            return chain.takeTubeGainReductionDb();
+            return useGrid.load (std::memory_order_acquire)
+                ? grid.takeTubeGainReductionDb() : chain.takeTubeGainReductionDb();
         }
 
         float takeDigitalGainReductionDb()
         {
-            return chain.takeDigitalGainReductionDb();
+            return useGrid.load (std::memory_order_acquire)
+                ? grid.takeDigitalGainReductionDb() : chain.takeDigitalGainReductionDb();
         }
 
         float gateGainReductionDb()
         {
-            return chain.gateGainReductionDb();
+            return useGrid.load (std::memory_order_acquire)
+                ? grid.gateGainReductionDb() : chain.gateGainReductionDb();
         }
 
     private:
         tc::ToneChain chain;
+        tc::GridRouter grid;
+        std::atomic<bool> useGrid { false };
         tc::InputSelector inputSelector;
         float rightScratch[tc::ToneChain::maxBlockSize] {};
     };
@@ -377,6 +404,28 @@ extern "C"
         }
 
         outputCallback.setChainOrder (blocks, count);
+        return 0;
+    }
+
+    int tc_engine_set_grid_routing(const int* slots, const int* outputs,
+                                   int rows, int columns)
+    {
+        if (slots == nullptr || outputs == nullptr
+            || rows != TC_GRID_ROWS || columns != TC_GRID_COLUMNS)
+            return 1;
+        for (int i = 0; i < rows * columns; ++i)
+        {
+            const int block = slots[i];
+            if (block < -1 || block >= TC_BLOCK_COUNT)
+                return 1;
+        }
+        for (int row = 0; row < rows; ++row)
+        {
+            if (outputs[row] != 0 && outputs[row] != 1)
+                return 1;
+        }
+
+        outputCallback.setGridRouting (slots, outputs);
         return 0;
     }
 
