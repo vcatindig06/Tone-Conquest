@@ -641,9 +641,51 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 
   Future<void> _openMidiLearn() async {
-    _midiLearningTarget = 'stomp:A';
-    if (!mounted) return;
-    _showRigNotice(context, 'MIDI learn: send a message.');
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF171717),
+        title: const Text('MIDI Learn', style: TextStyle(color: _rigText)),
+        content: SizedBox(
+          width: 320,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < 8; i++)
+                  ListTile(
+                    key: ValueKey('midi-learn-stomp-${String.fromCharCode(65 + i)}'),
+                    title: Text('Stomp ${String.fromCharCode(65 + i)}',
+                        style: const TextStyle(color: _rigText)),
+                    onTap: () {
+                      _midiLearningTarget = 'stomp:${String.fromCharCode(65 + i)}';
+                      Navigator.of(dialogContext).pop();
+                      _showRigNotice(context, 'MIDI learn: send a message.');
+                    },
+                  ),
+                for (var i = 0; i < 8; i++)
+                  ListTile(
+                    key: ValueKey('midi-learn-scene-$i'),
+                    title: Text('Scene ${String.fromCharCode(65 + i)}',
+                        style: const TextStyle(color: _rigText)),
+                    onTap: () {
+                      _midiLearningTarget = 'scene:$i';
+                      Navigator.of(dialogContext).pop();
+                      _showRigNotice(context, 'MIDI learn: send a message.');
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _setupMidiListener() {
