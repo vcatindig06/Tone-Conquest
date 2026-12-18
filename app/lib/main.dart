@@ -569,68 +569,76 @@ class _Sidebar extends StatelessWidget {
                       ],
                     ),
             ),
-            for (var i = 0; i < _items.length; i++)
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10, vertical: 3),
-                child: Tooltip(
-                  message: _items[i].$1,
-                  child: Material(
-                    color: selectedIndex == i
-                        ? _cyan.withValues(alpha: 0.13)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(11),
-                    child: InkWell(
-                      onTap: () => onSelected(i),
-                      borderRadius: BorderRadius.circular(11),
-                      child: SizedBox(
-                        height: 46,
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
-                          child: compact
-                              ? Center(
-                                  child: Icon(
-                                    _items[i].$2,
-                                    color: selectedIndex == i ? _cyan : _slate2,
-                                    size: 22,
-                                  ),
-                                )
-                              : Row(
-                                  children: [
-                                    Icon(
-                                      _items[i].$2,
-                                      color: selectedIndex == i ? _cyan : _slate2,
-                                      size: 20,
-                                    ),
-                                    const SizedBox(width: 11),
-                                    Text(
-                                      _items[i].$1,
-                                      style: TextStyle(
-                                        color: selectedIndex == i ? _white : _slate2,
-                                        fontSize: 12,
-                                        fontWeight: selectedIndex == i
-                                            ? FontWeight.w800
-                                            : FontWeight.w600,
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    if (selectedIndex == i)
-                                      Container(
-                                        width: 5,
-                                        height: 5,
-                                        decoration: const BoxDecoration(
-                                          color: _cyan,
-                                          shape: BoxShape.circle,
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                  for (var i = 0; i < _items.length; i++)
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10, vertical: 3),
+                      child: Tooltip(
+                        message: _items[i].$1,
+                        child: Material(
+                          color: selectedIndex == i
+                              ? _cyan.withValues(alpha: 0.13)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(11),
+                          child: InkWell(
+                            onTap: () => onSelected(i),
+                            borderRadius: BorderRadius.circular(11),
+                            child: SizedBox(
+                              height: 46,
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
+                                child: compact
+                                    ? Center(
+                                        child: Icon(
+                                          _items[i].$2,
+                                          color: selectedIndex == i ? _cyan : _slate2,
+                                          size: 22,
                                         ),
+                                      )
+                                    : Row(
+                                        children: [
+                                          Icon(
+                                            _items[i].$2,
+                                            color: selectedIndex == i ? _cyan : _slate2,
+                                            size: 20,
+                                          ),
+                                          const SizedBox(width: 11),
+                                          Text(
+                                            _items[i].$1,
+                                            style: TextStyle(
+                                              color: selectedIndex == i ? _white : _slate2,
+                                              fontSize: 12,
+                                              fontWeight: selectedIndex == i
+                                                  ? FontWeight.w800
+                                                  : FontWeight.w600,
+                                            ),
+                                          ),
+                                          const Spacer(),
+                                          if (selectedIndex == i)
+                                            Container(
+                                              width: 5,
+                                              height: 5,
+                                              decoration: const BoxDecoration(
+                                                color: _cyan,
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                        ],
                                       ),
-                                  ],
-                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+      
+                  ],
                 ),
               ),
-            const Spacer(),
+            ),
             if (!compact)
               const Padding(
                 padding: EdgeInsets.only(bottom: 16),
