@@ -473,7 +473,14 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     super.initState();
     widget.controller.addListener(_onControllerChanged);
     _appliedRigRevision = widget.controller.presetRigRevision;
-    if (_appliedRigRevision > 0) _applyPresetRigState();
+    if (widget.initialChain == null || _appliedRigRevision > 0) {
+      _applyPresetRigState();
+    }
+    _applyControllerSceneState();
+    if (widget.mode == RigMode.scene && _scenes[_activeScene] == null) {
+      _scenes[_activeScene] = _captureSnapshot();
+    }
+    _syncRigState();
     _loadParamsHeight();
   }
 
@@ -555,6 +562,26 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     _selectedSlot = null;
     _selectedOutputRow = null;
     _appliedRigRevision = controller.presetRigRevision;
+  }
+
+  void _applyControllerSceneState() {
+    final scenes = widget.controller.scenes;
+    for (var i = 0; i < _scenes.length; i++) {
+      final scene = i < scenes.length ? scenes[i] : null;
+      _scenes[i] = scene == null
+          ? null
+          : PresetScene(
+              parameters: Map<int, double>.from(scene.parameters),
+              enabled: Map<String, bool>.from(scene.enabled),
+            );
+    }
+    final assignments = widget.controller.stompAssignments;
+    for (var i = 0; i < _stompAssignments.length; i++) {
+      _stompAssignments[i] = i < assignments.length
+          ? List<String>.from(assignments[i])
+          : <String>[];
+    }
+    _activeScene = widget.controller.activeScene;
   }
 
   List<String?> _chainIds() => [
@@ -1360,9 +1387,16 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: widget.controller,
-      builder: (context, _) {
+    final modeScreenKey = switch (widget.mode) {
+      RigMode.preset => 'preset-mode-screen',
+      RigMode.scene => 'scene-mode-screen',
+      RigMode.stomp => 'stomp-mode-screen',
+    };
+    return Container(
+      key: ValueKey(modeScreenKey),
+      child: AnimatedBuilder(
+        animation: widget.controller,
+        builder: (context, _) {
         final controller = widget.controller;
         final selected = _selectedBlock;
         final entries = _presetEntries(controller);
@@ -1546,7 +1580,8 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
           },
         );
       },
-    );
+    ),
+  );
   }
 }
 
@@ -3390,4 +3425,20 @@ void _showRigNotice(BuildContext context, String message) {
       behavior: SnackBarBehavior.floating,
     ),
   );
+}
+
+class SceneModeScreen extends RigWorkspaceScreen {
+  const SceneModeScreen({
+    super.key,
+    required super.controller,
+    super.initialChain,
+  }) : super(mode: RigMode.scene);
+}
+
+class StompModeScreen extends RigWorkspaceScreen {
+  const StompModeScreen({
+    super.key,
+    required super.controller,
+    super.initialChain,
+  }) : super(mode: RigMode.stomp);
 }
