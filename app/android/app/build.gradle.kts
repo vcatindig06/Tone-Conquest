@@ -32,7 +32,7 @@ android {
         // tool picks the ABIs for each build, so they are not set here.
         externalNativeBuild {
             cmake {
-                arguments += "-DANDROID_STL=c++_shared"
+                arguments += listOf("-DANDROID_STL=c++_shared", "-DTC_USE_NAM=ON")
             }
         }
     }

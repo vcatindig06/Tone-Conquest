@@ -1,0 +1,124 @@
+/*
+ * Tone Conquest — NeuralAmpModelerCore adapter implementation.
+ *
+ * Verified upstream entry point:
+ *   NAM/get_dsp.cpp -> nam::get_dsp(const std::filesystem::path&)
+ *
+ * NAM_SAMPLE_FLOAT is set consistently for this source and the pinned NAM
+ * sources, so NAM's mono process() contract uses float channel buffers.
+ */
+#include "nam/nam_model.h"
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cmath>
+#include <stdexcept>
+#include <string>
+#include <utility>
+
+#include "get_dsp.h"
+
+namespace tc
+{
+    struct NamModel::Impl
+    {
+        explicit Impl(std::unique_ptr<::nam::DSP> model, int preparedBlockSize)
+            : dsp(std::move(model)), maxBlock(preparedBlockSize)
+        {
+        }
+
+        std::unique_ptr<::nam::DSP> dsp;
+        int maxBlock;
+        std::array<float, NamModel::maxBlockSize> inputScratch {};
+    };
+
+    NamModel::NamModel(std::unique_ptr<Impl> implementation)
+        : impl_(std::move(implementation))
+    {
+    }
+
+    NamModel::~NamModel() = default;
+
+    std::unique_ptr<NamModel> NamModel::load(
+        const std::filesystem::path& modelPath,
+        double processingSampleRate,
+        int maxBlockSize)
+    {
+        if (modelPath.empty())
+            throw std::invalid_argument("NAM model path is empty");
+
+        if (maxBlockSize <= 0 || maxBlockSize > NamModel::maxBlockSize)
+            throw std::invalid_argument("NAM block size must be between 1 and 256 frames");
+
+        if (!std::isfinite(processingSampleRate) || processingSampleRate <= 0.0)
+            throw std::invalid_argument("NAM processing sample rate must be finite and positive");
+
+        std::string extension = modelPath.extension().string();
+        std::transform(extension.begin(), extension.end(), extension.begin(),
+            [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        if (extension != ".nam")
+            throw std::invalid_argument("NAM backend accepts .nam model files only");
+
+        auto dsp = ::nam::get_dsp(modelPath);
+        if (!dsp)
+            throw std::runtime_error("NeuralAmpModelerCore returned an empty DSP model");
+
+        if (dsp->NumInputChannels() != 1 || dsp->NumOutputChannels() != 1)
+            throw std::runtime_error(
+                "Tone Conquest NAM amp models must be mono (one input and one output)");
+
+        /* NAM files without an advertised sample rate historically assume
+         * 48 kHz, matching the engine's fixed processing rate. */
+        const double expectedRate = dsp->GetExpectedSampleRate() > 0.0
+            ? dsp->GetExpectedSampleRate()
+            : 48000.0;
+
+        if (std::abs(expectedRate - processingSampleRate) > 0.5
+            && !dsp->SupportsArbitrarySampleRate())
+        {
+            throw std::runtime_error(
+                "NAM model sample rate is incompatible with the engine rate; "
+                "this backend requires 48 kHz or a model that supports arbitrary rates");
+        }
+
+        /* Reset allocates internal buffers and prewarms the network. It must
+         * remain outside the audio callback. */
+        dsp->Reset(processingSampleRate, maxBlockSize);
+
+        auto implementation = std::make_unique<Impl>(std::move(dsp), maxBlockSize);
+        return std::unique_ptr<NamModel>(new NamModel(std::move(implementation)));
+    }
+
+    bool NamModel::process(const float* input, float* output, int numFrames) noexcept
+    {
+        if (!impl_ || input == nullptr || output == nullptr
+            || numFrames < 0 || numFrames > impl_->maxBlock)
+            return false;
+
+        if (numFrames == 0)
+            return true;
+
+        std::copy_n(input, numFrames, impl_->inputScratch.data());
+
+        float* inputChannels[1] = { impl_->inputScratch.data() };
+        float* outputChannels[1] = { output };
+        impl_->dsp->process(inputChannels, outputChannels, numFrames);
+        return true;
+    }
+
+    int NamModel::inputChannels() const noexcept
+    {
+        return impl_ ? impl_->dsp->NumInputChannels() : 0;
+    }
+
+    int NamModel::outputChannels() const noexcept
+    {
+        return impl_ ? impl_->dsp->NumOutputChannels() : 0;
+    }
+
+    double NamModel::expectedSampleRate() const noexcept
+    {
+        return impl_ ? impl_->dsp->GetExpectedSampleRate() : 0.0;
+    }
+}
