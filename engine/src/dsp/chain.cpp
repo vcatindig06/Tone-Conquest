@@ -3269,6 +3269,9 @@ struct tc::ToneChain::Impl
             parameterValues[(size_t) i].store (defaults[(size_t) i], std::memory_order_relaxed);
             currentValues[(size_t) i] = defaults[(size_t) i];
         }
+        parameterVersion.store (0, std::memory_order_relaxed);
+        lastParameterVersion = 0;
+        smoothingParameters = false;
         // Optional compressors start bypassed so existing tones remain unchanged.
         bypassed[(size_t) ToneChain::Block::vintageCompressor].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::studioCompressor].store (true, std::memory_order_relaxed);
@@ -3395,14 +3398,30 @@ struct tc::ToneChain::Impl
             return bypassed[(size_t) block].load (std::memory_order_relaxed);
         };
 
-        std::array<float, ToneChain::parameterCount> values {};
-        for (int i = 0; i < ToneChain::parameterCount; ++i)
+        const auto version = parameterVersion.load (std::memory_order_acquire);
+        if (version != lastParameterVersion || smoothingParameters)
         {
-            const float target = parameterValues[(size_t) i].load (std::memory_order_relaxed);
-            float& current = currentValues[(size_t) i];
-            current += 0.18f * (target - current);
-            values[(size_t) i] = current;
+            float remaining = 0.0f;
+            for (int i = 0; i < ToneChain::parameterCount; ++i)
+            {
+                const float target = parameterValues[(size_t) i].load (std::memory_order_relaxed);
+                float& current = currentValues[(size_t) i];
+                const float difference = target - current;
+                if (difference != 0.0f)
+                {
+                    if (std::fabs (difference) <= 1.0e-5f)
+                        current = target;
+                    else
+                    {
+                        current += 0.18f * difference;
+                        remaining = std::max (remaining, std::fabs (target - current));
+                    }
+                }
+            }
+            lastParameterVersion = version;
+            smoothingParameters = remaining > 1.0e-5f;
         }
+        const float* values = currentValues.data();
 
         /* The guitar fills the chain when the device has an input. Without one
          * the test tone stands in, so the app still makes sound. */
@@ -3908,6 +3927,7 @@ struct tc::ToneChain::Impl
     /* Indexed by ToneChain::Block. False means the block is in the chain. */
     std::array<std::atomic<bool>, ToneChain::blockCount> bypassed {};
     std::array<std::atomic<float>, ToneChain::parameterCount> parameterValues {};
+    std::atomic<std::uint32_t> parameterVersion { 0 };
     std::atomic<float> studioGainReductionDb { 0.0f };
     std::atomic<float> gateGainReductionDb { 0.0f };
     std::atomic<float> opticalGainReductionDb { 0.0f };
@@ -3917,6 +3937,8 @@ struct tc::ToneChain::Impl
     std::atomic<float> digitalGainReductionDb { 0.0f };
     // Audio-thread-owned smoothed values; keeps slider movement from zippering.
     std::array<float, ToneChain::parameterCount> currentValues {};
+    std::uint32_t lastParameterVersion = 0;
+    bool smoothingParameters = false;
     juce::Reverb::Parameters reverbParameters;
 
     static constexpr std::array<float, ToneChain::parameterCount> defaults {
@@ -3996,7 +4018,9 @@ namespace tc
         if (parameter < 0 || parameter >= parameterCount || ! std::isfinite (value))
             return;
 
-        impl->parameterValues[(size_t) parameter].store (value, std::memory_order_relaxed);
+        if (impl->parameterValues[(size_t) parameter].exchange (value, std::memory_order_relaxed) == value)
+            return;
+        impl->parameterVersion.fetch_add (1, std::memory_order_release);
     }
 
     void ToneChain::setBlockOrder (const Block* order, int count)
