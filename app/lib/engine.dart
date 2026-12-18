@@ -109,6 +109,40 @@ class EngineChannel {
     }
   }
 
+  /// Opens the Android document picker and loads a selected Neural Amp Modeler
+  /// model into the Clean Amp stage. Null means cancelled or failed.
+  static Future<String?> selectNamModel() async {
+    try {
+      return await _channel.invokeMethod<String>('selectNamModel');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<bool> unloadNamModel() async {
+    try {
+      return await _channel.invokeMethod<bool>('unloadNamModel') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> namModelLoaded() async {
+    try {
+      return await _channel.invokeMethod<bool>('namModelLoaded') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<String?> currentNamModelName() async {
+    try {
+      return await _channel.invokeMethod<String>('namModelName');
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Pins the input channel, 0 and up, or -1 to follow the loudest input.
   static Future<bool> setInputChannel(int channel) async {
     try {

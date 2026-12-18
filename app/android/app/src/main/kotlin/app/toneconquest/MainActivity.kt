@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.Bundle
 import com.rmsl.juce.Java
 import io.flutter.embedding.android.FlutterActivity
@@ -13,6 +14,7 @@ import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.Executors
 
 /**
  * Flutter/native boundary for the audio engine and offline preset storage.
@@ -26,6 +28,8 @@ class MainActivity : FlutterActivity() {
     private var pendingDocumentResult: MethodChannel.Result? = null
     private var pendingExportJson: String? = null
     private var pendingDocumentImport = false
+    private var pendingNamResult: MethodChannel.Result? = null
+    private val namModelExecutor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         Java.initialiseJUCE(this)
@@ -81,6 +85,25 @@ class MainActivity : FlutterActivity() {
                                 ) == 0
                             )
                         }
+                        "selectNamModel" -> launchNamModelImport(result)
+                        "unloadNamModel" -> {
+                            val status = EngineNative.nativeUnloadNamModel()
+                            if (status == 0) {
+                                getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
+                                    .edit()
+                                    .remove(PREF_ACTIVE_NAM_MODEL)
+                                    .remove(PREF_ACTIVE_NAM_MODEL_NAME)
+                                    .apply()
+                                result.success(true)
+                            } else {
+                                result.error("nam_unload_pending", "NAM model swap is still pending.", status)
+                            }
+                        }
+                        "namModelLoaded" -> result.success(EngineNative.nativeNamModelLoaded() == 1)
+                        "namModelName" -> result.success(
+                            getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
+                                .getString(PREF_ACTIVE_NAM_MODEL_NAME, null)
+                        )
                         "takePeakLevel" -> result.success(EngineNative.nativeTakePeakLevel().toDouble())
                         "takeStudioGainReductionDb" -> result.success(EngineNative.nativeTakeStudioGainReductionDb().toDouble())
                         "takeOpticalGainReductionDb" -> result.success(EngineNative.nativeTakeOpticalGainReductionDb().toDouble())
@@ -130,12 +153,62 @@ class MainActivity : FlutterActivity() {
             PackageManager.PERMISSION_GRANTED
 
         if (granted) {
-            result.success(EngineNative.nativeStart() == 0)
+            startWithNamModelRestore(result, outputOnly = false)
             return
         }
 
         pendingStart = result
         requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_RECORD_AUDIO)
+    }
+
+    private fun startWithNamModelRestore(
+        result: MethodChannel.Result,
+        outputOnly: Boolean,
+    ) {
+        val modelPath = getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
+            .getString(PREF_ACTIVE_NAM_MODEL, null)
+        val modelFile = modelPath?.let(::File)
+
+        if (EngineNative.nativeNamModelLoaded() == 1 ||
+            modelFile == null || !modelFile.isFile
+        ) {
+            if (modelFile != null && !modelFile.isFile) {
+                getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
+                    .edit()
+                    .remove(PREF_ACTIVE_NAM_MODEL)
+                    .remove(PREF_ACTIVE_NAM_MODEL_NAME)
+                    .apply()
+            }
+            val started = if (outputOnly) {
+                EngineNative.nativeStartOutputOnly()
+            } else {
+                EngineNative.nativeStart()
+            }
+            result.success(started == 0)
+            return
+        }
+
+        /* The NAM loader parses weights and prewarms the network. Keep that
+         * work off the UI thread, then open JUCE's audio device on the UI
+         * thread where JUCE expects device-manager calls. */
+        namModelExecutor.execute {
+            val loadStatus = EngineNative.nativeLoadNamModel(modelFile.absolutePath)
+            if (loadStatus != 0) {
+                getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
+                    .edit()
+                    .remove(PREF_ACTIVE_NAM_MODEL)
+                    .remove(PREF_ACTIVE_NAM_MODEL_NAME)
+                    .apply()
+            }
+            runOnUiThread {
+                val started = if (outputOnly) {
+                    EngineNative.nativeStartOutputOnly()
+                } else {
+                    EngineNative.nativeStart()
+                }
+                result.success(started == 0)
+            }
+        }
     }
 
     override fun onRequestPermissionsResult(
@@ -150,8 +223,11 @@ class MainActivity : FlutterActivity() {
         pendingStart = null
         val granted = grantResults.isNotEmpty() &&
             grantResults[0] == PackageManager.PERMISSION_GRANTED
-        val started = if (granted) EngineNative.nativeStart() else EngineNative.nativeStartOutputOnly()
-        result.success(started == 0)
+        if (granted) {
+            startWithNamModelRestore(result, outputOnly = false)
+        } else {
+            startWithNamModelRestore(result, outputOnly = true)
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -257,9 +333,115 @@ class MainActivity : FlutterActivity() {
         startActivityForResult(intent, REQUEST_EXPORT_PRESET)
     }
 
+    private fun launchNamModelImport(result: MethodChannel.Result) {
+        require(pendingNamResult == null) { "A NAM model selection is already open" }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        pendingNamResult = result
+        startActivityForResult(intent, REQUEST_IMPORT_NAM)
+    }
+
+    private fun importNamModel(uri: Uri, result: MethodChannel.Result) {
+        namModelExecutor.execute {
+            var installedFile: File? = null
+            try {
+                val displayName = contentResolver.query(
+                    uri,
+                    arrayOf(OpenableColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "amp-model.nam"
+
+                require(displayName.endsWith(".nam", ignoreCase = true)) {
+                    "Select a Neural Amp Modeler .nam file."
+                }
+
+                val safeName = displayName
+                    .replace(Regex("[^A-Za-z0-9._ -]"), "_")
+                    .take(90)
+                    .ifBlank { "amp-model.nam" }
+
+                val directory = File(filesDir, "nam-models").apply { if (!exists()) mkdirs() }
+                val target = File(directory, "${UUID.randomUUID()}-$safeName")
+                val temporary = File(directory, target.name + ".tmp")
+                val input = contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Could not read the selected NAM model.")
+
+                input.use { source ->
+                    temporary.outputStream().buffered().use { destination ->
+                        val buffer = ByteArray(64 * 1024)
+                        var totalBytes = 0L
+                        while (true) {
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            totalBytes += count
+                            require(totalBytes <= MAX_NAM_MODEL_BYTES) {
+                                "NAM model exceeds the 512 MB import limit."
+                            }
+                            destination.write(buffer, 0, count)
+                        }
+                    }
+                }
+
+                if (!temporary.renameTo(target)) {
+                    temporary.copyTo(target, overwrite = true)
+                    temporary.delete()
+                }
+                installedFile = target
+
+                val status = EngineNative.nativeLoadNamModel(target.absolutePath)
+                if (status != 0) {
+                    target.delete()
+                    installedFile = null
+                    val message = when (status) {
+                        1 -> "Invalid NAM model path."
+                        2 -> "The NAM model could not be loaded. Check its format and sample rate."
+                        3 -> "The previous NAM model swap is still being applied. Try again after the amp stage processes audio."
+                        else -> "NAM support is unavailable in this build."
+                    }
+                    runOnUiThread {
+                        result.error("nam_load_failed", message, status)
+                    }
+                    return@execute
+                }
+
+                getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
+                    .edit()
+                    .putString(PREF_ACTIVE_NAM_MODEL, target.absolutePath)
+                    .putString(PREF_ACTIVE_NAM_MODEL_NAME, safeName)
+                    .apply()
+                runOnUiThread {
+                    result.success(safeName)
+                }
+            } catch (error: Throwable) {
+                installedFile?.delete()
+                runOnUiThread {
+                    result.error("nam_import_failed", error.message ?: "NAM model import failed.", null)
+                }
+            }
+        }
+    }
+
     @Deprecated("Handled for Android document picker callbacks")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_IMPORT_NAM) {
+            val result = pendingNamResult ?: return
+            pendingNamResult = null
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                result.success(null)
+                return
+            }
+            importNamModel(uri, result)
+            return
+        }
         if (requestCode != REQUEST_IMPORT_PRESET && requestCode != REQUEST_EXPORT_PRESET) return
 
         val result = pendingDocumentResult ?: return
@@ -307,11 +489,21 @@ class MainActivity : FlutterActivity() {
         return if (clean.endsWith(".json", ignoreCase = true)) clean else "$clean.json"
     }
 
+    override fun onDestroy() {
+        namModelExecutor.shutdown()
+        super.onDestroy()
+    }
+
     private companion object {
         const val CHANNEL = "app.toneconquest/engine"
         const val REQUEST_RECORD_AUDIO = 4001
         const val REQUEST_IMPORT_PRESET = 4002
         const val REQUEST_EXPORT_PRESET = 4003
+        const val REQUEST_IMPORT_NAM = 4004
+        const val MAX_NAM_MODEL_BYTES = 512L * 1024L * 1024L
+        const val NAM_PREFERENCES = "tone_conquest_nam"
+        const val PREF_ACTIVE_NAM_MODEL = "active_model_path"
+        const val PREF_ACTIVE_NAM_MODEL_NAME = "active_model_name"
         val ID_PATTERN = Regex("^[A-Za-z0-9_-]{1,80}$")
     }
 }

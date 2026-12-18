@@ -12,6 +12,10 @@
 #include "dsp/chain.h"
 #include "dsp/test_tone.h"
 
+#if TC_USE_NAM
+ #include "nam/nam_amp.h"
+#endif
+
 #include <algorithm>
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -3583,10 +3587,18 @@ struct tc::ToneChain::Impl
                     cleanBoosterDrive[1].process (right, numSamples, values[159], values[160], values[161], values[162], values[163]);
                     break;
                 case ToneChain::Block::amp:
-                    amp[0].process (left, numSamples, values[11], values[12], values[13],
-                                    values[14], values[15], values[89], values[16]);
-                    amp[1].process (right, numSamples, values[11], values[12], values[13],
-                                    values[14], values[15], values[89], values[16]);
+#if TC_USE_NAM
+                    if (! namAmp.process (
+                            left, right, numSamples,
+                            decibelsToGain ((std::clamp (values[11], 0.0f, 100.0f) - 20.0f) * 0.12f),
+                            decibelsToGain ((std::clamp (values[16], 0.0f, 100.0f) - 65.0f) * 0.24f)))
+#endif
+                    {
+                        amp[0].process (left, numSamples, values[11], values[12], values[13],
+                                        values[14], values[15], values[89], values[16]);
+                        amp[1].process (right, numSamples, values[11], values[12], values[13],
+                                        values[14], values[15], values[89], values[16]);
+                    }
                     break;
                 case ToneChain::Block::gritAmp:
                     gritAmp[0].process (left, numSamples, values[11], values[12], values[13],
@@ -3870,6 +3882,9 @@ struct tc::ToneChain::Impl
     SustainFuzzDrive sustainFuzzDrive[2];
     CleanBoosterDrive cleanBoosterDrive[2];
     CleanAmp amp[2];
+#if TC_USE_NAM
+    NamAmp namAmp;
+#endif
     GritAmp gritAmp[2];
     ODAmp odAmp[2];
     LeadAmp leadAmp[2];
@@ -4028,6 +4043,42 @@ namespace tc
         impl->setBlockOrder (order, count);
     }
 
+    int ToneChain::loadNamModel (const std::filesystem::path& path, double sampleRate)
+    {
+#if TC_USE_NAM
+        return impl->namAmp.load (path, sampleRate, maxBlockSize);
+#else
+        (void) path;
+        (void) sampleRate;
+        return 4;
+#endif
+    }
+
+    int ToneChain::unloadNamModel()
+    {
+#if TC_USE_NAM
+        return impl->namAmp.unload();
+#else
+        return 0;
+#endif
+    }
+
+    void ToneChain::activatePendingNamModel()
+    {
+#if TC_USE_NAM
+        impl->namAmp.activatePending();
+#endif
+    }
+
+    bool ToneChain::isNamModelLoaded() const
+    {
+#if TC_USE_NAM
+        return impl->namAmp.isLoaded();
+#else
+        return false;
+#endif
+    }
+
     float ToneChain::takePeakLevel()
     {
         return impl->peak.exchange (0.0f, std::memory_order_relaxed);
@@ -4166,6 +4217,46 @@ namespace tc
                 std::clamp (outputs[row], 0, 1), std::memory_order_relaxed);
         }
         impl->applyBypass();
+    }
+
+    int GridRouter::loadNamModel (const std::filesystem::path& path, double sampleRate)
+    {
+        int result = 0;
+        for (int row = 0; row < GridRouter::rowCount; ++row)
+        {
+            if (! impl->present[(size_t) row][(size_t) ToneChain::Block::amp])
+                continue;
+            const int rowResult = impl->chains[(size_t) row].loadNamModel (path, sampleRate);
+            if (rowResult != 0)
+                result = rowResult;
+        }
+        return result;
+    }
+
+    int GridRouter::unloadNamModel()
+    {
+        int result = 0;
+        for (auto& chain : impl->chains)
+        {
+            const int rowResult = chain.unloadNamModel();
+            if (rowResult != 0)
+                result = rowResult;
+        }
+        return result;
+    }
+
+    void GridRouter::activatePendingNamModel()
+    {
+        for (auto& chain : impl->chains)
+            chain.activatePendingNamModel();
+    }
+
+    bool GridRouter::isNamModelLoaded() const
+    {
+        for (const auto& chain : impl->chains)
+            if (chain.isNamModelLoaded())
+                return true;
+        return false;
     }
 
     void GridRouter::process (const float* source, float* left, float* right, int numSamples)

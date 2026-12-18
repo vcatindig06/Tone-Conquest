@@ -127,7 +127,9 @@ function(tc_configure_engine target)
     target_compile_definitions(${target} PRIVATE JUCE_USE_CURL=0)
 
     if(TC_USE_NAM)
-        target_sources(${target} PRIVATE src/nam/nam_model.cpp)
+        target_sources(${target} PRIVATE
+            src/nam/nam_model.cpp
+            src/nam/nam_amp.cpp)
         target_include_directories(${target} SYSTEM PRIVATE
             "${namcore_SOURCE_DIR}/NAM"
             "${namcore_SOURCE_DIR}/Dependencies/eigen"

@@ -19,6 +19,7 @@
 #ifndef TC_CHAIN_H
 #define TC_CHAIN_H
 
+#include <filesystem>
 #include <memory>
 
 namespace tc
@@ -126,6 +127,15 @@ namespace tc
          * block at most once; any block not in order is appended in its default
          * position. Safe to call from the UI thread while process() runs. */
         void setBlockOrder (const Block* order, int count);
+
+        /* Load a Neural Amp Modeler model for the Clean Amp stage. Loading and
+         * prewarming happen off the audio thread; the audio callback adopts the
+         * completed model at its next block boundary. 0 means success. */
+        int loadNamModel (const std::filesystem::path& path, double sampleRate);
+        int unloadNamModel();
+        void activatePendingNamModel();
+        bool isNamModelLoaded() const;
+
         static constexpr int parameterCount = 394;
 
         /* Processes numSamples (at most maxBlockSize).
@@ -180,6 +190,13 @@ namespace tc
         /* slots holds rowCount * columnCount native block IDs, -1 for empty.
          * outputs holds rowCount route IDs: 0 for Out 1, 1 for Out 2. */
         void setGrid (const int* slots, const int* outputs, int rows, int columns);
+
+        /* Applies one NAM model independently to every grid row that contains
+         * the native Clean Amp block. Rows keep independent recurrent state. */
+        int loadNamModel (const std::filesystem::path& path, double sampleRate);
+        void unloadNamModel();
+        void activatePendingNamModel();
+        bool isNamModelLoaded() const;
 
         void process (const float* source, float* left, float* right, int numSamples);
 

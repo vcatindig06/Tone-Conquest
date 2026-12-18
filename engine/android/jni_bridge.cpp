@@ -122,6 +122,31 @@ extern "C"
     }
 
     JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeLoadNamModel (JNIEnv* env, jobject, jstring path)
+    {
+        if (path == nullptr)
+            return 1;
+        const char* utfPath = env->GetStringUTFChars (path, nullptr);
+        if (utfPath == nullptr)
+            return 2;
+        const jint result = (jint) tc_engine_load_nam_model (utfPath);
+        env->ReleaseStringUTFChars (path, utfPath);
+        return result;
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeUnloadNamModel (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_unload_nam_model();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeNamModelLoaded (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_nam_model_loaded();
+    }
+
+    JNIEXPORT jint JNICALL
     Java_app_toneconquest_EngineNative_nativeSetChainOrder (JNIEnv* env, jobject, jintArray blocks)
     {
         if (blocks == nullptr)

@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 15
+#define TC_API_VERSION 16
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -98,7 +98,8 @@ int tc_engine_set_grid_routing(const int* slots, const int* outputs,
  *  2 optical threshold (-42..-6 dB), 3 ratio, 4 attack, 5 release,
  *  6 makeup gain, 7 parallel mix
  *  8 drive gain, 9 drive tone, 10 drive level
- * 11 amp gain, 12 bass, 13 mid, 14 treble, 15 presence, 16 amp level
+ * 11 amp gain (NAM input trim when a NAM model is loaded), 12 bass,
+ * 13 mid, 14 treble, 15 presence, 16 amp level (NAM output trim when loaded)
  * 17 cab level
  * 18..26 nine EQ bands
  * 27 delay time, 28 delay feedback, 29 delay mix
@@ -129,6 +130,16 @@ int tc_engine_set_grid_routing(const int* slots, const int* outputs,
  * 85 Simple Gate attack, 86 hold, 87 release, 88 depth
  */
 int tc_engine_set_parameter(int parameter, float value);
+
+/* Load or unload a .nam model for the native Clean Amp stage.
+ * Loading/prewarming happens on the caller thread; the callback adopts it
+ * at a block boundary. If the engine is stopped, it is activated immediately.
+ * Status: 0 success, 1 invalid path, 2 model load failed, 3 swap pending,
+ * 4 NAM backend was compiled out. The active built-in amp remains the fallback.
+ */
+int tc_engine_load_nam_model(const char* path);
+int tc_engine_unload_nam_model(void);
+int tc_engine_nam_model_loaded(void);
 
 /* Peak output level since the previous read, normalized 0..1. */
 float tc_engine_take_peak_level(void);

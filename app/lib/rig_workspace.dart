@@ -2342,6 +2342,11 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
   Widget build(BuildContext context) {
     final isGateBlock =
         block?.id == 'gate' || (block?.id.startsWith('gate_') ?? false);
+    final isNamAmp = block?.id == 'amp' && controller.namModelName != null;
+    final parameterIds = isNamAmp ? const <int>[11, 16] : block?.parameterIds ?? const <int>[];
+    final parameterLabels = isNamAmp
+        ? const <String>['Input Trim', 'Output Level']
+        : block?.labels ?? const <String>[];
     final gateReductionDb = controller.gateGainReductionDb.clamp(0.0, 80.0);
     final gateStatus = !controller.isRunning
         ? 'IDLE'
@@ -2393,7 +2398,11 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                             style: const TextStyle(color: _rigText, fontSize: 12, fontWeight: FontWeight.w800),
                           ),
                           Text(
-                            block!.isNative ? 'NATIVE DSP PARAMETERS' : 'CATALOG PREVIEW · DSP NOT CONNECTED',
+                            block!.id == 'amp' && controller.namModelName != null
+                                ? 'NEURAL AMP MODELER'
+                                : block!.isNative
+                                    ? 'NATIVE DSP PARAMETERS'
+                                    : 'CATALOG PREVIEW · DSP NOT CONNECTED',
                             style: TextStyle(
                               color: block!.isNative ? _rigTeal : Colors.amber.shade700,
                               fontSize: 8,
@@ -2442,6 +2451,84 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                   ],
                 ),
                 const Divider(height: 10, color: Color(0x1AFFFFFF)),
+                if (block!.id == 'amp')
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.memory_rounded, color: _rigTeal, size: 15),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            controller.namModelName ?? 'Built-in Clean Amp',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: _rigMuted,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (controller.namModelBusy)
+                          const SizedBox(
+                            width: 13,
+                            height: 13,
+                            child: CircularProgressIndicator(strokeWidth: 1.5),
+                          )
+                        else if (controller.namModelName != null)
+                          TextButton(
+                            onPressed: () async {
+                              final unloaded = await controller.unloadNamModel();
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(unloaded
+                                      ? 'NAM amp unloaded. Built-in Clean Amp restored.'
+                                      : 'Could not unload the NAM amp.'),
+                                ),
+                              );
+                            },
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(horizontal: 7),
+                              minimumSize: const Size(0, 28),
+                            ),
+                            child: const Text('Unload', style: TextStyle(fontSize: 9)),
+                          ),
+                        TextButton.icon(
+                          onPressed: controller.namModelBusy
+                              ? null
+                              : () async {
+                                  final loaded = await controller.selectNamModel();
+                                  if (!mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(loaded
+                                          ? 'NAM amp loaded.'
+                                          : 'NAM model selection was cancelled or could not be loaded.'),
+                                    ),
+                                  );
+                                },
+                          icon: Icon(
+                            controller.namModelName == null
+                                ? Icons.folder_open_rounded
+                                : Icons.swap_horiz_rounded,
+                            size: 13,
+                          ),
+                          label: Text(
+                            controller.namModelName == null ? 'Load NAM' : 'Change',
+                            style: const TextStyle(fontSize: 9),
+                          ),
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 7),
+                            minimumSize: const Size(0, 28),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (isGateBlock)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 5),
@@ -2629,21 +2716,21 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                           ],
                         )
                       : block!.isNative
-                      ? block!.parameterIds.isEmpty
+                      ? parameterIds.isEmpty
                           ? const Center(
                               child: Text('No editable parameters for this stage.', style: TextStyle(color: _rigMuted, fontSize: 10)),
                             )
                           : ListView.separated(
                               scrollDirection: Axis.horizontal,
-                              itemCount: block!.parameterIds.length,
+                              itemCount: parameterIds.length,
                               separatorBuilder: (_, __) => const SizedBox(width: 12),
                               itemBuilder: (context, index) {
-                                final id = block!.parameterIds[index];
+                                final id = parameterIds[index];
                                 return SizedBox(
-                                  width: block!.parameterIds.length > 6 ? 96 : 112,
+                                  width: parameterIds.length > 6 ? 96 : 112,
                                   child: _BottomParameter(
                                     id: id,
-                                    label: block!.labels[index],
+                                    label: parameterLabels[index],
                                     value: controller.parameter(id),
                                     accentColor: _routingColor(block!),
                                     onChanged: (value) => controller.setParameter(id, value),

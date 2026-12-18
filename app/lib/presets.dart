@@ -704,8 +704,12 @@ class ToneController extends ChangeNotifier {
   Timer? _meterTimer;
   bool _meterReadPending = false;
   bool _busy = false;
+  bool _namModelBusy = false;
+  String? _namModelName;
 
   EngineStatus? get status => _status;
+  bool get namModelBusy => _namModelBusy;
+  String? get namModelName => _namModelName;
   List<PresetSummary> get presets => List.unmodifiable(_presets);
   String? get currentPresetId => _currentPresetId;
   String? get currentPresetName => _currentPresetName;
@@ -762,6 +766,12 @@ class ToneController extends ChangeNotifier {
 
   Future<void> refreshStatus() async {
     _status = await EngineChannel.probe();
+    final restoredNamName = await EngineChannel.currentNamModelName();
+    if (restoredNamName != null && restoredNamName.isNotEmpty) {
+      _namModelName = restoredNamName;
+    } else if (!await EngineChannel.namModelLoaded()) {
+      _namModelName = null;
+    }
     notifyListeners();
   }
 
@@ -790,6 +800,35 @@ class ToneController extends ChangeNotifier {
     final stopped = await EngineChannel.stop();
     await refreshStatus();
     return stopped;
+  }
+
+  Future<bool> selectNamModel() async {
+    if (_namModelBusy) return false;
+    _namModelBusy = true;
+    notifyListeners();
+    try {
+      final name = await EngineChannel.selectNamModel();
+      if (name == null || name.isEmpty) return false;
+      _namModelName = name;
+      return true;
+    } finally {
+      _namModelBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> unloadNamModel() async {
+    if (_namModelBusy) return false;
+    _namModelBusy = true;
+    notifyListeners();
+    try {
+      final unloaded = await EngineChannel.unloadNamModel();
+      if (unloaded) _namModelName = null;
+      return unloaded;
+    } finally {
+      _namModelBusy = false;
+      notifyListeners();
+    }
   }
 
   Future<void> setParameter(int id, double value) async {
