@@ -137,7 +137,7 @@ class _StartupScreenState extends State<StartupScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(16),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 540),
               child: AnimatedBuilder(
@@ -160,10 +160,10 @@ class _StartupScreenState extends State<StartupScreen> {
                         ),
                         child: const Icon(Icons.graphic_eq_rounded, color: _cyan, size: 36),
                       ),
-                      const SizedBox(height: 38),
+                      const SizedBox(height: 18),
                       Container(
-                        width: 172,
-                        height: 172,
+                        width: 132,
+                        height: 132,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: _cyan.withValues(alpha: 0.06),
@@ -178,8 +178,8 @@ class _StartupScreenState extends State<StartupScreen> {
                         ),
                         child: Center(
                           child: Container(
-                            width: 112,
-                            height: 112,
+                            width: 88,
+                            height: 88,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: _slate1,
@@ -195,7 +195,7 @@ class _StartupScreenState extends State<StartupScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 30),
+                      const SizedBox(height: 16),
                       const Text(
                         'Connect your guitar',
                         textAlign: TextAlign.center,
@@ -236,7 +236,7 @@ class _StartupScreenState extends State<StartupScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 12),
                       SizedBox(
                         width: 250,
                         child: FilledButton.icon(
