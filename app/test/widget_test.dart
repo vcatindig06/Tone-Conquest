@@ -1313,6 +1313,20 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('preset-bank-F')));
     await tester.pumpAndSettle();
     expect(controller.enabled('eq_parametric'), isNot(eqWasEnabled));
+
+    await tester.tap(find.byKey(const ValueKey('rig-block-cab_chime-8-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('preset-bank-All')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('stomp-assign-E')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(controller.stompAssignments[4], isNot(contains('cab')));
+    final cabStateAfterUnassign = controller.enabled('cab_chime');
+    await tester.tap(find.byKey(const ValueKey('preset-bank-E')));
+    await tester.pumpAndSettle();
+    expect(controller.enabled('cab_chime'), cabStateAfterUnassign);
   });
 
   test('preset schema 9 stores layout, scenes, and stomp assignments and keeps old presets valid', () {
@@ -1371,6 +1385,8 @@ void main() {
     expect(restored.scenes![0]!.enabled['drive'], isFalse);
     expect(restored.scenes![1], isNull);
     expect(restored.stompAssignments![0], ['gate', 'drive']);
+    expect(restored.stompAssignments![3], ['cab']);
+    expect(restored.stompAssignments![4], ['eq']);
     expect(restored.stompAssignments![7], ['drive']);
     expect(restored.activeScene, 2);
 

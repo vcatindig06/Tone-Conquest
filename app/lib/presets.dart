@@ -228,7 +228,7 @@ class TonePreset {
       if (i < raw.length && raw[i] is List) {
         for (final item in raw[i] as List) {
           if (item is String &&
-              ToneController.allVisibleBlockIds.contains(item) &&
+              ToneController.stompAssignmentIds.contains(item) &&
               !ids.contains(item)) {
             ids.add(item);
           }
@@ -495,6 +495,14 @@ class ToneController extends ChangeNotifier {
     'output',
     'output_1',
     'output_2',
+  };
+
+  /// Group aliases used by the eight stomp switches. They are not DSP block
+  /// IDs; the rig resolves them to the matching family at runtime.
+  static const Set<String> stompAssignmentIds = {
+    ...allVisibleBlockIds,
+    'cab',
+    'eq',
   };
 
   static const Map<int, double> _defaultParameters = {

@@ -939,9 +939,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                           setDialogState(() {
                             if (assigned) {
                               _stompAssignments[i].removeWhere(
-                                (id) =>
-                                    id == block.id ||
-                                    (id == 'gate' && block.id.startsWith('gate_')),
+                                (id) => _assignmentMatchesBlock(id, block),
                               );
                             } else {
                               _stompAssignments[i].add(block.id);
