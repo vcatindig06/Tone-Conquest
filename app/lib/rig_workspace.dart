@@ -2,9 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'dart:async';
-
-import 'package:flutter_midi_command/flutter_midi_command.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'presets.dart';
@@ -481,9 +478,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   final List<_RigHistoryEntry> _undoHistory = [];
   int _undoIndex = -1;
   bool _isUndoing = false;
-  final Map<String, String> _midiMappings = {};
-  String? _midiLearningTarget;
-  StreamSubscription<MidiDataReceivedEvent>? _midiSubscription;
+
 
   @override
   void initState() {
@@ -499,7 +494,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     }
     _syncRigState();
     _loadParamsHeight();
-    _setupMidiListener();
   }
 
   Future<void> _loadParamsHeight() async {
@@ -525,7 +519,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   @override
   void dispose() {
-    _midiSubscription?.cancel();
     widget.controller.removeListener(_onControllerChanged);
     super.dispose();
   }
@@ -638,118 +631,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     }
     _undoHistory.add(_RigHistoryEntry(mode: widget.mode, chain: snapshot));
     _undoIndex = _undoHistory.length - 1;
-  }
-
-  Future<void> _openMidiLearn() async {
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF171717),
-        title: const Text('MIDI Learn', style: TextStyle(color: _rigText)),
-        content: SizedBox(
-          width: 320,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < 8; i++)
-                  ListTile(
-                    key: ValueKey('midi-learn-stomp-${String.fromCharCode(65 + i)}'),
-                    title: Text('Stomp ${String.fromCharCode(65 + i)}',
-                        style: const TextStyle(color: _rigText)),
-                    onTap: () {
-                      _midiLearningTarget = 'stomp:${String.fromCharCode(65 + i)}';
-                      Navigator.of(dialogContext).pop();
-                      _showRigNotice(context, 'MIDI learn: send a message.');
-                    },
-                  ),
-                for (var i = 0; i < 8; i++)
-                  ListTile(
-                    key: ValueKey('midi-learn-scene-$i'),
-                    title: Text('Scene ${String.fromCharCode(65 + i)}',
-                        style: const TextStyle(color: _rigText)),
-                    onTap: () {
-                      _midiLearningTarget = 'scene:$i';
-                      Navigator.of(dialogContext).pop();
-                      _showRigNotice(context, 'MIDI learn: send a message.');
-                    },
-                  ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Done'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _setupMidiListener() {
-    _loadMidiMappings();
-    _midiSubscription?.cancel();
-    _midiSubscription = null;
-    try {
-      final stream = MidiCommand().onMidiDataReceived;
-      if (stream == null) return;
-      _midiSubscription = stream.listen(
-        _handleMidiData,
-        onError: (_) {},
-        onDone: () => _midiSubscription = null,
-      );
-    } catch (_) {
-      // Ignore missing plugin in tests.
-    }
-  }
-
-  void _handleMidiData(MidiDataReceivedEvent event) {
-    if (!mounted) return;
-    final message = event.message.data.join(',');
-    if (_midiLearningTarget != null) {
-      _midiMappings[_midiLearningTarget!] = message;
-      _midiLearningTarget = null;
-      _saveMidiMappings();
-      _showRigNotice(context, 'MIDI mapped.');
-      return;
-    }
-    for (final entry in _midiMappings.entries) {
-      if (entry.value != message) continue;
-      final target = entry.key;
-      if (target.startsWith('stomp:')) {
-        final index = target.substring(6).codeUnitAt(0) - 65;
-        _toggleStompSwitch(index);
-      } else if (target.startsWith('scene:')) {
-        final index = int.tryParse(target.substring(6));
-        if (index != null) _selectScene(index);
-      }
-    }
-  }
-
-  Future<void> _saveMidiMappings() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('midi_mappings', _midiMappings.entries.map((e) => '${e.key}:${e.value}').join(';'));
-    } catch (_) {
-      // Ignore missing plugin in tests.
-    }
-  }
-
-  Future<void> _loadMidiMappings() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString('midi_mappings');
-      if (raw != null) {
-        for (final part in raw.split(';')) {
-          final idx = part.indexOf(':');
-          if (idx > 0) _midiMappings[part.substring(0, idx)] = part.substring(idx + 1);
-        }
-      }
-    } catch (_) {
-      // Ignore missing plugin in tests.
-    }
   }
 
   void _undo() {
@@ -1742,12 +1623,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                                 key: const ValueKey('rig-redo'),
                                 icon: const Icon(Icons.redo_rounded, size: 16),
                                 onPressed: _redo,
-                                color: _rigMuted,
-                              ),
-                              IconButton(
-                                key: const ValueKey('rig-midi-learn'),
-                                icon: const Icon(Icons.piano_rounded, size: 16),
-                                onPressed: _openMidiLearn,
                                 color: _rigMuted,
                               ),
                               Expanded(
