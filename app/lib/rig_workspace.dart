@@ -26,29 +26,6 @@ class _RigHistoryEntry {
   final List<String?> chain;
 }
 
-class _RigWorkspaceCache {
-  _RigWorkspaceCache({
-    required this.chain,
-    required this.scenes,
-    required this.stompAssignments,
-    required this.activeScene,
-    required this.paramsHeight,
-    required this.undoHistory,
-    required this.undoIndex,
-    required this.midiMappings,
-  });
-  final List<String?> chain;
-  final List<PresetScene?> scenes;
-  final List<List<String>> stompAssignments;
-  final int activeScene;
-  final double paramsHeight;
-  final List<_RigHistoryEntry> undoHistory;
-  final int undoIndex;
-  final Map<String, String> midiMappings;
-}
-
-final Map<ToneController, _RigWorkspaceCache> _rigWorkspaceCaches = {};
-
 class _FxFamily {
   const _FxFamily(this.name, this.icon);
 
@@ -468,7 +445,16 @@ class RigWorkspaceScreen extends StatefulWidget {
 }
 
 class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
-  late List<_RigBlock?> _chain;
+  late final List<_RigBlock?> _chain = () {
+    final layout = widget.initialChain;
+    final chain = List<_RigBlock?>.filled(32, null);
+    if (layout != null) {
+      for (var i = 0; i < layout.length && i < chain.length; i++) {
+        chain[i] = _blockById(layout[i]);
+      }
+    }
+    return chain;
+  }();
 
   final GlobalKey _presetTriggerKey = GlobalKey();
   final List<PresetScene?> _scenes = List<PresetScene?>.filled(8, null);
@@ -502,33 +488,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   @override
   void initState() {
     super.initState();
-    final cached = _rigWorkspaceCaches[widget.controller];
-    final layout = cached?.chain ?? widget.initialChain;
-    _chain = List<_RigBlock?>.filled(32, null);
-    if (layout != null) {
-      for (var i = 0; i < layout.length && i < _chain.length; i++) {
-        _chain[i] = _blockById(layout[i]);
-      }
-    }
-    if (cached != null) {
-      for (var i = 0; i < _scenes.length; i++) {
-        _scenes[i] = i < cached.scenes.length ? cached.scenes[i] : null;
-      }
-      for (var i = 0; i < _stompAssignments.length; i++) {
-        _stompAssignments[i] = i < cached.stompAssignments.length
-            ? List<String>.from(cached.stompAssignments[i])
-            : <String>[];
-      }
-      _activeScene = cached.activeScene;
-      _paramsHeight = cached.paramsHeight;
-      _undoHistory
-        ..clear()
-        ..addAll(cached.undoHistory);
-      _undoIndex = cached.undoIndex;
-      _midiMappings
-        ..clear()
-        ..addAll(cached.midiMappings);
-    }
     widget.controller.addListener(_onControllerChanged);
     _appliedRigRevision = widget.controller.presetRigRevision;
     if (widget.initialChain == null || _appliedRigRevision > 0) {
@@ -566,18 +525,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   @override
   void dispose() {
-    _rigWorkspaceCaches[widget.controller] = _RigWorkspaceCache(
-      chain: _chainIds(),
-      scenes: List<PresetScene?>.from(_scenes),
-      stompAssignments: [
-        for (final ids in _stompAssignments) List<String>.from(ids),
-      ],
-      activeScene: _activeScene,
-      paramsHeight: _paramsHeight,
-      undoHistory: List<_RigHistoryEntry>.from(_undoHistory),
-      undoIndex: _undoIndex,
-      midiMappings: Map<String, String>.from(_midiMappings),
-    );
     _midiSubscription?.cancel();
     widget.controller.removeListener(_onControllerChanged);
     super.dispose();
@@ -3694,20 +3641,5 @@ void _showRigNotice(BuildContext context, String message) {
   );
 }
 
-class SceneModeScreen extends RigWorkspaceScreen {
-  const SceneModeScreen({
-    super.key,
-    required super.controller,
-    super.initialChain,
-    super.onModeChange,
-  }) : super(mode: RigMode.scene);
-}
-
-class StompModeScreen extends RigWorkspaceScreen {
-  const StompModeScreen({
-    super.key,
-    required super.controller,
-    super.initialChain,
-    super.onModeChange,
-  }) : super(mode: RigMode.stomp);
-}
+typedef SceneModeScreen = RigWorkspaceScreen;
+typedef StompModeScreen = RigWorkspaceScreen;
