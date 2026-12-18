@@ -158,6 +158,7 @@ namespace tc
         {
             std::unique_ptr<NamModel> left;
             std::unique_ptr<NamModel> right;
+            double sampleRate = 48000.0;
         };
 
         /* Only the control thread writes the inactive slot. The audio thread
@@ -200,6 +201,7 @@ namespace tc
             auto candidate = std::make_unique<Impl::ModelPair>();
             candidate->left = NamModel::load(path, sampleRate, maxBlockSize);
             candidate->right = NamModel::load(path, sampleRate, maxBlockSize);
+            candidate->sampleRate = sampleRate;
 
             const int target = 1 - impl_->activeSlot.load(std::memory_order_acquire);
             /* This is the inactive slot. It is never touched by process(). */
@@ -259,7 +261,7 @@ namespace tc
         if (pair == nullptr || pair->left == nullptr || pair->right == nullptr)
             return false;
 
-        const double rate = impl_->sampleRate > 0.0 ? impl_->sampleRate : 48000.0;
+        const double rate = pair->sampleRate > 0.0 ? pair->sampleRate : 48000.0;
         const float inputGain = static_cast<float>(
             std::pow(10.0, std::clamp(static_cast<double>(inputGainDb), -12.0, 12.0) / 20.0));
         const float outputGain = static_cast<float>(
