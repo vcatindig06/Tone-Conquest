@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'presets.dart';
 import 'routing_stage.dart';
@@ -473,6 +474,28 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     widget.controller.addListener(_onControllerChanged);
     _appliedRigRevision = widget.controller.presetRigRevision;
     if (_appliedRigRevision > 0) _applyPresetRigState();
+    _loadParamsHeight();
+  }
+
+  Future<void> _loadParamsHeight() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final value = prefs.getDouble('rig_params_height');
+      if (value != null && mounted) {
+        setState(() => _paramsHeight = value.clamp(0.18, 0.72));
+      }
+    } catch (_) {
+      // Ignore missing plugin in tests.
+    }
+  }
+
+  Future<void> _saveParamsHeight() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble('rig_params_height', _paramsHeight);
+    } catch (_) {
+      // Ignore missing plugin in tests.
+    }
   }
 
   @override
@@ -1490,6 +1513,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                               _paramsHeight = (_paramsHeight - details.delta.dy / constraints.maxHeight)
                                   .clamp(0.18, 0.72);
                             });
+                            _saveParamsHeight();
                           },
                             child: Container(
                               height: 14,
