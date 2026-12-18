@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-const Color _stageBg = Color(0xFF030303);
-const Color _stageBar = Color(0xFF171717);
-const Color _stageCard = Color(0xFF1B1B1B);
-const Color _stageWire = Color(0xFFD7D7D7);
-const Color _stageAccent = Color(0xFFF4D21C);
-const Color _stageLit = Color(0xFF50ACB8);
+const Color _stageBg = Color(0xFF080E17);
+const Color _stageBar = Color(0xFF121D2A);
+const Color _stageCard = Color(0xFF172433);
+const Color _stageWire = Color(0xFF718296);
+const Color _stageAccent = Color(0xFFEBCB4D);
+const Color _stageLit = Color(0xFF58B7A7);
 
 const double _blockSize = 52;
 
@@ -59,7 +59,7 @@ class _StageLayout {
 
   double get topBarTop => isCompact ? 4 : 7;
   double get topBarWidth => width - _topBarLeft * 2;
-  double get topBarHeight => isCompact ? 48 : 34;
+  double get topBarHeight => isCompact ? 48 : 38;
   double get outputLabelWidth => width - outputLabelX;
   double get split0X => (main0Centers[3] + main0Centers[4]) / 2;
   double get split1X => (main1Centers[3] + outputX) / 2;
@@ -148,6 +148,7 @@ class RoutingStage extends StatelessWidget {
     required this.onToggleBranch,
     required this.onPresetTap,
     required this.onSave,
+    required this.onAddTap,
     required this.onPrevious,
     required this.onNext,
     required this.onBankSelected,
@@ -175,6 +176,7 @@ class RoutingStage extends StatelessWidget {
   final ValueChanged<int> onToggleBranch;
   final VoidCallback onPresetTap;
   final VoidCallback onSave;
+  final VoidCallback onAddTap;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final ValueChanged<String> onBankSelected;
@@ -187,8 +189,16 @@ class RoutingStage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: _stageBg,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: _stageBg,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0B1420), Color(0xFF070C13)],
+        ),
+        border: Border.all(color: const Color(0x20FFFFFF)),
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final useCompact =
@@ -224,6 +234,7 @@ class RoutingStage extends StatelessWidget {
                         triggerKey: triggerKey,
                         onPresetTap: onPresetTap,
                         onSave: onSave,
+                        onAddTap: onAddTap,
                         onPrevious: onPrevious,
                         onNext: onNext,
                         onBankSelected: onBankSelected,
@@ -308,8 +319,16 @@ class RoutingStage extends StatelessWidget {
       height: _cardHeight,
       child: Container(
         decoration: BoxDecoration(
-          color: _stageCard,
-          borderRadius: BorderRadius.circular(8),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF1B2A39), Color(0xFF121E2B)],
+          ),
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: const Color(0x24FFFFFF)),
+          boxShadow: const [
+            BoxShadow(color: Color(0x44000000), blurRadius: 10, offset: Offset(0, 4)),
+          ],
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -345,12 +364,19 @@ class RoutingStage extends StatelessWidget {
       height: _cardHeight,
       child: Material(
         color: _stageCard,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(9),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onAddTap,
-          child: const Center(
-            child: Icon(Icons.add_rounded, color: Color(0xFFD6D6D6), size: 25),
+          hoverColor: _stageAccent.withValues(alpha: 0.10),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: const Color(0x30FFFFFF)),
+            ),
+            child: const Center(
+              child: Icon(Icons.add_rounded, color: Color(0xFFD6D6D6), size: 25),
+            ),
           ),
         ),
       ),
@@ -385,10 +411,21 @@ class RoutingStage extends StatelessWidget {
                 rootOverlay: true,
                 feedback: Material(
                   type: MaterialType.transparency,
-                  child: _SignalBlockTile(
-                    key: const ValueKey('rig-drag-feedback'),
-                    block: block,
-                    onTap: () {},
+                  child: Transform.scale(
+                    scale: 1.08,
+                    child: _SignalBlockTile(
+                      key: const ValueKey('rig-drag-feedback'),
+                      block: RoutingStageBlock(
+                        id: block.id,
+                        label: block.label,
+                        color: block.color,
+                        enabled: block.enabled,
+                        selected: true,
+                        icon: block.icon,
+                        output: block.output,
+                      ),
+                      onTap: () {},
+                    ),
                   ),
                 ),
                 childWhenDragging: Opacity(opacity: 0.25, child: tile),
@@ -398,22 +435,31 @@ class RoutingStage extends StatelessWidget {
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            moving,
+            MouseRegion(
+              cursor: block == null
+                  ? SystemMouseCursors.click
+                  : canMove
+                      ? SystemMouseCursors.grab
+                      : SystemMouseCursors.click,
+              child: moving,
+            ),
             if (candidates.isNotEmpty)
               Positioned(
-                left: -4,
-                top: -4,
-                right: -4,
-                bottom: -4,
+                left: -5,
+                top: -5,
+                right: -5,
+                bottom: -5,
                 child: IgnorePointer(
-                  child: DecoratedBox(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 120),
                     decoration: BoxDecoration(
+                      color: _stageAccent.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: _stageAccent, width: 2),
                       boxShadow: [
                         BoxShadow(
-                          color: _stageAccent.withValues(alpha: 0.45),
-                          blurRadius: 12,
+                          color: _stageAccent.withValues(alpha: 0.35),
+                          blurRadius: 14,
                         ),
                       ],
                     ),
@@ -556,7 +602,12 @@ class _RoutingTopBar extends StatelessWidget {
     final allHeight = compact ? 40.0 : 31.0;
     return Material(
       color: _stageBar,
-      borderRadius: BorderRadius.circular(5),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: const BorderSide(color: Color(0x24FFFFFF)),
+      ),
+      elevation: 2,
+      shadowColor: Colors.black.withValues(alpha: 0.32),
       clipBehavior: Clip.antiAlias,
       child: Row(
         children: [
@@ -638,6 +689,29 @@ class _RoutingTopBar extends StatelessWidget {
             height: barHeight,
             iconSize: compact ? 21 : 19,
           ),
+          const SizedBox(width: 3),
+          Material(
+            color: _stageAccent.withValues(alpha: 0.13),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(5),
+              side: BorderSide(color: _stageAccent.withValues(alpha: 0.34)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: const ValueKey('rig-add-effect-button'),
+              onTap: onAddTap,
+              child: SizedBox(
+                width: compact ? 36 : 30,
+                height: barHeight,
+                child: Icon(
+                  Icons.add_rounded,
+                  color: _stageAccent,
+                  size: compact ? 23 : 20,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 3),
           SizedBox(
             width: menuWidth,
             height: barHeight,
@@ -818,61 +892,110 @@ class _TopIconButton extends StatelessWidget {
   }
 }
 
-class _SignalBlockTile extends StatelessWidget {
+class _SignalBlockTile extends StatefulWidget {
   const _SignalBlockTile({super.key, required this.block, required this.onTap});
 
   final RoutingStageBlock? block;
   final VoidCallback onTap;
 
   @override
+  State<_SignalBlockTile> createState() => _SignalBlockTileState();
+}
+
+class _SignalBlockTileState extends State<_SignalBlockTile> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    final value = block;
+    final value = widget.block;
     if (value == null) {
-      return _AddTile(onTap: onTap, tooltip: 'Add an effect');
+      return _AddTile(onTap: widget.onTap, tooltip: 'Add an effect');
     }
 
     final color = value.color;
-    final border = value.enabled ? color : color.withValues(alpha: 0.28);
+    final highlighted = value.selected || _hovered;
+    final border = value.enabled
+        ? color.withValues(alpha: highlighted ? 1 : 0.82)
+        : color.withValues(alpha: 0.24);
     final fill = Color.lerp(
-      const Color(0xFF080808),
+      const Color(0xFF101923),
       color,
-      value.enabled ? (value.selected ? 0.24 : 0.15) : 0.05,
+      value.enabled
+          ? (value.selected ? 0.25 : _hovered ? 0.19 : 0.12)
+          : 0.035,
     )!;
     final iconColor = Colors.white.withValues(
-      alpha: value.enabled ? (value.selected ? 1.0 : 0.92) : 0.32,
+      alpha: value.enabled ? 0.96 : 0.30,
     );
 
-    return Tooltip(
-      message: value.label,
-      waitDuration: const Duration(milliseconds: 450),
-      child: Container(
-        width: _blockSize,
-        height: _blockSize,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(9),
-          boxShadow: value.selected && value.enabled
-              ? [
-                  BoxShadow(
-                    color: color.withValues(alpha: 0.32),
-                    blurRadius: 12,
-                    spreadRadius: 1,
-                  ),
-                ]
-              : null,
-        ),
-        child: Material(
-          color: fill,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(9),
-            side: BorderSide(color: border, width: value.selected ? 2.8 : 2.2),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Center(
-              child: value.output
-                  ? _FadersIcon(color: iconColor, size: 27)
-                  : Icon(value.icon, color: iconColor, size: 27),
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Tooltip(
+        message: value.output
+            ? value.label
+            : '${value.label}\nTap to edit · Drag to move',
+        waitDuration: const Duration(milliseconds: 420),
+        child: AnimatedScale(
+          scale: _hovered ? 1.045 : 1,
+          duration: const Duration(milliseconds: 130),
+          curve: Curves.easeOutCubic,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 130),
+            curve: Curves.easeOutCubic,
+            width: _blockSize,
+            height: _blockSize,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(11),
+              boxShadow: highlighted && value.enabled
+                  ? [
+                      BoxShadow(
+                        color: color.withValues(alpha: value.selected ? 0.34 : 0.22),
+                        blurRadius: value.selected ? 15 : 10,
+                        spreadRadius: value.selected ? 1 : 0,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Material(
+              color: fill,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(11),
+                side: BorderSide(
+                  color: border,
+                  width: value.selected ? 2.5 : _hovered ? 2 : 1.5,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: widget.onTap,
+                hoverColor: color.withValues(alpha: 0.10),
+                splashColor: color.withValues(alpha: 0.24),
+                child: Stack(
+                  children: [
+                    Center(
+                      child: value.output
+                          ? _FadersIcon(color: iconColor, size: 26)
+                          : Icon(value.icon, color: iconColor, size: 26),
+                    ),
+                    Positioned(
+                      right: 5,
+                      bottom: 5,
+                      child: Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: value.enabled
+                              ? _stageLit
+                              : Colors.white.withValues(alpha: 0.28),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -897,6 +1020,8 @@ class _AddTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          hoverColor: _stageAccent.withValues(alpha: 0.12),
+          splashColor: _stageAccent.withValues(alpha: 0.18),
           child: const SizedBox(
             width: _blockSize,
             height: _blockSize,
@@ -1015,12 +1140,12 @@ class _RoutingWirePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final wire = _wirePaint(_stageWire);
-    final closedWire = _wirePaint(const Color(0xFF565656));
+    final closedWire = _wirePaint(const Color(0xFF334253));
     final node = Paint()
-      ..color = const Color(0xFFE6E6E6)
+      ..color = const Color(0xFFE8D994)
       ..style = PaintingStyle.fill;
     final closedNode = Paint()
-      ..color = const Color(0xFF6A6A6A)
+      ..color = const Color(0xFF526171)
       ..style = PaintingStyle.fill;
 
     _drawPathGroup(
@@ -1058,15 +1183,42 @@ class _RoutingWirePainter extends CustomPainter {
     required double splitX,
     required bool closed,
   }) {
-    // Straight signal chain line, left to right through the blocks and output.
+    // Main path and parallel branch use independent, state-aware lanes.
     canvas.drawLine(
       Offset(_wireStartX, mainY),
       Offset(layout.outputLabelX, mainY),
       wire,
     );
+    canvas.drawLine(
+      Offset(_wireStartX, branchY),
+      Offset(layout.outputLabelX, branchY),
+      closed ? closedWire : wire,
+    );
+
+    final branchConnector = Path()
+      ..moveTo(splitX, mainY)
+      ..cubicTo(
+        splitX,
+        mainY + (branchY - mainY) * 0.42,
+        splitX,
+        branchY - (branchY - mainY) * 0.42,
+        splitX,
+        branchY,
+      );
+    canvas.drawPath(branchConnector, closed ? closedWire : wire);
 
     canvas.drawCircle(Offset(splitX, mainY), 4.1, node);
+    canvas.drawCircle(
+      Offset(splitX, branchY),
+      4.1,
+      closed ? closedNode : node,
+    );
     canvas.drawCircle(Offset(layout.outputNodeX, mainY), 4.1, node);
+    canvas.drawCircle(
+      Offset(layout.outputNodeX, branchY),
+      4.1,
+      closed ? closedNode : node,
+    );
   }
 
   @override

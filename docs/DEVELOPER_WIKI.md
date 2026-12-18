@@ -3,8 +3,8 @@
 ## Architecture
 
 - `app/lib/presets.dart` holds the tone controller, preset model, and parameter defaults.
-- `app/lib/rig_workspace.dart` holds the rig grid UI, block catalog, and parameter panels.
-- `app/lib/routing_stage.dart` draws the routing canvas and handles drag and drop.
+- `app/lib/rig_workspace.dart` holds the full-width rig workspace, on-demand FX chooser, preset/scene/stomp state, and parameter panels.
+- `app/lib/routing_stage.dart` draws the signal lanes and branch paths, preset/scene/stomp toolbar, hover feedback, and drag/drop targets.
 - `engine/src/dsp/chain.*` holds the DSP chain and block processing.
 - `engine/src/tools/audio_tools.h` holds the input-side guitar tuner and post-rig metronome.
 
@@ -14,6 +14,8 @@
 - `chainLayout` stores the 32 slot ids for the 4x8 grid.
 - `engineChainOrder()` converts the UI layout to engine order.
 - The tuner observes the chosen input before the DSP chain; the metronome is mixed after the chain and does not traverse the rig.
+- The FX catalog opens from the routing toolbar or an empty slot; it is not permanently docked beside the signal chain.
+- Scene bank indicators show saved snapshots; stomp aliases `cab` and `eq` resolve to all matching Cab and EQ blocks.
 
 ## Common tasks
 

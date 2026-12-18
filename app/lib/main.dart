@@ -456,9 +456,9 @@ class _RigModeSwitch extends StatelessWidget {
   final ValueChanged<rig.RigMode> onChanged;
 
   static const _modes = [
-    (rig.RigMode.preset, 'PRESET', 'rig-mode-preset'),
-    (rig.RigMode.scene, 'SCENE', 'rig-mode-scene'),
-    (rig.RigMode.stomp, 'STOMP', 'rig-mode-stomp'),
+    (rig.RigMode.preset, 'PRESET', 'rig-mode-preset', Icons.layers_rounded),
+    (rig.RigMode.scene, 'SCENE', 'rig-mode-scene', Icons.photo_library_outlined),
+    (rig.RigMode.stomp, 'STOMP', 'rig-mode-stomp', Icons.grid_view_rounded),
   ];
 
   @override
@@ -476,28 +476,48 @@ class _RigModeSwitch extends StatelessWidget {
           for (final entry in _modes)
             Tooltip(
               message: '${entry.$2} mode',
-              child: Material(
-                color: mode == entry.$1
-                    ? _cyan.withValues(alpha: 0.2)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(6),
-                child: InkWell(
-                  key: ValueKey(entry.$3),
-                  onTap: () => onChanged(entry.$1),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                curve: Curves.easeOutCubic,
+                decoration: BoxDecoration(
+                  color: mode == entry.$1
+                      ? _cyan.withValues(alpha: 0.18)
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(6),
-                  child: SizedBox(
-                    width: 58,
-                    height: 36,
-                    child: Center(
-                      child: Text(
-                        entry.$2,
-                        maxLines: 1,
-                        style: TextStyle(
-                          color: mode == entry.$1 ? _white : _slate2,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.3,
-                        ),
+                  border: mode == entry.$1
+                      ? Border.all(color: _cyan.withValues(alpha: 0.28))
+                      : null,
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(6),
+                  child: InkWell(
+                    key: ValueKey(entry.$3),
+                    onTap: () => onChanged(entry.$1),
+                    borderRadius: BorderRadius.circular(6),
+                    child: SizedBox(
+                      width: 62,
+                      height: 36,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            entry.$4,
+                            size: 12,
+                            color: mode == entry.$1 ? _cyan : _slate2,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            entry.$2,
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: mode == entry.$1 ? _white : _slate2,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.25,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),

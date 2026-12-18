@@ -843,13 +843,19 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     _showRigNotice(context, 'Saved scene $letter.');
   }
 
-  bool _isAssignedToSwitch(int index, _RigBlock block) {
-    for (final id in _stompAssignments[index]) {
-      if (id == block.id) return true;
-      if (id == 'gate' && block.id.startsWith('gate_')) return true;
+  bool _assignmentMatchesBlock(String assignment, _RigBlock block) {
+    if (assignment == 'gate') {
+      return block.id == 'gate' || block.id.startsWith('gate_');
     }
-    return false;
+    if (assignment == 'cab') return block.family == 'Cab';
+    if (assignment == 'eq') return block.family == 'EQ';
+    return assignment == block.id;
   }
+
+  bool _isAssignedToSwitch(int index, _RigBlock block) =>
+      _stompAssignments[index].any(
+        (assignment) => _assignmentMatchesBlock(assignment, block),
+      );
 
   List<_RigBlock> _stompBlocksFor(int index, ToneController controller) {
     final result = <_RigBlock>[];
@@ -858,10 +864,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         if (block == null || !block.hasBypass || result.contains(block)) {
           continue;
         }
-        final matches = id == 'gate'
-            ? block.id == 'gate' || block.id.startsWith('gate_')
-            : block.id == id;
-        if (matches) {
+        if (_assignmentMatchesBlock(id, block)) {
           result.add(block);
           break;
         }
@@ -1475,10 +1478,8 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
         return LayoutBuilder(
           builder: (context, constraints) {
-            final compact = constraints.maxWidth < 1050;
             final compactLandscape =
                 constraints.maxHeight < 620 && constraints.maxWidth > constraints.maxHeight;
-            final libraryWidth = compact ? 166.0 : 188.0;
             final parameterHeight =
                 (constraints.maxHeight * _paramsHeight).clamp(116.0, 420.0).toDouble();
             final sceneLetter = String.fromCharCode(65 + _activeScene);
@@ -1486,6 +1487,26 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               RigMode.preset => _selectedBank,
               RigMode.scene => sceneLetter,
               RigMode.stomp => '',
+            };
+            final displayCode = switch (widget.mode) {
+              RigMode.preset => active.code,
+              RigMode.scene => 'SCENE $sceneLetter',
+              RigMode.stomp => 'STOMP',
+            };
+            final displayName = switch (widget.mode) {
+              RigMode.preset => active.name,
+              RigMode.scene => _scenes[_activeScene] == null
+                  ? 'Empty scene · tap a switch to capture'
+                  : 'Saved scene snapshot',
+              RigMode.stomp => 'Footswitch control',
+            };
+            final litSwitches = switch (widget.mode) {
+              RigMode.preset => const <String>{},
+              RigMode.scene => {
+                  for (var i = 0; i < _scenes.length; i++)
+                    if (_scenes[i] != null) String.fromCharCode(65 + i),
+                },
+              RigMode.stomp => _litStomps(controller),
             };
             final allBanksLabel = switch (widget.mode) {
               RigMode.preset => 'All',
@@ -1526,13 +1547,11 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                   ),
               ],
               selectedSlot: _selectedSlot,
-              activeCode: active.code,
-              activeName: active.name,
+              activeCode: displayCode,
+              activeName: displayName,
               selectedBank: selectedBank,
               showAllBanks: widget.mode == RigMode.preset && _showAllBanks,
-              litSwitches: widget.mode == RigMode.stomp
-                  ? _litStomps(controller)
-                  : const {},
+              litSwitches: litSwitches,
               allBanksLabel: allBanksLabel,
               allBanksSubLabel: allBanksSubLabel,
               triggerKey: _presetTriggerKey,
@@ -1590,76 +1609,93 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               );
             }
 
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            return Column(
               children: [
-                SizedBox(
-                  width: libraryWidth,
-                  child: _FxLibraryPanel(
-                    families: _fxFamilies,
-                    catalog: _fxCatalog,
-                    selectedFamily: _selectedFamily,
-                    compact: compact,
-                    onFamilySelected: (family) => setState(() => _selectedFamily = family),
-                    onAdd: _addBlock,
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: stage,
+                    ),
                   ),
                 ),
-                const VerticalDivider(width: 1, color: Color(0x1AFFFFFF)),
-                Expanded(
+                Container(
+                  decoration: const BoxDecoration(
+                    color: _rigPanel,
+                    border: Border(
+                      top: BorderSide(color: Color(0x1FFFFFFF)),
+                    ),
+                  ),
                   child: Column(
                     children: [
-                      Expanded(child: stage),
-                      Column(
-                        children: [
-                          Row(
-                            children: [
-                              IconButton(
-                                key: const ValueKey('rig-undo'),
-                                icon: const Icon(Icons.undo_rounded, size: 16),
-                                onPressed: _undo,
-                                color: _rigMuted,
-                              ),
-                              IconButton(
-                                key: const ValueKey('rig-redo'),
-                                icon: const Icon(Icons.redo_rounded, size: 16),
-                                onPressed: _redo,
-                                color: _rigMuted,
-                              ),
-                              Expanded(
+                      SizedBox(
+                        height: 48,
+                        child: Row(
+                          children: [
+                            IconButton(
+                              key: const ValueKey('rig-undo'),
+                              tooltip: 'Undo rig change',
+                              icon: const Icon(Icons.undo_rounded, size: 17),
+                              onPressed: _undoIndex > 0 ? _undo : null,
+                              color: _rigMuted,
+                              disabledColor: _rigMuted.withValues(alpha: 0.28),
+                            ),
+                            IconButton(
+                              key: const ValueKey('rig-redo'),
+                              tooltip: 'Redo rig change',
+                              icon: const Icon(Icons.redo_rounded, size: 17),
+                              onPressed: _undoIndex < _undoHistory.length - 1
+                                  ? _redo
+                                  : null,
+                              color: _rigMuted,
+                              disabledColor: _rigMuted.withValues(alpha: 0.28),
+                            ),
+                            Expanded(
+                              child: MouseRegion(
+                                cursor: SystemMouseCursors.resizeUpDown,
                                 child: GestureDetector(
-                            key: const ValueKey('params-expand-handle'),
-                                                      onVerticalDragUpdate: (details) {
-                            setState(() {
-                              _paramsHeight = (_paramsHeight - details.delta.dy / constraints.maxHeight)
-                                  .clamp(0.18, 0.72);
-                            });
-                            _saveParamsHeight();
-                          },
-                            child: Container(
-                              height: 14,
-                              alignment: Alignment.center,
-                              child: Container(
-                                width: 44,
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  color: _rigMuted,
-                                  borderRadius: BorderRadius.circular(2),
+                                  key: const ValueKey('params-expand-handle'),
+                                  behavior: HitTestBehavior.opaque,
+                                  onVerticalDragUpdate: (details) {
+                                    setState(() {
+                                      _paramsHeight = (_paramsHeight -
+                                              details.delta.dy / constraints.maxHeight)
+                                          .clamp(0.18, 0.72);
+                                    });
+                                    _saveParamsHeight();
+                                  },
+                                  child: SizedBox(
+                                    height: 48,
+                                    child: Center(
+                                      child: Container(
+                                        width: 46,
+                                        height: 4,
+                                        decoration: BoxDecoration(
+                                          color: _rigMuted.withValues(alpha: 0.65),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                            const SizedBox(width: 12),
+                          ],
                         ),
-                      ],
-                    ),
-                          SizedBox(
-                            height: parameterHeight - 14,
-                            child: _BottomParameterPanel(
-                              block: selected,
-                              controller: controller,
-                              onRemove: canRemoveSelected ? _removeSelected : null,
-                            ),
-                          ),
-                        ],
+                      ),
+                      SizedBox(
+                        height: parameterHeight - 14,
+                        child: _BottomParameterPanel(
+                          block: selected,
+                          controller: controller,
+                          onRemove: canRemoveSelected ? _removeSelected : null,
+                          onClose: () => setState(() {
+                            _selectedSlot = null;
+                            _selectedOutputRow = null;
+                          }),
+                        ),
                       ),
                     ],
                   ),
@@ -1820,6 +1856,8 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
 
   late String _family = widget.initialFamily;
   final ScrollController _familyScroll = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
 
   @override
   void initState() {
@@ -1839,12 +1877,24 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
   @override
   void dispose() {
     _familyScroll.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final variants = widget.catalog[_family] ?? const <_RigBlock>[];
+    final query = _query.trim().toLowerCase();
+    final variants = query.isEmpty
+        ? widget.catalog[_family] ?? const <_RigBlock>[]
+        : [
+            for (final family in widget.catalog.entries)
+              for (final block in family.value)
+                if (block.name.toLowerCase().contains(query) ||
+                    block.model.toLowerCase().contains(query) ||
+                    family.key.toLowerCase().contains(query))
+                  block,
+          ];
+    final resultHeading = query.isEmpty ? _family.toUpperCase() : 'SEARCH RESULTS';
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
@@ -1927,6 +1977,48 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                   const SizedBox(height: 10),
                   const Divider(height: 1, color: Color(0x1AFFFFFF)),
                   const SizedBox(height: 10),
+                  SizedBox(
+                    height: 38,
+                    child: TextField(
+                      key: const ValueKey('fx-chooser-search'),
+                      controller: _searchController,
+                      onChanged: (value) => setState(() => _query = value),
+                      style: const TextStyle(color: _rigText, fontSize: 12),
+                      cursorColor: _rigCyan,
+                      decoration: InputDecoration(
+                        hintText: 'Search effects, models, or categories',
+                        hintStyle: const TextStyle(color: _rigMuted, fontSize: 11),
+                        prefixIcon: const Icon(Icons.search_rounded, color: _rigMuted, size: 18),
+                        suffixIcon: query.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Clear search',
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _query = '');
+                                },
+                                icon: const Icon(Icons.close_rounded, size: 16),
+                                color: _rigMuted,
+                              ),
+                        filled: true,
+                        fillColor: _rigCard,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(9),
+                          borderSide: const BorderSide(color: Color(0x20FFFFFF)),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(9),
+                          borderSide: const BorderSide(color: Color(0x20FFFFFF)),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(9),
+                          borderSide: const BorderSide(color: _rigCyan, width: 1.2),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   Expanded(
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1953,8 +2045,13 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                   key: ValueKey(
                                     'fx-chooser-family-${family.name}',
                                   ),
-                                  onTap: () =>
-                                      setState(() => _family = family.name),
+                                  onTap: () {
+                                    _searchController.clear();
+                                    setState(() {
+                                      _family = family.name;
+                                      _query = '';
+                                    });
+                                  },
                                   child: SizedBox(
                                     height: _familyRowHeight,
                                     child: Padding(
@@ -2004,7 +2101,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                               Row(
                                 children: [
                                   Text(
-                                    _family.toUpperCase(),
+                                    resultHeading,
                                     style: const TextStyle(
                                       color: _rigText,
                                       fontSize: 11,
@@ -2024,7 +2121,26 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                               ),
                               const SizedBox(height: 6),
                               Expanded(
-                                child: ListView.separated(
+                                child: variants.isEmpty
+                                    ? const Center(
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Icons.search_off_rounded, color: _rigMuted, size: 24),
+                                            SizedBox(height: 8),
+                                            Text(
+                                              'No matching effects',
+                                              style: TextStyle(color: _rigText, fontSize: 12, fontWeight: FontWeight.w700),
+                                            ),
+                                            SizedBox(height: 3),
+                                            Text(
+                                              'Try another name or category.',
+                                              style: TextStyle(color: _rigMuted, fontSize: 10.5),
+                                            ),
+                                          ],
+                                        ),
+                                      )
+                                    : ListView.separated(
                                   padding: EdgeInsets.zero,
                                   itemCount: variants.length,
                                   separatorBuilder: (_, _) =>
@@ -2076,6 +2192,18 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                                           fontSize: 12,
                                                           fontWeight:
                                                               FontWeight.w700,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(height: 2),
+                                                      Text(
+                                                        block.model.isEmpty
+                                                            ? block.family.toUpperCase()
+                                                            : '${block.family.toUpperCase()} · ${block.model}',
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: const TextStyle(
+                                                          color: _rigMuted,
+                                                          fontSize: 9,
                                                         ),
                                                       ),
                                                     ],
@@ -2145,169 +2273,6 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _FxLibraryPanel extends StatelessWidget {
-  const _FxLibraryPanel({
-    required this.families,
-    required this.catalog,
-    required this.selectedFamily,
-    required this.compact,
-    required this.onFamilySelected,
-    required this.onAdd,
-  });
-
-  final List<_FxFamily> families;
-  final Map<String, List<_RigBlock>> catalog;
-  final String selectedFamily;
-  final bool compact;
-  final ValueChanged<String> onFamilySelected;
-  final ValueChanged<_RigBlock> onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    final variants = catalog[selectedFamily] ?? const <_RigBlock>[];
-
-    return Container(
-      color: _rigPanel,
-      padding: EdgeInsets.fromLTRB(compact ? 8 : 12, 10, compact ? 8 : 12, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'FX LIBRARY',
-            style: TextStyle(
-              color: _rigMuted,
-              fontSize: 9,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            flex: 5,
-            child: GridView.builder(
-              padding: EdgeInsets.zero,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisExtent: compact ? 32 : 36,
-                crossAxisSpacing: 5,
-                mainAxisSpacing: 5,
-              ),
-              itemCount: families.length,
-              itemBuilder: (context, index) {
-                final family = families[index];
-                final selected = family.name == selectedFamily;
-                return Tooltip(
-                  message: family.name,
-                  child: Material(
-                    color: selected ? _rigCyan.withValues(alpha: 0.16) : _rigCard,
-                    borderRadius: BorderRadius.circular(8),
-                    child: InkWell(
-                      onTap: () => onFamilySelected(family.name),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
-                        child: Row(
-                          children: [
-                            Icon(family.icon, size: 14, color: selected ? _rigCyan : _rigMuted),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                family.name.toUpperCase(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: selected ? _rigText : _rigMuted,
-                                  fontSize: 9,
-                                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const Divider(height: 12, color: Color(0x1AFFFFFF)),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  selectedFamily.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: _rigText,
-                    fontSize: 10,
-                    letterSpacing: 0.9,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              Text(variants.length.toString(), style: const TextStyle(color: _rigMuted, fontSize: 9)),
-            ],
-          ),
-          const SizedBox(height: 5),
-          Expanded(
-            flex: 7,
-            child: ListView.separated(
-              padding: EdgeInsets.zero,
-              itemCount: variants.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 4),
-              itemBuilder: (context, index) {
-                final block = variants[index];
-                return Material(
-                  color: _rigCard,
-                  borderRadius: BorderRadius.circular(8),
-                  child: InkWell(
-                    onTap: () => onAdd(block),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
-                      child: Row(
-                        children: [
-                          Icon(block.icon, color: block.isNative ? _rigTeal : _rigMuted, size: 15),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  block.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: _rigText, fontSize: 9, fontWeight: FontWeight.w600),
-                                ),
-                                if (!block.isNative)
-                                  const Text(
-                                    'CATALOG',
-                                    style: TextStyle(color: _rigMuted, fontSize: 7, letterSpacing: 0.6),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            block.isNative ? Icons.check_circle_outline_rounded : Icons.add_circle_outline_rounded,
-                            color: block.isNative ? _rigTeal : _rigCyan,
-                            size: 15,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
       ),
     );
   }

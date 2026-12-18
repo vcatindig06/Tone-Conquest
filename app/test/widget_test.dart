@@ -143,8 +143,19 @@ void main() {
     expect(find.text('1A'), findsNWidgets(2));
     expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
     expect(find.byKey(const ValueKey('preset-save-button')), findsOneWidget);
-    expect(find.text('FX LIBRARY'), findsOneWidget);
+    expect(find.text('FX LIBRARY'), findsNothing);
+    expect(find.byKey(const ValueKey('rig-add-effect-button')), findsOneWidget);
     expect(find.text('Select an effect block to show its parameters here.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add effect'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('fx-chooser-search')), 'Hall');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fx-chooser-item-reverb_hall')), findsOneWidget);
+    expect(find.byKey(const ValueKey('fx-chooser-item-drive')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-reverb_hall')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rig-block-reverb_hall-0-0')), findsOneWidget);
     expect(find.byTooltip('Community'), findsOneWidget);
     expect(find.byTooltip('Library'), findsOneWidget);
     expect(find.byTooltip('Settings'), findsOneWidget);
@@ -1276,6 +1287,32 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('preset-bank-A')));
     await tester.pumpAndSettle();
     expect(controller.enabled('gate'), isTrue);
+  });
+
+  testWidgets('default Cab and EQ stomp switches resolve to the matching FX family', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-mode-stomp')));
+    await tester.pumpAndSettle();
+
+    final cabWasEnabled = controller.enabled('cab_chime');
+    await tester.tap(find.byKey(const ValueKey('preset-bank-E')));
+    await tester.pumpAndSettle();
+    expect(controller.enabled('cab_chime'), isNot(cabWasEnabled));
+
+    final eqWasEnabled = controller.enabled('eq_parametric');
+    await tester.tap(find.byKey(const ValueKey('preset-bank-F')));
+    await tester.pumpAndSettle();
+    expect(controller.enabled('eq_parametric'), isNot(eqWasEnabled));
   });
 
   test('preset schema 9 stores layout, scenes, and stomp assignments and keeps old presets valid', () {

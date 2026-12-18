@@ -1,5 +1,26 @@
 # Tone Conquest — Manual Device Checklist
 
+## Rig Workspace polish
+
+- [ ] Open Rig and confirm the signal chain uses the full workspace width without a permanently visible FX Library rail.
+- [ ] Open the FX chooser from the toolbar plus button and from an empty grid slot.
+- [ ] Search across effect names, model names, and categories; clear the query and switch families.
+- [ ] Confirm each FX block has a family color, a clear enabled/bypassed indicator, and a restrained hover/selection highlight.
+- [ ] Drag an effect to an empty slot and to an occupied slot; confirm blocks move/swap and the input slot remains fixed.
+- [ ] Confirm the target slot highlights before dropping and the dragged block remains legible.
+- [ ] Confirm the main and parallel signal lanes are visibly connected; close and reopen a branch and check its wire state.
+- [ ] Use Undo and Redo after moving or removing an effect.
+- [ ] Resize the parameter dock with its handle and close it without changing the selected block's parameters.
+
+## Preset, scene, and stomp workflow
+
+- [ ] In Preset mode, step through the 1A–10A preset slots, select banks A–H, save, rename, and load a preset.
+- [ ] In Scene mode, select an empty bank to capture a snapshot, change parameters or bypass states, then load the saved scene.
+- [ ] Confirm saved scene banks have a distinct indicator and the active scene remains highlighted.
+- [ ] In Stomp mode, toggle switches A–H and confirm their assigned effects enable/bypass together.
+- [ ] Confirm the default Cab and EQ switches target all matching blocks in those families.
+- [ ] Assign and unassign an effect from the switch assignment dialog; save and reload the preset to verify assignments persist.
+
 ## Tools milestone — tuner and metronome
 
 Run these checks on a phone with a USB audio interface or supported input device after installing the debug APK.
@@ -17,4 +38,4 @@ Run these checks on a phone with a USB audio interface or supported input device
 - [ ] Switch between Rig, Community, Library, Settings, and Tools while the metronome runs; confirm it continues until explicitly stopped.
 - [ ] Stop the audio engine and confirm both tools become silent without crashing the app.
 
-Host tests verify the tuner against a synthetic 440 Hz tone and verify metronome timing, stereo linkage, and stop behaviour. The listening and input-routing checks above still require a real device.
+Host tests verify the tuner against a synthetic 440 Hz tone and verify metronome timing, stereo linkage, and stop behaviour.
