@@ -309,6 +309,9 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialChain != null) {
+      widget.controller.updateRigState(chainLayout: widget.initialChain);
+    }
     widget.controller.refreshStatus();
     widget.controller.loadPresets();
   }
@@ -325,12 +328,23 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
     final isWide = screen.width >= 700 || isLandscape;
     final shortLandscape = isLandscape && screen.height < 520;
 
+    final rigPage = switch (_rigMode) {
+      rig.RigMode.preset => rig.RigWorkspaceScreen(
+          controller: widget.controller,
+          mode: rig.RigMode.preset,
+          initialChain: widget.controller.chainLayout,
+        ),
+      rig.RigMode.scene => rig.SceneModeScreen(
+          controller: widget.controller,
+          initialChain: widget.controller.chainLayout,
+        ),
+      rig.RigMode.stomp => rig.StompModeScreen(
+          controller: widget.controller,
+          initialChain: widget.controller.chainLayout,
+        ),
+    };
     final pages = <Widget>[
-      rig.RigWorkspaceScreen(
-        controller: widget.controller,
-        mode: _rigMode,
-        initialChain: widget.initialChain,
-      ),
+      rigPage,
       CommunityScreen(controller: widget.controller),
       LibraryScreen(controller: widget.controller),
       SettingsScreen(controller: widget.controller),
