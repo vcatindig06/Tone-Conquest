@@ -2,6 +2,7 @@
 
 #include "nam/nam_model.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -11,6 +12,146 @@
 
 namespace tc
 {
+    namespace
+    {
+        constexpr double pi = 3.14159265358979323846;
+        constexpr double butterworthQ = 0.7071067811865476;
+
+        /* Transposed direct-form II biquad. Coefficients are updated once per
+         * audio block; filter state remains owned by the audio thread. */
+        struct Biquad
+        {
+            float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f;
+            float a1 = 0.0f, a2 = 0.0f;
+            float z1 = 0.0f, z2 = 0.0f;
+
+            void set(double nb0, double nb1, double nb2,
+                     double a0, double na1, double na2) noexcept
+            {
+                if (!std::isfinite(a0) || std::abs(a0) < 1.0e-12)
+                    return;
+                const double inverseA0 = 1.0 / a0;
+                b0 = static_cast<float>(nb0 * inverseA0);
+                b1 = static_cast<float>(nb1 * inverseA0);
+                b2 = static_cast<float>(nb2 * inverseA0);
+                a1 = static_cast<float>(na1 * inverseA0);
+                a2 = static_cast<float>(na2 * inverseA0);
+            }
+
+            void lowPass(double sampleRate, double frequency, double q) noexcept
+            {
+                const double w0 = 2.0 * pi * frequency / sampleRate;
+                const double cosine = std::cos(w0);
+                const double alpha = std::sin(w0) / (2.0 * q);
+                set((1.0 - cosine) * 0.5, 1.0 - cosine,
+                    (1.0 - cosine) * 0.5, 1.0 + alpha,
+                    -2.0 * cosine, 1.0 - alpha);
+            }
+
+            void highPass(double sampleRate, double frequency, double q) noexcept
+            {
+                const double w0 = 2.0 * pi * frequency / sampleRate;
+                const double cosine = std::cos(w0);
+                const double alpha = std::sin(w0) / (2.0 * q);
+                set((1.0 + cosine) * 0.5, -(1.0 + cosine),
+                    (1.0 + cosine) * 0.5, 1.0 + alpha,
+                    -2.0 * cosine, 1.0 - alpha);
+            }
+
+            void peaking(double sampleRate, double frequency, double q,
+                         double gainDb) noexcept
+            {
+                const double a = std::pow(10.0, gainDb / 40.0);
+                const double w0 = 2.0 * pi * frequency / sampleRate;
+                const double cosine = std::cos(w0);
+                const double alpha = std::sin(w0) / (2.0 * q);
+                set(1.0 + alpha * a, -2.0 * cosine, 1.0 - alpha * a,
+                    1.0 + alpha / a, -2.0 * cosine, 1.0 - alpha / a);
+            }
+
+            void lowShelf(double sampleRate, double frequency, double gainDb) noexcept
+            {
+                constexpr double slope = 1.0;
+                const double a = std::pow(10.0, gainDb / 40.0);
+                const double w0 = 2.0 * pi * frequency / sampleRate;
+                const double cosine = std::cos(w0);
+                const double sine = std::sin(w0);
+                const double alpha = sine * 0.5
+                    * std::sqrt((a + 1.0 / a) * (1.0 / slope - 1.0) + 2.0);
+                const double beta = 2.0 * std::sqrt(a) * alpha;
+                set(a * ((a + 1.0) - (a - 1.0) * cosine + beta),
+                    2.0 * a * ((a - 1.0) - (a + 1.0) * cosine),
+                    a * ((a + 1.0) - (a - 1.0) * cosine - beta),
+                    (a + 1.0) + (a - 1.0) * cosine + beta,
+                    -2.0 * ((a - 1.0) + (a + 1.0) * cosine),
+                    (a + 1.0) + (a - 1.0) * cosine - beta);
+            }
+
+            void highShelf(double sampleRate, double frequency, double gainDb) noexcept
+            {
+                constexpr double slope = 1.0;
+                const double a = std::pow(10.0, gainDb / 40.0);
+                const double w0 = 2.0 * pi * frequency / sampleRate;
+                const double cosine = std::cos(w0);
+                const double sine = std::sin(w0);
+                const double alpha = sine * 0.5
+                    * std::sqrt((a + 1.0 / a) * (1.0 / slope - 1.0) + 2.0);
+                const double beta = 2.0 * std::sqrt(a) * alpha;
+                set(a * ((a + 1.0) + (a - 1.0) * cosine + beta),
+                    -2.0 * a * ((a - 1.0) + (a + 1.0) * cosine),
+                    a * ((a + 1.0) + (a - 1.0) * cosine - beta),
+                    (a + 1.0) - (a - 1.0) * cosine + beta,
+                    2.0 * ((a - 1.0) - (a + 1.0) * cosine),
+                    (a + 1.0) - (a - 1.0) * cosine - beta);
+            }
+
+            void process(float* samples, int count) noexcept
+            {
+                for (int i = 0; i < count; ++i)
+                {
+                    const float input = samples[i];
+                    const float output = b0 * input + z1;
+                    z1 = b1 * input - a1 * output + z2;
+                    z2 = b2 * input - a2 * output;
+                    samples[i] = output;
+                }
+            }
+        };
+
+        struct ChannelFilters
+        {
+            Biquad lowCut;
+            Biquad bass;
+            Biquad mid;
+            Biquad treble;
+            Biquad highCut;
+
+            void configure(double sampleRate, double lowCutHz, double highCutHz,
+                           double bassDb, double midDb, double trebleDb) noexcept
+            {
+                const double maximumFrequency = std::max(100.0, sampleRate * 0.45);
+                const double low = std::clamp(lowCutHz, 20.0,
+                                               std::min(500.0, maximumFrequency));
+                const double high = std::clamp(highCutHz, 2000.0,
+                                                std::min(20000.0, maximumFrequency));
+                lowCut.highPass(sampleRate, low, butterworthQ);
+                bass.lowShelf(sampleRate, 120.0, bassDb);
+                mid.peaking(sampleRate, 800.0, 0.8, midDb);
+                treble.highShelf(sampleRate, 4000.0, trebleDb);
+                highCut.lowPass(sampleRate, std::max(20.0, high), butterworthQ);
+            }
+
+            void process(float* samples, int count) noexcept
+            {
+                lowCut.process(samples, count);
+                bass.process(samples, count);
+                mid.process(samples, count);
+                treble.process(samples, count);
+                highCut.process(samples, count);
+            }
+        };
+    }
+
     struct NamAmp::Impl
     {
         struct ModelPair
@@ -29,6 +170,7 @@ namespace tc
         std::mutex controlMutex;
         std::filesystem::path modelPath;
         double sampleRate = 0.0;
+        std::array<ChannelFilters, 2> filters;
     };
 
     NamAmp::NamAmp() : impl_(std::make_unique<Impl>()) {}
@@ -95,7 +237,8 @@ namespace tc
 
     bool NamAmp::process(
         float* left, float* right, int numFrames,
-        float inputGain, float outputGain) noexcept
+        float inputGainDb, float bassDb, float midDb, float trebleDb,
+        float lowCutHz, float highCutHz, float volumeDb) noexcept
     {
         if (left == nullptr || right == nullptr || numFrames <= 0)
             return false;
@@ -116,6 +259,14 @@ namespace tc
         if (pair == nullptr || pair->left == nullptr || pair->right == nullptr)
             return false;
 
+        const double rate = impl_->sampleRate > 0.0 ? impl_->sampleRate : 48000.0;
+        const float inputGain = static_cast<float>(
+            std::pow(10.0, std::clamp(static_cast<double>(inputGainDb), -12.0, 12.0) / 20.0));
+        const float outputGain = static_cast<float>(
+            std::pow(10.0, std::clamp(static_cast<double>(volumeDb), -18.0, 12.0) / 20.0));
+
+        /* Input trim is deliberately before the capture so it changes how hard
+         * the trained model is driven, rather than acting as a post gain. */
         for (int i = 0; i < numFrames; ++i)
         {
             left[i] *= inputGain;
@@ -125,6 +276,14 @@ namespace tc
         if (!pair->left->process(left, left, numFrames)
             || !pair->right->process(right, right, numFrames))
             return false;
+
+        /* These are additional tone-shaping controls after the captured amp
+         * and cabinet. They do not expose or infer the physical source amp,
+         * cabinet, speaker, or microphone controls used for the capture. */
+        for (auto& channel : impl_->filters)
+            channel.configure(rate, lowCutHz, highCutHz, bassDb, midDb, trebleDb);
+        impl_->filters[0].process(left, numFrames);
+        impl_->filters[1].process(right, numFrames);
 
         for (int i = 0; i < numFrames; ++i)
         {

@@ -27,8 +27,10 @@ namespace tc
         int unload();
 
         /* Audio-thread only. Applies a pending slot and processes both channels. */
+        /* inputGainDb drives the capture; remaining controls are post-capture. */
         bool process(float* left, float* right, int numFrames,
-                     float inputGain, float outputGain) noexcept;
+                     float inputGainDb, float bassDb, float midDb, float trebleDb,
+                     float lowCutHz, float highCutHz, float volumeDb) noexcept;
 
         /* Control thread only, while this chain is stopped or not the active audio route. */
         void activatePending();

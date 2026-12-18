@@ -32,6 +32,54 @@ namespace
             std::cerr << "FAIL: " << message << '\n';
         return condition;
     }
+
+    struct ToneRms
+    {
+        double input = 0.0;
+        double left = 0.0;
+        double right = 0.0;
+    };
+
+    template <typename Processor>
+    ToneRms renderSteadyTone(Processor& processor, float frequency, int blocks = 80)
+    {
+        constexpr int frameCount = 64;
+        constexpr double sampleRate = 48000.0;
+        constexpr double pi = 3.14159265358979323846;
+        std::array<float, frameCount> input {};
+        std::array<float, frameCount> left {};
+        std::array<float, frameCount> right {};
+
+        for (int block = 0; block < blocks; ++block)
+        {
+            for (int i = 0; i < frameCount; ++i)
+            {
+                const double sample = static_cast<double>(block * frameCount + i);
+                input[(size_t) i] = 0.5f * std::sin(
+                    static_cast<float>(2.0 * pi * frequency * sample / sampleRate));
+            }
+            processor.process(input.data(), left.data(), right.data(), frameCount);
+        }
+
+        double inputPower = 0.0, leftPower = 0.0, rightPower = 0.0;
+        for (int i = 0; i < frameCount; ++i)
+        {
+            inputPower += static_cast<double>(input[(size_t) i]) * input[(size_t) i];
+            leftPower += static_cast<double>(left[(size_t) i]) * left[(size_t) i];
+            rightPower += static_cast<double>(right[(size_t) i]) * right[(size_t) i];
+        }
+        return {
+            std::sqrt(inputPower / frameCount),
+            std::sqrt(leftPower / frameCount),
+            std::sqrt(rightPower / frameCount)
+        };
+    }
+
+    bool closeRatio(double actual, double expected, double tolerance)
+    {
+        return std::isfinite(actual) && expected > 0.0
+            && std::abs(actual / expected - 1.0) <= tolerance;
+    }
 }
 
 int main()
@@ -84,9 +132,11 @@ int main()
                      "oversized audio block is rejected without processing"))
             return 1;
 
-        /* Exercise the real Clean Amp chain slot with the same fixture. All
-         * other blocks are bypassed, so an identity NAM should pass the signal
-         * through with only the engine's documented 9 dB output trim. */
+        const double outputTrim = std::pow(10.0, 9.0 / 20.0);
+
+        /* The Clean Amp path must load the capture and preserve its expected
+         * unity tone at guitar-band frequencies with the default 80 Hz / 10 kHz
+         * post-capture cuts. Steady-state RMS avoids counting filter startup. */
         tc::ToneChain chain;
         chain.prepare(48000.0, 64);
         for (int block = 0; block < tc::ToneChain::blockCount; ++block)
@@ -100,35 +150,108 @@ int main()
         if (!require(chain.isNamModelLoaded(), "Clean Amp reports a loaded NAM model"))
             return 1;
 
-        std::array<float, 64> chainLeft {};
-        std::array<float, 64> chainRight {};
-        chain.process(input.data(), chainLeft.data(), chainRight.data(),
-                      static_cast<int>(input.size()));
-        const float outputTrim = std::pow(10.0f, 9.0f / 20.0f);
-        for (size_t i = 0; i < input.size(); ++i)
+        const auto chainTone = renderSteadyTone(chain, 1000.0f);
+        if (!require(closeRatio(chainTone.left / chainTone.input, outputTrim, 0.02),
+                     "NAM Clean Amp applies the default 9 dB chain trim with neutral capture controls")
+            || !require(closeRatio(chainTone.right / chainTone.input, outputTrim, 0.02),
+                        "NAM Clean Amp processes the right channel"))
+            return 1;
+
+        /* Dedicated NAM controls: +6 dB pre-capture gain and +6 dB post-capture
+         * volume produce +12 dB around this identity capture. Low/high cuts are
+         * set to their limits to keep this gain-only check outside their bands. */
+        tc::ToneChain parameterChain;
+        parameterChain.prepare(48000.0, 64);
+        for (int block = 0; block < tc::ToneChain::blockCount; ++block)
+            parameterChain.setBypass(static_cast<tc::ToneChain::Block>(block), true);
+        parameterChain.setBypass(tc::ToneChain::Block::amp, false);
+        if (!require(parameterChain.loadNamModel(fixture.path, 48000.0) == 0,
+                     "NAM model loaded for capture-control test"))
+            return 1;
+        parameterChain.activatePendingNamModel();
+        parameterChain.setParameter(394, 75.0f); // +6 dB input trim
+        parameterChain.setParameter(395, 50.0f);
+        parameterChain.setParameter(396, 50.0f);
+        parameterChain.setParameter(397, 50.0f);
+        parameterChain.setParameter(398, 0.0f);   // 20 Hz low cut
+        parameterChain.setParameter(399, 100.0f); // 20 kHz high cut
+        parameterChain.setParameter(400, 80.0f);  // +6 dB volume
+        const auto gainTone = renderSteadyTone(parameterChain, 1000.0f);
+        const double expectedGain = outputTrim * std::pow(10.0, 12.0 / 20.0);
+        if (!require(closeRatio(gainTone.left / gainTone.input, expectedGain, 0.02),
+                     "NAM Gain is pre-capture and Volume is post-capture")
+            || !require(closeRatio(gainTone.right / gainTone.input, expectedGain, 0.02),
+                        "NAM gain and volume are stereo linked"))
+            return 1;
+
+        /* Each EQ band and each post-capture cut is exercised with a steady
+         * sine wave in its working range. Neutral settings form the reference. */
+        const auto setNam = [&parameterChain] (
+            float gain, float bass, float mid, float treble, float low, float high, float volume)
         {
-            const float expected = input[i] * outputTrim;
-            if (!std::isfinite(chainLeft[i]) || !std::isfinite(chainRight[i])
-                || std::abs(chainLeft[i] - expected) > 2.0e-3f
-                || std::abs(chainRight[i] - expected) > 2.0e-3f)
-            {
-                std::cerr << "FAIL: NAM Clean Amp chain output mismatch at frame " << i
-                          << " (expected " << expected << ", got "
-                          << chainLeft[i] << " / " << chainRight[i] << ")\n";
-                return 1;
-            }
-        }
+            parameterChain.setParameter(394, gain);
+            parameterChain.setParameter(395, bass);
+            parameterChain.setParameter(396, mid);
+            parameterChain.setParameter(397, treble);
+            parameterChain.setParameter(398, low);
+            parameterChain.setParameter(399, high);
+            parameterChain.setParameter(400, volume);
+        };
+
+        setNam(50, 50, 50, 50, 0, 100, 60);
+        const auto bassReference = renderSteadyTone(parameterChain, 50.0f);
+        setNam(50, 100, 50, 50, 0, 100, 60);
+        const auto bassBoost = renderSteadyTone(parameterChain, 50.0f);
+        if (!require(bassBoost.left / bassReference.left > 3.0,
+                     "NAM Bass applies post-capture low-shelf boost"))
+            return 1;
+
+        setNam(50, 50, 50, 50, 0, 100, 60);
+        const auto midReference = renderSteadyTone(parameterChain, 800.0f);
+        setNam(50, 50, 100, 50, 0, 100, 60);
+        const auto midBoost = renderSteadyTone(parameterChain, 800.0f);
+        if (!require(midBoost.left / midReference.left > 3.0,
+                     "NAM Mid applies post-capture presence-range EQ"))
+            return 1;
+
+        setNam(50, 50, 50, 50, 0, 100, 60);
+        const auto trebleReference = renderSteadyTone(parameterChain, 12000.0f);
+        setNam(50, 50, 50, 100, 0, 100, 60);
+        const auto trebleBoost = renderSteadyTone(parameterChain, 12000.0f);
+        if (!require(trebleBoost.left / trebleReference.left > 3.0,
+                     "NAM Treble applies post-capture high-shelf boost"))
+            return 1;
+
+        setNam(50, 50, 50, 50, 0, 100, 60);
+        const auto lowCutReference = renderSteadyTone(parameterChain, 100.0f);
+        setNam(50, 50, 50, 50, 100, 100, 60);
+        const auto lowCutResult = renderSteadyTone(parameterChain, 100.0f);
+        if (!require(lowCutResult.left / lowCutReference.left < 0.2,
+                     "NAM Low Cut attenuates frequencies below its corner"))
+            return 1;
+
+        setNam(50, 50, 50, 50, 0, 100, 60);
+        const auto highCutReference = renderSteadyTone(parameterChain, 10000.0f);
+        setNam(50, 50, 50, 50, 0, 0, 60);
+        const auto highCutResult = renderSteadyTone(parameterChain, 10000.0f);
+        if (!require(highCutResult.left / highCutReference.left < 0.2,
+                     "NAM High Cut attenuates frequencies above its corner"))
+            return 1;
+
+        if (!require(parameterChain.unloadNamModel() == 0,
+                     "NAM capture-control test model unload was accepted"))
+            return 1;
+        parameterChain.activatePendingNamModel();
 
         if (!require(chain.unloadNamModel() == 0, "NAM amp unload was accepted"))
             return 1;
         chain.activatePendingNamModel();
         if (!require(!chain.isNamModelLoaded(), "Clean Amp returns to its built-in fallback"))
             return 1;
-        chain.process(input.data(), chainLeft.data(), chainRight.data(),
-                      static_cast<int>(input.size()));
+        chain.process(input.data(), input.data(), output.data(), static_cast<int>(input.size()));
         for (size_t i = 0; i < input.size(); ++i)
         {
-            if (!std::isfinite(chainLeft[i]) || !std::isfinite(chainRight[i]))
+            if (!std::isfinite(output[i]))
             {
                 std::cerr << "FAIL: built-in Clean Amp fallback produced non-finite audio\n";
                 return 1;
@@ -156,23 +279,10 @@ int main()
         if (!require(grid.isNamModelLoaded(), "grid reports its loaded NAM model"))
             return 1;
 
-        std::array<float, 64> gridLeft {};
-        std::array<float, 64> gridRight {};
-        grid.process(input.data(), gridLeft.data(), gridRight.data(),
-                     static_cast<int>(input.size()));
-        for (size_t i = 0; i < input.size(); ++i)
-        {
-            const float expected = input[i] * outputTrim;
-            if (!std::isfinite(gridLeft[i]) || !std::isfinite(gridRight[i])
-                || std::abs(gridLeft[i] - expected) > 2.0e-3f
-                || std::abs(gridRight[i] - expected) > 2.0e-3f)
-            {
-                std::cerr << "FAIL: NAM grid output mismatch at frame " << i
-                          << " (expected " << expected << ", got "
-                          << gridLeft[i] << " / " << gridRight[i] << ")\n";
-                return 1;
-            }
-        }
+        const auto gridTone = renderSteadyTone(grid, 1000.0f);
+        if (!require(closeRatio(gridTone.left / gridTone.input, outputTrim, 0.02),
+                     "NAM grid route applies the default capture controls"))
+            return 1;
 
         if (!require(grid.unloadNamModel() == 0, "grid NAM unload was accepted"))
             return 1;
@@ -180,7 +290,7 @@ int main()
         if (!require(!grid.isNamModelLoaded(), "grid Clean Amp returns to built-in fallback"))
             return 1;
 
-        std::cout << "PASS: NeuralAmpModelerCore loads, processes, and unloads in chain and grid amp stages\n";
+        std::cout << "PASS: NAM amp/cab gain, EQ, cuts, volume, chain and grid integration\n";
         return 0;
     }
     catch (const std::exception& error)

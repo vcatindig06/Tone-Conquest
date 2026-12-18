@@ -362,7 +362,7 @@ class ToneController extends ChangeNotifier {
     }
   }
 
-  static const int parameterCount = 394;
+  static const int parameterCount = 401;
   static final List<String?> defaultChainLayout = [
     for (var i = 0; i < 32; i++) null,
   ];
@@ -677,6 +677,14 @@ class ToneController extends ChangeNotifier {
     384: 0, 385: 0,
     386: 0, 387: 50, 388: 50, 389: 100,
     390: 0, 391: 50, 392: 50, 393: 50,
+    // NAM capture: input trim, post-capture EQ/cuts, and final volume.
+    394: 50, // NAM Gain: 0 dB
+    395: 50, // NAM Bass: 0 dB
+    396: 50, // NAM Mid: 0 dB
+    397: 50, // NAM Treble: 0 dB
+    398: 43.1, // NAM Low Cut: 80 Hz
+    399: 69.9, // NAM High Cut: 10 kHz
+    400: 60, // NAM Volume: 0 dB
   };
 
   final PresetRepository _repository;

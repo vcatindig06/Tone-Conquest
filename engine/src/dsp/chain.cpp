@@ -3590,8 +3590,13 @@ struct tc::ToneChain::Impl
 #if TC_USE_NAM
                     if (! namAmp.process (
                             left, right, numSamples,
-                            decibelsToGain ((std::clamp (values[11], 0.0f, 100.0f) - 20.0f) * 0.12f),
-                            decibelsToGain ((std::clamp (values[16], 0.0f, 100.0f) - 65.0f) * 0.24f)))
+                            (std::clamp (values[394], 0.0f, 100.0f) - 50.0f) * 0.24f,
+                            (std::clamp (values[395], 0.0f, 100.0f) - 50.0f) * 0.24f,
+                            (std::clamp (values[396], 0.0f, 100.0f) - 50.0f) * 0.24f,
+                            (std::clamp (values[397], 0.0f, 100.0f) - 50.0f) * 0.24f,
+                            20.0f * std::pow (25.0f, std::clamp (values[398], 0.0f, 100.0f) / 100.0f),
+                            2000.0f * std::pow (10.0f, std::clamp (values[399], 0.0f, 100.0f) / 100.0f),
+                            -18.0f + std::clamp (values[400], 0.0f, 100.0f) * 0.30f)))
 #endif
                     {
                         amp[0].process (left, numSamples, values[11], values[12], values[13],
@@ -3993,7 +3998,9 @@ struct tc::ToneChain::Impl
         100.0f, 45.0f, 30.0f, 0.0f, 46.67f,
         75.0f, 50.0f, 100.0f, 50.0f, 50.0f,
         50.0f, 75.0f, 0.0f, 100.0f, 50.0f, 0.0f,
-        100.0f, 100.0f, 0.0f, 0.0f, 50.0f, 50.0f, 50.0f, 100.0f, 50.0f, 50.0f, 50.0f, 50.0f
+        100.0f, 100.0f, 0.0f, 0.0f, 50.0f, 50.0f, 50.0f, 100.0f, 50.0f, 50.0f, 50.0f, 50.0f,
+        /* NAM capture controls: neutral EQ/gain, 80 Hz low cut, 10 kHz high cut, 0 dB volume. */
+        50.0f, 50.0f, 50.0f, 50.0f, 43.1f, 69.9f, 60.0f
     };
 
     std::atomic<float> peak { 0.0f };

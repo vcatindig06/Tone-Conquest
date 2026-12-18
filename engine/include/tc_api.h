@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 16
+#define TC_API_VERSION 17
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -128,6 +128,12 @@ int tc_engine_set_grid_routing(const int* slots, const int* outputs,
  * 82 attack, 83 release
  * 84 Studio Sidechain HPF
  * 85 Simple Gate attack, 86 hold, 87 release, 88 depth
+ * 394 NAM Gain (input trim, -12..+12 dB), 395 Bass, 396 Mid, 397 Treble
+ *     (post-capture EQ, each -12..+12 dB)
+ * 398 NAM Low Cut (20..500 Hz, logarithmic), 399 High Cut (2..20 kHz, logarithmic)
+ * 400 NAM Volume (post-capture output, -18..+12 dB)
+ * All values are normalized 0..100. NAM neutral gain/EQ is 50; Low Cut 43.1
+ * is 80 Hz; High Cut 69.9 is 10 kHz; Volume 60 is 0 dB.
  */
 int tc_engine_set_parameter(int parameter, float value);
 

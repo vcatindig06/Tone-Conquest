@@ -136,7 +136,7 @@ namespace tc
         void activatePendingNamModel();
         bool isNamModelLoaded() const;
 
-        static constexpr int parameterCount = 394;
+        static constexpr int parameterCount = 401;
 
         /* Processes numSamples (at most maxBlockSize).
          *

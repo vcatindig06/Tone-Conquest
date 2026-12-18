@@ -2343,9 +2343,11 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
     final isGateBlock =
         block?.id == 'gate' || (block?.id.startsWith('gate_') ?? false);
     final isNamAmp = block?.id == 'amp' && controller.namModelName != null;
-    final parameterIds = isNamAmp ? const <int>[11, 16] : block?.parameterIds ?? const <int>[];
+    final parameterIds = isNamAmp
+        ? const <int>[394, 395, 396, 397, 398, 399, 400]
+        : block?.parameterIds ?? const <int>[];
     final parameterLabels = isNamAmp
-        ? const <String>['Input Trim', 'Output Level']
+        ? const <String>['Gain', 'Bass', 'Mid', 'Treble', 'Low Cut', 'High Cut', 'Volume']
         : block?.labels ?? const <String>[];
     final gateReductionDb = controller.gateGainReductionDb.clamp(0.0, 80.0);
     final gateStatus = !controller.isRunning
@@ -2399,7 +2401,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                           ),
                           Text(
                             block!.id == 'amp' && controller.namModelName != null
-                                ? 'NEURAL AMP MODELER'
+                                ? 'NAM AMP + CAB CAPTURE'
                                 : block!.isNative
                                     ? 'NATIVE DSP PARAMETERS'
                                     : 'CATALOG PREVIEW · DSP NOT CONNECTED',
@@ -2527,6 +2529,20 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                if (isNamAmp)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 5),
+                    child: Text(
+                      'CAPTURED AMP + CAB · GAIN DRIVES THE CAPTURE; EQ AND CUTS ARE POST-CAPTURE SHAPING. ORIGINAL AMP/CAB/MIC CONTROLS ARE NOT EXTRACTED.',
+                      style: TextStyle(
+                        color: _rigMuted,
+                        fontSize: 8,
+                        height: 1.25,
+                        letterSpacing: 0.25,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 if (isGateBlock)
@@ -2913,6 +2929,21 @@ class _BottomParameter extends StatelessWidget {
   final ValueChanged<double> onChanged;
 
   String get _displayValue {
+    if (id >= 394 && id <= 397) {
+      final db = (value - 50) * 0.24;
+      return '${db > 0 ? '+' : ''}${db.toStringAsFixed(1)} dB';
+    }
+    if (id == 398) {
+      return (20 * math.pow(25, value / 100)).round().toString() + ' Hz';
+    }
+    if (id == 399) {
+      final frequency = 2000 * math.pow(10, value / 100);
+      return (frequency / 1000).toStringAsFixed(1) + ' kHz';
+    }
+    if (id == 400) {
+      final db = -18 + value * 0.30;
+      return '${db > 0 ? '+' : ''}${db.toStringAsFixed(1)} dB';
+    }
     if (id == 0) return ((value - 50) * 0.48).toStringAsFixed(1) + ' dB';
     if (id == 1) return (-80 + value * 0.8).toStringAsFixed(1) + ' dBFS';
     // Optical Compressor
