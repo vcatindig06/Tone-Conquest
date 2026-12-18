@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'brand.dart';
+
 import 'rig_workspace.dart' as rig;
 
 import 'engine.dart';
@@ -12,7 +14,7 @@ import 'presets.dart';
 const Color _slate0 = Color(0xFF0B1320);
 const Color _slate1 = Color(0xFF1E293B);
 const Color _slate2 = Color(0xFF94A3B8);
-const Color _cyan = Color(0xFF38BDF8);
+const Color _cyan = toneConquestOrange;
 const Color _teal = Color(0xFF50ACB8);
 const Color _white = Color(0xFFE2E8F0);
 const String _legalNote =
@@ -153,52 +155,12 @@ class _StartupScreenState extends State<StartupScreen> {
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        width: 74,
-                        height: 74,
-                        decoration: BoxDecoration(
-                          color: _cyan.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(color: _cyan.withValues(alpha: 0.22)),
-                        ),
-                        child: const Icon(Icons.graphic_eq_rounded, color: _cyan, size: 36),
+                      const ToneConquestBrandLockup(
+                        markSize: 116,
+                        vertical: true,
+                        showTagline: true,
                       ),
-                      const SizedBox(height: 18),
-                      Container(
-                        width: 132,
-                        height: 132,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _cyan.withValues(alpha: 0.06),
-                          border: Border.all(color: _cyan.withValues(alpha: 0.2), width: 1.5),
-                          boxShadow: [
-                            BoxShadow(
-                              color: _cyan.withValues(alpha: 0.08),
-                              blurRadius: 46,
-                              spreadRadius: 8,
-                            ),
-                          ],
-                        ),
-                        child: Center(
-                          child: Container(
-                            width: 88,
-                            height: 88,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: _slate1,
-                              border: Border.all(color: _cyan.withValues(alpha: 0.28)),
-                            ),
-                            child: Icon(
-                              connected && hasInput
-                                  ? Icons.cable_rounded
-                                  : Icons.settings_input_component_rounded,
-                              color: connected && hasInput ? _teal : _cyan,
-                              size: 48,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 22),
                       const Text(
                         'Connect your guitar',
                         textAlign: TextAlign.center,
@@ -367,12 +329,19 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
         return Scaffold(
           appBar: AppBar(
             toolbarHeight: shortLandscape ? 48 : kToolbarHeight,
-            title: Text(
-              _labels[_selectedIndex],
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: shortLandscape ? 15 : null,
-              ),
+            title: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ToneConquestMark(size: shortLandscape ? 21 : 25),
+                const SizedBox(width: 9),
+                Text(
+                  _labels[_selectedIndex],
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: shortLandscape ? 15 : null,
+                  ),
+                ),
+              ],
             ),
             actions: [
               if (_selectedIndex == 0) ...[
@@ -562,34 +531,10 @@ class _Sidebar extends StatelessWidget {
             Padding(
               padding: EdgeInsets.fromLTRB(compact ? 8 : 16, 12, compact ? 8 : 16, 18),
               child: compact
-                  ? Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: _cyan.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: _cyan.withValues(alpha: 0.3)),
-                      ),
-                      child: const Icon(Icons.graphic_eq_rounded, color: _cyan),
-                    )
-                  : const Row(
-                      children: [
-                        Icon(Icons.graphic_eq_rounded, color: _cyan, size: 24),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'TONE CONQUEST',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: _white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ),
-                      ],
+                  ? const ToneConquestMark(size: 40)
+                  : const ToneConquestBrandLockup(
+                      markSize: 34,
+                      showTagline: true,
                     ),
             ),
             Expanded(
@@ -1651,7 +1596,7 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     const Divider(height: 1, color: Color(0x1AFFFFFF)),
                     ListTile(
-                      leading: const Icon(Icons.info_outline_rounded, color: _cyan),
+                      leading: const ToneConquestMark(size: 38),
                       title: const Text('About Tone Conquest'),
                       subtitle: const Text(
                         'Version 1.0.0',
@@ -1660,6 +1605,7 @@ class SettingsScreen extends StatelessWidget {
                       trailing: const Icon(Icons.chevron_right_rounded, color: _slate2),
                       onTap: () => showAboutDialog(
                         context: context,
+                        applicationIcon: const ToneConquestMark(size: 64),
                         applicationName: 'Tone Conquest',
                         applicationVersion: '1.0.0',
                         applicationLegalese: _legalNote,

@@ -4,7 +4,7 @@ const Color _stageBg = Color(0xFF080E17);
 const Color _stageBar = Color(0xFF121D2A);
 const Color _stageCard = Color(0xFF172433);
 const Color _stageWire = Color(0xFF718296);
-const Color _stageAccent = Color(0xFFEBCB4D);
+const Color _stageAccent = Color(0xFFF07832);
 const Color _stageLit = Color(0xFF58B7A7);
 
 const double _blockSize = 52;

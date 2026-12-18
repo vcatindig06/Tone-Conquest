@@ -4,6 +4,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'brand.dart';
+
 import 'presets.dart';
 import 'routing_stage.dart';
 
@@ -12,7 +14,7 @@ const Color _rigCard = Color(0xFF111B28);
 const Color _rigDock = Color(0xFF151C27);
 const Color _rigText = Color(0xFFE2E8F0);
 const Color _rigMuted = Color(0xFF94A3B8);
-const Color _rigCyan = Color(0xFF38BDF8);
+const Color _rigCyan = toneConquestOrange;
 const Color _rigTeal = Color(0xFF50ACB8);
 
 enum RigMode { preset, scene, stomp }

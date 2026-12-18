@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:tone_conquest/brand.dart';
 import 'package:tone_conquest/main.dart';
 import 'package:tone_conquest/presets.dart';
 
@@ -120,6 +121,7 @@ void main() {
     await tester.pumpWidget(const _TestApp());
     await tester.pump();
 
+    expect(find.byType(ToneConquestMark), findsOneWidget);
     expect(find.text('Connect your guitar'), findsOneWidget);
     expect(find.text('Connect guitar'), findsOneWidget);
     expect(find.text('Open Rig without connecting'), findsOneWidget);
