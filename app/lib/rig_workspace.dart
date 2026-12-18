@@ -72,12 +72,35 @@ const _RigBlock _inputBlock = _RigBlock(
   parameterIds: [0],
   labels: ['Gain'],
 );
+const _RigBlock _input1Block = _RigBlock(
+  id: 'input_1',
+  name: 'In 1',
+  family: 'Routing',
+  icon: Icons.input_rounded,
+  model: 'Input 1',
+  nativeStage: 0,
+  parameterIds: [0],
+  labels: ['Gain'],
+);
+const _RigBlock _input2Block = _RigBlock(
+  id: 'input_2',
+  name: 'In 2',
+  family: 'Routing',
+  icon: Icons.input_rounded,
+  model: 'Input 2',
+  nativeStage: 0,
+  parameterIds: [0],
+  labels: ['Gain'],
+);
 const _RigBlock _output1Block = _RigBlock(
   id: 'output_1',
   name: 'Out 1',
   family: 'Routing',
   icon: Icons.call_made_rounded,
   model: 'Output 1',
+  nativeStage: 50,
+  parameterIds: [382],
+  labels: ['Level'],
 );
 const _RigBlock _output2Block = _RigBlock(
   id: 'output_2',
@@ -85,6 +108,9 @@ const _RigBlock _output2Block = _RigBlock(
   family: 'Routing',
   icon: Icons.call_made_rounded,
   model: 'Output 2',
+  nativeStage: 50,
+  parameterIds: [382],
+  labels: ['Level'],
 );
 const _RigBlock _gateBlock = _RigBlock(
   id: 'gate',
@@ -366,6 +392,8 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
   ],
   'Routing': [
     _inputBlock,
+    _input1Block,
+    _input2Block,
     _output1Block,
     _output2Block,
     _RigBlock(id: 'route_split', name: 'Signal Split', family: 'Routing', icon: Icons.call_split_rounded, model: 'Splitter'),
@@ -2395,12 +2423,36 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                   child: block != null && block!.id.startsWith('cab_') && _cabPage == 1
                       ? _CabMicPositionPanel(block: block!, controller: controller)
                       : block != null && (block!.id == 'output' || block!.id.startsWith('output_'))
-                      ? Center(
-                          child: Text(
-                            'Output block. This lane sends audio to ${block!.name}.',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: _rigMuted, fontSize: 10),
-                          ),
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Output block. This lane sends audio to ${block!.name}.',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: _rigMuted, fontSize: 10),
+                            ),
+                            if (block!.isNative && block!.parameterIds.isNotEmpty)
+                              Expanded(
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: block!.parameterIds.length,
+                                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                                  itemBuilder: (context, index) {
+                                    final id = block!.parameterIds[index];
+                                    return SizedBox(
+                                      width: block!.parameterIds.length > 6 ? 96 : 112,
+                                      child: _BottomParameter(
+                                        id: id,
+                                        label: block!.labels[index],
+                                        value: controller.parameter(id),
+                                        accentColor: _routingColor(block!),
+                                        onChanged: (value) => controller.setParameter(id, value),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                          ],
                         )
                       : block!.isNative
                       ? block!.parameterIds.isEmpty
