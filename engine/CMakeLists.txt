@@ -6,6 +6,16 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# NeuralAmpModelerCore is intentionally a compile-time stub for now. The
+# checked-in source tree does not contain a verified NAM wrapper entry point,
+# so enabling the option must never add a guessed source file or target_sources
+# path. Keep the public switch for build-script compatibility, but force the
+# engine-side feature macro off until the wrapper is integrated and tested.
+option(TC_USE_NAM "Request NeuralAmpModelerCore integration (currently stubbed)" OFF)
+if(TC_USE_NAM)
+    message(STATUS "TC_USE_NAM requested; NAM remains stubbed until its wrapper entry point is verified")
+endif()
+
 # JUCE 9 is the audio framework. It is AGPLv3 or commercial; release 1 uses the
 # free Starter tier. The version tag is pinned so every machine builds the same code.
 #
@@ -74,7 +84,7 @@ function(tc_configure_engine target)
     # libcurl headers. The engine does no networking, so juce_core is told to
     # leave libcurl out. This must be PRIVATE: the definition is only needed
     # where the JUCE sources are compiled.
-    target_compile_definitions(${target} PRIVATE JUCE_USE_CURL=0)
+    target_compile_definitions(${target} PRIVATE JUCE_USE_CURL=0 TC_USE_NAM=0)
 
     # Linux builds of juce_audio_devices include <alsa/asoundlib.h> and link
     # libasound. Neither is installed on the build machines, and no Linux
