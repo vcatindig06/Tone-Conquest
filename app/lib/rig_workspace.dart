@@ -17,6 +17,12 @@ const Color _rigTeal = Color(0xFF50ACB8);
 
 enum RigMode { preset, scene, stomp }
 
+class _RigHistoryEntry {
+  const _RigHistoryEntry({required this.mode, required this.chain});
+  final RigMode mode;
+  final List<String?> chain;
+}
+
 class _FxFamily {
   const _FxFamily(this.name, this.icon);
 
@@ -423,11 +429,13 @@ class RigWorkspaceScreen extends StatefulWidget {
     required this.controller,
     this.mode = RigMode.preset,
     this.initialChain,
+    this.onModeChange,
   });
 
   final ToneController controller;
   final RigMode mode;
   final List<String?>? initialChain;
+  final ValueChanged<RigMode>? onModeChange;
 
   @override
   State<RigWorkspaceScreen> createState() => _RigWorkspaceScreenState();
@@ -467,7 +475,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   bool _showAllBanks = false;
   double _paramsHeight = 0.36;
   int _appliedRigRevision = 0;
-  final List<List<String?>> _undoHistory = [];
+  final List<_RigHistoryEntry> _undoHistory = [];
   int _undoIndex = -1;
   bool _isUndoing = false;
 
@@ -606,10 +614,10 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     final snapshot = _chainIds();
     if (_undoHistory.isNotEmpty) {
       final last = _undoHistory.last;
-      var same = last.length == snapshot.length;
+      var same = last.mode == widget.mode && last.chain.length == snapshot.length;
       if (same) {
-        for (var i = 0; i < last.length; i++) {
-          if (last[i] != snapshot[i]) {
+        for (var i = 0; i < last.chain.length; i++) {
+          if (last.chain[i] != snapshot[i]) {
             same = false;
             break;
           }
@@ -620,7 +628,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     if (_undoIndex < _undoHistory.length - 1) {
       _undoHistory.removeRange(_undoIndex + 1, _undoHistory.length);
     }
-    _undoHistory.add(snapshot);
+    _undoHistory.add(_RigHistoryEntry(mode: widget.mode, chain: snapshot));
     _undoIndex = _undoHistory.length - 1;
   }
 
@@ -628,9 +636,12 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     if (_undoIndex <= 0) return;
     _isUndoing = true;
     _undoIndex--;
-    final snapshot = _undoHistory[_undoIndex];
-    for (var i = 0; i < _chain.length && i < snapshot.length; i++) {
-      _chain[i] = _blockById(snapshot[i]);
+    final entry = _undoHistory[_undoIndex];
+    for (var i = 0; i < _chain.length && i < entry.chain.length; i++) {
+      _chain[i] = _blockById(entry.chain[i]);
+    }
+    if (entry.mode != widget.mode) {
+      widget.onModeChange?.call(entry.mode);
     }
     setState(() {});
     _syncRigState();
@@ -641,9 +652,12 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     if (_undoIndex >= _undoHistory.length - 1) return;
     _isUndoing = true;
     _undoIndex++;
-    final snapshot = _undoHistory[_undoIndex];
-    for (var i = 0; i < _chain.length && i < snapshot.length; i++) {
-      _chain[i] = _blockById(snapshot[i]);
+    final entry = _undoHistory[_undoIndex];
+    for (var i = 0; i < _chain.length && i < entry.chain.length; i++) {
+      _chain[i] = _blockById(entry.chain[i]);
+    }
+    if (entry.mode != widget.mode) {
+      widget.onModeChange?.call(entry.mode);
     }
     setState(() {});
     _syncRigState();
@@ -653,6 +667,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   @override
   void didUpdateWidget(covariant RigWorkspaceScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.mode != widget.mode) {
+      _recordHistory();
+    }
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_onControllerChanged);
       widget.controller.addListener(_onControllerChanged);
@@ -3503,6 +3520,7 @@ class SceneModeScreen extends RigWorkspaceScreen {
     super.key,
     required super.controller,
     super.initialChain,
+    super.onModeChange,
   }) : super(mode: RigMode.scene);
 }
 
@@ -3511,5 +3529,6 @@ class StompModeScreen extends RigWorkspaceScreen {
     super.key,
     required super.controller,
     super.initialChain,
+    super.onModeChange,
   }) : super(mode: RigMode.stomp);
 }

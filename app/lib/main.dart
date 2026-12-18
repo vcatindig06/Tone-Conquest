@@ -328,19 +328,23 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
     final isWide = screen.width >= 700 || isLandscape;
     final shortLandscape = isLandscape && screen.height < 520;
 
+    final onModeChange = (rig.RigMode mode) => setState(() => _rigMode = mode);
     final rigPage = switch (_rigMode) {
       rig.RigMode.preset => rig.RigWorkspaceScreen(
           controller: widget.controller,
           mode: rig.RigMode.preset,
           initialChain: widget.controller.chainLayout,
+          onModeChange: onModeChange,
         ),
       rig.RigMode.scene => rig.SceneModeScreen(
           controller: widget.controller,
           initialChain: widget.controller.chainLayout,
+          onModeChange: onModeChange,
         ),
       rig.RigMode.stomp => rig.StompModeScreen(
           controller: widget.controller,
           initialChain: widget.controller.chainLayout,
+          onModeChange: onModeChange,
         ),
     };
     final pages = <Widget>[
