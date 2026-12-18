@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 17
+#define TC_API_VERSION 18
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -67,6 +67,16 @@ int tc_engine_input_channel(void);
  * again. A channel the device does not have leaves the chain without input.
  * Call from the UI thread. Returns 0 on success. */
 int tc_engine_set_input_channel(int channel);
+
+/* Enable tuner capture on the selected guitar input before the DSP chain.
+ * Pitch analysis is performed by the caller when frequency is read. */
+int tc_engine_set_tuner_enabled(int enabled);
+float tc_engine_tuner_frequency_hz(void);
+
+/* Independent output metronome. BPM is 40..240, level is 0..1.
+ * The click is mixed after the rig. enabled must be 0 or 1. */
+int tc_engine_set_metronome(float bpm, float level, int enabled);
+int tc_engine_metronome_beat_count(void);
 
 /* Seventeen native bypass IDs. Existing IDs 0..13 are unchanged; IDs 14..16
  * are Utility, Adaptive, and Sidechain Gate alternatives for the Gate slot. */

@@ -21,6 +21,7 @@
 #include "dsp/chain.h"
 #include "dsp/input_select.h"
 #include "dsp/test_tone.h"
+#include "tools/audio_tools.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_dsp/juce_dsp.h>
@@ -115,6 +116,7 @@ namespace
             selectedInputChannel().store (chosen, std::memory_order_relaxed);
 
             const float* source = chosen >= 0 ? inputChannelData[chosen] : nullptr;
+            tuner.process(source, numSamples);
 
             const bool hasRightChannel = numOutputChannels > 1 && outputChannelData[1] != nullptr;
 
@@ -129,6 +131,7 @@ namespace
                     grid.process (source != nullptr ? source + done : nullptr, left, right, chunk);
                 else
                     chain.process (source != nullptr ? source + done : nullptr, left, right, chunk);
+                metronome.process(left, right, chunk, hasRightChannel);
                 done += chunk;
             }
         }
@@ -150,6 +153,8 @@ namespace
             chain.prepare (sampleRate, tc::ToneChain::maxBlockSize);
             grid.prepare (sampleRate, tc::ToneChain::maxBlockSize);
             testTone.prepare (sampleRate);
+            tuner.prepare(sampleRate);
+            metronome.prepare(sampleRate);
 
             const std::lock_guard<std::mutex> lock (namControlMutex);
             namSampleRate = sampleRate > 0.0 ? sampleRate : TC_SAMPLE_RATE;
@@ -207,6 +212,26 @@ namespace
         {
             chain.setParameter (parameter, value);
             grid.setParameter (parameter, value);
+        }
+
+        void setTunerEnabled(bool enabled)
+        {
+            tuner.setEnabled(enabled);
+        }
+
+        float tunerFrequencyHz() const noexcept
+        {
+            return tuner.frequencyHz();
+        }
+
+        void setMetronome(float bpm, float level, bool enabled)
+        {
+            metronome.set(bpm, level, enabled);
+        }
+
+        int metronomeBeatCount() const noexcept
+        {
+            return metronome.beatCount();
         }
 
         void setChainOrder (const int* blocks, int count)
@@ -378,6 +403,8 @@ namespace
         double namSampleRate = TC_SAMPLE_RATE;
         tc::InputSelector inputSelector;
         tc::TestTone testTone;
+        tc::GuitarTuner tuner;
+        tc::Metronome metronome;
         float rightScratch[tc::ToneChain::maxBlockSize] {};
     };
 
@@ -631,6 +658,34 @@ extern "C"
     int tc_engine_nam_model_loaded(void)
     {
         return outputCallback.namModelLoaded() ? 1 : 0;
+    }
+
+    int tc_engine_set_tuner_enabled(int enabled)
+    {
+        if (enabled != 0 && enabled != 1)
+            return 1;
+        outputCallback.setTunerEnabled(enabled == 1);
+        return 0;
+    }
+
+    float tc_engine_tuner_frequency_hz(void)
+    {
+        return outputCallback.tunerFrequencyHz();
+    }
+
+    int tc_engine_set_metronome(float bpm, float level, int enabled)
+    {
+        if (!std::isfinite(bpm) || bpm < 40.0f || bpm > 240.0f ||
+            !std::isfinite(level) || level < 0.0f || level > 1.0f ||
+            (enabled != 0 && enabled != 1))
+            return 1;
+        outputCallback.setMetronome(bpm, level, enabled == 1);
+        return 0;
+    }
+
+    int tc_engine_metronome_beat_count(void)
+    {
+        return outputCallback.metronomeBeatCount();
     }
 
     int tc_engine_set_chain_order(const int* blocks, int count)

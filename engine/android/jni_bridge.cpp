@@ -147,6 +147,32 @@ extern "C"
     }
 
     JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetTunerEnabled (JNIEnv*, jobject, jboolean enabled)
+    {
+        return (jint) tc_engine_set_tuner_enabled(enabled == JNI_TRUE ? 1 : 0);
+    }
+
+    JNIEXPORT jfloat JNICALL
+    Java_app_toneconquest_EngineNative_nativeTunerFrequencyHz (JNIEnv*, jobject)
+    {
+        return (jfloat) tc_engine_tuner_frequency_hz();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetMetronome (
+        JNIEnv*, jobject, jfloat bpm, jfloat level, jboolean enabled)
+    {
+        return (jint) tc_engine_set_metronome(
+            (float) bpm, (float) level, enabled == JNI_TRUE ? 1 : 0);
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeMetronomeBeatCount (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_metronome_beat_count();
+    }
+
+    JNIEXPORT jint JNICALL
     Java_app_toneconquest_EngineNative_nativeSetChainOrder (JNIEnv* env, jobject, jintArray blocks)
     {
         if (blocks == nullptr)

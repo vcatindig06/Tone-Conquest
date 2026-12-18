@@ -100,6 +100,24 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                         "namModelLoaded" -> result.success(EngineNative.nativeNamModelLoaded() == 1)
+                        "setTunerEnabled" -> {
+                            val enabled = call.argument<Boolean>("enabled") ?: false
+                            result.success(EngineNative.nativeSetTunerEnabled(enabled) == 0)
+                        }
+                        "tunerFrequencyHz" -> result.success(
+                            EngineNative.nativeTunerFrequencyHz().toDouble()
+                        )
+                        "setMetronome" -> {
+                            val bpm = (call.argument<Double>("bpm") ?: 120.0).toFloat()
+                            val level = (call.argument<Double>("level") ?: 0.25).toFloat()
+                            val enabled = call.argument<Boolean>("enabled") ?: false
+                            result.success(
+                                EngineNative.nativeSetMetronome(bpm, level, enabled) == 0
+                            )
+                        }
+                        "metronomeBeatCount" -> result.success(
+                            EngineNative.nativeMetronomeBeatCount()
+                        )
                         "namModelName" -> result.success(
                             getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
                                 .getString(PREF_ACTIVE_NAM_MODEL_NAME, null)
