@@ -467,6 +467,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   bool _showAllBanks = false;
   double _paramsHeight = 0.36;
   int _appliedRigRevision = 0;
+  final List<List<String?>> _undoHistory = [];
+  int _undoIndex = -1;
+  bool _isUndoing = false;
 
   @override
   void initState() {
@@ -595,6 +598,56 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       stompAssignments: _stompAssignments,
       activeScene: _activeScene,
     );
+    _recordHistory();
+  }
+
+  void _recordHistory() {
+    if (_isUndoing) return;
+    final snapshot = _chainIds();
+    if (_undoHistory.isNotEmpty) {
+      final last = _undoHistory.last;
+      var same = last.length == snapshot.length;
+      if (same) {
+        for (var i = 0; i < last.length; i++) {
+          if (last[i] != snapshot[i]) {
+            same = false;
+            break;
+          }
+        }
+      }
+      if (same) return;
+    }
+    if (_undoIndex < _undoHistory.length - 1) {
+      _undoHistory.removeRange(_undoIndex + 1, _undoHistory.length);
+    }
+    _undoHistory.add(snapshot);
+    _undoIndex = _undoHistory.length - 1;
+  }
+
+  void _undo() {
+    if (_undoIndex <= 0) return;
+    _isUndoing = true;
+    _undoIndex--;
+    final snapshot = _undoHistory[_undoIndex];
+    for (var i = 0; i < _chain.length && i < snapshot.length; i++) {
+      _chain[i] = _blockById(snapshot[i]);
+    }
+    setState(() {});
+    _syncRigState();
+    _isUndoing = false;
+  }
+
+  void _redo() {
+    if (_undoIndex >= _undoHistory.length - 1) return;
+    _isUndoing = true;
+    _undoIndex++;
+    final snapshot = _undoHistory[_undoIndex];
+    for (var i = 0; i < _chain.length && i < snapshot.length; i++) {
+      _chain[i] = _blockById(snapshot[i]);
+    }
+    setState(() {});
+    _syncRigState();
+    _isUndoing = false;
   }
 
   @override
@@ -1540,7 +1593,22 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                       Expanded(child: stage),
                       Column(
                         children: [
-                          GestureDetector(
+                          Row(
+                            children: [
+                              IconButton(
+                                key: const ValueKey('rig-undo'),
+                                icon: const Icon(Icons.undo_rounded, size: 16),
+                                onPressed: _undo,
+                                color: _rigMuted,
+                              ),
+                              IconButton(
+                                key: const ValueKey('rig-redo'),
+                                icon: const Icon(Icons.redo_rounded, size: 16),
+                                onPressed: _redo,
+                                color: _rigMuted,
+                              ),
+                              Expanded(
+                                child: GestureDetector(
                             key: const ValueKey('params-expand-handle'),
                                                       onVerticalDragUpdate: (details) {
                             setState(() {
@@ -1562,6 +1630,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                               ),
                             ),
                           ),
+                        ),
+                      ],
+                    ),
                           SizedBox(
                             height: parameterHeight - 14,
                             child: _BottomParameterPanel(
