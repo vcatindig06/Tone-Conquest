@@ -3596,7 +3596,7 @@ struct tc::ToneChain::Impl
                             (std::clamp (values[397], 0.0f, 100.0f) - 50.0f) * 0.24f,
                             20.0f * std::pow (25.0f, std::clamp (values[398], 0.0f, 100.0f) / 100.0f),
                             2000.0f * std::pow (10.0f, std::clamp (values[399], 0.0f, 100.0f) / 100.0f),
-                            -18.0f + std::clamp (values[400], 0.0f, 100.0f) * 0.30f)))
+                            -18.0f + std::clamp (values[400], 0.0f, 100.0f) * 0.30f))
 #endif
                     {
                         amp[0].process (left, numSamples, values[11], values[12], values[13],
