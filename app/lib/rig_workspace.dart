@@ -690,10 +690,16 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   void _setupMidiListener() {
     _loadMidiMappings();
+    _midiSubscription?.cancel();
+    _midiSubscription = null;
     try {
       final stream = MidiCommand().onMidiDataReceived;
       if (stream == null) return;
-      _midiSubscription = stream.listen(_handleMidiData);
+      _midiSubscription = stream.listen(
+        _handleMidiData,
+        onError: (_) {},
+        onDone: () => _midiSubscription = null,
+      );
     } catch (_) {
       // Ignore missing plugin in tests.
     }
