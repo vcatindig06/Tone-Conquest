@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'dart:async';
+
 import 'package:flutter_midi_command/flutter_midi_command.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -481,6 +483,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   bool _isUndoing = false;
   final Map<String, String> _midiMappings = {};
   String? _midiLearningTarget;
+  StreamSubscription<MidiDataReceivedEvent>? _midiSubscription;
 
   @override
   void initState() {
@@ -496,7 +499,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     }
     _syncRigState();
     _loadParamsHeight();
-    _loadMidiMappings();
+    _setupMidiListener();
   }
 
   Future<void> _loadParamsHeight() async {
@@ -522,6 +525,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   @override
   void dispose() {
+    _midiSubscription?.cancel();
     widget.controller.removeListener(_onControllerChanged);
     super.dispose();
   }
@@ -637,26 +641,42 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 
   Future<void> _openMidiLearn() async {
-    _midiLearningTarget = 'stomp';
-    _startMidiCapture();
+    _midiLearningTarget = 'stomp:A';
     if (!mounted) return;
     _showRigNotice(context, 'MIDI learn: send a message.');
   }
 
-  void _startMidiCapture() {
+  void _setupMidiListener() {
+    _loadMidiMappings();
     try {
       final stream = MidiCommand().onMidiDataReceived;
       if (stream == null) return;
-      stream.listen((event) {
-        if (_midiLearningTarget == null || !mounted) return;
-        final message = event.message.data.join(',');
-        _midiMappings[_midiLearningTarget!] = message;
-        _midiLearningTarget = null;
-        _saveMidiMappings();
-        _showRigNotice(context, 'MIDI mapped.');
-      });
+      _midiSubscription = stream.listen(_handleMidiData);
     } catch (_) {
       // Ignore missing plugin in tests.
+    }
+  }
+
+  void _handleMidiData(MidiDataReceivedEvent event) {
+    if (!mounted) return;
+    final message = event.message.data.join(',');
+    if (_midiLearningTarget != null) {
+      _midiMappings[_midiLearningTarget!] = message;
+      _midiLearningTarget = null;
+      _saveMidiMappings();
+      _showRigNotice(context, 'MIDI mapped.');
+      return;
+    }
+    for (final entry in _midiMappings.entries) {
+      if (entry.value != message) continue;
+      final target = entry.key;
+      if (target.startsWith('stomp:')) {
+        final index = target.substring(6).codeUnitAt(0) - 65;
+        _toggleStompSwitch(index);
+      } else if (target.startsWith('scene:')) {
+        final index = int.tryParse(target.substring(6));
+        if (index != null) _selectScene(index);
+      }
     }
   }
 
