@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/services.dart';
 
 import 'rig_workspace.dart' as rig;
@@ -302,7 +306,7 @@ class ToneConquestShell extends StatefulWidget {
 }
 
 class _ToneConquestShellState extends State<ToneConquestShell> {
-  static const _labels = ['Rig', 'Community', 'Library', 'Settings'];
+  static const _labels = ['Rig', 'Community', 'Library', 'Settings', 'Tools'];
   int _selectedIndex = 0;
   rig.RigMode _rigMode = rig.RigMode.preset;
 
@@ -354,6 +358,7 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
       CommunityScreen(controller: widget.controller),
       LibraryScreen(controller: widget.controller),
       SettingsScreen(controller: widget.controller),
+      ToolsScreen(controller: widget.controller, active: _selectedIndex == 4),
     ];
 
     return AnimatedBuilder(
@@ -520,6 +525,7 @@ class _Sidebar extends StatelessWidget {
     ('Community', Icons.people_alt_outlined),
     ('Library', Icons.library_music_outlined),
     ('Settings', Icons.settings_outlined),
+    ('Tools', Icons.tune_rounded),
   ];
 
   @override
@@ -984,6 +990,464 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             ],
           ),
+        );
+      },
+    );
+  }
+}
+
+
+class ToolsScreen extends StatefulWidget {
+  const ToolsScreen({
+    super.key,
+    required this.controller,
+    required this.active,
+  });
+
+  final ToneController controller;
+  final bool active;
+
+  @override
+  State<ToolsScreen> createState() => _ToolsScreenState();
+}
+
+class _ToolsScreenState extends State<ToolsScreen> {
+  Timer? _pollTimer;
+  bool _pollPending = false;
+  bool _metronomeBusy = false;
+  bool _metronomeEnabled = false;
+  double _bpm = 120;
+  double _level = 25;
+  double _frequencyHz = 0;
+  int _beatCount = 0;
+  DateTime? _lastTap;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTuner(widget.active);
+  }
+
+  @override
+  void didUpdateWidget(covariant ToolsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active != widget.active) {
+      _syncTuner(widget.active);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    EngineChannel.setTunerEnabled(false);
+    EngineChannel.setMetronome(
+      bpm: _bpm,
+      level: _level / 100,
+      enabled: false,
+    );
+    super.dispose();
+  }
+
+  Future<void> _syncTuner(bool active) async {
+    _pollTimer?.cancel();
+    _pollTimer = null;
+    await EngineChannel.setTunerEnabled(active);
+    if (!mounted || !active) {
+      if (mounted) setState(() => _frequencyHz = 0);
+      return;
+    }
+    _pollTimer = Timer.periodic(
+      const Duration(milliseconds: 33),
+      (_) => _pollTools(),
+    );
+  }
+
+  Future<void> _pollTools() async {
+    if (_pollPending || !widget.active) return;
+    _pollPending = true;
+    try {
+      final frequency = await EngineChannel.tunerFrequencyHz();
+      final beat = _metronomeEnabled
+          ? await EngineChannel.metronomeBeatCount()
+          : _beatCount;
+      if (!mounted) return;
+      if ((frequency - _frequencyHz).abs() > 0.1 || beat != _beatCount) {
+        setState(() {
+          _frequencyHz = frequency;
+          _beatCount = beat;
+        });
+      }
+    } finally {
+      _pollPending = false;
+    }
+  }
+
+  Future<bool> _ensureAudio() async {
+    if (widget.controller.isRunning) return true;
+    final started = await widget.controller.connect();
+    if (!mounted) return false;
+    if (!started) {
+      _showNotice(context, 'Connect an audio interface or enable an input before using Tools.');
+    }
+    return started;
+  }
+
+  Future<void> _publishMetronome({bool? enabled}) async {
+    await EngineChannel.setMetronome(
+      bpm: _bpm,
+      level: _level / 100,
+      enabled: enabled ?? _metronomeEnabled,
+    );
+  }
+
+  Future<void> _toggleMetronome() async {
+    if (_metronomeBusy) return;
+    setState(() => _metronomeBusy = true);
+    try {
+      final nextEnabled = !_metronomeEnabled;
+      if (nextEnabled) {
+        final connected = await _ensureAudio();
+        if (!connected) return;
+      }
+      final success = await EngineChannel.setMetronome(
+        bpm: _bpm,
+        level: _level / 100,
+        enabled: nextEnabled,
+      );
+      if (!mounted) return;
+      if (success) {
+        setState(() {
+          _metronomeEnabled = nextEnabled;
+          if (nextEnabled) _beatCount = 0;
+        });
+      } else {
+        _showNotice(context, 'The metronome could not be updated.');
+      }
+    } finally {
+      if (mounted) setState(() => _metronomeBusy = false);
+    }
+  }
+
+  void _changeBpm(double value) {
+    setState(() => _bpm = value.round().clamp(40, 240).toDouble());
+    if (_metronomeEnabled) _publishMetronome();
+  }
+
+  void _changeLevel(double value) {
+    setState(() => _level = value.clamp(0, 100).toDouble());
+    if (_metronomeEnabled) _publishMetronome();
+  }
+
+  void _tapTempo() {
+    final now = DateTime.now();
+    final previous = _lastTap;
+    if (previous == null || now.difference(previous).inMilliseconds > 2000) {
+      _lastTap = now;
+      HapticFeedback.selectionClick();
+      return;
+    }
+    final elapsed = now.difference(previous).inMilliseconds;
+    _lastTap = now;
+    if (elapsed >= 250 && elapsed <= 1500) {
+      _changeBpm((60000 / elapsed).clamp(40.0, 240.0));
+    }
+    HapticFeedback.selectionClick();
+  }
+
+  ({String note, double cents})? get _pitch {
+    if (!_frequencyHz.isFinite || _frequencyHz < 40 || _frequencyHz > 1200) {
+      return null;
+    }
+    const notes = [
+      'C', 'C♯', 'D', 'D♯', 'E', 'F',
+      'F♯', 'G', 'G♯', 'A', 'A♯', 'B',
+    ];
+    final midi = (69 + 12 * math.log(_frequencyHz / 440) / math.ln2).round();
+    if (midi < 28 || midi > 96) return null;
+    final reference = 440 * math.pow(2, (midi - 69) / 12);
+    final cents = 1200 * math.log(_frequencyHz / reference) / math.ln2;
+    return (note: notes[midi % 12] + (midi ~/ 12 - 1).toString(), cents: cents);
+  }
+
+  Widget _buildTunerCard() {
+    final pitch = _pitch;
+    final cents = pitch?.cents ?? 0.0;
+    final inTune = pitch != null && cents.abs() < 5;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.graphic_eq_rounded, color: _cyan),
+                SizedBox(width: 9),
+                Text('TUNER', style: TextStyle(
+                  color: _white, fontSize: 13, fontWeight: FontWeight.w900,
+                  letterSpacing: 1.1,
+                )),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Text(
+              pitch?.note ?? '—',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: _white, fontSize: 54, height: 1.05,
+                fontWeight: FontWeight.w800, letterSpacing: -1.5,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              pitch == null
+                  ? 'Play a note to tune'
+                  : _frequencyHz.toStringAsFixed(1) + ' Hz  ·  ' +
+                      (cents >= 0 ? '+' : '') + cents.toStringAsFixed(1) + ' cents',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: _slate2, fontSize: 12),
+            ),
+            const SizedBox(height: 13),
+            SizedBox(
+              height: 28,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final dotLeft = ((cents.clamp(-50.0, 50.0) + 50) / 100 *
+                          (constraints.maxWidth - 12))
+                      .clamp(0.0, constraints.maxWidth - 12);
+                  return Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        child: Container(
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: _slate0,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                        ),
+                      ),
+                      Container(width: 2, height: 19, color: _slate2),
+                      if (pitch != null)
+                        Positioned(
+                          left: dotLeft,
+                          child: Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: inTune ? _teal : _cyan,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: _white, width: 1.5),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('FLAT', style: TextStyle(color: _slate2, fontSize: 9)),
+                Text('IN TUNE', style: TextStyle(color: _slate2, fontSize: 9)),
+                Text('SHARP', style: TextStyle(color: _slate2, fontSize: 9)),
+              ],
+            ),
+            const SizedBox(height: 14),
+            if (!widget.controller.isRunning)
+              OutlinedButton.icon(
+                onPressed: () => _ensureAudio(),
+                icon: const Icon(Icons.cable_rounded, size: 17),
+                label: const Text('Connect audio'),
+              )
+            else
+              Text(
+                pitch == null
+                    ? 'Listening to the selected guitar input'
+                    : inTune
+                        ? 'IN TUNE'
+                        : cents < 0
+                            ? 'Tune up'
+                            : 'Tune down',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: inTune ? _teal : _slate2,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 10,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            const SizedBox(height: 4),
+            const Text(
+              'Pitch is measured from the selected input before gate, amp, and effects.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: _slate2, fontSize: 10, height: 1.4),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMetronomeCard() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.timer_outlined, color: _cyan),
+                SizedBox(width: 9),
+                Text('METRONOME', style: TextStyle(
+                  color: _white, fontSize: 13, fontWeight: FontWeight.w900,
+                  letterSpacing: 1.1,
+                )),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  _bpm.round().toString(),
+                  style: const TextStyle(
+                    color: _white, fontSize: 43, height: 1,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(left: 7, bottom: 5),
+                  child: Text('BPM', style: TextStyle(
+                    color: _slate2, fontSize: 11, fontWeight: FontWeight.w700,
+                  )),
+                ),
+                const Spacer(),
+                OutlinedButton.icon(
+                  onPressed: _tapTempo,
+                  icon: const Icon(Icons.touch_app_rounded, size: 16),
+                  label: const Text('Tap tempo'),
+                ),
+              ],
+            ),
+            Slider(
+              value: _bpm,
+              min: 40,
+              max: 240,
+              divisions: 200,
+              label: _bpm.round().toString() + ' BPM',
+              onChanged: _changeBpm,
+            ),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('40', style: TextStyle(color: _slate2, fontSize: 9)),
+                Text('240 BPM', style: TextStyle(color: _slate2, fontSize: 9)),
+              ],
+            ),
+            const SizedBox(height: 15),
+            Row(
+              children: [
+                const Text('CLICK LEVEL', style: TextStyle(
+                  color: _slate2, fontSize: 9, fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                )),
+                const Spacer(),
+                Text(_level.round().toString() + '%', style: const TextStyle(
+                  color: _cyan, fontSize: 10, fontWeight: FontWeight.w800,
+                )),
+              ],
+            ),
+            Slider(
+              value: _level,
+              min: 0,
+              max: 100,
+              onChanged: _changeLevel,
+            ),
+            const SizedBox(height: 9),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var beat = 0; beat < 4; beat++)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 90),
+                    width: beat == 0 ? 13 : 10,
+                    height: beat == 0 ? 13 : 10,
+                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _metronomeEnabled && _beatCount % 4 == beat
+                          ? _cyan
+                          : _slate0,
+                      border: Border.all(
+                        color: beat == 0 ? _teal : _slate2.withValues(alpha: 0.4),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 17),
+            FilledButton.icon(
+              key: const ValueKey('metronome-toggle'),
+              onPressed: _metronomeBusy ? null : _toggleMetronome,
+              icon: Icon(_metronomeEnabled
+                  ? Icons.stop_rounded
+                  : Icons.play_arrow_rounded),
+              label: Text(_metronomeBusy
+                  ? 'Please wait'
+                  : _metronomeEnabled
+                      ? 'Stop'
+                      : 'Start'),
+            ),
+            const SizedBox(height: 7),
+            const Text(
+              'The click is mixed after the rig, so it does not pass through your guitar effects.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: _slate2, fontSize: 10, height: 1.4),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.controller,
+      builder: (context, _) {
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 760;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _SectionHeading(eyebrow: 'PERFORMANCE', title: 'Tools'),
+                  const SizedBox(height: 18),
+                  if (wide)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _buildTunerCard()),
+                        const SizedBox(width: 16),
+                        Expanded(child: _buildMetronomeCard()),
+                      ],
+                    )
+                  else ...[
+                    _buildTunerCard(),
+                    const SizedBox(height: 14),
+                    _buildMetronomeCard(),
+                  ],
+                ],
+              ),
+            );
+          },
         );
       },
     );

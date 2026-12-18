@@ -8,6 +8,8 @@ import 'package:tone_conquest/main.dart';
 import 'package:tone_conquest/presets.dart';
 
 const MethodChannel _engineChannel = MethodChannel('app.toneconquest/engine');
+bool _testEngineRunning = false;
+final List<Map<Object?, Object?>> _metronomeWrites = [];
 final List<Map<Object?, Object?>> _parameterWrites = [];
 
 
@@ -42,6 +44,8 @@ class _SeededRigShell extends StatelessWidget {
 
 void main() {
   setUp(() {
+    _testEngineRunning = false;
+    _metronomeWrites.clear();
     _parameterWrites.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_engineChannel, (call) async {
@@ -49,11 +53,11 @@ void main() {
         case 'version':
           return '0.1.0';
         case 'apiVersion':
-          return 12;
+          return 18;
         case 'juceVersion':
           return 'JUCE test';
         case 'isRunning':
-          return false;
+          return _testEngineRunning;
         case 'audioDeviceName':
           return '';
         case 'audioSampleRate':
@@ -66,6 +70,23 @@ void main() {
           return <Map<String, Object?>>[];
         case 'selectNamModel':
           return 'Test Capture.nam';
+        case 'start':
+          _testEngineRunning = true;
+          return true;
+        case 'stop':
+          _testEngineRunning = false;
+          return true;
+        case 'setTunerEnabled':
+          return true;
+        case 'tunerFrequencyHz':
+          return 440.0;
+        case 'setMetronome':
+          _metronomeWrites.add(
+            Map<Object?, Object?>.from(call.arguments as Map),
+          );
+          return true;
+        case 'metronomeBeatCount':
+          return 1;
         case 'setParameter':
           _parameterWrites.add(
             Map<Object?, Object?>.from(call.arguments as Map),
@@ -73,7 +94,6 @@ void main() {
           return true;
         case 'setBypass':
         case 'setChainOrder':
-        case 'stop':
           return true;
         case 'takePeakLevel':
         case 'takeStudioGainReductionDb':
@@ -186,6 +206,42 @@ void main() {
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
     expect(find.text('GAIN'), findsOneWidget);
     controller.dispose();
+  });
+
+  testWidgets('Tools exposes a live tuner and independent metronome controls',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Tools'));
+    await tester.pump();
+    expect(find.text('TUNER'), findsOneWidget);
+    expect(find.text('METRONOME'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(find.text('A4'), findsOneWidget);
+    expect(find.text('440.0 Hz  ·  +0.0 cents'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('metronome-toggle')));
+    await tester.pump();
+    expect(_testEngineRunning, isTrue);
+    expect(_metronomeWrites, isNotEmpty);
+    expect(_metronomeWrites.last['enabled'], isTrue);
+    expect(_metronomeWrites.last['bpm'], 120.0);
+    expect(_metronomeWrites.last['level'], 0.25);
+
+    await tester.tap(find.byKey(const ValueKey('metronome-toggle')));
+    await tester.pump();
+    expect(_metronomeWrites.last['enabled'], isFalse);
   });
 
   testWidgets('loaded NAM amp exposes seven capture controls and sends native values',

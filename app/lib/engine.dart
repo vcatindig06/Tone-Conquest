@@ -277,6 +277,50 @@ class EngineChannel {
     }
   }
 
+  static Future<bool> setTunerEnabled(bool enabled) async {
+    try {
+      return await _channel.invokeMethod<bool>('setTunerEnabled', {
+            'enabled': enabled,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<double> tunerFrequencyHz() async {
+    try {
+      return await _channel.invokeMethod<double>('tunerFrequencyHz') ?? 0.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
+  static Future<bool> setMetronome({
+    required double bpm,
+    required double level,
+    required bool enabled,
+  }) async {
+    try {
+      return await _channel.invokeMethod<bool>('setMetronome', {
+            'bpm': bpm,
+            'level': level,
+            'enabled': enabled,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<int> metronomeBeatCount() async {
+    try {
+      return await _channel.invokeMethod<int>('metronomeBeatCount') ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   static Future<bool> stop() async {
     try {
       return await _channel.invokeMethod<bool>('stop') ?? false;
