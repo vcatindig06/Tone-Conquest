@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_midi_command/flutter_midi_command.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'presets.dart';
@@ -478,6 +479,8 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   final List<_RigHistoryEntry> _undoHistory = [];
   int _undoIndex = -1;
   bool _isUndoing = false;
+  final Map<String, String> _midiMappings = {};
+  String? _midiLearningTarget;
 
   @override
   void initState() {
@@ -493,6 +496,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     }
     _syncRigState();
     _loadParamsHeight();
+    _loadMidiMappings();
   }
 
   Future<void> _loadParamsHeight() async {
@@ -633,23 +637,51 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 
   Future<void> _openMidiLearn() async {
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF171717),
-        title: const Text('MIDI Learn', style: TextStyle(color: _rigText)),
-        content: const Text(
-          'Press a control to learn a MIDI message.',
-          style: TextStyle(color: _rigMuted),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Done'),
-          ),
-        ],
-      ),
-    );
+    _midiLearningTarget = 'stomp';
+    _startMidiCapture();
+    if (!mounted) return;
+    _showRigNotice(context, 'MIDI learn: send a message.');
+  }
+
+  void _startMidiCapture() {
+    try {
+      final stream = MidiCommand().onMidiDataReceived;
+      if (stream == null) return;
+      stream.listen((event) {
+        if (_midiLearningTarget == null || !mounted) return;
+        final message = event.message.data.join(',');
+        _midiMappings[_midiLearningTarget!] = message;
+        _midiLearningTarget = null;
+        _saveMidiMappings();
+        _showRigNotice(context, 'MIDI mapped.');
+      });
+    } catch (_) {
+      // Ignore missing plugin in tests.
+    }
+  }
+
+  Future<void> _saveMidiMappings() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('midi_mappings', _midiMappings.entries.map((e) => '${e.key}:${e.value}').join(';'));
+    } catch (_) {
+      // Ignore missing plugin in tests.
+    }
+  }
+
+  Future<void> _loadMidiMappings() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('midi_mappings');
+      if (raw != null) {
+        for (final part in raw.split(';')) {
+          final idx = part.indexOf(':');
+          if (idx > 0) _midiMappings[part.substring(0, idx)] = part.substring(idx + 1);
+        }
+      }
+    } catch (_) {
+      // Ignore missing plugin in tests.
+    }
   }
 
   void _undo() {
