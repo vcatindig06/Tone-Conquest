@@ -933,9 +933,7 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: Tooltip(
-        message: value.output
-            ? value.label
-            : '${value.label}\nTap to edit · Drag to move',
+        message: value.label,
         waitDuration: const Duration(milliseconds: 420),
         child: AnimatedScale(
           scale: _hovered ? 1.045 : 1,

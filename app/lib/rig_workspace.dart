@@ -1849,7 +1849,7 @@ class _FxChooserDialog extends StatefulWidget {
 }
 
 class _FxChooserDialogState extends State<_FxChooserDialog> {
-  static const _familyRowHeight = 44.0;
+  static const _familyRowHeight = 48.0;
   static const _familyRowGap = 4.0;
 
   late String _family = widget.initialFamily;
