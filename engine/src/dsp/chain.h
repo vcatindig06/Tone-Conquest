@@ -194,7 +194,7 @@ namespace tc
         /* Applies one NAM model independently to every grid row that contains
          * the native Clean Amp block. Rows keep independent recurrent state. */
         int loadNamModel (const std::filesystem::path& path, double sampleRate);
-        void unloadNamModel();
+        int unloadNamModel();
         void activatePendingNamModel();
         bool isNamModelLoaded() const;
 
