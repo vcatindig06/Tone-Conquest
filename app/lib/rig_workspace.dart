@@ -1900,7 +1900,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 660;
-          final height = math.min(560.0, constraints.maxHeight);
+          final height = math.min(760.0, constraints.maxHeight);
           final familyWidth = compact ? 128.0 : 150.0;
           return SizedBox(
             width: 760,
