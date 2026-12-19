@@ -508,9 +508,6 @@ class ToneController extends ChangeNotifier {
   };
   static const Set<String> allVisibleBlockIds = {
     ...nativeBlockIds,
-    'output',
-    'output_1',
-    'output_2',
   };
 
   /// Group aliases used by the eight stomp switches. They are not DSP block
@@ -960,11 +957,6 @@ class ToneController extends ChangeNotifier {
       _ => block,
     };
     final index = nativeBlockOrder.indexOf(nativeId);
-    return index < 0 ? null : index;
-  }
-
-  int? _nativeBlockIndex(String block) {
-    final index = nativeBlockOrder.indexOf(block);
     return index < 0 ? null : index;
   }
 

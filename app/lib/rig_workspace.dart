@@ -16,9 +16,6 @@ const Color _rigText = Color(0xFFE2E8F0);
 const Color _rigMuted = Color(0xFF94A3B8);
 const Color _rigCyan = toneConquestOrange;
 const Color _rigTeal = Color(0xFF50ACB8);
-const double _rigBodyFont = 13;
-const double _rigLabelFont = 11;
-const double _rigControlHeight = 44;
 
 enum RigMode { preset, scene, stomp }
 
@@ -2874,6 +2871,7 @@ const Map<int, List<_ChoiceOption>> _choiceOptions = {
 
 class _BottomParameter extends StatelessWidget {
   const _BottomParameter({
+    super.key,
     required this.id,
     required this.label,
     required this.value,
@@ -3273,184 +3271,6 @@ class _EqGraphPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
-}
-
-class _CabMicPositionPanel extends StatefulWidget {
-  const _CabMicPositionPanel({required this.block, required this.controller});
-  final _RigBlock block;
-  final ToneController controller;
-  @override
-  State<_CabMicPositionPanel> createState() => _CabMicPositionPanelState();
-}
-
-class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
-  int _selectedMic = 0;
-  int? _draggingMic;
-
-  @override
-  Widget build(BuildContext context) {
-    final ids = _selectedMic == 0
-        ? widget.block.parameterIds.sublist(5, 9)
-        : widget.block.parameterIds.sublist(9, 13);
-    final posId = ids[0];
-    final proxId = ids[1];
-    final levelId = ids[2];
-    final panId = ids[3];
-    final pos = widget.controller.parameter(posId);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final size = math.min(160.0, math.min(constraints.maxHeight - 90, constraints.maxWidth * 0.45)).clamp(120.0, 160.0).toDouble();
-        return SingleChildScrollView(
-      scrollDirection: Axis.vertical,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-          GestureDetector(
-            onPanStart: (d) => _startDrag(d.localPosition, size),
-            onPanUpdate: (d) => _updateDrag(d.localPosition, size),
-            onPanEnd: (_) => setState(() => _draggingMic = null),
-            child: SizedBox(
-              width: size,
-              height: size,
-              child: Stack(
-                children: [
-                  CustomPaint(size: Size(size, size), painter: _CabSpeakerPainter()),
-                  for (var m = 0; m < 2; m++)
-                    _micDot(
-                      m,
-                      m == 0 ? widget.block.parameterIds.sublist(5, 9) : widget.block.parameterIds.sublist(9, 13),
-                      size,
-                    ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  TextButton(onPressed: () => setState(() => _selectedMic = 0), child: Text('MIC 1', style: TextStyle(color: _selectedMic == 0 ? _rigCyan : _rigMuted, fontSize: 11, fontWeight: FontWeight.w800))),
-                  TextButton(onPressed: () => setState(() => _selectedMic = 1), child: Text('MIC 2', style: TextStyle(color: _selectedMic == 1 ? _rigCyan : _rigMuted, fontSize: 11, fontWeight: FontWeight.w800))),
-                ],
-              ),
-              _micSlider('Proximity', proxId),
-              _micSlider('Level', levelId),
-              _micSlider('Pan', panId),
-              Text('Pos ${pos.round()}', style: const TextStyle(color: _rigMuted, fontSize: 11)),
-            ],
-          ),
-          ],
-        ),
-      ),
-      );
-      },
-    );
-  }
-
-  Widget _micDot(int index, List<int> ids, double size) {
-    final pos = widget.controller.parameter(ids[0]);
-    final prox = widget.controller.parameter(ids[1]);
-    final left = (pos / 100.0) * (size - 24);
-    final top = (prox / 100.0) * (size - 24);
-    return Positioned(
-      left: left,
-      top: top,
-      child: Container(
-        width: 20,
-        height: 20,
-        decoration: BoxDecoration(
-          color: index == _selectedMic ? _rigCyan : Colors.white,
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.black, width: 1),
-        ),
-      ),
-    );
-  }
-
-  void _startDrag(Offset local, double size) {
-    // pick nearest mic
-    double best = double.infinity;
-    int? bestIndex;
-    for (var m = 0; m < 2; m++) {
-      final ids = m == 0 ? widget.block.parameterIds.sublist(5, 9) : widget.block.parameterIds.sublist(9, 13);
-      final pos = widget.controller.parameter(ids[0]);
-      final prox = widget.controller.parameter(ids[1]);
-      final x = (pos / 100.0) * (size - 24) + 10;
-      final y = (prox / 100.0) * (size - 24) + 10;
-      final dist = (Offset(x, y) - local).distance;
-      if (dist < best) {
-        best = dist;
-        bestIndex = m;
-      }
-    }
-    if (bestIndex != null && best < 40) {
-      setState(() => _draggingMic = bestIndex);
-             _selectedMic = bestIndex;
-      _applyDrag(local, size);
-    }
-  }
-
-  void _updateDrag(Offset local, double size) {
-    if (_draggingMic == null) return;
-    _applyDrag(local, size);
-  }
-
-  void _applyDrag(Offset local, double size) {
-    final ids = _draggingMic == 0 ? widget.block.parameterIds.sublist(5, 9) : widget.block.parameterIds.sublist(9, 13);
-    final center = Offset(size / 2, size / 2);
-    final radius = size / 2 - 12;
-    var dx = local.dx - center.dx;
-    var dy = local.dy - center.dy;
-    final dist = math.sqrt(dx * dx + dy * dy);
-    if (dist > radius) {
-      final scale = radius / dist;
-      dx *= scale;
-      dy *= scale;
-    }
-    final dotCenterX = center.dx + dx;
-    final dotCenterY = center.dy + dy;
-    final pos = (((dotCenterX - 10) / (size - 24)) * 100).clamp(0.0, 100.0);
-    final prox = (((dotCenterY - 10) / (size - 24)) * 100).clamp(0.0, 100.0);
-    widget.controller.setParameter(ids[0], pos);
-    widget.controller.setParameter(ids[1], prox);
-    setState(() {});
-  }
-
-  Widget _micSlider(String label, int id) {
-    return SizedBox(
-      width: 160,
-      child: Row(
-        children: [
-          SizedBox(width: 70, child: Text(label, style: const TextStyle(color: _rigMuted, fontSize: 11))),
-          Expanded(
-            child: Slider(
-              value: widget.controller.parameter(id),
-              min: 0,
-              max: 100,
-              onChanged: (v) => setState(() => widget.controller.setParameter(id, v)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CabSpeakerPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0xFF2A3441);
-    canvas.drawCircle(Offset(size.width / 2, size.height / 2), size.width / 2 - 4, paint);
-    final cone = Paint()..color = const Color(0xFF1B2330);
-    canvas.drawCircle(Offset(size.width / 2, size.height / 2), size.width / 3, cone);
-    final dust = Paint()..color = const Color(0xFF0F1720);
-    canvas.drawCircle(Offset(size.width / 2, size.height / 2), size.width / 8, dust);
-  }
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _CabMicPositionPanel extends StatefulWidget {
