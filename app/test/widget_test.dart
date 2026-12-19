@@ -12,6 +12,8 @@ const MethodChannel _engineChannel = MethodChannel('app.toneconquest/engine');
 bool _testEngineRunning = false;
 final List<Map<Object?, Object?>> _mockNamModels = [];
 String? _mockActiveNamModelId;
+bool _mockNamModelLoaded = false;
+int _mockEngineSampleRate = 0;
 final List<Map<Object?, Object?>> _metronomeWrites = [];
 final List<Map<Object?, Object?>> _parameterWrites = [];
 
@@ -66,6 +68,8 @@ void main() {
     _testEngineRunning = false;
     _mockNamModels.clear();
     _mockActiveNamModelId = null;
+    _mockNamModelLoaded = false;
+    _mockEngineSampleRate = 0;
     _metronomeWrites.clear();
     _parameterWrites.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -82,7 +86,7 @@ void main() {
         case 'audioDeviceName':
           return '';
         case 'audioSampleRate':
-          return 0;
+          return _mockEngineSampleRate;
         case 'inputChannels':
           return 0;
         case 'inputChannel':
@@ -99,12 +103,15 @@ void main() {
             });
           }
           _mockActiveNamModelId = '12345678-1234-1234-1234-123456789012-Test Capture.nam';
+          _mockNamModelLoaded = true;
           return 'Test Capture.nam';
         case 'listNamModels':
           return _mockNamModels
               .map((model) => {
                     ...model,
                     'selected': model['id'] == _mockActiveNamModelId,
+                    'loaded': model['id'] == _mockActiveNamModelId &&
+                        _mockNamModelLoaded,
                   })
               .toList();
         case 'probeNamModel':
@@ -127,14 +134,18 @@ void main() {
             );
           }
           _mockActiveNamModelId = id as String;
+          _mockNamModelLoaded = true;
           return matches.first['name'];
         case 'deleteNamModel':
           final id = (call.arguments as Map<Object?, Object?>)['id'];
           _mockNamModels.removeWhere((model) => model['id'] == id);
-          if (_mockActiveNamModelId == id) _mockActiveNamModelId = null;
+          if (_mockActiveNamModelId == id) {
+            _mockActiveNamModelId = null;
+            _mockNamModelLoaded = false;
+          }
           return true;
         case 'namModelLoaded':
-          return _mockActiveNamModelId != null;
+          return _mockNamModelLoaded;
         case 'namModelName':
           final matches = _mockNamModels
               .where((model) => model['id'] == _mockActiveNamModelId)
@@ -142,6 +153,7 @@ void main() {
           return matches.isEmpty ? null : matches.first['name'];
         case 'unloadNamModel':
           _mockActiveNamModelId = null;
+          _mockNamModelLoaded = false;
           return true;
         case 'start':
           _testEngineRunning = true;
@@ -329,6 +341,36 @@ void main() {
     expect(_metronomeWrites.last['enabled'], isFalse);
   });
 
+
+  test('NAM controller distinguishes a selected capture from the loaded runtime model', () async {
+    const id = '12345678-1234-1234-1234-123456789012-Clean Capture.nam';
+    _mockNamModels.add({
+      'id': id,
+      'name': 'Clean Capture.nam',
+      'sizeBytes': 2048,
+      'updatedAt': DateTime(2026, 12, 18).millisecondsSinceEpoch,
+    });
+    _mockActiveNamModelId = id;
+    _mockNamModelLoaded = false;
+    _mockEngineSampleRate = 44100;
+    _testEngineRunning = true;
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await controller.refreshStatus();
+
+    expect(controller.namModelName, 'Clean Capture.nam');
+    expect(controller.namModelLoaded, isFalse);
+    expect(controller.namModelNeedsAttention, isTrue);
+    expect(controller.namModelStatusLabel, 'Selected · not active at 44.1 kHz');
+    expect(controller.namModels.single.selected, isTrue);
+    expect(controller.namModels.single.loaded, isFalse);
+
+    expect(await controller.reloadSelectedNamModel(), isTrue);
+    expect(controller.namModelLoaded, isTrue);
+    expect(controller.namModels.single.loaded, isTrue);
+    expect(controller.namModelNeedsAttention, isFalse);
+  });
 
   testWidgets('NAM capture library can load and delete installed models',
       (WidgetTester tester) async {
