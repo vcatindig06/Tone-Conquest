@@ -141,13 +141,13 @@ int main()
         chain.prepare(48000.0, 64);
         for (int block = 0; block < tc::ToneChain::blockCount; ++block)
             chain.setBypass(static_cast<tc::ToneChain::Block>(block), true);
-        chain.setBypass(tc::ToneChain::Block::amp, false);
+        chain.setBypass(tc::ToneChain::Block::namAmp, false);
 
         if (!require(chain.loadNamModel(fixture.path, 48000.0) == 0,
-                     "NAM model loaded into the Clean Amp chain stage"))
+                     "NAM model loaded into the dedicated NAM amp stage"))
             return 1;
         chain.activatePendingNamModel();
-        if (!require(chain.isNamModelLoaded(), "Clean Amp reports a loaded NAM model"))
+        if (!require(chain.isNamModelLoaded(), "NAM amp reports its loaded model"))
             return 1;
 
         const auto chainTone = renderSteadyTone(chain, 1000.0f);
@@ -164,7 +164,7 @@ int main()
         parameterChain.prepare(48000.0, 64);
         for (int block = 0; block < tc::ToneChain::blockCount; ++block)
             parameterChain.setBypass(static_cast<tc::ToneChain::Block>(block), true);
-        parameterChain.setBypass(tc::ToneChain::Block::amp, false);
+        parameterChain.setBypass(tc::ToneChain::Block::namAmp, false);
         if (!require(parameterChain.loadNamModel(fixture.path, 48000.0) == 0,
                      "NAM model loaded for capture-control test"))
             return 1;
@@ -264,19 +264,19 @@ int main()
         grid.prepare(48000.0, 64);
         std::array<int, tc::GridRouter::rowCount * tc::GridRouter::columnCount> slots {};
         slots.fill(-1);
-        slots[0] = static_cast<int>(tc::ToneChain::Block::amp);
+        slots[0] = static_cast<int>(tc::ToneChain::Block::namAmp);
         const std::array<int, tc::GridRouter::rowCount> routes { 0, 1, 1, 1 };
         grid.setGrid(slots.data(), routes.data(),
                      tc::GridRouter::rowCount, tc::GridRouter::columnCount);
         for (int block = 0; block < tc::ToneChain::blockCount; ++block)
             grid.setBypass(static_cast<tc::ToneChain::Block>(block), true);
-        grid.setBypass(tc::ToneChain::Block::amp, false);
+        grid.setBypass(tc::ToneChain::Block::namAmp, false);
 
         if (!require(grid.loadNamModel(fixture.path, 48000.0) == 0,
-                     "NAM model loaded into the grid Clean Amp stage"))
+                     "NAM model loaded into the grid NAM amp stage"))
             return 1;
         grid.activatePendingNamModel();
-        if (!require(grid.isNamModelLoaded(), "grid reports its loaded NAM model"))
+        if (!require(grid.isNamModelLoaded(), "grid reports its loaded NAM amp model"))
             return 1;
 
         const auto gridTone = renderSteadyTone(grid, 1000.0f);
@@ -287,7 +287,7 @@ int main()
         if (!require(grid.unloadNamModel() == 0, "grid NAM unload was accepted"))
             return 1;
         grid.activatePendingNamModel();
-        if (!require(!grid.isNamModelLoaded(), "grid Clean Amp returns to built-in fallback"))
+        if (!require(!grid.isNamModelLoaded(), "grid NAM amp model unload completes"))
             return 1;
 
         std::cout << "PASS: NAM amp/cab gain, EQ, cuts, volume, chain and grid integration\n";
