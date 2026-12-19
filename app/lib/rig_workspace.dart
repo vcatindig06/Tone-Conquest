@@ -20,9 +20,17 @@ const Color _rigTeal = Color(0xFF50ACB8);
 enum RigMode { preset, scene, stomp }
 
 class _RigHistoryEntry {
-  const _RigHistoryEntry({required this.mode, required this.chain});
+  const _RigHistoryEntry({
+    required this.mode,
+    required this.chain,
+    required this.openSplitPaths,
+    required this.enabledStates,
+  });
+
   final RigMode mode;
   final List<String?> chain;
+  final Set<int> openSplitPaths;
+  final Map<String, bool> enabledStates;
 }
 
 class _FxFamily {
@@ -643,38 +651,83 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     _recordHistory();
   }
 
+  Map<String, bool> _captureEnabledStates() {
+    final ids = <String>{
+      for (final block in _initialRig)
+        if (block.hasBypass) block.id,
+      for (final family in _fxCatalog.values)
+        for (final block in family)
+          if (block.hasBypass) block.id,
+    };
+    return {
+      for (final id in ids) id: widget.controller.enabled(id),
+    };
+  }
+
+  _RigHistoryEntry _captureHistoryEntry() {
+    return _RigHistoryEntry(
+      mode: widget.mode,
+      chain: _chainIds(),
+      openSplitPaths: Set<int>.from(_openSplitPaths),
+      enabledStates: _captureEnabledStates(),
+    );
+  }
+
+  bool _sameHistoryEntry(_RigHistoryEntry left, _RigHistoryEntry right) {
+    return left.mode == right.mode &&
+        listEquals(left.chain, right.chain) &&
+        setEquals(left.openSplitPaths, right.openSplitPaths) &&
+        mapEquals(left.enabledStates, right.enabledStates);
+  }
+
   void _recordHistory() {
     if (_isUndoing) return;
-    final snapshot = _chainIds();
-    if (_undoHistory.isNotEmpty) {
-      final last = _undoHistory.last;
-      var same = last.mode == widget.mode && last.chain.length == snapshot.length;
-      if (same) {
-        for (var i = 0; i < last.chain.length; i++) {
-          if (last.chain[i] != snapshot[i]) {
-            same = false;
-            break;
-          }
-        }
-      }
-      if (same) return;
+    final snapshot = _captureHistoryEntry();
+    if (_undoHistory.isNotEmpty &&
+        _sameHistoryEntry(_undoHistory.last, snapshot)) {
+      return;
     }
     if (_undoIndex < _undoHistory.length - 1) {
       _undoHistory.removeRange(_undoIndex + 1, _undoHistory.length);
     }
-    _undoHistory.add(_RigHistoryEntry(mode: widget.mode, chain: snapshot));
+    _undoHistory.add(snapshot);
+
+    // Keep history bounded during long editing sessions.
+    const maxHistoryEntries = 50;
+    if (_undoHistory.length > maxHistoryEntries) {
+      _undoHistory.removeAt(0);
+    }
     _undoIndex = _undoHistory.length - 1;
+  }
+
+  void _restoreHistoryEntry(_RigHistoryEntry entry) {
+    for (var i = 0; i < _chain.length && i < entry.chain.length; i++) {
+      _chain[i] = _blockById(entry.chain[i]);
+    }
+    _openSplitPaths
+      ..clear()
+      ..addAll(entry.openSplitPaths);
+
+    for (final enabled in entry.enabledStates.entries) {
+      if (widget.controller.enabled(enabled.key) != enabled.value) {
+        widget.controller.setEnabled(enabled.key, enabled.value);
+      }
+    }
+    if (_selectedSlot != null &&
+        (_selectedSlot! < 0 ||
+            _selectedSlot! >= _chain.length ||
+            _chain[_selectedSlot!] == null)) {
+      _selectedSlot = null;
+    }
+    _selectedParameterPage = 0;
   }
 
   void _undo() {
     if (_undoIndex <= 0) return;
-    _selectedParameterPage = 0;
     _isUndoing = true;
     _undoIndex--;
     final entry = _undoHistory[_undoIndex];
-    for (var i = 0; i < _chain.length && i < entry.chain.length; i++) {
-      _chain[i] = _blockById(entry.chain[i]);
-    }
+    _restoreHistoryEntry(entry);
     if (entry.mode != widget.mode) {
       widget.onModeChange?.call(entry.mode);
     }
@@ -685,13 +738,10 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   void _redo() {
     if (_undoIndex >= _undoHistory.length - 1) return;
-    _selectedParameterPage = 0;
     _isUndoing = true;
     _undoIndex++;
     final entry = _undoHistory[_undoIndex];
-    for (var i = 0; i < _chain.length && i < entry.chain.length; i++) {
-      _chain[i] = _blockById(entry.chain[i]);
-    }
+    _restoreHistoryEntry(entry);
     if (entry.mode != widget.mode) {
       widget.onModeChange?.call(entry.mode);
     }
