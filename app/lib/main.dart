@@ -1216,7 +1216,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                 )
                               else
                                 const Text(
-                                  'ACTIVE',
+                                  'LOADED',
                                   style: TextStyle(
                                     color: _cyan,
                                     fontSize: ToneTypeScale.micro,
