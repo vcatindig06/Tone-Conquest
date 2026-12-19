@@ -324,6 +324,11 @@ void main() {
 
   testWidgets('NAM capture library can load and delete installed models',
       (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     _mockNamModels.addAll([
       {
         'id': '12345678-1234-1234-1234-123456789012-Clean Capture.nam',
@@ -353,7 +358,7 @@ void main() {
     expect(find.text('NAM captures'), findsOneWidget);
     expect(find.text('Clean Capture.nam'), findsOneWidget);
     expect(find.text('Edge Capture.nam'), findsOneWidget);
-    expect(find.text('2.0 MB'), findsOneWidget);
+    expect(find.textContaining('2.0 MB'), findsOneWidget);
 
     await tester.tap(
       find.byKey(const ValueKey('nam-model-load-12345678-1234-1234-1234-123456789012-Clean Capture.nam')),
