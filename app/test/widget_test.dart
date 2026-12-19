@@ -1766,6 +1766,8 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     addTearDown(tester.view.resetDevicePixelRatio);
 
     List<int>? lastOrder;
+    List<int>? lastGridSlots;
+    List<int>? lastGridOutputs;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_engineChannel, (call) async {
       switch (call.method) {
@@ -1774,6 +1776,11 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
         case 'setChainOrder':
           final arguments = call.arguments as Map<Object?, Object?>;
           lastOrder = (arguments['blocks'] as List).cast<int>();
+          return true;
+        case 'setGridRouting':
+          final arguments = call.arguments as Map<Object?, Object?>;
+          lastGridSlots = (arguments['slots'] as List).cast<int>();
+          lastGridOutputs = (arguments['outputs'] as List).cast<int>();
           return true;
         case 'setParameter':
         case 'setBypass':
@@ -1799,6 +1806,15 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     // Drive was moved from row 0 behind the regular Amp block (native ID 5).
     // Grit Amp (native ID 17) is not part of this seeded chain.
     expect(lastOrder!.indexOf(4), greaterThan(lastOrder!.indexOf(5)));
+
+    // The authoritative 4x8 payload must reflect the same move: slot 7 is
+    // cleared, Drive occupies row 1 / column 6 (slot 14), and Amp stays at 8.
+    expect(lastGridSlots, isNotNull);
+    expect(lastGridSlots, hasLength(32));
+    expect(lastGridSlots![7], -1);
+    expect(lastGridSlots![8], 5);
+    expect(lastGridSlots![14], 4);
+    expect(lastGridOutputs, [0, 0, 1, 1]);
   });
 
   testWidgets('preset dropdown loads empty slots and arrows cycle through all ten presets',
