@@ -2604,17 +2604,47 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 const Icon(Icons.memory_rounded, color: _rigTeal, size: 18),
                 const SizedBox(width: ToneSpacing.inline),
                 Expanded(
-                  child: Text(
-                    controller.namModelName ?? 'No NAM capture loaded',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w600),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        controller.namModelName ?? 'No NAM capture selected',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        controller.namModelStatusLabel,
+                        key: const ValueKey('nam-model-runtime-status'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: controller.namModelLoaded
+                              ? _rigTeal
+                              : controller.namModelNeedsAttention
+                                  ? const Color(0xFFFFC36B)
+                                  : _rigMuted,
+                          fontSize: ToneTypeScale.micro,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 if (controller.namModelBusy)
                   const SizedBox(width: ToneControlMetrics.progressIndicator, height: ToneControlMetrics.progressIndicator, child: CircularProgressIndicator(strokeWidth: 2))
-                else if (controller.namModelName != null)
-                  TextButton(onPressed: () => controller.unloadNamModel(), child: const Text('Unload')),
+                else if (controller.namModelNeedsAttention)
+                  TextButton(
+                    key: const ValueKey('nam-model-retry'),
+                    onPressed: controller.reloadSelectedNamModel,
+                    child: const Text('Retry'),
+                  ),
+                if (!controller.namModelBusy && controller.namModelName != null)
+                  TextButton(
+                    onPressed: controller.unloadNamModel,
+                    child: const Text('Unload'),
+                  ),
                 const SizedBox(width: ToneSpacing.tight),
                 FilledButton.tonalIcon(
                   onPressed: controller.namModelBusy ? null : () => controller.selectNamModel(),
@@ -2623,6 +2653,18 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 ),
               ],
             ),
+            if (controller.namModelNeedsAttention)
+              Padding(
+                padding: const EdgeInsets.only(top: ToneSpacing.tight),
+                child: Text(
+                  controller.namModelInactiveHint,
+                  key: const ValueKey('nam-model-inactive-hint'),
+                  style: const TextStyle(
+                    color: Color(0xFFFFC36B),
+                    fontSize: ToneTypeScale.caption,
+                  ),
+                ),
+              ),
             if (controller.namModelError != null)
               Padding(
                 padding: const EdgeInsets.only(top: ToneSpacing.tight),
