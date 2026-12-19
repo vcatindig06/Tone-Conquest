@@ -503,6 +503,7 @@ class MainActivity : FlutterActivity() {
     private fun importNamModel(uri: Uri, result: MethodChannel.Result) {
         namModelExecutor.execute {
             var installedFile: File? = null
+            var temporaryFile: File? = null
             try {
                 val displayName = contentResolver.query(
                     uri,
@@ -518,14 +519,22 @@ class MainActivity : FlutterActivity() {
                     "Select a Neural Amp Modeler .nam file."
                 }
 
-                val safeName = displayName
-                    .replace(Regex("[^A-Za-z0-9._ -]"), "_")
-                    .take(90)
-                    .ifBlank { "amp-model.nam" }
+                val sanitizedName = displayName.replace(
+                    Regex("[^A-Za-z0-9._ -]"),
+                    "_",
+                )
+                // Keep the extension intact even when the source file name is long
+                // or uses an uppercase .NAM suffix.
+                val safeStem = sanitizedName
+                    .substringBeforeLast('.', "")
+                    .take(86)
+                    .ifBlank { "amp-model" }
+                val safeName = "$safeStem.nam"
 
                 val directory = namModelsDirectory()
                 val target = File(directory, "${UUID.randomUUID()}-$safeName")
                 val temporary = File(directory, target.name + ".tmp")
+                temporaryFile = temporary
                 val input = contentResolver.openInputStream(uri)
                     ?: throw IllegalStateException("Could not read the selected NAM model.")
 
@@ -547,8 +556,11 @@ class MainActivity : FlutterActivity() {
 
                 if (!temporary.renameTo(target)) {
                     temporary.copyTo(target, overwrite = true)
-                    temporary.delete()
+                    if (!temporary.delete()) {
+                        throw IllegalStateException("Temporary NAM import file could not be removed.")
+                    }
                 }
+                temporaryFile = null
                 installedFile = target
 
                 val status = EngineNative.nativeLoadNamModel(target.absolutePath)
@@ -571,6 +583,7 @@ class MainActivity : FlutterActivity() {
                     result.success(safeName)
                 }
             } catch (error: Throwable) {
+                temporaryFile?.delete()
                 installedFile?.delete()
                 runOnUiThread {
                     result.error("nam_import_failed", error.message ?: "NAM model import failed.", null)
@@ -657,6 +670,7 @@ class MainActivity : FlutterActivity() {
         const val PREF_ACTIVE_NAM_MODEL_NAME = "active_model_name"
         val NAM_MODEL_ID_PATTERN = Regex(
             """^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}-[A-Za-z0-9._ -]{1,90}\.nam$""",
+            RegexOption.IGNORE_CASE,
         )
         val ID_PATTERN = Regex("^[A-Za-z0-9_-]{1,80}$")
     }
