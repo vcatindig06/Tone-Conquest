@@ -110,13 +110,13 @@ int main()
         std::ofstream file(adaptiveFixture.path, std::ios::binary | std::ios::trunc);
         if (!file)
         {
-            std::cerr << "FAIL: could not create adaptive-rate NAM fixture\\n";
+            std::cerr << "FAIL: could not create adaptive-rate NAM fixture\n";
             return 1;
         }
 
         file
             << R"({"version":"0.7.0","architecture":"Linear",)"
-            << R"("config":{"receptive_field":1,"bias":false,"in_channels":1,) "
+            << R"("config":{"receptive_field":1,"bias":false,"in_channels":1,)"
             << R"("out_channels":1,"implementation":"direct"},)"
             << R"("weights":[1.0],"sample_rate":48000})";
     }
