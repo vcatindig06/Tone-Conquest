@@ -503,6 +503,22 @@ void main() {
     expect(find.byKey(const ValueKey('rig-block-amp-8-0')), findsOneWidget);
     expect(controller.engineGridSlots()[14], 66);
 
+    _mockNamModelLoaded = false;
+    _mockEngineSampleRate = 44100;
+    _testEngineRunning = true;
+    await controller.refreshStatus();
+    await tester.pump();
+    expect(
+      find.text('Selected · not active at 44.1 kHz'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('nam-model-retry')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nam-model-inactive-hint')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('nam-model-retry')));
+    await tester.pumpAndSettle();
+    expect(controller.namModelLoaded, isTrue);
+    expect(find.text('Capture loaded'), findsOneWidget);
+
     expect(find.text('NAM Amp + Cab'), findsOneWidget);
     expect(find.text('NEURAL AMP MODELER'), findsOneWidget);
     for (final label in ['GAIN', 'BASS', 'MID', 'TREBLE', 'LOW CUT']) {
