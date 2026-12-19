@@ -428,7 +428,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(controller.namModelName, 'Clean Capture.nam');
-    expect(find.text('ACTIVE'), findsOneWidget);
+    expect(find.text('LOADED'), findsOneWidget);
 
     await tester.tap(
       find.byKey(const ValueKey('nam-model-delete-87654321-4321-4321-4321-210987654321-Edge Capture.nam')),
