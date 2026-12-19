@@ -104,13 +104,19 @@ class NamModelSummary {
     required this.sizeBytes,
     required this.updatedAt,
     required this.selected,
+    this.loaded = false,
   });
 
   final String id;
   final String name;
   final int sizeBytes;
   final DateTime updatedAt;
+
+  /// Persisted choice in Android preferences.
   final bool selected;
+
+  /// True only when the native engine reports this capture loaded in its active route.
+  final bool loaded;
 
   factory NamModelSummary.fromMap(Map<Object?, Object?> map) {
     final rawSize = map['sizeBytes'];
@@ -123,6 +129,7 @@ class NamModelSummary {
         rawUpdatedAt is num ? rawUpdatedAt.toInt() : 0,
       ),
       selected: map['selected'] == true,
+      loaded: map['loaded'] == true,
     );
   }
 }
