@@ -90,6 +90,8 @@ abstract final class ToneControlMetrics {
   static const double modeSegmentWidth = 62;
   static const double modeSegmentHeight = 44;
   static const double navigationItemHeight = 46;
+  static const double compactProgressIndicator = 17;
+  static const double progressIndicator = 18;
 
 }
 

@@ -249,8 +249,8 @@ class _StartupScreenState extends State<StartupScreen> {
                                   : _connect,
                           icon: widget.controller.busy
                               ? const SizedBox(
-                                  width: ToneSpacing.mdPlus,
-                                  height: 17,
+                                  width: ToneControlMetrics.compactProgressIndicator,
+                                  height: ToneControlMetrics.compactProgressIndicator,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
                                     color: _slate0,
@@ -592,7 +592,7 @@ class _Sidebar extends StatelessWidget {
                             onTap: () => onSelected(i),
                             borderRadius: BorderRadius.circular(ToneRadii.surface),
                             child: SizedBox(
-                              height: 46,
+                              height: ToneControlMetrics.navigationItemHeight,
                               child: Padding(
                                 padding: EdgeInsets.symmetric(horizontal: compact ? ToneSpacing.xs : ToneSpacing.sm),
                                 child: compact

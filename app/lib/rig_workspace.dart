@@ -2612,7 +2612,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                   ),
                 ),
                 if (controller.namModelBusy)
-                  const SizedBox(width: ToneSpacing.cardInset, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  const SizedBox(width: ToneControlMetrics.progressIndicator, height: ToneControlMetrics.progressIndicator, child: CircularProgressIndicator(strokeWidth: 2))
                 else if (controller.namModelName != null)
                   TextButton(onPressed: () => controller.unloadNamModel(), child: const Text('Unload')),
                 const SizedBox(width: ToneSpacing.tight),

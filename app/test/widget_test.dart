@@ -55,6 +55,7 @@ void main() {
     expect(ToneControlMetrics.minTapTarget, greaterThanOrEqualTo(44));
     expect(ToneControlMetrics.iconButton, greaterThanOrEqualTo(44));
     expect(ToneControlMetrics.modeSegmentHeight, greaterThanOrEqualTo(44));
+    expect(ToneControlMetrics.navigationItemHeight, greaterThanOrEqualTo(44));
   });
 
   setUp(() {
