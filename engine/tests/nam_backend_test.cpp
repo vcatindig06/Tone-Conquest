@@ -11,13 +11,19 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <string>
 
 namespace
 {
     struct TempModelFile
     {
-        std::filesystem::path path =
-            std::filesystem::temp_directory_path() / "tone-conquest-nam-backend-test.nam";
+        explicit TempModelFile(const std::string& suffix = {})
+            : path(std::filesystem::temp_directory_path()
+                   / ("tone-conquest-nam-backend-test" + suffix + ".nam"))
+        {
+        }
+
+        std::filesystem::path path;
 
         ~TempModelFile()
         {
@@ -85,11 +91,26 @@ namespace
 int main()
 {
     TempModelFile fixture;
+    TempModelFile adaptiveFixture("-adaptive");
     {
         std::ofstream file(fixture.path, std::ios::binary | std::ios::trunc);
         if (!file)
         {
             std::cerr << "FAIL: could not create temporary NAM fixture\n";
+            return 1;
+        }
+
+        file
+            << R"({"version":"0.7.0","architecture":"Linear",)"
+            << R"("config":{"receptive_field":1,"bias":false,"in_channels":1,)"
+            << R"("out_channels":1,"implementation":"direct"},)"
+            << R"("weights":[1.0],"sample_rate":-1})";
+    }
+    {
+        std::ofstream file(adaptiveFixture.path, std::ios::binary | std::ios::trunc);
+        if (!file)
+        {
+            std::cerr << "FAIL: could not create adaptive-rate NAM fixture\n";
             return 1;
         }
 
@@ -111,16 +132,27 @@ int main()
         const auto probe = tc::NamModel::probe(fixture.path, 48000.0);
         if (!require(probe.inputChannels == 1, "NAM probe reports mono input")
             || !require(probe.outputChannels == 1, "NAM probe reports mono output")
-            || !require(std::abs(probe.expectedSampleRate - 48000.0) < 0.5,
-                        "NAM probe reports the expected 48 kHz model rate")
+            || !require(probe.expectedSampleRate < 0.0,
+                        "NAM probe preserves an unknown model training rate")
             || !require(!probe.supportsArbitrarySampleRate,
-                        "NAM probe reports fixed-rate model behaviour")
-            || !require(probe.compatible, "NAM probe accepts the 48 kHz mono model"))
+                        "NAM probe reports fixed-rate behaviour for an unknown-rate Linear model")
+            || !require(probe.compatible, "NAM probe accepts the unknown-rate model at the 48 kHz engine rate"))
             return 1;
 
         const auto incompatibleProbe = tc::NamModel::probe(fixture.path, 44100.0);
         if (!require(!incompatibleProbe.compatible,
                      "NAM probe rejects the fixed-rate model at 44.1 kHz"))
+            return 1;
+
+        const auto adaptiveProbe = tc::NamModel::probe(adaptiveFixture.path, 44100.0);
+        if (!require(std::abs(adaptiveProbe.expectedSampleRate - 48000.0) < 0.5,
+                     "NAM probe reports the known 48 kHz training rate")
+            || !require(adaptiveProbe.supportsArbitrarySampleRate,
+                        "NAM probe recognizes a known-rate Linear model as rate-adaptive")
+            || !require(adaptiveProbe.compatible,
+                        "NAM probe accepts a rate-adaptive model at 44.1 kHz")
+            || !require(tc::NamModel::load(adaptiveFixture.path, 44100.0, 64) != nullptr,
+                        "rate-adaptive Linear model loads at 44.1 kHz"))
             return 1;
 
         std::array<float, 64> input {};

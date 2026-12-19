@@ -76,18 +76,23 @@ namespace tc
             throw std::invalid_argument("NAM processing sample rate must be finite and positive");
 
         auto dsp = loadDspForInspection(modelPath);
-        const double expectedRate = expectedRateFor(*dsp);
+        /* Preserve the model's actual training-rate metadata for the Library UI.
+         * An unknown NAM rate is displayed as unknown, even though compatibility
+         * is evaluated against the engine's 48 kHz design rate. */
+        const double expectedRate = dsp->GetExpectedSampleRate();
+        const double compatibilityRate = expectedRateFor(*dsp);
+        const bool supportsArbitrarySampleRate = dsp->SupportsArbitrarySampleRate();
         const bool channelsSupported =
             dsp->NumInputChannels() == 1 && dsp->NumOutputChannels() == 1;
         const bool rateSupported =
-            dsp->SupportsArbitrarySampleRate()
-            || std::abs(expectedRate - processingSampleRate) <= 0.5;
+            supportsArbitrarySampleRate
+            || std::abs(compatibilityRate - processingSampleRate) <= 0.5;
 
         ProbeInfo info;
         info.inputChannels = dsp->NumInputChannels();
         info.outputChannels = dsp->NumOutputChannels();
         info.expectedSampleRate = expectedRate;
-        info.supportsArbitrarySampleRate = dsp->SupportsArbitrarySampleRate();
+        info.supportsArbitrarySampleRate = supportsArbitrarySampleRate;
         info.compatible = channelsSupported && rateSupported;
         return info;
     }
