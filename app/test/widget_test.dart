@@ -809,7 +809,9 @@ testWidgets('digital compressor dropdown choices work across parameter pages',
     await tester.tap(find.byKey(const ValueKey('rig-choice-dropdown-63')));
     await tester.pumpAndSettle();
     expect(find.text('Peak'), findsOneWidget);
-    expect(find.text('RMS'), findsOneWidget);
+    // The selected value remains visible behind the open dropdown, so RMS
+    // appears once in the field and once in the menu.
+    expect(find.text('RMS'), findsNWidgets(2));
     await tester.tap(find.text('Peak').last);
     await tester.pump();
     expect(controller.parameter(63), 0);
@@ -1829,7 +1831,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     expect(find.text('3A'), findsNWidgets(2));
   });
 
-  testWidgets('Routing catalog adds Out 1 and Out 2 and Utility lists its effects',
+  testWidgets('Routing catalog excludes fixed I/O ports and Utility lists its effects',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 900);
     tester.view.devicePixelRatio = 1;
@@ -1853,25 +1855,13 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     );
     await tester.tap(find.byKey(const ValueKey('fx-chooser-family-Routing')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('fx-chooser-item-output_1')), findsOneWidget);
-    expect(find.byKey(const ValueKey('fx-chooser-item-output_2')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-output_2')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('rig-block-output_2-8-6')), findsOneWidget);
-    expect(
-      tester
-          .widget<Tooltip>(
-            find.descendant(
-              of: find.byKey(const ValueKey('rig-output-1')),
-              matching: find.byType(Tooltip),
-            ),
-          )
-          .message,
-      'Select Out 2 routing',
-    );
+    expect(find.byKey(const ValueKey('fx-chooser-item-input_1')), findsNothing);
+    expect(find.byKey(const ValueKey('fx-chooser-item-input_2')), findsNothing);
+    expect(find.byKey(const ValueKey('fx-chooser-item-output_1')), findsNothing);
+    expect(find.byKey(const ValueKey('fx-chooser-item-output_2')), findsNothing);
+    expect(find.byKey(const ValueKey('fx-chooser-item-route_split')), findsOneWidget);
+    expect(find.byKey(const ValueKey('fx-chooser-item-route_stereo')), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-7')));
-    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('fx-chooser-family-Utility')),
       80,

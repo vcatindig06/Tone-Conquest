@@ -72,6 +72,18 @@ const List<_FxFamily> _fxFamilies = [
   _FxFamily('Utility', Icons.tune_rounded),
 ];
 
+// Legacy chain sentinel: retained for saved-preset compatibility and slot
+// alignment, but intentionally excluded from the user-facing FX catalogue.
+const _RigBlock _inputBlock = _RigBlock(
+  id: 'input',
+  name: 'Input',
+  family: 'Routing',
+  icon: Icons.input_rounded,
+  model: 'Input trim',
+  nativeStage: 0,
+  parameterIds: [0],
+  labels: ['Gain'],
+);
 const _RigBlock _input1Block = _RigBlock(
   id: 'input_1',
   name: 'In 1',
@@ -492,6 +504,14 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       _applyPresetRigState();
     }
     _applyControllerSceneState();
+    // A supplied initial chain can skip _applyPresetRigState when the
+    // controller has no persisted revision yet. Derive visible branch state
+    // from populated secondary rows so existing parallel rigs reopen correctly.
+    for (var group = 0; group < 2; group++) {
+      if (_branchSlots(group).any((slot) => _chain[slot] != null)) {
+        _openSplitPaths.add(group);
+      }
+    }
     if (widget.mode == RigMode.scene && _scenes[_activeScene] == null) {
       _scenes[_activeScene] = _captureSnapshot();
     }
@@ -536,6 +556,8 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   _RigBlock? _blockById(String? id) {
     if (id == null) return null;
+    // Keep the legacy slot-zero input sentinel when reading older saved rigs.
+    if (id == 'input') return _inputBlock;
     for (final block in _initialRig) {
       if (block.id == id) return block;
     }
