@@ -872,22 +872,26 @@ namespace
         }
 
         void process (float* data, int numSamples,
-                      float thresholdValue, float ratioValue,
-                      float attackValue, float releaseValue,
-                      float makeupValue, float mixValue)
+                      float inputDriveValue, float biasValue,
+                      float densityValue, float bloomValue,
+                      float harmonicsValue, float outputValue)
         {
-            const float thresholdDb = -42.0f + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
-            const float bias = (std::clamp (ratioValue, 0.0f, 100.0f) - 50.0f) * 0.009f;
-            const float baseRatio = 1.25f
-                + std::clamp (attackValue, 0.0f, 100.0f) * 0.035f;
-            const float attackMs = 2.0f
-                + std::clamp (attackValue, 0.0f, 100.0f) * 0.48f;
+            // Input Drive is a real pre-compression gain stage, not a threshold
+            // control. The detector follows the driven signal just like the
+            // audio path, while the fixed knee keeps the six-control UI honest.
+            const float inputDriveDb = -6.0f
+                + std::clamp (inputDriveValue, 0.0f, 100.0f) * 0.24f;
+            const float inputDriveGain = decibelsToGain (inputDriveDb);
+            constexpr float thresholdDb = -27.0f;
+            const float tubeBias = (std::clamp (biasValue, 0.0f, 100.0f) - 50.0f) * 0.009f;
+            const float density = std::clamp (densityValue, 0.0f, 100.0f);
+            const float baseRatio = 1.25f + density * 0.035f;
+            const float attackMs = 2.0f + density * 0.48f;
             const float releaseMs = 50.0f
-                + std::clamp (releaseValue, 0.0f, 100.0f) * 14.5f;
-            const float harmonicsAmount = std::clamp (makeupValue, 0.0f, 100.0f) * 0.05f;
-            const float makeupGain = decibelsToGain (
-                -18.0f + std::clamp (mixValue, 0.0f, 100.0f) * 0.30f);
-            const float mix = 1.0f;
+                + std::clamp (bloomValue, 0.0f, 100.0f) * 14.5f;
+            const float harmonicsAmount = std::clamp (harmonicsValue, 0.0f, 100.0f) * 0.05f;
+            const float outputGain = decibelsToGain (
+                -18.0f + std::clamp (outputValue, 0.0f, 100.0f) * 0.30f);
 
             const float detectorAttack = onePoleCoefficient (sampleRate, attackMs * 0.001);
             const float fastRelease = onePoleCoefficient (sampleRate, releaseMs * 0.00055);
@@ -896,12 +900,12 @@ namespace
             const float gainAttack = onePoleCoefficient (sampleRate, attackMs * 0.0008);
             constexpr float kneeWidthDb = 8.0f;
             constexpr float halfKneeDb = kneeWidthDb * 0.5f;
-            const float tubeBias = bias;
 
             for (int i = 0; i < numSamples; ++i)
             {
                 const float input = data[i];
-                const float inputPower = input * input;
+                const float drivenInput = input * inputDriveGain;
+                const float inputPower = drivenInput * drivenInput;
 
                 const float fastCoefficient = inputPower > fastPower
                     ? detectorAttack
@@ -959,13 +963,13 @@ namespace
                 const float smallSignalSlope = std::max (
                     saturationDrive * (1.0f - biasOutput * biasOutput), 1.0e-4f);
 
-                const float compressed = input
-                    * decibelsToGain (appliedGainDb) * makeupGain;
+                const float compressed = drivenInput
+                    * decibelsToGain (appliedGainDb) * outputGain;
                 const float saturated = (std::tanh (
                     (compressed + tubeBias) * saturationDrive) - biasOutput)
                     / smallSignalSlope;
 
-                data[i] = input + (saturated - input) * mix;
+                data[i] = saturated;
             }
 
             blockGainReductionDb = maximumReductionDb;

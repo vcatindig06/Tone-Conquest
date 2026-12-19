@@ -615,26 +615,30 @@ int main()
 
     const Render tubeOnly = render (tubeEnabled);
     const Render tubeDry = render (tubeBypassed);
-    const Render tubeReference = renderWithParameter (53, 30.0f, false, false, false, true);
-    const Render tubeHighRatio = renderWithParameter (53, 95.0f, false, false, false, true);
-    const Render tubeLowThreshold = renderWithParameter (52, 15.0f, false, false, false, true);
-    const Render tubeSlowAttack = renderWithParameter (54, 95.0f, false, false, false, true);
-    const Render tubeHighMakeup = renderWithParameter (56, 85.0f, false, false, false, true);
-    const Render tubeParallel = renderWithParameter (57, 45.0f, false, false, false, true);
+    // Parameter 52 at 25 is the configured neutral Input Drive value.
+    // Use it as the baseline, then move one labelled control at a time.
+    const Render tubeReference = renderWithParameter (52, 25.0f, false, false, false, true);
+    const Render tubeHighInputDrive = renderWithParameter (52, 85.0f, false, false, false, true);
+    const Render tubeHighBias = renderWithParameter (53, 85.0f, false, false, false, true);
+    const Render tubeHighDensity = renderWithParameter (54, 85.0f, false, false, false, true);
+    const Render tubeHighBloom = renderWithParameter (55, 85.0f, false, false, false, true);
+    const Render tubeHighHarmonics = renderWithParameter (56, 85.0f, false, false, false, true);
+    const Render tubeHighOutput = renderWithParameter (57, 85.0f, false, false, false, true);
 
     const double tubeDifference = differenceRms (tubeOnly, tubeDry);
     const double tubeNoteLevel = windowRms (tubeOnly, noteFrom, noteTo);
     const double tubeDryNoteLevel = windowRms (tubeDry, noteFrom, noteTo);
-    const double tubeRatioDifference = differenceRms (tubeReference, tubeHighRatio);
-    const double tubeThresholdDifference = differenceRms (tubeReference, tubeLowThreshold);
-    const double tubeAttackDifference = differenceRms (tubeReference, tubeSlowAttack);
-    const double tubeMakeupDifference = differenceRms (tubeReference, tubeHighMakeup);
-    const double tubeMixDifference = differenceRms (tubeReference, tubeParallel);
+    const double tubeInputDriveDifference = differenceRms (tubeReference, tubeHighInputDrive);
+    const double tubeBiasDifference = differenceRms (tubeReference, tubeHighBias);
+    const double tubeDensityDifference = differenceRms (tubeReference, tubeHighDensity);
+    const double tubeBloomDifference = differenceRms (tubeReference, tubeHighBloom);
+    const double tubeHarmonicsDifference = differenceRms (tubeReference, tubeHighHarmonics);
+    const double tubeOutputDifference = differenceRms (tubeReference, tubeHighOutput);
 
-    std::printf ("Tube compressor: change %.4f, note RMS %.4f vs %.4f; ratio %.4f, threshold %.4f, attack %.4f, makeup %.4f, mix %.4f\n",
+    std::printf ("Tube compressor: change %.4f, note RMS %.4f vs %.4f; input drive %.4f, bias %.4f, density %.4f, bloom %.4f, harmonics %.4f, output %.4f\n",
                  tubeDifference, tubeNoteLevel, tubeDryNoteLevel,
-                 tubeRatioDifference, tubeThresholdDifference, tubeAttackDifference,
-                 tubeMakeupDifference, tubeMixDifference);
+                 tubeInputDriveDifference, tubeBiasDifference, tubeDensityDifference,
+                 tubeBloomDifference, tubeHarmonicsDifference, tubeOutputDifference);
 
     if (tubeDifference < smallestChange)
     {
@@ -648,33 +652,14 @@ int main()
         ++failures;
     }
 
-    if (tubeRatioDifference < smallestChange)
+    if (tubeInputDriveDifference < smallestChange
+        || tubeBiasDifference < smallestChange
+        || tubeDensityDifference < smallestChange
+        || tubeBloomDifference < smallestChange
+        || tubeHarmonicsDifference < smallestChange
+        || tubeOutputDifference < smallestChange)
     {
-        std::printf ("FAIL: Tube ratio does not change the sound\n");
-        ++failures;
-    }
-
-    if (tubeThresholdDifference < smallestChange)
-    {
-        std::printf ("FAIL: Tube threshold does not change the sound\n");
-        ++failures;
-    }
-
-    if (tubeAttackDifference < smallestChange)
-    {
-        std::printf ("FAIL: Tube attack does not change the sound\n");
-        ++failures;
-    }
-
-    if (tubeMakeupDifference < smallestChange)
-    {
-        std::printf ("FAIL: Tube makeup does not change the sound\n");
-        ++failures;
-    }
-
-    if (tubeMixDifference < smallestChange)
-    {
-        std::printf ("FAIL: Tube parallel mix does not change the sound\n");
+        std::printf ("FAIL: one or more Tube Compressor controls do not change the render\n");
         ++failures;
     }
 
