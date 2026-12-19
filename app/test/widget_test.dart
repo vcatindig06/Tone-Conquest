@@ -853,11 +853,60 @@ testWidgets('Parametric EQ keeps its graph and exposes band choices as dropdowns
   expect(find.byKey(const ValueKey('rig-parameter-169')), findsNothing);
   expect(find.byKey(const ValueKey('rig-eq-band-type-dropdown')), findsOneWidget);
 
+  await tester.tap(find.byKey(const ValueKey('rig-parameter-next')));
+  await tester.pump();
+  expect(find.text('2 / 9'), findsOneWidget);
+  for (final id in [169, 170, 171, 172, 173]) {
+    expect(find.byKey(ValueKey('rig-parameter-$id')), findsOneWidget);
+  }
+  expect(find.byKey(const ValueKey('rig-parameter-174')), findsNothing);
+  await tester.tap(find.byKey(const ValueKey('rig-parameter-previous')));
+  await tester.pump();
+
   await tester.tap(find.byKey(const ValueKey('rig-eq-band-type-dropdown')));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Low Shelf').last);
   await tester.pumpAndSettle();
   expect(controller.parameter(164), 37.5);
+});
+
+
+testWidgets('I/O endpoints add routing FX without appearing as catalog blocks',
+    (WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1500, 1100);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+
+  final controller = ToneController();
+  addTearDown(controller.dispose);
+  await tester.pumpWidget(
+    MaterialApp(home: ToneConquestShell(controller: controller)),
+  );
+  await tester.pump();
+
+  expect(controller.chainLayout.every((id) => id == null), isTrue);
+  await tester.tap(find.byKey(const ValueKey('rig-input-0')));
+  await tester.pump();
+  expect(find.text('Input 1'), findsOneWidget);
+  expect(find.byKey(const ValueKey('rig-add-routing-fx')), findsOneWidget);
+
+  await tester.tap(find.byKey(const ValueKey('rig-add-routing-fx')));
+  await tester.pumpAndSettle();
+  expect(find.byKey(const ValueKey('fx-chooser-item-input_1')), findsNothing);
+  expect(find.byKey(const ValueKey('fx-chooser-item-output_1')), findsNothing);
+  await tester.tap(find.byKey(const ValueKey('fx-chooser-item-route_split')));
+  await tester.pumpAndSettle();
+  expect(find.byKey(const ValueKey('rig-block-route_split-0-0')), findsOneWidget);
+
+  await tester.tap(find.byKey(const ValueKey('rig-output-0')));
+  await tester.pump();
+  expect(find.text('Output 1'), findsOneWidget);
+  await tester.tap(find.byKey(const ValueKey('rig-add-routing-fx')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('fx-chooser-item-route_stereo')));
+  await tester.pumpAndSettle();
+  expect(find.byKey(const ValueKey('rig-block-route_stereo-0-7')), findsOneWidget);
 });
 
 test('version-5 presets retain VCA controls and default Tube bypassed', () {

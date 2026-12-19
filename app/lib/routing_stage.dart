@@ -73,8 +73,8 @@ class _StageLayout {
     main1Y: 250,
     branch1Y: 340,
     outputX: 820,
-    outputNodeX: 855,
-    outputLabelX: 865,
+    outputNodeX: 840,
+    outputLabelX: 850,
     loopDrop: 28,
     main0Centers: [120, 210, 300, 390, 480, 570, 660, 750],
     branch0Centers: [120, 210, 300, 390, 480, 570, 660, 750],
@@ -92,8 +92,8 @@ class _StageLayout {
     main1Y: 242,
     branch1Y: 322,
     outputX: 680,
-    outputNodeX: 710,
-    outputLabelX: 720,
+    outputNodeX: 690,
+    outputLabelX: 700,
     loopDrop: 34,
     main0Centers: [90, 165, 240, 315, 390, 465, 540, 615],
     branch0Centers: [90, 165, 240, 315, 390, 465, 540, 615],
@@ -135,6 +135,7 @@ class RoutingStage extends StatelessWidget {
     required this.chain,
     required this.outputs,
     required this.selectedSlot,
+    this.selectedInput,
     required this.activeCode,
     required this.activeName,
     required this.selectedBank,
@@ -164,6 +165,7 @@ class RoutingStage extends StatelessWidget {
   final List<RoutingStageBlock?> chain;
   final List<RoutingStageBlock> outputs;
   final int? selectedSlot;
+  final int? selectedInput;
   final String activeCode;
   final String activeName;
   final String selectedBank;
@@ -255,9 +257,23 @@ class RoutingStage extends StatelessWidget {
                         ),
                       ),
                     ),
-                    _laneCard('In', '1', layout.main0Y, inputIndex: 0, onTap: () => onInputTap(0)),
+                    _laneCard(
+                      'In',
+                      '1',
+                      layout.main0Y,
+                      inputIndex: 0,
+                      selected: selectedInput == 0,
+                      onTap: () => onInputTap(0),
+                    ),
                     _lanePlusCard(0, layout.branch0Y),
-                    _laneCard('In', '2', layout.main1Y, inputIndex: 1, onTap: () => onInputTap(1)),
+                    _laneCard(
+                      'In',
+                      '2',
+                      layout.main1Y,
+                      inputIndex: 1,
+                      selected: selectedInput == 1,
+                      onTap: () => onInputTap(1),
+                    ),
                     _lanePlusCard(1, layout.branch1Y),
                     for (var i = 0; i < 8; i++)
                       _blockAt(
@@ -313,6 +329,7 @@ class RoutingStage extends StatelessWidget {
     double centerY, {
     required int inputIndex,
     required VoidCallback onTap,
+    bool selected = false,
   }) {
     return Positioned(
       left: _cardLeft,
@@ -334,7 +351,10 @@ class RoutingStage extends StatelessWidget {
                 colors: [Color(0xFF1B2A39), Color(0xFF121E2B)],
               ),
               borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: const Color(0x24FFFFFF)),
+              border: Border.all(
+                color: selected ? _stageAccent : const Color(0x24FFFFFF),
+                width: selected ? 1.6 : 1,
+              ),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -483,12 +503,32 @@ class RoutingStage extends StatelessWidget {
             onTap: () => onOutputTap(group),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text(
-                output.label,
-                style: TextStyle(
-                  color: output.selected ? _stageAccent : const Color(0xFFF2F2F2),
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
+              child: Container(
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  color: output.selected
+                      ? _stageAccent.withValues(alpha: 0.16)
+                      : const Color(0xFF172433),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: output.selected
+                        ? _stageAccent
+                        : const Color(0x30FFFFFF),
+                  ),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    output.label,
+                    style: TextStyle(
+                      color: output.selected
+                          ? _stageAccent
+                          : const Color(0xFFF2F2F2),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1160,40 +1200,41 @@ class _RoutingWirePainter extends CustomPainter {
       closed ? closedWire : wire,
     );
 
-    // Straight-through is the default. The curved splitter/mixer route
-    // is shown only when the paired parallel lane is explicitly enabled.
+    // Default lanes remain straight and disconnected. When a split is opened,
+    // use Quad Cortex-style orthogonal (right-angle) split and merge legs.
     if (!closed) {
-      final branchConnector = Path()
-        ..moveTo(splitX, mainY)
-        ..cubicTo(
-          splitX,
-          mainY + (branchY - mainY) * 0.42,
-          splitX,
-          branchY - (branchY - mainY) * 0.42,
-          splitX,
-          branchY,
+      canvas.drawLine(
+        Offset(splitX, mainY + 6),
+        Offset(splitX, branchY),
+        wire,
+      );
+      canvas.drawLine(
+        Offset(layout.outputNodeX, branchY),
+        Offset(layout.outputNodeX, mainY - 6),
+        wire,
+      );
+
+      void drawNode(String label, double x, double y) {
+        canvas.drawCircle(Offset(x, y), 6, node);
+        final text = TextPainter(
+          text: TextSpan(
+            text: label,
+            style: const TextStyle(
+              color: Color(0xFF071018),
+              fontSize: 9,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        text.paint(
+          canvas,
+          Offset(x - text.width / 2, y - text.height / 2),
         );
-      canvas.drawPath(branchConnector, wire);
-      canvas.drawCircle(Offset(splitX, mainY), 5.2, node);
-      canvas.drawCircle(Offset(splitX, branchY), 5.2, node);
-      canvas.drawCircle(Offset(layout.outputNodeX, mainY), 5.2, node);
-      canvas.drawCircle(Offset(layout.outputNodeX, branchY), 5.2, node);
-      final splitter = TextPainter(
-        text: const TextSpan(
-          text: 'S',
-          style: TextStyle(color: Color(0xFF071018), fontSize: 11, fontWeight: FontWeight.w900),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      splitter.paint(canvas, Offset(splitX - splitter.width / 2, mainY - splitter.height / 2));
-      final mixer = TextPainter(
-        text: const TextSpan(
-          text: 'M',
-          style: TextStyle(color: Color(0xFF071018), fontSize: 11, fontWeight: FontWeight.w900),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      mixer.paint(canvas, Offset(layout.outputNodeX - mixer.width / 2, mainY - mixer.height / 2));
+      }
+
+      drawNode('S', splitX, mainY);
+      drawNode('M', layout.outputNodeX, mainY);
     }
   }
 

@@ -54,6 +54,7 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
+        fontFamily: 'Roboto',
         scaffoldBackgroundColor: _slate0,
         colorScheme: const ColorScheme.dark(
           surface: _slate0,
@@ -1802,7 +1803,7 @@ Future<void> _runPresetAction(
   BuildContext context,
   Future<void> Function() action,
   String successMessage, {
-  bool silentSuccess = false,
+  bool silentSuccess = true,
 }) async {
   try {
     await action();

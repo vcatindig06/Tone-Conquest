@@ -412,11 +412,6 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _RigBlock(id: 'pitch_expression', name: 'Whammy', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Whammy', nativeStage: 49, parameterIds: [376, 377, 378, 379, 380, 381], labels: ['Heel Pitch', 'Toe Pitch', 'Pedal Position', 'Mix', 'Level', 'Pedal Curve']),
   ],
   'Routing': [
-    _inputBlock,
-    _input1Block,
-    _input2Block,
-    _output1Block,
-    _output2Block,
     _RigBlock(id: 'route_split', name: 'Splitter', family: 'Routing', icon: Icons.call_split_rounded, model: 'Parallel split', nativeStage: 51),
     _RigBlock(id: 'route_stereo', name: 'Mixer', family: 'Routing', icon: Icons.call_merge_rounded, model: 'Parallel mixer', nativeStage: 52),
     _RigBlock(id: 'route_parallel', name: 'Parallel Blend', family: 'Routing', icon: Icons.account_tree_outlined, model: 'Parallel blend', nativeStage: 53),
@@ -910,10 +905,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   Future<void> _toggleStompSwitch(int index) async {
     final blocks = _stompBlocksFor(index, widget.controller);
     final letter = String.fromCharCode(65 + index);
-    if (blocks.isEmpty) {
-      _showRigNotice(context, 'No active effect is assigned to switch $letter.');
-      return;
-    }
+    if (blocks.isEmpty) return;
     final enable = blocks.every((block) => !widget.controller.enabled(block.id));
     for (final block in blocks) {
       await widget.controller.setEnabled(block.id, enable);
@@ -1025,13 +1017,51 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     }
   }
 
-  Future<void> _openFxChooser({int? preferredSlot}) async {
+  int? _routingEndpointInsertSlot() {
+    final isInput = _selectedSlot == -2;
+    final isOutput = _selectedSlot == -1;
+    if (!isInput && !isOutput) return null;
+
+    final rowStart = isInput
+        ? (_selectedIoBlock?.id == 'input_2' ? 16 : 0)
+        : ((_selectedOutputRow ?? 0) == 0 ? 0 : 16);
+    final candidates = isInput
+        ? List<int>.generate(8, (index) => rowStart + index)
+        : List<int>.generate(8, (index) => rowStart + 7 - index);
+    for (final slot in candidates) {
+      if (_chain[slot] == null) return slot;
+    }
+    return null;
+  }
+
+  void _addRoutingFxFromEndpoint() {
+    final slot = _routingEndpointInsertSlot();
+    if (slot == null) {
+      _showRigNotice(context, 'There are no free slots on this signal lane.');
+      return;
+    }
+    _openFxChooser(preferredSlot: slot, initialFamily: 'Routing');
+  }
+
+  Future<void> _openFxChooser({
+    int? preferredSlot,
+    String? initialFamily,
+  }) async {
+    final routingOnly = initialFamily == 'Routing';
+    final chooserFamilies = routingOnly
+        ? _fxFamilies.where((family) => family.name == 'Routing').toList(growable: false)
+        : _fxFamilies;
+    final chooserCatalog = routingOnly
+        ? <String, List<_RigBlock>>{
+            'Routing': _fxCatalog['Routing'] ?? const <_RigBlock>[],
+          }
+        : _fxCatalog;
     final block = await showDialog<_RigBlock>(
       context: context,
       builder: (_) => _FxChooserDialog(
-        families: _fxFamilies,
-        catalog: _fxCatalog,
-        initialFamily: _selectedFamily,
+        families: chooserFamilies,
+        catalog: chooserCatalog,
+        initialFamily: initialFamily ?? _selectedFamily,
       ),
     );
     if (!mounted || block == null) return;
@@ -1483,8 +1513,15 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
           builder: (context, constraints) {
             final compactLandscape =
                 constraints.maxHeight < 620 && constraints.maxWidth > constraints.maxHeight;
-            final parameterHeight =
-                (constraints.maxHeight * _paramsHeight).clamp(116.0, 420.0).toDouble();
+            final needsRoomyParameters = selected?.id == 'eq_parametric' ||
+                (selected?.id.startsWith('cab_') ?? false);
+            final parameterHeight = needsRoomyParameters
+                ? (constraints.maxHeight * math.max(_paramsHeight, 0.46))
+                    .clamp(190.0, 480.0)
+                    .toDouble()
+                : (constraints.maxHeight * _paramsHeight)
+                    .clamp(116.0, 420.0)
+                    .toDouble();
             final sceneLetter = String.fromCharCode(65 + _activeScene);
             final selectedBank = switch (widget.mode) {
               RigMode.preset => _selectedBank,
@@ -1547,6 +1584,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                 ),
               ],
               selectedSlot: _selectedSlot,
+              selectedInput: _selectedSlot == -2
+                  ? (_selectedIoBlock?.id == 'input_2' ? 1 : 0)
+                  : null,
               activeCode: displayCode,
               activeName: displayName,
               selectedBank: selectedBank,
@@ -1587,6 +1627,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                       block: selected,
                       controller: controller,
                       parameterPage: _selectedParameterPage,
+                      onAddRoutingFx: (_selectedSlot == -2 || _selectedSlot == -1)
+                          ? _addRoutingFxFromEndpoint
+                          : null,
                       onParameterPageChanged: (page) => setState(() => _selectedParameterPage = page),
                       fullScreen: true,
                       onRemove: canRemoveSelected ? _removeSelected : null,
@@ -1605,8 +1648,13 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
             }
 
             if (compactLandscape) {
-              final overlayHeight =
-                  (constraints.maxHeight * 0.48).clamp(154.0, 210.0).toDouble();
+              final overlayHeight = (constraints.maxHeight *
+                      (needsRoomyParameters ? 0.62 : 0.48))
+                  .clamp(
+                    needsRoomyParameters ? 220.0 : 154.0,
+                    needsRoomyParameters ? 300.0 : 210.0,
+                  )
+                  .toDouble();
               return Stack(
                 children: [
                   Positioned.fill(child: stage),
@@ -1627,6 +1675,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                             block: selected,
                             controller: controller,
                             parameterPage: _selectedParameterPage,
+                      onAddRoutingFx: (_selectedSlot == -2 || _selectedSlot == -1)
+                          ? _addRoutingFxFromEndpoint
+                          : null,
                             onParameterPageChanged: (page) => setState(() => _selectedParameterPage = page),
                             onRemove: canRemoveSelected ? _removeSelected : null,
                             onToggleFullscreen: () => setState(() => _paramsFullscreen = true),
@@ -1726,6 +1777,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                           block: selected,
                           controller: controller,
                           parameterPage: _selectedParameterPage,
+                      onAddRoutingFx: (_selectedSlot == -2 || _selectedSlot == -1)
+                          ? _addRoutingFxFromEndpoint
+                          : null,
                           onParameterPageChanged: (page) => setState(() => _selectedParameterPage = page),
                           onRemove: canRemoveSelected ? _removeSelected : null,
                           onToggleFullscreen: () => setState(() => _paramsFullscreen = true),
@@ -2326,6 +2380,7 @@ class _BottomParameterPanel extends StatefulWidget {
     required this.onParameterPageChanged,
     required this.onRemove,
     this.onClose,
+    this.onAddRoutingFx,
     this.fullScreen = false,
     this.onToggleFullscreen,
   });
@@ -2336,6 +2391,7 @@ class _BottomParameterPanel extends StatefulWidget {
   final ValueChanged<int> onParameterPageChanged;
   final VoidCallback? onRemove;
   final VoidCallback? onClose;
+  final VoidCallback? onAddRoutingFx;
   final bool fullScreen;
   final VoidCallback? onToggleFullscreen;
 
@@ -2397,12 +2453,8 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
       'compressor_studio' => controller.studioGainReductionDb,
       _ => 0.0,
     };
-    final ids = isNamAmp
-        ? const <int>[394, 395, 396, 397, 398, 399, 400]
-        : block.parameterIds;
-    final labels = isNamAmp
-        ? const <String>['Gain', 'Bass', 'Mid', 'Treble', 'Low Cut', 'High Cut', 'Volume']
-        : block.labels;
+    final ids = block.parameterIds;
+    final labels = block.labels;
     // Cabinet tone uses one five-control page; its second page restores the
     // dual-mic placement editor with four controls for the selected mic.
     final pageCount = isCab ? 2 : (ids.isEmpty ? 0 : (ids.length + 4) ~/ 5);
@@ -2418,10 +2470,15 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
 
     Widget parameterControl(int index) {
       final id = pageIds[index];
-      return SizedBox(
+      return Container(
         key: ValueKey('rig-parameter-$id'),
-        width: 150,
-        height: widget.fullScreen ? 150 : double.infinity,
+        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        padding: EdgeInsets.all(widget.fullScreen ? 12 : 7),
+        decoration: BoxDecoration(
+          color: _rigCard,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0x1FFFFFFF)),
+        ),
         child: _BottomParameter(
           id: id,
           label: pageLabels[index],
@@ -2495,6 +2552,14 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                   onChanged: (value) => controller.setEnabled(block.id, value),
                 ),
               ],
+              if (widget.onAddRoutingFx != null)
+                IconButton(
+                  key: const ValueKey('rig-add-routing-fx'),
+                  tooltip: 'Add routing effect',
+                  onPressed: widget.onAddRoutingFx,
+                  icon: const Icon(Icons.add_road_rounded, color: _rigCyan),
+                  constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                ),
               if (widget.onRemove != null)
                 IconButton(
                   key: const ValueKey('rig-remove-selected'),
@@ -2636,7 +2701,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
               ),
             ),
           if (isEq) ...[
-            SizedBox(height: widget.fullScreen ? 126 : 52),
+            SizedBox(height: widget.fullScreen ? 126 : 38),
             Expanded(
               flex: widget.fullScreen ? 2 : 1,
               child: CustomPaint(
@@ -2705,11 +2770,29 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                           );
                         },
                       )
-                    : ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: pageIds.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 12),
-                        itemBuilder: (_, index) => parameterControl(index),
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          final minimumCardWidth =
+                              constraints.maxWidth < 620 ? 124.0 : 116.0;
+                          final contentWidth = math
+                              .max(
+                                constraints.maxWidth,
+                                pageIds.length * minimumCardWidth,
+                              )
+                              .toDouble();
+                          return SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: SizedBox(
+                              width: contentWidth,
+                              child: Row(
+                                children: [
+                                  for (var index = 0; index < pageIds.length; index++)
+                                    Expanded(child: parameterControl(index)),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       )
                 : const Row(
                     children: [
@@ -3027,7 +3110,7 @@ class _BottomParameter extends StatelessWidget {
               ? _EqBandTypeSelector(value: value, onChanged: onChanged)
               : _choiceOptions.containsKey(id)
                   ? Center(
-                      child: _ChoiceToggleGroup(
+                      child: _ChoiceDropdown(
                         id: id,
                         options: _choiceOptions[id]!,
                         value: value,
@@ -3122,8 +3205,8 @@ int _choiceIndexFor(int id, double value, List<_ChoiceOption> options) {
   }
 }
 
-class _ChoiceToggleGroup extends StatelessWidget {
-  const _ChoiceToggleGroup({
+class _ChoiceDropdown extends StatelessWidget {
+  const _ChoiceDropdown({
     required this.id,
     required this.options,
     required this.value,
@@ -3309,10 +3392,10 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxSize = math.min(
-          150.0,
+          184.0,
           math.min(constraints.maxHeight - 12, constraints.maxWidth * 0.42),
         );
-        final size = maxSize.clamp(84.0, 150.0).toDouble();
+        final size = maxSize.clamp(84.0, 184.0).toDouble();
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -3342,7 +3425,7 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
               ),
               const SizedBox(width: 18),
               SizedBox(
-                width: math.max(210.0, constraints.maxWidth - size - 24).toDouble(),
+                width: math.max(250.0, constraints.maxWidth - size - 24).toDouble(),
                 height: size,
                 child: SingleChildScrollView(
                   child: Column(
@@ -3668,6 +3751,8 @@ class _KnobPainter extends CustomPainter {
 }
 
 void _showRigNotice(BuildContext context, String message) {
+  // Errors and blocked operations remain visible; successful preset, scene,
+  // and stomp actions intentionally do not produce transient text popups.
   ScaffoldMessenger.maybeOf(context)?.showSnackBar(
     SnackBar(
       content: Text(message),

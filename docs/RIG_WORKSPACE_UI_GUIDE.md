@@ -15,8 +15,10 @@
 ## Routing
 - The default signal lanes are straight.
 - In 1 / In 2 and Out 1 / Out 2 are interactive fixed endpoints, not effect blocks.
-- Output routing effects remain in the Routing catalogue.
+- Selecting an endpoint exposes an explicit add-routing-effect action; insertion targets the same signal lane.
+- Endpoint labels are ports only and never consume an FX slot. Output routing effects remain in the Routing catalogue.
 - Secondary rows remain disconnected until the user creates a split.
+- Open split paths use straight, orthogonal splitter and mixer legs; no curved line segments are used.
 - The native four-row grid processes populated rows independently and sums them to their selected output bus.
 
 ## NAM
