@@ -3276,27 +3276,15 @@ struct tc::ToneChain::Impl
         parameterVersion.store (0, std::memory_order_relaxed);
         lastParameterVersion = 0;
         smoothingParameters = false;
-        // Optional compressors start bypassed so existing tones remain unchanged.
+        // The original eleven stages preserve the legacy default chain. Newer
+        // optional processors, routing utilities, and NAM stay bypassed until
+        // the user explicitly inserts/enables them in a rig.
         bypassed[(size_t) ToneChain::Block::vintageCompressor].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::studioCompressor].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::vcaCompressor].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::tubeCompressor].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::digitalCompressor].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::utilityGate].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::adaptiveGate].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::sidechainGate].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::gritAmp].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::odAmp].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::leadAmp].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::goldDrive].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::timmyDrive].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::ratDrive].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::vintageFuzzDrive].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::sustainFuzzDrive].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::cleanBoosterDrive].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::chimeCab].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::americanCab].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::britishCab].store (true, std::memory_order_relaxed);
+        for (int block = static_cast<int> (ToneChain::Block::vcaCompressor);
+             block < ToneChain::blockCount;
+             ++block)
+            bypassed[(size_t) block].store (true, std::memory_order_relaxed);
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
         gateGainReductionDb.store (0.0f, std::memory_order_relaxed);
         opticalGainReductionDb.store (0.0f, std::memory_order_relaxed);
@@ -3356,6 +3344,9 @@ struct tc::ToneChain::Impl
         modulationFx.reset();
         pitchFx.reset();
         reverb.reset();
+        doublerBufferLeft.fill (0.0f);
+        doublerBufferRight.fill (0.0f);
+        doublerWritePosition = 0;
         peak.store (0.0f, std::memory_order_relaxed);
     }
 
@@ -3789,9 +3780,6 @@ struct tc::ToneChain::Impl
                 }
                 case ToneChain::Block::doubler:
                 {
-                    static float bufL[8192] = {};
-                    static float bufR[8192] = {};
-                    static int wp = 0;
                     const float levelDb = (values[393] - 50.0f) * 0.24f;
                     const float level = std::pow (10.0f, levelDb / 20.0f);
                     const float spreadMs = values[392];
@@ -3803,16 +3791,16 @@ struct tc::ToneChain::Impl
                         float inR = right[i];
                         if (inputSel < 33.0f) { inR = inL; }
                         else if (inputSel > 66.0f) { inL = inR; }
-                        bufL[wp] = inL;
-                        bufR[wp] = inR;
-                        int rp = wp - delaySamples;
-                        if (rp < 0) rp += 8192;
-                        float dL = bufL[rp];
-                        float dR = bufR[rp];
-                        left[i] = left[i] + dL * level;
-                        right[i] = right[i] + dR * level;
-                        wp++;
-                        if (wp >= 8192) wp = 0;
+                        doublerBufferLeft[(size_t) doublerWritePosition] = inL;
+                        doublerBufferRight[(size_t) doublerWritePosition] = inR;
+                        int readPosition = doublerWritePosition - delaySamples;
+                        if (readPosition < 0) readPosition += (int) doublerBufferLeft.size();
+                        const float delayedLeft = doublerBufferLeft[(size_t) readPosition];
+                        const float delayedRight = doublerBufferRight[(size_t) readPosition];
+                        left[i] = left[i] + delayedLeft * level;
+                        right[i] = right[i] + delayedRight * level;
+                        if (++doublerWritePosition >= (int) doublerBufferLeft.size())
+                            doublerWritePosition = 0;
                     }
                     break;
                 }
@@ -3906,6 +3894,10 @@ struct tc::ToneChain::Impl
     ModulationFx modulationFx;
     PitchFx pitchFx;
     juce::Reverb reverb;
+    // Per-chain delay memory prevents cross-talk between the four grid lanes.
+    std::array<float, 8192> doublerBufferLeft {};
+    std::array<float, 8192> doublerBufferRight {};
+    int doublerWritePosition = 0;
 
     static constexpr std::array<ToneChain::Block, ToneChain::blockCount> defaultOrder {
         ToneChain::Block::inputGain,

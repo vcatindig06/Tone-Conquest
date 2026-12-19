@@ -147,7 +147,7 @@ class ToneConquestBrandLockup extends StatelessWidget {
           ]),
         ),
         if (showTagline) ...[
-          const SizedBox(height: 5),
+          const SizedBox(height: ToneSpacing.fine),
           Text(
             'GUITAR TONE WORKSTATION',
             textAlign: vertical ? TextAlign.center : TextAlign.start,
@@ -165,13 +165,13 @@ class ToneConquestBrandLockup extends StatelessWidget {
     if (vertical) {
       return Column(mainAxisSize: MainAxisSize.min, children: [
         ToneConquestMark(size: markSize),
-        const SizedBox(height: 12),
+        const SizedBox(height: ToneSpacing.sm),
         wordmark,
       ]);
     }
     return Row(mainAxisSize: MainAxisSize.min, children: [
       ToneConquestMark(size: markSize),
-      const SizedBox(width: 10),
+      const SizedBox(width: ToneSpacing.dense),
       Flexible(child: wordmark),
     ]);
   }

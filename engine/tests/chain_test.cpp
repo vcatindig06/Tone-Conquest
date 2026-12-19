@@ -1062,6 +1062,66 @@ int main()
     }
 
     //==========================================================================
+    /* Doubler delay memory belongs to one chain only. Two grid rows (or two
+     * independently managed rigs) must never hear one another's delayed audio. */
+    {
+        tc::ToneChain sourceChain;
+        tc::ToneChain silentChain;
+        sourceChain.prepare (sampleRate, blockSize);
+        silentChain.prepare (sampleRate, blockSize);
+
+        const auto isolateDoubler = [] (tc::ToneChain& chain)
+        {
+            chain.setBypass (tc::ToneChain::Block::inputGain, true);
+            chain.setBypass (tc::ToneChain::Block::gate, true);
+            chain.setBypass (tc::ToneChain::Block::compressor, true);
+            chain.setBypass (tc::ToneChain::Block::vintageCompressor, true);
+            chain.setBypass (tc::ToneChain::Block::drive, true);
+            chain.setBypass (tc::ToneChain::Block::amp, true);
+            chain.setBypass (tc::ToneChain::Block::cab, true);
+            chain.setBypass (tc::ToneChain::Block::studioCompressor, true);
+            chain.setBypass (tc::ToneChain::Block::eq, true);
+            chain.setBypass (tc::ToneChain::Block::delay, true);
+            chain.setBypass (tc::ToneChain::Block::reverb, true);
+            chain.setBypass (tc::ToneChain::Block::doubler, false);
+        };
+        isolateDoubler (sourceChain);
+        isolateDoubler (silentChain);
+
+        std::vector<float> signal ((size_t) blockSize, 0.0f);
+        std::vector<float> silence ((size_t) blockSize, 0.0f);
+        std::vector<float> left ((size_t) blockSize, 0.0f);
+        std::vector<float> right ((size_t) blockSize, 0.0f);
+        double phase = 0.0;
+        const double phaseStep = 2.0 * 3.14159265358979323846 * 220.0 / sampleRate;
+
+        for (int block = 0; block < 48; ++block)
+        {
+            for (int i = 0; i < blockSize; ++i)
+            {
+                signal[(size_t) i] = 0.15f * (float) std::sin (phase);
+                phase += phaseStep;
+            }
+            sourceChain.process (signal.data(), left.data(), right.data(), blockSize);
+        }
+
+        float crossChainPeak = 0.0f;
+        silentChain.process (silence.data(), left.data(), right.data(), blockSize);
+        for (int i = 0; i < blockSize; ++i)
+        {
+            crossChainPeak = std::max (crossChainPeak, std::abs (left[(size_t) i]));
+            crossChainPeak = std::max (crossChainPeak, std::abs (right[(size_t) i]));
+        }
+
+        std::printf ("doubler isolation: silent chain peak %.6f\n", (double) crossChainPeak);
+        if (crossChainPeak > 1.0e-6f)
+        {
+            std::printf ("FAIL: a separate chain receives delayed audio from another chain\n");
+            ++failures;
+        }
+    }
+
+    //==========================================================================
     /* Input choice. Some interfaces put the guitar on the second input, so the
      * selector must find it there, follow it back to the first input when the
      * player moves, and keep a pinned channel pinned. */
