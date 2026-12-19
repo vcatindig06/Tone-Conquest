@@ -387,6 +387,7 @@ class MainActivity : FlutterActivity() {
         val preferences = getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
         val activePath = preferences.getString(PREF_ACTIVE_NAM_MODEL, null)
             ?.let { runCatching { File(it).canonicalPath }.getOrNull() }
+        val engineModelLoaded = EngineNative.nativeNamModelLoaded() == 1
 
         return namModelsDirectory().listFiles()
             ?.filter { it.isFile && it.extension.equals("nam", ignoreCase = true) }
@@ -399,6 +400,10 @@ class MainActivity : FlutterActivity() {
                     "sizeBytes" to file.length(),
                     "updatedAt" to file.lastModified(),
                     "selected" to (canonicalPath != null && canonicalPath == activePath),
+                    "loaded" to (
+                        engineModelLoaded && canonicalPath != null &&
+                            canonicalPath == activePath
+                    ),
                 )
             }
             ?: emptyList()

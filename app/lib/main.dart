@@ -908,9 +908,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete NAM capture?'),
         content: Text(
-          model.selected
-              ? 'Delete "${model.name}"? The active capture will be unloaded first.'
-              : 'Delete "${model.name}" from this device?',
+          model.loaded
+              ? 'Delete "${model.name}"? The loaded capture will be unloaded first.'
+              : model.selected
+                  ? 'Delete "${model.name}"? This removes the selected capture from this device.'
+                  : 'Delete "${model.name}" from this device?',
         ),
         actions: [
           TextButton(
@@ -1165,10 +1167,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         ListTile(
                           key: ValueKey('nam-model-row-${model.id}'),
                           leading: Icon(
-                            model.selected
+                            model.loaded
                                 ? Icons.check_circle_rounded
-                                : Icons.memory_rounded,
-                            color: model.selected ? _cyan : _slate2,
+                                : model.selected
+                                    ? Icons.pending_outlined
+                                    : Icons.memory_rounded,
+                            color: model.loaded
+                                ? _cyan
+                                : model.selected
+                                    ? const Color(0xFFFFC36B)
+                                    : _slate2,
                           ),
                           title: Text(
                             model.name,
@@ -1177,7 +1185,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             style: const TextStyle(color: _white, fontWeight: FontWeight.w600),
                           ),
                           subtitle: Text(
-                            '${_formatBytes(model.sizeBytes)} · Added ${_formatDate(model.updatedAt)}${model.selected ? ' · Selected' : ''}',
+                            '${_formatBytes(model.sizeBytes)} · Added ${_formatDate(model.updatedAt)}'
+                            '${model.loaded ? ' · Active' : model.selected ? ' · Selected, not loaded' : ''}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
@@ -1197,7 +1206,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                   color: _slate2,
                                 ),
                               ),
-                              if (!model.selected)
+                              if (!model.loaded)
                                 TextButton(
                                   key: ValueKey('nam-model-load-${model.id}'),
                                   onPressed: widget.controller.namModelBusy
@@ -1207,7 +1216,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                 )
                               else
                                 const Text(
-                                  'ACTIVE',
+                                  'LOADED',
                                   style: TextStyle(
                                     color: _cyan,
                                     fontSize: ToneTypeScale.micro,
