@@ -883,7 +883,7 @@ namespace
                 + std::clamp (inputDriveValue, 0.0f, 100.0f) * 0.24f;
             const float inputDriveGain = decibelsToGain (inputDriveDb);
             constexpr float thresholdDb = -27.0f;
-            const float tubeBias = (std::clamp (biasValue, 0.0f, 100.0f) - 50.0f) * 0.005f;
+            const float tubeBias = (std::clamp (biasValue, 0.0f, 100.0f) - 50.0f) * 0.015f;
             const float density = std::clamp (densityValue, 0.0f, 100.0f);
             const float baseRatio = 1.25f + density * 0.035f;
             const float attackMs = 2.0f + density * 0.48f;
