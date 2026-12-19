@@ -72,16 +72,6 @@ const List<_FxFamily> _fxFamilies = [
   _FxFamily('Utility', Icons.tune_rounded),
 ];
 
-const _RigBlock _inputBlock = _RigBlock(
-  id: 'input',
-  name: 'Input',
-  family: 'Routing',
-  icon: Icons.input_rounded,
-  model: 'Input trim',
-  nativeStage: 0,
-  parameterIds: [0],
-  labels: ['Gain'],
-);
 const _RigBlock _input1Block = _RigBlock(
   id: 'input_1',
   name: 'In 1',
@@ -904,7 +894,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   Future<void> _toggleStompSwitch(int index) async {
     final blocks = _stompBlocksFor(index, widget.controller);
-    final letter = String.fromCharCode(65 + index);
     if (blocks.isEmpty) return;
     final enable = blocks.every((block) => !widget.controller.enabled(block.id));
     for (final block in blocks) {
@@ -1675,9 +1664,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                             block: selected,
                             controller: controller,
                             parameterPage: _selectedParameterPage,
-                      onAddRoutingFx: (_selectedSlot == -2 || _selectedSlot == -1)
-                          ? _addRoutingFxFromEndpoint
-                          : null,
+                            onAddRoutingFx: (_selectedSlot == -2 || _selectedSlot == -1)
+                                ? _addRoutingFxFromEndpoint
+                                : null,
                             onParameterPageChanged: (page) => setState(() => _selectedParameterPage = page),
                             onRemove: canRemoveSelected ? _removeSelected : null,
                             onToggleFullscreen: () => setState(() => _paramsFullscreen = true),
@@ -1777,9 +1766,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                           block: selected,
                           controller: controller,
                           parameterPage: _selectedParameterPage,
-                      onAddRoutingFx: (_selectedSlot == -2 || _selectedSlot == -1)
-                          ? _addRoutingFxFromEndpoint
-                          : null,
+                          onAddRoutingFx: (_selectedSlot == -2 || _selectedSlot == -1)
+                              ? _addRoutingFxFromEndpoint
+                              : null,
                           onParameterPageChanged: (page) => setState(() => _selectedParameterPage = page),
                           onRemove: canRemoveSelected ? _removeSelected : null,
                           onToggleFullscreen: () => setState(() => _paramsFullscreen = true),
