@@ -875,7 +875,7 @@ class ToneController extends ChangeNotifier {
   }
 
   Future<bool> selectNamModel() async {
-    final name = await _runNamModelOperation<String>(
+    final name = await _runNamModelOperation<String?>(
       EngineChannel.selectNamModel,
     );
     if (name == null || name.isEmpty) return false;
@@ -885,7 +885,7 @@ class ToneController extends ChangeNotifier {
   }
 
   Future<bool> loadNamModel(String id) async {
-    final name = await _runNamModelOperation<String>(
+    final name = await _runNamModelOperation<String?>(
       () => EngineChannel.loadNamModel(id),
     );
     if (name == null || name.isEmpty) return false;
