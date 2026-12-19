@@ -27,3 +27,10 @@
 ## NAM
 - NAM Amp + Cab is a separate effect in the NAM category.
 - Load, change, and unload captures from the NAM block, not from the built-in Amp block. NAM is an independent native stage and can coexist with a regular Amp block.
+
+
+## App-wide component sizing
+- Use named `ToneSpacing` tokens for all page, card, panel, and inline gaps. Keep one-off physical dimensions only for diagrams and audio-meter geometry.
+- Use `ToneRadii` tokens for repeated control, tile, panel, and card corners.
+- Use `ToneControlMetrics` for reusable control dimensions. Interactive hit areas must be at least 44 px, including compact mode controls, branch toggles, and parameter paging.
+- Avoid adding new raw numeric spacing or radius values to reusable widgets. Add a semantic token first when a new size is genuinely required.

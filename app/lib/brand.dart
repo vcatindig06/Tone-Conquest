@@ -32,22 +32,51 @@ abstract final class ToneTypeScale {
 
 /// Shared spacing rhythm used by page, card, and parameter layouts.
 abstract final class ToneSpacing {
+  static const double hairline = 1;
+  static const double nano = 2;
+  static const double micro = 3;
   static const double xxs = 4;
+  static const double fine = 5;
+  static const double tight = 6;
+  static const double tightPlus = 7;
   static const double xs = 8;
+  static const double inline = 9;
+  static const double dense = 10;
+  static const double densePlus = 11;
   static const double sm = 12;
+  static const double smPlus = 13;
+  static const double medium = 14;
+  static const double mediumPlus = 15;
   static const double md = 16;
+  static const double mdPlus = 17;
+  static const double cardInset = 18;
   static const double lg = 20;
+  static const double wide = 22;
   static const double xl = 24;
-  static const double compact = 8;
-  static const double panel = 16;
-  static const double fullScreen = 24;
+  static const double xxl = 28;
+  static const double section = 32;
+  static const double pageInset = 34;
+  static const double xxxl = 40;
+
+  // Stable aliases for repeated page and workspace layout roles.
+  static const double compact = xs;
+  static const double panel = md;
+  static const double fullScreen = xl;
 }
 
 /// Shared corner radii for controls, panels, and cards.
 abstract final class ToneRadii {
+  static const double tiny = 4;
+  static const double small = 5;
+  static const double compact = 6;
   static const double control = 8;
+  static const double tile = 9;
+  static const double medium = 10;
+  static const double surface = 11;
   static const double panel = 12;
+  static const double expanded = 16;
   static const double card = 18;
+  static const double pill = 20;
 }
 
 /// Minimum touch targets and common rig tile dimensions.
@@ -58,6 +87,10 @@ abstract final class ToneControlMetrics {
   static const double fxBlockSize = 52;
   static const double endpointWidth = 42;
   static const double endpointHeight = 58;
+  static const double modeSegmentWidth = 62;
+  static const double modeSegmentHeight = 44;
+  static const double navigationItemHeight = 46;
+
 }
 
 /// Scalable Tone Conquest guitar-pick emblem.

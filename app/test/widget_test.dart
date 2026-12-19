@@ -44,6 +44,19 @@ class _SeededRigShell extends StatelessWidget {
 }
 
 void main() {
+  test('shared design tokens keep app scales and touch targets consistent', () {
+    expect(ToneTypeScale.micro, lessThan(ToneTypeScale.caption));
+    expect(ToneTypeScale.caption, lessThan(ToneTypeScale.body));
+    expect(ToneTypeScale.body, lessThan(ToneTypeScale.title));
+    expect(ToneSpacing.xxs, lessThan(ToneSpacing.xs));
+    expect(ToneSpacing.xs, lessThan(ToneSpacing.sm));
+    expect(ToneSpacing.sm, lessThan(ToneSpacing.md));
+    expect(ToneSpacing.md, lessThan(ToneSpacing.lg));
+    expect(ToneControlMetrics.minTapTarget, greaterThanOrEqualTo(44));
+    expect(ToneControlMetrics.iconButton, greaterThanOrEqualTo(44));
+    expect(ToneControlMetrics.modeSegmentHeight, greaterThanOrEqualTo(44));
+  });
+
   setUp(() {
     _testEngineRunning = false;
     _metronomeWrites.clear();

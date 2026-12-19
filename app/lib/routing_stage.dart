@@ -82,7 +82,7 @@ class _StageLayout {
     branch0Centers: [120, 210, 300, 390, 480, 570, 660, 750],
     main1Centers: [120, 210, 300, 390, 480, 570, 660, 750],
     branch1Centers: [120, 210, 300, 390, 480, 570, 660, 750],
-    branchHitSize: 40,
+    branchHitSize: ToneControlMetrics.minTapTarget,
     isCompact: false,
   );
 
@@ -214,7 +214,7 @@ class RoutingStage extends StatelessWidget {
               ? _StageLayout.compact
               : _StageLayout.regular;
           return Padding(
-            padding: EdgeInsets.all(layout.isCompact ? 4 : 8),
+            padding: EdgeInsets.all(layout.isCompact ? ToneSpacing.xxs : ToneSpacing.xs),
             child: FittedBox(
               fit: BoxFit.contain,
               child: SizedBox(
@@ -340,7 +340,7 @@ class RoutingStage extends StatelessWidget {
       height: _cardHeight,
       child: Material(
         color: _stageCard,
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(ToneRadii.tile),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: ValueKey('rig-input-$inputIndex'),
@@ -352,7 +352,7 @@ class RoutingStage extends StatelessWidget {
                 end: Alignment.bottomRight,
                 colors: [Color(0xFF1B2A39), Color(0xFF121E2B)],
               ),
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(ToneRadii.tile),
               border: Border.all(
                 color: selected ? _stageAccent : const Color(0x24FFFFFF),
                 width: selected ? 1.6 : 1,
@@ -465,7 +465,7 @@ class RoutingStage extends StatelessWidget {
                     duration: const Duration(milliseconds: 120),
                     decoration: BoxDecoration(
                       color: _stageAccent.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(ToneRadii.panel),
                       border: Border.all(color: _stageAccent, width: 2),
                       boxShadow: [
                         BoxShadow(
@@ -501,18 +501,18 @@ class RoutingStage extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             key: ValueKey('rig-output-$group'),
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(ToneRadii.compact),
             onTap: () => onOutputTap(group),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Container(
                 alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
+                padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.xxs),
                 decoration: BoxDecoration(
                   color: output.selected
                       ? _stageAccent.withValues(alpha: 0.16)
                       : const Color(0xFF172433),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(ToneRadii.compact),
                   border: Border.all(
                     color: output.selected
                         ? _stageAccent
@@ -619,7 +619,7 @@ class _RoutingTopBar extends StatelessWidget {
     return Material(
       color: _stageBar,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(ToneRadii.control),
         side: const BorderSide(color: Color(0x24FFFFFF)),
       ),
       elevation: 2,
@@ -647,7 +647,7 @@ class _RoutingTopBar extends StatelessWidget {
             width: 1,
             height: compact ? 22 : 17,
             color: const Color(0x1FFFFFFF),
-            margin: const EdgeInsets.symmetric(horizontal: 4),
+            margin: const EdgeInsets.symmetric(horizontal: ToneSpacing.xxs),
           ),
           Expanded(
             child: Tooltip(
@@ -658,7 +658,7 @@ class _RoutingTopBar extends StatelessWidget {
                 child: SizedBox(
                   height: barHeight,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.tight),
                     child: Row(
                       children: [
                         Text(
@@ -705,11 +705,11 @@ class _RoutingTopBar extends StatelessWidget {
             height: barHeight,
             iconSize: compact ? 21 : 19,
           ),
-          const SizedBox(width: 3),
+          const SizedBox(width: ToneSpacing.micro),
           Material(
             color: _stageAccent.withValues(alpha: 0.13),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(5),
+              borderRadius: BorderRadius.circular(ToneRadii.small),
               side: BorderSide(color: _stageAccent.withValues(alpha: 0.34)),
             ),
             clipBehavior: Clip.antiAlias,
@@ -727,7 +727,7 @@ class _RoutingTopBar extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 3),
+          const SizedBox(width: ToneSpacing.micro),
           SizedBox(
             width: menuWidth,
             height: barHeight,
@@ -737,7 +737,7 @@ class _RoutingTopBar extends StatelessWidget {
               position: PopupMenuPosition.under,
               color: const Color(0xFF1B1B1B),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(ToneRadii.control),
               ),
               icon: Icon(
                 Icons.more_vert_rounded,
@@ -781,11 +781,11 @@ class _RoutingTopBar extends StatelessWidget {
             width: 1,
             height: compact ? 24 : 18,
             color: const Color(0x1FFFFFFF),
-            margin: const EdgeInsets.only(left: 5, right: 6),
+            margin: const EdgeInsets.only(left: ToneSpacing.fine, right: ToneSpacing.tight),
           ),
           Material(
             color: showAllBanks ? const Color(0xFF2B2B2B) : Colors.transparent,
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(ToneRadii.tiny),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               key: const ValueKey('preset-bank-All'),
@@ -808,7 +808,7 @@ class _RoutingTopBar extends StatelessWidget {
                             height: 1.0,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: ToneSpacing.nano),
                         Text(
                           allBanksSubLabel,
                           style: const TextStyle(
@@ -841,10 +841,10 @@ class _RoutingTopBar extends StatelessWidget {
             ? _stageLit
             : const Color(0xFF262626);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 1.5),
+      padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.hairline.ToneSpacing.fine),
       child: Material(
         color: background,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(ToneRadii.tiny),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: ValueKey('preset-bank-$letter'),
@@ -961,7 +961,7 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
             width: _blockSize,
             height: _blockSize,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(ToneRadii.surface),
               boxShadow: highlighted && value.enabled
                   ? [
                       BoxShadow(
@@ -975,7 +975,7 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
             child: Material(
               color: fill,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(11),
+                borderRadius: BorderRadius.circular(ToneRadii.surface),
                 side: BorderSide(
                   color: border,
                   width: value.selected ? 2.5 : _hovered ? 2 : 1.5,
@@ -1030,7 +1030,7 @@ class _AddTile extends StatelessWidget {
       message: tooltip,
       child: Material(
         color: _stageCard,
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(ToneRadii.tile),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,

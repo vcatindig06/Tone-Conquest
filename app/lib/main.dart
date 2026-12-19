@@ -179,7 +179,7 @@ class _StartupScreenState extends State<StartupScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(ToneSpacing.md),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 540),
               child: AnimatedBuilder(
@@ -197,7 +197,7 @@ class _StartupScreenState extends State<StartupScreen> {
                         vertical: true,
                         showTagline: true,
                       ),
-                      const SizedBox(height: 22),
+                      const SizedBox(height: ToneSpacing.wide),
                       const Text(
                         'Connect your guitar',
                         textAlign: TextAlign.center,
@@ -208,7 +208,7 @@ class _StartupScreenState extends State<StartupScreen> {
                           letterSpacing: -0.6,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: ToneSpacing.sm),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -220,7 +220,7 @@ class _StartupScreenState extends State<StartupScreen> {
                               color: connected ? _teal : _slate2,
                             ),
                           ),
-                          const SizedBox(width: 9),
+                          const SizedBox(width: ToneSpacing.inline),
                           Flexible(
                             child: Text(
                               status == null
@@ -238,7 +238,7 @@ class _StartupScreenState extends State<StartupScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: ToneSpacing.sm),
                       SizedBox(
                         width: 250,
                         child: FilledButton.icon(
@@ -249,7 +249,7 @@ class _StartupScreenState extends State<StartupScreen> {
                                   : _connect,
                           icon: widget.controller.busy
                               ? const SizedBox(
-                                  width: 17,
+                                  width: ToneSpacing.mdPlus,
                                   height: 17,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
@@ -267,12 +267,12 @@ class _StartupScreenState extends State<StartupScreen> {
                           style: FilledButton.styleFrom(
                             backgroundColor: _cyan,
                             foregroundColor: _slate0,
-                            padding: const EdgeInsets.symmetric(vertical: 15),
+                            padding: const EdgeInsets.symmetric(vertical: ToneSpacing.mediumPlus),
                             textStyle: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: ToneSpacing.xs),
                       TextButton(
                         onPressed: _openRig,
                         child: const Text('Open Rig without connecting'),
@@ -370,7 +370,7 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ToneConquestMark(size: shortLandscape ? 21 : 25),
-                const SizedBox(width: 9),
+                const SizedBox(width: ToneSpacing.inline),
                 Text(
                   _labels[_selectedIndex],
                   style: TextStyle(
@@ -389,15 +389,15 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
                 SizedBox(width: shortLandscape ? 6 : 10),
               ],
               Padding(
-                padding: EdgeInsets.only(right: shortLandscape ? 10 : 18),
+                padding: EdgeInsets.only(right: shortLandscape ? ToneSpacing.dense : ToneSpacing.cardInset),
                 child: Container(
                   padding: EdgeInsets.symmetric(
-                    horizontal: shortLandscape ? 9 : 11,
-                    vertical: shortLandscape ? 4 : 7,
+                    horizontal: shortLandscape ? ToneSpacing.inline : ToneSpacing.densePlus,
+                    vertical: shortLandscape ? ToneSpacing.xxs : ToneSpacing.tightPlus,
                   ),
                   decoration: BoxDecoration(
                     color: _slate1,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(ToneRadii.pill),
                   ),
                   child: Row(
                     children: [
@@ -470,10 +470,10 @@ class _RigModeSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(2),
+      padding: const EdgeInsets.all(ToneSpacing.nano),
       decoration: BoxDecoration(
         color: _slate1.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(ToneRadii.control),
         border: Border.all(color: _white.withValues(alpha: 0.08)),
       ),
       child: Row(
@@ -489,21 +489,21 @@ class _RigModeSwitch extends StatelessWidget {
                   color: mode == entry.$1
                       ? _cyan.withValues(alpha: 0.18)
                       : Colors.transparent,
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(ToneRadii.compact),
                   border: mode == entry.$1
                       ? Border.all(color: _cyan.withValues(alpha: 0.28))
                       : null,
                 ),
                 child: Material(
                   color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(ToneRadii.compact),
                   child: InkWell(
                     key: ValueKey(entry.$3),
                     onTap: () => onChanged(entry.$1),
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(ToneRadii.compact),
                     child: SizedBox(
-                      width: 62,
-                      height: 36,
+                      width: ToneControlMetrics.modeSegmentWidth,
+                      height: ToneControlMetrics.modeSegmentHeight,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -512,7 +512,7 @@ class _RigModeSwitch extends StatelessWidget {
                             size: 11,
                             color: mode == entry.$1 ? _cyan : _slate2,
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: ToneSpacing.xxs),
                           Flexible(
                             child: Text(
                               entry.$2,
@@ -566,7 +566,7 @@ class _Sidebar extends StatelessWidget {
         child: Column(
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(compact ? 8 : 16, 12, compact ? 8 : 16, 18),
+              padding: EdgeInsets.fromLTRB(compact ? ToneSpacing.xs : ToneSpacing.md, ToneSpacing.sm, compact ? ToneSpacing.xs : ToneSpacing.md, ToneSpacing.cardInset),
               child: compact
                   ? const ToneConquestMark(size: 40)
                   : const ToneConquestBrandLockup(
@@ -580,21 +580,21 @@ class _Sidebar extends StatelessWidget {
                   children: [
                   for (var i = 0; i < _items.length; i++)
                     Padding(
-                      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10, vertical: 3),
+                      padding: EdgeInsets.symmetric(horizontal: compact ? ToneSpacing.xs : ToneSpacing.dense, vertical: ToneSpacing.micro),
                       child: Tooltip(
                         message: _items[i].$1,
                         child: Material(
                           color: selectedIndex == i
                               ? _cyan.withValues(alpha: 0.13)
                               : Colors.transparent,
-                          borderRadius: BorderRadius.circular(11),
+                          borderRadius: BorderRadius.circular(ToneRadii.surface),
                           child: InkWell(
                             onTap: () => onSelected(i),
-                            borderRadius: BorderRadius.circular(11),
+                            borderRadius: BorderRadius.circular(ToneRadii.surface),
                             child: SizedBox(
                               height: 46,
                               child: Padding(
-                                padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
+                                padding: EdgeInsets.symmetric(horizontal: compact ? ToneSpacing.xs : ToneSpacing.sm),
                                 child: compact
                                     ? Center(
                                         child: Icon(
@@ -610,7 +610,7 @@ class _Sidebar extends StatelessWidget {
                                             color: selectedIndex == i ? _cyan : _slate2,
                                             size: 20,
                                           ),
-                                          const SizedBox(width: 11),
+                                          const SizedBox(width: ToneSpacing.densePlus),
                                           Text(
                                             _items[i].$1,
                                             style: TextStyle(
@@ -646,7 +646,7 @@ class _Sidebar extends StatelessWidget {
             ),
             if (!compact)
               const Padding(
-                padding: EdgeInsets.only(bottom: 16),
+                padding: EdgeInsets.only(bottom: ToneSpacing.md),
                 child: Text(
                   'ANDROID · LANDSCAPE',
                   style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption, letterSpacing: 0.8),
@@ -679,15 +679,15 @@ class CommunityScreen extends StatelessWidget {
       animation: controller,
       builder: (context, _) {
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(ToneSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const _SectionHeading(eyebrow: 'PRESET EXCHANGE', title: 'Community'),
-              const SizedBox(height: 18),
+              const SizedBox(height: ToneSpacing.cardInset),
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(ToneSpacing.cardInset),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -699,15 +699,15 @@ class CommunityScreen extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: ToneSpacing.tight),
                       const Text(
                         'Import a Tone Conquest preset file, export your own, or share a preset with another player.',
                         style: TextStyle(color: _slate2, fontSize: ToneTypeScale.body),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: ToneSpacing.md),
                       Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
+                        spacing: ToneSpacing.dense,
+                        runSpacing: ToneSpacing.dense,
                         children: [
                           FilledButton.icon(
                             onPressed: () => _import(context),
@@ -725,7 +725,7 @@ class CommunityScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: ToneSpacing.cardInset),
               Row(
                 children: [
                   const Expanded(
@@ -744,7 +744,7 @@ class CommunityScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: ToneSpacing.dense),
               if (controller.presets.isEmpty)
                 const _EmptyState(
                   icon: Icons.people_outline_rounded,
@@ -754,7 +754,7 @@ class CommunityScreen extends StatelessWidget {
               else
                 for (final preset in controller.presets)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 9),
+                    padding: const EdgeInsets.only(bottom: ToneSpacing.inline),
                     child: Card(
                       child: ListTile(
                         leading: const Icon(Icons.graphic_eq_rounded, color: _cyan),
@@ -764,7 +764,7 @@ class CommunityScreen extends StatelessWidget {
                           style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                         ),
                         trailing: Wrap(
-                          spacing: 2,
+                          spacing: ToneSpacing.nano,
                           children: [
                             IconButton(
                               tooltip: 'Export JSON',
@@ -875,7 +875,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             .toList();
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(ToneSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -891,7 +891,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: ToneSpacing.md),
               TextField(
                 controller: _search,
                 onChanged: (_) => setState(() {}),
@@ -900,7 +900,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   prefixIcon: Icon(Icons.search_rounded),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: ToneSpacing.medium),
               Row(
                 children: [
                   const Expanded(
@@ -920,7 +920,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: ToneSpacing.fine),
               if (presets.isEmpty)
                 const _EmptyState(
                   icon: Icons.library_music_outlined,
@@ -930,7 +930,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               else
                 for (final preset in presets)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 9),
+                    padding: const EdgeInsets.only(bottom: ToneSpacing.inline),
                     child: Card(
                       child: ListTile(
                         onTap: () => _runPresetAction(
@@ -980,7 +980,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       ),
                     ),
                   ),
-              const SizedBox(height: 15),
+              const SizedBox(height: ToneSpacing.mediumPlus),
               Card(
                 child: Column(
                   children: [
@@ -1191,21 +1191,21 @@ class _ToolsScreenState extends State<ToolsScreen> {
     final inTune = pitch != null && cents.abs() < 5;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(ToneSpacing.cardInset),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Row(
               children: [
                 Icon(Icons.graphic_eq_rounded, color: _cyan),
-                SizedBox(width: 9),
+                SizedBox(width: ToneSpacing.inline),
                 Text('TUNER', style: TextStyle(
                   color: _white, fontSize: ToneTypeScale.body, fontWeight: FontWeight.w900,
                   letterSpacing: 1.1,
                 )),
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: ToneSpacing.cardInset),
             Text(
               pitch?.note ?? '—',
               textAlign: TextAlign.center,
@@ -1214,7 +1214,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 fontWeight: FontWeight.w800, letterSpacing: -1.5,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: ToneSpacing.tight),
             Text(
               pitch == null
                   ? 'Play a note to tune'
@@ -1223,9 +1223,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
               textAlign: TextAlign.center,
               style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall),
             ),
-            const SizedBox(height: 13),
+            const SizedBox(height: ToneSpacing.smPlus),
             SizedBox(
-              height: 28,
+              height: ToneSpacing.xxl,
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final dotLeft = ((cents.clamp(-50.0, 50.0) + 50) / 100 *
@@ -1241,7 +1241,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                           height: 5,
                           decoration: BoxDecoration(
                             color: _slate0,
-                            borderRadius: BorderRadius.circular(5),
+                            borderRadius: BorderRadius.circular(ToneRadii.small),
                           ),
                         ),
                       ),
@@ -1272,7 +1272,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 Text('SHARP', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: ToneSpacing.medium),
             if (!widget.controller.isRunning)
               OutlinedButton.icon(
                 onPressed: () => _ensureAudio(),
@@ -1296,7 +1296,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   letterSpacing: 0.8,
                 ),
               ),
-            const SizedBox(height: 4),
+            const SizedBox(height: ToneSpacing.xxs),
             const Text(
               'Pitch is measured from the selected input before gate, amp, and effects.',
               textAlign: TextAlign.center,
@@ -1311,21 +1311,21 @@ class _ToolsScreenState extends State<ToolsScreen> {
   Widget _buildMetronomeCard() {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(ToneSpacing.cardInset),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Row(
               children: [
                 Icon(Icons.timer_outlined, color: _cyan),
-                SizedBox(width: 9),
+                SizedBox(width: ToneSpacing.inline),
                 Text('METRONOME', style: TextStyle(
                   color: _white, fontSize: ToneTypeScale.body, fontWeight: FontWeight.w900,
                   letterSpacing: 1.1,
                 )),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: ToneSpacing.md),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -1337,7 +1337,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   ),
                 ),
                 const Padding(
-                  padding: EdgeInsets.only(left: 7, bottom: 5),
+                  padding: EdgeInsets.only(left: ToneSpacing.tightPlus, bottom: ToneSpacing.fine),
                   child: Text('BPM', style: TextStyle(
                     color: _slate2, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w700,
                   )),
@@ -1365,7 +1365,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 Text('240 BPM', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
               ],
             ),
-            const SizedBox(height: 15),
+            const SizedBox(height: ToneSpacing.mediumPlus),
             Row(
               children: [
                 const Text('CLICK LEVEL', style: TextStyle(
@@ -1384,7 +1384,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
               max: 100,
               onChanged: _changeLevel,
             ),
-            const SizedBox(height: 9),
+            const SizedBox(height: ToneSpacing.inline),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -1393,7 +1393,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                     duration: const Duration(milliseconds: 90),
                     width: beat == 0 ? 13 : 10,
                     height: beat == 0 ? 13 : 10,
-                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                    margin: const EdgeInsets.symmetric(horizontal: ToneSpacing.xs),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: _metronomeEnabled && _beatCount % 4 == beat
@@ -1406,7 +1406,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   ),
               ],
             ),
-            const SizedBox(height: 17),
+            const SizedBox(height: ToneSpacing.mdPlus),
             FilledButton.icon(
               key: const ValueKey('metronome-toggle'),
               onPressed: _metronomeBusy ? null : _toggleMetronome,
@@ -1419,7 +1419,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                       ? 'Stop'
                       : 'Start'),
             ),
-            const SizedBox(height: 7),
+            const SizedBox(height: ToneSpacing.tightPlus),
             const Text(
               'The click is mixed after the rig, so it does not pass through your guitar effects.',
               textAlign: TextAlign.center,
@@ -1440,24 +1440,24 @@ class _ToolsScreenState extends State<ToolsScreen> {
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 760;
             return SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(ToneSpacing.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const _SectionHeading(eyebrow: 'PERFORMANCE', title: 'Tools'),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: ToneSpacing.cardInset),
                   if (wide)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(child: _buildTunerCard()),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: ToneSpacing.md),
                         Expanded(child: _buildMetronomeCard()),
                       ],
                     )
                   else ...[
                     _buildTunerCard(),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: ToneSpacing.medium),
                     _buildMetronomeCard(),
                   ],
                 ],
@@ -1505,22 +1505,22 @@ class SettingsScreen extends StatelessWidget {
             : 'Not connected';
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(ToneSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const _SectionHeading(eyebrow: 'PREFERENCES', title: 'Settings'),
-              const SizedBox(height: 18),
+              const SizedBox(height: ToneSpacing.cardInset),
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(ToneSpacing.cardInset),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Row(
                         children: [
                           Icon(Icons.usb_rounded, color: _cyan),
-                          SizedBox(width: 10),
+                          SizedBox(width: ToneSpacing.dense),
                           Text(
                             'Audio connection',
                             style: TextStyle(
@@ -1531,7 +1531,7 @@ class SettingsScreen extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: ToneSpacing.cardInset),
                       _InfoRow(
                         label: 'Engine',
                         value: status == null
@@ -1542,23 +1542,23 @@ class SettingsScreen extends StatelessWidget {
                                     ? 'Running'
                                     : 'Stopped',
                       ),
-                      const SizedBox(height: 13),
+                      const SizedBox(height: ToneSpacing.smPlus),
                       _InfoRow(label: 'Device', value: deviceName),
-                      const SizedBox(height: 13),
+                      const SizedBox(height: ToneSpacing.smPlus),
                       _InfoRow(
                         label: 'Sample rate',
                         value: status != null && status.sampleRate > 0
                             ? '${status.sampleRate} Hz'
                             : '—',
                       ),
-                      const SizedBox(height: 13),
+                      const SizedBox(height: ToneSpacing.smPlus),
                       _InfoRow(label: 'Input channels', value: inputChannels.toString()),
-                      const SizedBox(height: 17),
+                      const SizedBox(height: ToneSpacing.mdPlus),
                       const Text(
                         'Guitar input',
                         style: TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w600),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: ToneSpacing.micro),
                       DropdownButton<int>(
                         value: selectedChannel,
                         isExpanded: true,
@@ -1579,10 +1579,10 @@ class SettingsScreen extends StatelessWidget {
                             ? (channel) => _changeInput(context, channel)
                             : null,
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: ToneSpacing.xs),
                       Wrap(
-                        spacing: 10,
-                        runSpacing: 8,
+                        spacing: ToneSpacing.dense,
+                        runSpacing: ToneSpacing.xs,
                         children: [
                           OutlinedButton.icon(
                             onPressed: () => _refresh(context),
@@ -1619,7 +1619,7 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: ToneSpacing.md),
               Card(
                 child: Column(
                   children: [
@@ -1655,7 +1655,7 @@ class SettingsScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: ToneSpacing.medium),
               const Text(
                 _legalNote,
                 style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
@@ -1688,7 +1688,7 @@ class _SectionHeading extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: ToneSpacing.tight),
         Text(
           title,
           style: const TextStyle(
@@ -1717,11 +1717,11 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 34),
+        padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.wide, vertical: ToneSpacing.pageInset),
         child: Column(
           children: [
             Icon(icon, color: _slate2, size: 34),
-            const SizedBox(height: 13),
+            const SizedBox(height: ToneSpacing.smPlus),
             Text(
               title,
               style: const TextStyle(
@@ -1730,7 +1730,7 @@ class _EmptyState extends StatelessWidget {
                 fontSize: ToneTypeScale.titleSmall,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: ToneSpacing.tight),
             Text(
               description,
               textAlign: TextAlign.center,

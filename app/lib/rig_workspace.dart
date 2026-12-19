@@ -1200,14 +1200,14 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
             width: 352,
             child: Row(
               children: [
-                const SizedBox(width: 7),
+                const SizedBox(width: ToneSpacing.tightPlus),
                 Container(
                   width: 31,
-                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  padding: const EdgeInsets.symmetric(vertical: ToneSpacing.micro),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: const Color(0xFF282828),
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(ToneRadii.tiny),
                   ),
                   child: Text(
                     entry.code,
@@ -1218,7 +1218,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: ToneSpacing.xs),
                 Expanded(
                   child: Text(
                     entry.name,
@@ -1237,13 +1237,13 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                 ),
                 if (entry.slot == activeSlot)
                   const Padding(
-                    padding: EdgeInsets.only(left: 4),
+                    padding: EdgeInsets.only(left: ToneSpacing.xxs),
                     child: Icon(Icons.check_rounded, size: 15, color: Color(0xFFF4D21C)),
                   ),
                 IconButton(
                   tooltip: 'Rename preset',
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                  constraints: const BoxConstraints.tightFor(width: ToneControlMetrics.minTapTarget, height: ToneControlMetrics.minTapTarget),
                   onPressed: () => Navigator.of(context).pop(
                     _PresetMenuResult(entry, _PresetMenuAction.rename),
                   ),
@@ -1252,7 +1252,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                 IconButton(
                   tooltip: 'Delete preset',
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                  constraints: const BoxConstraints.tightFor(width: ToneControlMetrics.minTapTarget, height: ToneControlMetrics.minTapTarget),
                   onPressed: () => Navigator.of(context).pop(
                     _PresetMenuResult(entry, _PresetMenuAction.delete),
                   ),
@@ -1271,7 +1271,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       color: const Color(0xFF1B1B1B),
       elevation: 14,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(ToneRadii.tile),
         side: const BorderSide(color: Color(0x24FFFFFF)),
       ),
     );
@@ -1710,9 +1710,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               children: [
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                    padding: const EdgeInsets.fromLTRB(ToneSpacing.xs, ToneSpacing.xs, ToneSpacing.xs, 0),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(ToneRadii.panel),
                       child: stage,
                     ),
                   ),
@@ -1770,7 +1770,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                                         height: 4,
                                         decoration: BoxDecoration(
                                           color: _rigMuted.withValues(alpha: 0.65),
-                                          borderRadius: BorderRadius.circular(8),
+                                          borderRadius: BorderRadius.circular(ToneRadii.control),
                                         ),
                                       ),
                                     ),
@@ -1778,7 +1778,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: ToneSpacing.sm),
                           ],
                         ),
                       ),
@@ -2003,7 +2003,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      insetPadding: const EdgeInsets.symmetric(horizontal: ToneSpacing.md, vertical: ToneSpacing.dense),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 660;
@@ -2013,10 +2013,10 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
             width: 760,
             height: height,
             child: Container(
-              padding: EdgeInsets.all(compact ? 14 : 16),
+              padding: EdgeInsets.all(compact ? ToneSpacing.medium : ToneSpacing.md),
               decoration: BoxDecoration(
                 color: const Color(0xFF0D1520),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(ToneRadii.expanded),
                 border: Border.all(color: const Color(0x24FFFFFF)),
                 boxShadow: const [
                   BoxShadow(
@@ -2036,7 +2036,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                         height: 36,
                         decoration: BoxDecoration(
                           color: _rigCyan.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(9),
+                          borderRadius: BorderRadius.circular(ToneRadii.tile),
                         ),
                         child: const Icon(
                           Icons.add_rounded,
@@ -2044,7 +2044,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                           size: 21,
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: ToneSpacing.dense),
                       const Expanded(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -2058,7 +2058,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                            SizedBox(height: 2),
+                            SizedBox(height: ToneSpacing.nano),
                             Text(
                               'Choose an effect to place on the routing stage.',
                               maxLines: 1,
@@ -2079,9 +2079,9 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: ToneSpacing.dense),
                   const Divider(height: 1, color: Color(0x1AFFFFFF)),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: ToneSpacing.dense),
                   SizedBox(
                     height: 38,
                     child: TextField(
@@ -2107,23 +2107,23 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                               ),
                         filled: true,
                         fillColor: _rigCard,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                        contentPadding: const EdgeInsets.symmetric(vertical: ToneSpacing.xs),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(9),
+                          borderRadius: BorderRadius.circular(ToneRadii.tile),
                           borderSide: const BorderSide(color: Color(0x20FFFFFF)),
                         ),
                         enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(9),
+                          borderRadius: BorderRadius.circular(ToneRadii.tile),
                           borderSide: const BorderSide(color: Color(0x20FFFFFF)),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(9),
+                          borderRadius: BorderRadius.circular(ToneRadii.tile),
                           borderSide: const BorderSide(color: _rigCyan, width: 1.2),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: ToneSpacing.dense),
                   Expanded(
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2144,7 +2144,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                 color: selected
                                     ? _rigCyan.withValues(alpha: 0.16)
                                     : _rigCard,
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(ToneRadii.control),
                                 clipBehavior: Clip.antiAlias,
                                 child: InkWell(
                                   key: ValueKey(
@@ -2161,7 +2161,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                     height: _familyRowHeight,
                                     child: Padding(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
+                                        horizontal: ToneSpacing.dense,
                                       ),
                                       child: Row(
                                         children: [
@@ -2172,7 +2172,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                                 ? _rigCyan
                                                 : _rigMuted,
                                           ),
-                                          const SizedBox(width: 8),
+                                          const SizedBox(width: ToneSpacing.xs),
                                           Expanded(
                                             child: Text(
                                               family.name,
@@ -2198,7 +2198,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                             },
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: ToneSpacing.dense),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2224,7 +2224,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: ToneSpacing.tight),
                               Expanded(
                                 child: variants.isEmpty
                                     ? const Center(
@@ -2232,12 +2232,12 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             Icon(Icons.search_off_rounded, color: _rigMuted, size: 24),
-                                            SizedBox(height: 8),
+                                            SizedBox(height: ToneSpacing.xs),
                                             Text(
                                               'No matching effects',
                                               style: TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w700),
                                             ),
-                                            SizedBox(height: 3),
+                                            SizedBox(height: ToneSpacing.micro),
                                             Text(
                                               'Try another name or category.',
                                               style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption),
@@ -2249,12 +2249,12 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                   padding: EdgeInsets.zero,
                                   itemCount: variants.length,
                                   separatorBuilder: (_, _) =>
-                                      const SizedBox(height: 5),
+                                      const SizedBox(height: ToneSpacing.fine),
                                   itemBuilder: (context, index) {
                                     final block = variants[index];
                                     return Material(
                                       color: _rigCard,
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(ToneRadii.control),
                                       clipBehavior: Clip.antiAlias,
                                       child: InkWell(
                                         key: ValueKey(
@@ -2268,8 +2268,8 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                           ),
                                           child: Padding(
                                             padding: const EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                              vertical: 8,
+                                              horizontal: ToneSpacing.dense,
+                                              vertical: ToneSpacing.xs,
                                             ),
                                             child: Row(
                                               children: [
@@ -2278,7 +2278,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                                   color: _routingColor(block),
                                                   size: 19,
                                                 ),
-                                                const SizedBox(width: 9),
+                                                const SizedBox(width: ToneSpacing.inline),
                                                 Expanded(
                                                   child: Column(
                                                     crossAxisAlignment:
@@ -2299,7 +2299,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                                               FontWeight.w700,
                                                         ),
                                                       ),
-                                                      const SizedBox(height: 2),
+                                                      const SizedBox(height: ToneSpacing.nano),
                                                       Text(
                                                         block.model.isEmpty
                                                             ? block.family.toUpperCase()
@@ -2317,8 +2317,8 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                                 Container(
                                                   padding:
                                                       const EdgeInsets.symmetric(
-                                                        horizontal: 6,
-                                                        vertical: 3,
+                                                        horizontal: ToneSpacing.tight,
+                                                        vertical: ToneSpacing.micro,
                                                       ),
                                                   decoration: BoxDecoration(
                                                     color: block.isNative
@@ -2351,7 +2351,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                                     ),
                                                   ),
                                                 ),
-                                                const SizedBox(width: 6),
+                                                const SizedBox(width: ToneSpacing.tight),
                                                 const Icon(
                                                   Icons
                                                       .add_circle_outline_rounded,
@@ -2417,12 +2417,12 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
     if (block == null) {
       return Container(
         color: _rigDock,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.md, vertical: ToneSpacing.sm),
         alignment: Alignment.centerLeft,
         child: const Row(
           children: [
             Icon(Icons.tune_rounded, color: _rigMuted, size: 20),
-            SizedBox(width: 10),
+            SizedBox(width: ToneSpacing.dense),
             Expanded(
               child: Text(
                 'Select a block to edit its parameters.',
@@ -2484,10 +2484,10 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
       return Container(
         key: ValueKey('rig-parameter-$id'),
         margin: const EdgeInsets.symmetric(horizontal: ToneSpacing.xxs, vertical: ToneSpacing.xxs),
-        padding: EdgeInsets.all(widget.fullScreen ? ToneSpacing.sm : ToneSpacing.xs - 1),
+        padding: EdgeInsets.all(widget.fullScreen ? ToneSpacing.sm : ToneSpacing.xs - ToneSpacing.hairline),
         decoration: BoxDecoration(
           color: _rigCard,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(ToneRadii.medium),
           border: Border.all(color: const Color(0x1FFFFFFF)),
         ),
         child: _BottomParameter(
@@ -2503,10 +2503,10 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
     final panel = Container(
       color: _rigDock,
       padding: EdgeInsets.fromLTRB(
-        widget.fullScreen ? ToneSpacing.xl - 2 : ToneSpacing.panel - 2,
-        widget.fullScreen ? ToneSpacing.md : ToneSpacing.xs - 1,
-        widget.fullScreen ? ToneSpacing.xl - 2 : ToneSpacing.panel - 2,
-        widget.fullScreen ? 18 : 7,
+        widget.fullScreen ? ToneSpacing.xl - ToneSpacing.nano : ToneSpacing.panel - ToneSpacing.nano,
+        widget.fullScreen ? ToneSpacing.md : ToneSpacing.xs - ToneSpacing.hairline,
+        widget.fullScreen ? ToneSpacing.xl - ToneSpacing.nano : ToneSpacing.panel - ToneSpacing.nano,
+        widget.fullScreen ? ToneSpacing.cardInset : ToneSpacing.tightPlus,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2518,11 +2518,11 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 height: widget.fullScreen ? ToneControlMetrics.fxBlockSize - 10 : 34,
                 decoration: BoxDecoration(
                   color: _rigCyan.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(ToneRadii.tile),
                 ),
                 child: Icon(block.icon, color: _rigCyan, size: widget.fullScreen ? 23 : 19),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: ToneSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2538,7 +2538,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: ToneSpacing.nano),
                     Text(
                       isNamAmp ? 'NEURAL AMP MODELER' : (block.isNative ? 'NATIVE DSP PARAMETERS' : 'CATALOG PREVIEW · DSP NOT CONNECTED'),
                       style: const TextStyle(
@@ -2556,7 +2556,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                   controller.enabled(block.id) ? 'ON' : 'BYPASS',
                   style: const TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800),
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: ToneSpacing.fine),
                 Switch.adaptive(
                   value: controller.enabled(block.id),
                   activeTrackColor: _rigCyan,
@@ -2602,7 +2602,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
             Row(
               children: [
                 const Icon(Icons.memory_rounded, color: _rigTeal, size: 18),
-                const SizedBox(width: 9),
+                const SizedBox(width: ToneSpacing.inline),
                 Expanded(
                   child: Text(
                     controller.namModelName ?? 'No NAM capture loaded',
@@ -2612,10 +2612,10 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                   ),
                 ),
                 if (controller.namModelBusy)
-                  const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  const SizedBox(width: ToneSpacing.cardInset, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 else if (controller.namModelName != null)
                   TextButton(onPressed: () => controller.unloadNamModel(), child: const Text('Unload')),
-                const SizedBox(width: 6),
+                const SizedBox(width: ToneSpacing.tight),
                 FilledButton.tonalIcon(
                   onPressed: controller.namModelBusy ? null : () => controller.selectNamModel(),
                   icon: const Icon(Icons.folder_open_rounded, size: 17),
@@ -2625,14 +2625,14 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
             ),
           ],
           if (isGate && !widget.fullScreen) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: ToneSpacing.xxs),
             Row(
               children: [
                 const Text(
                   'GATE REDUCTION',
                   style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: ToneSpacing.dense),
                 Expanded(
                   child: LinearProgressIndicator(
                     value: gateStatus == 'OPEN' || gateStatus == 'REDUCING'
@@ -2643,14 +2643,14 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                     color: _rigTeal,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: ToneSpacing.xs),
                 Text(
                   gateStatus == 'OPEN' || gateStatus == 'REDUCING'
                       ? '${gateReductionDb.toStringAsFixed(1)} dB'
                       : '-- dB',
                   style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.caption),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: ToneSpacing.xs),
                 Text(
                   gateStatus,
                   style: const TextStyle(
@@ -2663,14 +2663,14 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
             ),
           ],
           if (isCompressor && !widget.fullScreen) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: ToneSpacing.xxs),
             Row(
               children: [
                 const Text(
                   'GAIN REDUCTION',
                   style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: ToneSpacing.dense),
                 Expanded(
                   child: LinearProgressIndicator(
                     value: (compressorReductionDb / 24).clamp(0.0, 1.0),
@@ -2679,7 +2679,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                     color: _rigTeal,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: ToneSpacing.xs),
                 Text(
                   '${compressorReductionDb.toStringAsFixed(1)} dB',
                   style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.caption),
@@ -2689,7 +2689,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
           ],
           if (block.id == 'gate_sidechain' && !widget.fullScreen)
             const Padding(
-              padding: EdgeInsets.only(top: 4),
+              padding: EdgeInsets.only(top: ToneSpacing.xxs),
               child: Text(
                 'INTERNAL SIDECHAIN DETECTOR · HPF APPLIES TO DETECTION ONLY',
                 style: TextStyle(
@@ -2701,7 +2701,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
             ),
           if (block.id == 'gate_adaptive' && !widget.fullScreen)
             const Padding(
-              padding: EdgeInsets.only(top: 4),
+              padding: EdgeInsets.only(top: ToneSpacing.xxs),
               child: Text(
                 'ADAPTIVE NOISE-FLOOR TRACKING',
                 style: TextStyle(
@@ -2722,7 +2722,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
               ),
             ),
           ] else
-            const SizedBox(height: 8),
+            const SizedBox(height: ToneSpacing.xs),
           if (pageCount > 1)
             Row(
               children: [
@@ -2736,7 +2736,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                   tooltip: 'Previous parameter page',
                   onPressed: page > 0 ? () => widget.onParameterPageChanged(page - 1) : null,
                   icon: const Icon(Icons.chevron_left_rounded),
-                  constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                  constraints: const BoxConstraints.tightFor(width: ToneControlMetrics.iconButton, height: ToneControlMetrics.iconButton),
                   visualDensity: VisualDensity.compact,
                 ),
                 Text(
@@ -2749,7 +2749,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                   tooltip: 'Next parameter page',
                   onPressed: page < pageCount - 1 ? () => widget.onParameterPageChanged(page + 1) : null,
                   icon: const Icon(Icons.chevron_right_rounded),
-                  constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                  constraints: const BoxConstraints.tightFor(width: ToneControlMetrics.iconButton, height: ToneControlMetrics.iconButton),
                   visualDensity: VisualDensity.compact,
                 ),
               ],
@@ -2768,14 +2768,14 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                         builder: (context, constraints) {
                           final columns = constraints.maxWidth > 920 ? 3 : 2;
                           return GridView.builder(
-                            padding: const EdgeInsets.only(top: 8),
+                            padding: const EdgeInsets.only(top: ToneSpacing.xs),
                             physics: const ClampingScrollPhysics(),
                             itemCount: pageIds.length,
                             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: columns,
                               mainAxisExtent: 154,
-                              crossAxisSpacing: 14,
-                              mainAxisSpacing: 10,
+                              crossAxisSpacing: ToneSpacing.medium,
+                              mainAxisSpacing: ToneSpacing.dense,
                             ),
                             itemBuilder: (_, index) => parameterControl(index),
                           );
@@ -2808,7 +2808,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 : const Row(
                     children: [
                       Icon(Icons.info_outline_rounded, color: Colors.amber, size: 18),
-                      SizedBox(width: 9),
+                      SizedBox(width: ToneSpacing.inline),
                       Expanded(child: Text(
                         'The native audio-processing module for this effect is not connected yet.',
                         style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.bodySmall),
@@ -3237,10 +3237,10 @@ class _ChoiceDropdown extends StatelessWidget {
     return Container(
       key: ValueKey('rig-choice-$id'),
       height: 42,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.dense),
       decoration: BoxDecoration(
         color: _rigCard,
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(ToneRadii.tile),
         border: Border.all(color: accentColor.withValues(alpha: 0.38)),
       ),
       child: DropdownButtonHideUnderline(
@@ -3250,7 +3250,7 @@ class _ChoiceDropdown extends StatelessWidget {
           isExpanded: true,
           icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
           dropdownColor: _rigCard,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(ToneRadii.medium),
           style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w700),
           items: [
             for (final option in options)
@@ -3288,10 +3288,10 @@ class _EqBandTypeSelector extends StatelessWidget {
     return Container(
       key: const ValueKey('rig-eq-band-type-dropdown'),
       height: 42,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.dense),
       decoration: BoxDecoration(
         color: _rigCard,
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(ToneRadii.tile),
         border: Border.all(color: _rigCyan.withValues(alpha: 0.38)),
       ),
       child: DropdownButtonHideUnderline(
@@ -3300,7 +3300,7 @@ class _EqBandTypeSelector extends StatelessWidget {
           isExpanded: true,
           icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
           dropdownColor: _rigCard,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(ToneRadii.medium),
           style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w700),
           items: [
             for (var i = 0; i < labels.length; i++)
@@ -3434,7 +3434,7 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
                   ),
                 ),
               ),
-              const SizedBox(width: 18),
+              const SizedBox(width: ToneSpacing.cardInset),
               SizedBox(
                 width: math.max(250.0, constraints.maxWidth - size - 24).toDouble(),
                 height: size,
@@ -3452,13 +3452,13 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
                         letterSpacing: 0.7,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: ToneSpacing.tight),
                     Container(
                       height: 42,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.dense),
                       decoration: BoxDecoration(
                         color: _rigCard,
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(ToneRadii.tile),
                         border: Border.all(color: _rigCyan.withValues(alpha: 0.38)),
                       ),
                       child: DropdownButtonHideUnderline(
@@ -3467,7 +3467,7 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
                           value: _selectedMic,
                           isExpanded: true,
                           dropdownColor: _rigCard,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(ToneRadii.medium),
                           style: const TextStyle(
                             color: _rigText,
                             fontSize: ToneTypeScale.bodySmall,
@@ -3483,7 +3483,7 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 7),
+                    const SizedBox(height: ToneSpacing.tightPlus),
                     _micSlider('Position', ids[0]),
                     _micSlider('Proximity', ids[1]),
                     _micSlider('Level', ids[2]),
@@ -3598,7 +3598,7 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
             ),
           ),
           SizedBox(
-            width: 34,
+            width: ToneSpacing.pageInset,
             child: Text(
               widget.controller.parameter(id).round().toString(),
               textAlign: TextAlign.end,
