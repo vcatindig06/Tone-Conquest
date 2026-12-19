@@ -841,7 +841,7 @@ class _RoutingTopBar extends StatelessWidget {
             ? _stageLit
             : const Color(0xFF262626);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.hairline.ToneSpacing.fine),
+      padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.hairlinePlus),
       child: Material(
         color: background,
         borderRadius: BorderRadius.circular(ToneRadii.tiny),

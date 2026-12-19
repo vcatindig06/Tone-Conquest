@@ -33,6 +33,7 @@ abstract final class ToneTypeScale {
 /// Shared spacing rhythm used by page, card, and parameter layouts.
 abstract final class ToneSpacing {
   static const double hairline = 1;
+  static const double hairlinePlus = 1.5;
   static const double nano = 2;
   static const double micro = 3;
   static const double xxs = 4;

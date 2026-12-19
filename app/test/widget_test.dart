@@ -48,6 +48,8 @@ void main() {
     expect(ToneTypeScale.micro, lessThan(ToneTypeScale.caption));
     expect(ToneTypeScale.caption, lessThan(ToneTypeScale.body));
     expect(ToneTypeScale.body, lessThan(ToneTypeScale.title));
+    expect(ToneSpacing.hairline, lessThan(ToneSpacing.hairlinePlus));
+    expect(ToneSpacing.hairlinePlus, lessThan(ToneSpacing.nano));
     expect(ToneSpacing.xxs, lessThan(ToneSpacing.xs));
     expect(ToneSpacing.xs, lessThan(ToneSpacing.sm));
     expect(ToneSpacing.sm, lessThan(ToneSpacing.md));
