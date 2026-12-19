@@ -810,9 +810,73 @@ class _LibraryScreenState extends State<LibraryScreen> {
   final TextEditingController _search = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    widget.controller.refreshNamModels();
+  }
+
+  @override
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  Future<void> _runNamLibraryAction(
+    Future<bool> Function() action,
+    String successMessage,
+  ) async {
+    final succeeded = await action();
+    if (!mounted) return;
+    if (succeeded) {
+      _showNotice(context, successMessage);
+    } else {
+      final error = widget.controller.namModelError;
+      if (error != null && error.isNotEmpty) _showNotice(context, error);
+    }
+  }
+
+  Future<void> _importNamModel() async {
+    await _runNamLibraryAction(
+      widget.controller.selectNamModel,
+      'NAM capture imported and selected.',
+    );
+  }
+
+  Future<void> _loadNamModel(NamModelSummary model) async {
+    await _runNamLibraryAction(
+      () => widget.controller.loadNamModel(model.id),
+      'Loaded ${model.name}.',
+    );
+  }
+
+  Future<void> _deleteNamModel(NamModelSummary model) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete NAM capture?'),
+        content: Text(
+          model.selected
+              ? 'Delete "${model.name}"? The active capture will be unloaded first.'
+              : 'Delete "${model.name}" from this device?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('delete-nam-model-confirm'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _runNamLibraryAction(
+      () => widget.controller.deleteNamModel(model.id),
+      'NAM capture deleted.',
+    );
   }
 
   Future<void> _saveCurrent() async {
@@ -983,15 +1047,120 @@ class _LibraryScreenState extends State<LibraryScreen> {
               const SizedBox(height: ToneSpacing.mediumPlus),
               Card(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const ListTile(
-                      leading: Icon(Icons.graphic_eq_rounded, color: _cyan),
-                      title: Text('NAM models'),
+                    ListTile(
+                      leading: const Icon(Icons.graphic_eq_rounded, color: _cyan),
+                      title: const Text('NAM captures'),
                       subtitle: Text(
-                        'Load or replace a .nam capture from the dedicated NAM block in Rig.',
-                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                        '${widget.controller.namModels.length} installed · .nam format',
+                        style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                      ),
+                      trailing: Wrap(
+                        spacing: ToneSpacing.tight,
+                        children: [
+                          IconButton(
+                            key: const ValueKey('nam-model-refresh'),
+                            tooltip: 'Refresh NAM library',
+                            onPressed: widget.controller.namModelBusy
+                                ? null
+                                : widget.controller.refreshNamModels,
+                            icon: const Icon(Icons.refresh_rounded, color: _slate2),
+                          ),
+                          FilledButton.tonalIcon(
+                            key: const ValueKey('nam-model-import'),
+                            onPressed: widget.controller.namModelBusy
+                                ? null
+                                : _importNamModel,
+                            icon: const Icon(Icons.file_upload_outlined, size: 17),
+                            label: const Text('Import'),
+                          ),
+                        ],
                       ),
                     ),
+                    if (widget.controller.namModelBusy)
+                      const LinearProgressIndicator(minHeight: 2),
+                    if (widget.controller.namModelError != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          ToneSpacing.cardInset,
+                          ToneSpacing.tight,
+                          ToneSpacing.cardInset,
+                          ToneSpacing.tight,
+                        ),
+                        child: Text(
+                          widget.controller.namModelError!,
+                          key: const ValueKey('nam-model-error'),
+                          style: const TextStyle(
+                            color: Color(0xFFFF8B80),
+                            fontSize: ToneTypeScale.caption,
+                          ),
+                        ),
+                      ),
+                    const Divider(height: 1, color: Color(0x1AFFFFFF)),
+                    if (widget.controller.namModels.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(ToneSpacing.cardInset),
+                        child: _EmptyState(
+                          icon: Icons.graphic_eq_rounded,
+                          title: 'No NAM captures yet',
+                          description: 'Import a .nam file to keep it on this device and load it into the NAM block.',
+                        ),
+                      )
+                    else
+                      for (final model in widget.controller.namModels)
+                        ListTile(
+                          key: ValueKey('nam-model-row-${model.id}'),
+                          leading: Icon(
+                            model.selected
+                                ? Icons.check_circle_rounded
+                                : Icons.memory_rounded,
+                            color: model.selected ? _cyan : _slate2,
+                          ),
+                          title: Text(
+                            model.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: _white, fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(
+                            '${_formatBytes(model.sizeBytes)} · Added ${_formatDate(model.updatedAt)}${model.selected ? ' · Selected' : ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                          ),
+                          trailing: Wrap(
+                            spacing: ToneSpacing.nano,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (!model.selected)
+                                TextButton(
+                                  key: ValueKey('nam-model-load-${model.id}'),
+                                  onPressed: widget.controller.namModelBusy
+                                      ? null
+                                      : () => _loadNamModel(model),
+                                  child: const Text('Load'),
+                                )
+                              else
+                                const Text(
+                                  'ACTIVE',
+                                  style: TextStyle(
+                                    color: _cyan,
+                                    fontSize: ToneTypeScale.micro,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              IconButton(
+                                key: ValueKey('nam-model-delete-${model.id}'),
+                                tooltip: 'Delete NAM capture',
+                                onPressed: widget.controller.namModelBusy
+                                    ? null
+                                    : () => _deleteNamModel(model),
+                                icon: const Icon(Icons.delete_outline_rounded, color: _slate2),
+                              ),
+                            ],
+                          ),
+                        ),
                     const Divider(height: 1, color: Color(0x1AFFFFFF)),
                     const ListTile(
                       leading: Icon(Icons.waves_rounded, color: _cyan),
@@ -1813,6 +1982,17 @@ Future<void> _runPresetAction(
     if (!context.mounted) return;
     _showNotice(context, 'Operation failed: $error');
   }
+}
+
+String _formatBytes(int bytes) {
+  if (bytes < 1024) return '${bytes} B';
+  if (bytes < 1024 * 1024) {
+    return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  }
+  if (bytes < 1024 * 1024 * 1024) {
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+  return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
 }
 
 String _formatDate(DateTime date) {

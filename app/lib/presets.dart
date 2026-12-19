@@ -735,10 +735,14 @@ class ToneController extends ChangeNotifier {
   bool _busy = false;
   bool _namModelBusy = false;
   String? _namModelName;
+  String? _namModelError;
+  List<NamModelSummary> _namModels = const [];
 
   EngineStatus? get status => _status;
   bool get namModelBusy => _namModelBusy;
   String? get namModelName => _namModelName;
+  String? get namModelError => _namModelError;
+  List<NamModelSummary> get namModels => List.unmodifiable(_namModels);
   List<PresetSummary> get presets => List.unmodifiable(_presets);
   String? get currentPresetId => _currentPresetId;
   String? get currentPresetName => _currentPresetName;
@@ -801,7 +805,46 @@ class ToneController extends ChangeNotifier {
     } else if (!await EngineChannel.namModelLoaded()) {
       _namModelName = null;
     }
+    await _reloadNamModels();
+    final selectedModels = _namModels.where((model) => model.selected);
+    if (selectedModels.isNotEmpty) {
+      _namModelName = selectedModels.first.name;
+    }
     notifyListeners();
+  }
+
+  Future<void> _reloadNamModels() async {
+    try {
+      _namModels = await EngineChannel.listNamModels();
+    } catch (_) {
+      // Keep the last known local inventory if the platform is unavailable.
+    }
+  }
+
+  Future<void> refreshNamModels() async {
+    await _reloadNamModels();
+    notifyListeners();
+  }
+
+  Future<T?> _runNamModelOperation<T>(Future<T> Function() action) async {
+    if (_namModelBusy) return null;
+    _namModelBusy = true;
+    _namModelError = null;
+    notifyListeners();
+    try {
+      final value = await action();
+      await _reloadNamModels();
+      return value;
+    } on PlatformException catch (error) {
+      _namModelError = error.message ?? 'NAM capture operation failed.';
+      return null;
+    } catch (error) {
+      _namModelError = error.toString();
+      return null;
+    } finally {
+      _namModelBusy = false;
+      notifyListeners();
+    }
   }
 
   Future<bool> connect() async {
@@ -832,32 +875,48 @@ class ToneController extends ChangeNotifier {
   }
 
   Future<bool> selectNamModel() async {
-    if (_namModelBusy) return false;
-    _namModelBusy = true;
+    final name = await _runNamModelOperation<String>(
+      EngineChannel.selectNamModel,
+    );
+    if (name == null || name.isEmpty) return false;
+    _namModelName = name;
     notifyListeners();
-    try {
-      final name = await EngineChannel.selectNamModel();
-      if (name == null || name.isEmpty) return false;
-      _namModelName = name;
-      return true;
-    } finally {
-      _namModelBusy = false;
+    return true;
+  }
+
+  Future<bool> loadNamModel(String id) async {
+    final name = await _runNamModelOperation<String>(
+      () => EngineChannel.loadNamModel(id),
+    );
+    if (name == null || name.isEmpty) return false;
+    _namModelName = name;
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> deleteNamModel(String id) async {
+    final wasSelected = _namModels.any(
+      (model) => model.id == id && model.selected,
+    );
+    final deleted = await _runNamModelOperation<bool>(
+      () => EngineChannel.deleteNamModel(id),
+    );
+    if (deleted == true && wasSelected) {
+      _namModelName = null;
       notifyListeners();
     }
+    return deleted == true;
   }
 
   Future<bool> unloadNamModel() async {
-    if (_namModelBusy) return false;
-    _namModelBusy = true;
-    notifyListeners();
-    try {
-      final unloaded = await EngineChannel.unloadNamModel();
-      if (unloaded) _namModelName = null;
-      return unloaded;
-    } finally {
-      _namModelBusy = false;
+    final unloaded = await _runNamModelOperation<bool>(
+      EngineChannel.unloadNamModel,
+    );
+    if (unloaded == true) {
+      _namModelName = null;
       notifyListeners();
     }
+    return unloaded == true;
   }
 
   Future<void> setParameter(int id, double value) async {

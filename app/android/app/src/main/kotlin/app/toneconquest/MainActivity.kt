@@ -86,6 +86,9 @@ class MainActivity : FlutterActivity() {
                             )
                         }
                         "selectNamModel" -> launchNamModelImport(result)
+                        "listNamModels" -> result.success(listNamModels())
+                        "loadNamModel" -> loadNamModelById(call.argument<String>("id"), result)
+                        "deleteNamModel" -> deleteNamModelById(call.argument<String>("id"), result)
                         "unloadNamModel" -> {
                             val status = EngineNative.nativeUnloadNamModel()
                             if (status == 0) {
@@ -351,6 +354,141 @@ class MainActivity : FlutterActivity() {
         startActivityForResult(intent, REQUEST_EXPORT_PRESET)
     }
 
+    private fun namModelsDirectory(): File {
+        return File(filesDir, "nam-models").apply { if (!exists()) mkdirs() }
+    }
+
+    private fun namModelDisplayName(fileName: String): String {
+        // Imported file names are UUID-prefixed to avoid collisions.
+        return if (fileName.length > 37 && fileName[36] == '-') {
+            fileName.substring(37)
+        } else {
+            fileName
+        }
+    }
+
+    private fun requireNamModelFile(id: String?): File {
+        val safeId = id?.trim().orEmpty()
+        require(NAM_MODEL_ID_PATTERN.matches(safeId)) {
+            "Invalid NAM model identifier."
+        }
+        val directory = namModelsDirectory().canonicalFile
+        val file = File(directory, safeId).canonicalFile
+        require(file.parentFile == directory &&
+            file.extension.equals("nam", ignoreCase = true)) {
+            "NAM model is outside the local capture library."
+        }
+        require(file.isFile) { "NAM capture was not found on this device." }
+        return file
+    }
+
+    private fun listNamModels(): List<Map<String, Any>> {
+        val preferences = getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
+        val activePath = preferences.getString(PREF_ACTIVE_NAM_MODEL, null)
+            ?.let { runCatching { File(it).canonicalPath }.getOrNull() }
+
+        return namModelsDirectory().listFiles()
+            ?.filter { it.isFile && it.extension.equals("nam", ignoreCase = true) }
+            ?.sortedByDescending { it.lastModified() }
+            ?.map { file ->
+                val canonicalPath = runCatching { file.canonicalPath }.getOrNull()
+                mapOf(
+                    "id" to file.name,
+                    "name" to namModelDisplayName(file.name),
+                    "sizeBytes" to file.length(),
+                    "updatedAt" to file.lastModified(),
+                    "selected" to (canonicalPath != null && canonicalPath == activePath),
+                )
+            }
+            ?: emptyList()
+    }
+
+    private fun namLoadError(status: Int): String {
+        return when (status) {
+            1 -> "Invalid NAM model path."
+            2 -> "The NAM model could not be loaded. Check its format, channel count, and sample rate."
+            3 -> "The previous NAM model swap is still being applied. Try again after audio processing resumes."
+            else -> "NAM support is unavailable in this build."
+        }
+    }
+
+    private fun loadNamModelById(id: String?, result: MethodChannel.Result) {
+        namModelExecutor.execute {
+            try {
+                val target = requireNamModelFile(id)
+                val status = EngineNative.nativeLoadNamModel(target.absolutePath)
+                if (status != 0) {
+                    runOnUiThread {
+                        result.error("nam_load_failed", namLoadError(status), status)
+                    }
+                    return@execute
+                }
+
+                val name = namModelDisplayName(target.name)
+                getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
+                    .edit()
+                    .putString(PREF_ACTIVE_NAM_MODEL, target.absolutePath)
+                    .putString(PREF_ACTIVE_NAM_MODEL_NAME, name)
+                    .apply()
+                runOnUiThread { result.success(name) }
+            } catch (error: Throwable) {
+                runOnUiThread {
+                    result.error(
+                        "nam_library_load_failed",
+                        error.message ?: "NAM capture could not be loaded.",
+                        null,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun deleteNamModelById(id: String?, result: MethodChannel.Result) {
+        namModelExecutor.execute {
+            try {
+                val target = requireNamModelFile(id)
+                val preferences = getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
+                val activePath = preferences.getString(PREF_ACTIVE_NAM_MODEL, null)
+                    ?.let { runCatching { File(it).canonicalPath }.getOrNull() }
+                val deletingActive = activePath == target.canonicalPath
+
+                // Retire the active DSP model before unlinking its backing file.
+                if (deletingActive) {
+                    val status = EngineNative.nativeUnloadNamModel()
+                    if (status != 0) {
+                        runOnUiThread {
+                            result.error(
+                                "nam_unload_pending",
+                                "The active capture could not be unloaded yet. Try again after audio processing resumes.",
+                                status,
+                            )
+                        }
+                        return@execute
+                    }
+                }
+
+                if (!target.delete()) {
+                    throw IllegalStateException("NAM capture file could not be deleted.")
+                }
+                if (deletingActive) {
+                    preferences.edit()
+                        .remove(PREF_ACTIVE_NAM_MODEL)
+                        .remove(PREF_ACTIVE_NAM_MODEL_NAME)
+                        .apply()
+                }
+                runOnUiThread { result.success(true) }
+            } catch (error: Throwable) {
+                runOnUiThread {
+                    result.error(
+                        "nam_library_delete_failed",
+                        error.message ?: "NAM capture could not be deleted.",
+                        null,
+                    )
+                }
+            }
+        }
+    }
+
     private fun launchNamModelImport(result: MethodChannel.Result) {
         require(pendingNamResult == null) { "A NAM model selection is already open" }
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -385,7 +523,7 @@ class MainActivity : FlutterActivity() {
                     .take(90)
                     .ifBlank { "amp-model.nam" }
 
-                val directory = File(filesDir, "nam-models").apply { if (!exists()) mkdirs() }
+                val directory = namModelsDirectory()
                 val target = File(directory, "${UUID.randomUUID()}-$safeName")
                 val temporary = File(directory, target.name + ".tmp")
                 val input = contentResolver.openInputStream(uri)
@@ -417,12 +555,7 @@ class MainActivity : FlutterActivity() {
                 if (status != 0) {
                     target.delete()
                     installedFile = null
-                    val message = when (status) {
-                        1 -> "Invalid NAM model path."
-                        2 -> "The NAM model could not be loaded. Check its format and sample rate."
-                        3 -> "The previous NAM model swap is still being applied. Try again after the amp stage processes audio."
-                        else -> "NAM support is unavailable in this build."
-                    }
+                    val message = namLoadError(status)
                     runOnUiThread {
                         result.error("nam_load_failed", message, status)
                     }
@@ -522,6 +655,9 @@ class MainActivity : FlutterActivity() {
         const val NAM_PREFERENCES = "tone_conquest_nam"
         const val PREF_ACTIVE_NAM_MODEL = "active_model_path"
         const val PREF_ACTIVE_NAM_MODEL_NAME = "active_model_name"
+        val NAM_MODEL_ID_PATTERN = Regex(
+            """^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}-[A-Za-z0-9._ -]{1,90}\.nam$""",
+        )
         val ID_PATTERN = Regex("^[A-Za-z0-9_-]{1,80}$")
     }
 }

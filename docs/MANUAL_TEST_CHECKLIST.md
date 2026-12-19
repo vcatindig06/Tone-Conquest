@@ -47,3 +47,13 @@ Host tests verify the tuner against a synthetic 440 Hz tone and verify metronome
 - [ ] Move the main-lane gain to column 5; confirm the branch no longer inherits that post-split gain.
 - [ ] Bypass or remove every block in a branch; confirm the branch stops contributing at its merge node.
 - [ ] Route the main and branch outputs to different buses; confirm each lane reaches only its selected output.
+
+## NAM capture library and lifecycle
+- [ ] Import a valid mono `.nam` capture; confirm it appears in Library with file size and selected state.
+- [ ] Import an invalid extension or malformed model; confirm the error is visible and the existing active capture remains selected.
+- [ ] Load a previously imported capture from Library without reopening the document picker.
+- [ ] Delete an inactive capture and confirm the active capture remains loaded.
+- [ ] Delete the selected capture; confirm it unloads first and the NAM block reports no capture loaded.
+- [ ] Restart the app and confirm the selected capture is restored before audio starts.
+- [ ] Change audio device/sample rate and confirm an incompatible capture falls back safely without crashing.
+- [ ] Replace a capture while audio is running; confirm a clean block-boundary model handoff.

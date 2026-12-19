@@ -14,7 +14,7 @@ stereo outputs, and shape the sound with native effects or a Neural Amp Modeler
 - Save and load presets; use scenes for snapshots and assign effects to stomp
   switches.
 - Tune from the selected dry input and run a metronome mixed after the rig.
-- Load, replace, and unload `.nam` captures in the separate NAM Amp + Cab block.
+- Load and manage locally installed `.nam` captures from Library; the separate NAM Amp + Cab block applies the selected model.
 
 ## Repository layout
 

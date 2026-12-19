@@ -2623,6 +2623,18 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 ),
               ],
             ),
+            if (controller.namModelError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: ToneSpacing.tight),
+                child: Text(
+                  controller.namModelError!,
+                  key: const ValueKey('nam-model-error'),
+                  style: const TextStyle(
+                    color: Color(0xFFFF8B80),
+                    fontSize: ToneTypeScale.caption,
+                  ),
+                ),
+              ),
           ],
           if (isGate && !widget.fullScreen) ...[
             const SizedBox(height: ToneSpacing.xxs),

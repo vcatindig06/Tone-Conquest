@@ -60,6 +60,36 @@ class EngineStatus {
   );
 }
 
+class NamModelSummary {
+  const NamModelSummary({
+    required this.id,
+    required this.name,
+    required this.sizeBytes,
+    required this.updatedAt,
+    required this.selected,
+  });
+
+  final String id;
+  final String name;
+  final int sizeBytes;
+  final DateTime updatedAt;
+  final bool selected;
+
+  factory NamModelSummary.fromMap(Map<Object?, Object?> map) {
+    final rawSize = map['sizeBytes'];
+    final rawUpdatedAt = map['updatedAt'];
+    return NamModelSummary(
+      id: map['id'] as String,
+      name: map['name'] as String? ?? 'Unnamed NAM capture',
+      sizeBytes: rawSize is num ? rawSize.toInt() : 0,
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(
+        rawUpdatedAt is num ? rawUpdatedAt.toInt() : 0,
+      ),
+      selected: map['selected'] == true,
+    );
+  }
+}
+
 /// The platform channel to the C++ engine.
 ///
 /// One method per tc_api.h function. MainActivity answers them from
@@ -109,22 +139,39 @@ class EngineChannel {
     }
   }
 
-  /// Opens the Android document picker and loads a selected Neural Amp Modeler
-  /// model into the Clean Amp stage. Null means cancelled or failed.
-  static Future<String?> selectNamModel() async {
-    try {
-      return await _channel.invokeMethod<String>('selectNamModel');
-    } catch (_) {
-      return null;
-    }
+  /// Opens the Android document picker and imports a NAM capture.
+  /// Cancellation returns null; validation and load errors propagate.
+  static Future<String?> selectNamModel() {
+    return _channel.invokeMethod<String>('selectNamModel');
+  }
+
+  static Future<List<NamModelSummary>> listNamModels() async {
+    final raw = await _channel.invokeMethod<List<dynamic>>('listNamModels') ??
+        const <dynamic>[];
+    return raw
+        .whereType<Map>()
+        .map(
+          (item) => NamModelSummary.fromMap(
+            Map<Object?, Object?>.from(item),
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  static Future<String?> loadNamModel(String id) {
+    return _channel.invokeMethod<String>('loadNamModel', {'id': id});
+  }
+
+  static Future<bool> deleteNamModel(String id) async {
+    return await _channel.invokeMethod<bool>(
+          'deleteNamModel',
+          {'id': id},
+        ) ??
+        false;
   }
 
   static Future<bool> unloadNamModel() async {
-    try {
-      return await _channel.invokeMethod<bool>('unloadNamModel') ?? false;
-    } catch (_) {
-      return false;
-    }
+    return await _channel.invokeMethod<bool>('unloadNamModel') ?? false;
   }
 
   static Future<bool> namModelLoaded() async {

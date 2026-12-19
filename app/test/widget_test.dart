@@ -10,6 +10,8 @@ import 'package:tone_conquest/presets.dart';
 
 const MethodChannel _engineChannel = MethodChannel('app.toneconquest/engine');
 bool _testEngineRunning = false;
+final List<Map<Object?, Object?>> _mockNamModels = [];
+String? _mockActiveNamModelId;
 final List<Map<Object?, Object?>> _metronomeWrites = [];
 final List<Map<Object?, Object?>> _parameterWrites = [];
 
@@ -62,6 +64,8 @@ void main() {
 
   setUp(() {
     _testEngineRunning = false;
+    _mockNamModels.clear();
+    _mockActiveNamModelId = null;
     _metronomeWrites.clear();
     _parameterWrites.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -86,7 +90,51 @@ void main() {
         case 'listPresets':
           return <Map<String, Object?>>[];
         case 'selectNamModel':
+          if (!_mockNamModels.any((model) => model['id'] == '12345678-1234-1234-1234-123456789012-Test Capture.nam')) {
+            _mockNamModels.add({
+              'id': '12345678-1234-1234-1234-123456789012-Test Capture.nam',
+              'name': 'Test Capture.nam',
+              'sizeBytes': 2048,
+              'updatedAt': DateTime(2026, 12, 19).millisecondsSinceEpoch,
+            });
+          }
+          _mockActiveNamModelId = '12345678-1234-1234-1234-123456789012-Test Capture.nam';
           return 'Test Capture.nam';
+        case 'listNamModels':
+          return _mockNamModels
+              .map((model) => {
+                    ...model,
+                    'selected': model['id'] == _mockActiveNamModelId,
+                  })
+              .toList();
+        case 'loadNamModel':
+          final id = (call.arguments as Map<Object?, Object?>)['id'];
+          final matches = _mockNamModels
+              .where((model) => model['id'] == id)
+              .toList();
+          if (matches.isEmpty) {
+            throw PlatformException(
+              code: 'nam_library_load_failed',
+              message: 'NAM capture not found.',
+            );
+          }
+          _mockActiveNamModelId = id as String;
+          return matches.first['name'];
+        case 'deleteNamModel':
+          final id = (call.arguments as Map<Object?, Object?>)['id'];
+          _mockNamModels.removeWhere((model) => model['id'] == id);
+          if (_mockActiveNamModelId == id) _mockActiveNamModelId = null;
+          return true;
+        case 'namModelLoaded':
+          return _mockActiveNamModelId != null;
+        case 'namModelName':
+          final matches = _mockNamModels
+              .where((model) => model['id'] == _mockActiveNamModelId)
+              .toList();
+          return matches.isEmpty ? null : matches.first['name'];
+        case 'unloadNamModel':
+          _mockActiveNamModelId = null;
+          return true;
         case 'start':
           _testEngineRunning = true;
           return true;
@@ -271,6 +319,79 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('metronome-toggle')));
     await tester.pump();
     expect(_metronomeWrites.last['enabled'], isFalse);
+  });
+
+
+  testWidgets('NAM capture library can load and delete installed models',
+      (WidgetTester tester) async {
+    _mockNamModels.addAll([
+      {
+        'id': '12345678-1234-1234-1234-123456789012-Clean Capture.nam',
+        'name': 'Clean Capture.nam',
+        'sizeBytes': 2 * 1024 * 1024,
+        'updatedAt': DateTime(2026, 12, 18).millisecondsSinceEpoch,
+      },
+      {
+        'id': '87654321-4321-4321-4321-210987654321-Edge Capture.nam',
+        'name': 'Edge Capture.nam',
+        'sizeBytes': 512 * 1024,
+        'updatedAt': DateTime(2026, 12, 17).millisecondsSinceEpoch,
+      },
+    ]);
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: LibraryScreen(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('NAM captures'), findsOneWidget);
+    expect(find.text('Clean Capture.nam'), findsOneWidget);
+    expect(find.text('Edge Capture.nam'), findsOneWidget);
+    expect(find.text('2.0 MB'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey('nam-model-load-12345678-1234-1234-1234-123456789012-Clean Capture.nam')),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.namModelName, 'Clean Capture.nam');
+    expect(find.text('ACTIVE'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey('nam-model-delete-87654321-4321-4321-4321-210987654321-Edge Capture.nam')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Delete NAM capture?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('delete-nam-model-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('Edge Capture.nam'), findsNothing);
+    expect(
+      controller.namModels.map((model) => model.id).toList(),
+      ['12345678-1234-1234-1234-123456789012-Clean Capture.nam'],
+    );
+  });
+
+  test('NAM import failures are retained for user feedback', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_engineChannel, (call) async {
+      if (call.method == 'selectNamModel') {
+        throw PlatformException(
+          code: 'nam_load_failed',
+          message: 'Model sample rate is not supported.',
+        );
+      }
+      if (call.method == 'listNamModels') return <Map<String, Object?>>[];
+      return null;
+    });
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    expect(await controller.selectNamModel(), isFalse);
+    expect(
+      controller.namModelError,
+      'Model sample rate is not supported.',
+    );
   });
 
   testWidgets('NAM Amp is a separate block with five parameters per page',
