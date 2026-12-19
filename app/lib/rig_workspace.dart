@@ -2871,7 +2871,6 @@ const Map<int, List<_ChoiceOption>> _choiceOptions = {
 
 class _BottomParameter extends StatelessWidget {
   const _BottomParameter({
-    super.key,
     required this.id,
     required this.label,
     required this.value,
