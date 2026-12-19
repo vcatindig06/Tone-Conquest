@@ -1,0 +1,15 @@
+Tone Conquest Proprietary License
+
+Copyright (c) 2026, the respective copyright holders.
+All rights reserved.
+
+This license applies only to original Tone Conquest source code and assets in
+this repository. No permission is granted to use, reproduce, modify, publish,
+distribute, sublicense, or create derivative works of those materials without
+prior written permission from the applicable copyright holder.
+
+Third-party software and user-provided files are not covered by this notice and
+remain subject to their own licenses and terms. In particular, the engine
+fetches JUCE and NeuralAmpModelerCore during CMake configuration; review their
+licenses and any applicable third-party notices before building or distributing
+the application.

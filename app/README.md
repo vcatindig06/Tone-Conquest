@@ -1,17 +1,40 @@
-# tone_conquest
+# Tone Conquest app
 
-A new Flutter project.
+This directory contains the Flutter UI and Android integration for Tone Conquest.
+The native C++ engine is configured as an external CMake build from
+`engine/CMakeLists.txt`.
 
-## Getting Started
+## Prerequisites
 
-This project is a starting point for a Flutter application.
+- Flutter 3.50.3 or a compatible stable SDK
+- Android SDK platform 36
+- Android build tools 35.0.0
+- Android NDK 27.2.12479018
+- JDK 17
 
-A few resources to get you started if this is your first Flutter project:
+The repository helper `tools/install_toolchain.sh` installs JDK 17, Flutter,
+and the Android SDK on a reset Linux machine. Load it with:
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```sh
+source "$HOME/tc-toolchain/env.sh"
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Run checks
+
+From this directory:
+
+```sh
+flutter pub get
+flutter analyze --no-fatal-infos
+flutter test
+```
+
+## Build and run
+
+```sh
+flutter run
+flutter build apk --debug
+```
+
+The Android build enables `TC_USE_NAM=ON` in
+`app/android/app/build.gradle.kts`, matching the engine used by CI.
