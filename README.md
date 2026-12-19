@@ -4,7 +4,8 @@ Tone Conquest is a Flutter app with a native C++ audio engine. The app builds gu
 
 ## Features
 
-- 4x8 rig grid with two inputs and two outputs.
+- 4x8 rig grid with two inputs and two outputs. Each main lane supports a split after column 4; its branch receives the post-split signal and rejoins at the output mixer.
+- Independent main/branch processing with per-lane Out 1 / Out 2 routing.
 - Native DSP blocks for dynamics, drive, amp, cab, EQ, delay, reverb, modulation, and pitch.
 - Preset save, load, add, and delete.
 - Parameter editor with on/off and multi-choice controls.
