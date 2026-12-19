@@ -16,6 +16,9 @@ const Color _rigText = Color(0xFFE2E8F0);
 const Color _rigMuted = Color(0xFF94A3B8);
 const Color _rigCyan = toneConquestOrange;
 const Color _rigTeal = Color(0xFF50ACB8);
+const double _rigBodyFont = 13;
+const double _rigLabelFont = 11;
+const double _rigControlHeight = 44;
 
 enum RigMode { preset, scene, stomp }
 
@@ -67,6 +70,7 @@ const List<_FxFamily> _fxFamilies = [
   _FxFamily('Delay', Icons.av_timer_rounded),
   _FxFamily('Modulation', Icons.waves_rounded),
   _FxFamily('Pitch', Icons.swap_horiz_rounded),
+  _FxFamily('NAM', Icons.graphic_eq_rounded),
   _FxFamily('Routing', Icons.alt_route_rounded),
   _FxFamily('Utility', Icons.tune_rounded),
 ];
@@ -231,6 +235,16 @@ const _RigBlock _ampBlock = _RigBlock(
   parameterIds: [11, 12, 13, 14, 15, 89, 16],
   labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Bright', 'Master'],
 );
+const _RigBlock _namAmpBlock = _RigBlock(
+  id: 'nam_amp',
+  name: 'NAM Amp + Cab',
+  family: 'NAM',
+  icon: Icons.graphic_eq_rounded,
+  model: 'Neural Amp Modeler capture',
+  nativeStage: 66,
+  parameterIds: [394, 395, 396, 397, 398, 399, 400],
+  labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Low Cut', 'High Cut', 'Volume'],
+);
 const _RigBlock _chimeCabBlock = _RigBlock(
   id: 'cab_chime',
   name: 'Chime 2x12',
@@ -357,6 +371,7 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _americanCabBlock,
     _britishCabBlock,
   ],
+  'NAM': [_namAmpBlock],
   'EQ': [
     _parametricEqBlock,
     _dynamicEqBlock,
@@ -405,16 +420,16 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _input2Block,
     _output1Block,
     _output2Block,
-    _RigBlock(id: 'route_split', name: 'Signal Split', family: 'Routing', icon: Icons.call_split_rounded, model: 'Splitter'),
-    _RigBlock(id: 'route_stereo', name: 'Stereo Merge', family: 'Routing', icon: Icons.call_merge_rounded, model: 'Stereo mixer'),
-    _RigBlock(id: 'route_parallel', name: 'Parallel Blend', family: 'Routing', icon: Icons.account_tree_outlined, model: 'Parallel chain'),
-    _RigBlock(id: 'route_single', name: 'Single Lane', family: 'Routing', icon: Icons.linear_scale_rounded, model: 'Single-row chain'),
-    _RigBlock(id: 'route_send', name: 'Send / Return', family: 'Routing', icon: Icons.alt_route_rounded, model: 'Send and return loop'),
-    _RigBlock(id: 'route_multi', name: 'Multi Output', family: 'Routing', icon: Icons.call_made_rounded, model: 'Multi-output router'),
-    _RigBlock(id: 'fx_loop', name: 'FX Loop', family: 'Routing', icon: Icons.alt_route_rounded, model: 'FX Loop'),
-    _RigBlock(id: 'send', name: 'Send', family: 'Routing', icon: Icons.call_made_rounded, model: 'Send'),
-    _RigBlock(id: 'return', name: 'Return', family: 'Routing', icon: Icons.call_received_rounded, model: 'Return'),
-    _RigBlock(id: 'sidechain', name: 'Sidechain', family: 'Routing', icon: Icons.alt_route_rounded, model: 'Sidechain'),
+    _RigBlock(id: 'route_split', name: 'Splitter', family: 'Routing', icon: Icons.call_split_rounded, model: 'Parallel split', nativeStage: 51),
+    _RigBlock(id: 'route_stereo', name: 'Mixer', family: 'Routing', icon: Icons.call_merge_rounded, model: 'Parallel mixer', nativeStage: 52),
+    _RigBlock(id: 'route_parallel', name: 'Parallel Blend', family: 'Routing', icon: Icons.account_tree_outlined, model: 'Parallel blend', nativeStage: 53),
+    _RigBlock(id: 'route_single', name: 'Single Lane', family: 'Routing', icon: Icons.linear_scale_rounded, model: 'Single-row chain', nativeStage: 54),
+    _RigBlock(id: 'route_send', name: 'Send / Return', family: 'Routing', icon: Icons.alt_route_rounded, model: 'Send and return loop', nativeStage: 55),
+    _RigBlock(id: 'route_multi', name: 'Multi Output', family: 'Routing', icon: Icons.call_made_rounded, model: 'Multi-output router', nativeStage: 56),
+    _RigBlock(id: 'fx_loop', name: 'FX Loop', family: 'Routing', icon: Icons.alt_route_rounded, model: 'FX Loop', nativeStage: 57),
+    _RigBlock(id: 'send', name: 'Send', family: 'Routing', icon: Icons.call_made_rounded, model: 'Send', nativeStage: 58),
+    _RigBlock(id: 'return', name: 'Return', family: 'Routing', icon: Icons.call_received_rounded, model: 'Return', nativeStage: 59),
+    _RigBlock(id: 'sidechain', name: 'Sidechain', family: 'Routing', icon: Icons.alt_route_rounded, model: 'Sidechain', nativeStage: 60),
   ],
   'Utility': [
     _RigBlock(id: 'volume', name: 'Volume', family: 'Utility', icon: Icons.volume_up_rounded, model: 'Volume', nativeStage: 61, parameterIds: [382], labels: ['Volume']),
@@ -470,6 +485,10 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   String _selectedFamily = 'Dynamics';
   int? _selectedSlot;
   int? _selectedOutputRow;
+  _RigBlock? _selectedIoBlock;
+  final Set<int> _openSplitPaths = <int>{};
+  bool _paramsFullscreen = false;
+  int _selectedParameterPage = 0;
   int _activeScene = 0;
   final Map<int, String> _draftPresetNames = {};
   int _selectedPresetSlot = 0;
@@ -575,6 +594,14 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     _activeScene = controller.activeScene;
     _selectedSlot = null;
     _selectedOutputRow = null;
+    _selectedIoBlock = null;
+    _selectedParameterPage = 0;
+    _openSplitPaths
+      ..clear()
+      ..addAll([
+        for (var group = 0; group < 2; group++)
+          if (_branchSlots(group).any((slot) => _chain[slot] != null)) group,
+      ]);
     _appliedRigRevision = controller.presetRigRevision;
   }
 
@@ -637,6 +664,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   void _undo() {
     if (_undoIndex <= 0) return;
+    _selectedParameterPage = 0;
     _isUndoing = true;
     _undoIndex--;
     final entry = _undoHistory[_undoIndex];
@@ -653,6 +681,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   void _redo() {
     if (_undoIndex >= _undoHistory.length - 1) return;
+    _selectedParameterPage = 0;
     _isUndoing = true;
     _undoIndex++;
     final entry = _undoHistory[_undoIndex];
@@ -700,36 +729,39 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     _syncRigState();
   }
 
-  List<_RigBlock> _rowOutputTargets() {
-    final targets = <_RigBlock>[];
-    for (var row = 0; row < 4; row++) {
-      var target = row < 2 ? _output1Block : _output2Block;
-      for (var i = 0; i < 8; i++) {
-        final block = _chain[row * 8 + i];
-        if (block?.id == 'output_1') {
-          target = _output1Block;
-        } else if (block?.id == 'output_2') {
-          target = _output2Block;
-        }
-      }
-      targets.add(target);
-    }
-    return targets;
-  }
-
   _RigBlock? get _selectedBlock {
+    if (_selectedSlot == -2) return _selectedIoBlock;
     if (_selectedSlot == -1) {
-      final row = (_selectedOutputRow ?? 0).clamp(0, 3);
-      return _rowOutputTargets()[row];
+      return (_selectedOutputRow ?? 0) == 0 ? _output1Block : _output2Block;
     }
     if (_selectedSlot == null) return null;
     return _chain[_selectedSlot!];
+  }
+
+  void _selectInput(int input) {
+    setState(() {
+      _selectedSlot = -2;
+      _selectedOutputRow = null;
+      _selectedParameterPage = 0;
+      _selectedIoBlock = input == 0 ? _input1Block : _input2Block;
+    });
+  }
+
+  void _selectOutput(int output) {
+    setState(() {
+      _selectedSlot = -1;
+      _selectedOutputRow = output.clamp(0, 1).toInt();
+      _selectedParameterPage = 0;
+      _selectedIoBlock = null;
+    });
   }
 
   void _selectSlot(int index) {
     setState(() {
       _selectedSlot = index;
       _selectedOutputRow = null;
+      _selectedParameterPage = 0;
+      _selectedIoBlock = null;
     });
   }
 
@@ -759,6 +791,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         setState(() {
           _chain[gateSlot] = block;
           _selectedSlot = gateSlot;
+          _selectedParameterPage = 0;
         });
         _syncRigState();
         return;
@@ -783,6 +816,10 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     setState(() {
       _chain[index] = block;
       _selectedSlot = index;
+      _selectedParameterPage = 0;
+      _selectedIoBlock = null;
+      if (index >= 8 && index < 16) _openSplitPaths.add(0);
+      if (index >= 24 && index < 32) _openSplitPaths.add(1);
     });
     _syncRigState();
   }
@@ -798,6 +835,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     setState(() {
       _chain[index] = null;
       _selectedSlot = null;
+      _selectedParameterPage = 0;
+      if (index >= 8 && index < 16 && _branchSlots(0).every((slot) => _chain[slot] == null)) _openSplitPaths.remove(0);
+      if (index >= 24 && index < 32 && _branchSlots(1).every((slot) => _chain[slot] == null)) _openSplitPaths.remove(1);
     });
     _syncRigState();
   }
@@ -819,13 +859,11 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 
   Future<void> _selectScene(int index) async {
-    final letter = String.fromCharCode(65 + index);
     final snapshot = _scenes[index];
     if (snapshot == null) {
       _scenes[index] = _captureSnapshot();
       setState(() => _activeScene = index);
       _syncRigState();
-      _showRigNotice(context, 'Saved scene $letter.');
       return;
     }
     setState(() => _activeScene = index);
@@ -834,15 +872,12 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       parameters: snapshot.parameters,
       enabledStates: snapshot.enabled,
     );
-    if (mounted) _showRigNotice(context, 'Loaded scene $letter.');
   }
 
   void _saveActiveScene() {
     _scenes[_activeScene] = _captureSnapshot();
-    final letter = String.fromCharCode(65 + _activeScene);
     setState(() {});
     _syncRigState();
-    _showRigNotice(context, 'Saved scene $letter.');
   }
 
   bool _assignmentMatchesBlock(String assignment, _RigBlock block) {
@@ -1010,48 +1045,25 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   List<int> _branchSlots(int group) =>
       group == 0 ? const [8, 9, 10, 11, 12, 13, 14, 15] : const [24, 25, 26, 27, 28, 29, 30, 31];
 
-  bool _branchClosed(int group, ToneController controller) {
-    final bypassable = _branchSlots(group)
+  bool _branchClosed(int group) => !_openSplitPaths.contains(group);
+
+  void _toggleBranch(int group) {
+    final opening = _branchClosed(group);
+    final blocks = _branchSlots(group)
         .map((slot) => _chain[slot])
         .whereType<_RigBlock>()
         .where((block) => block.hasBypass)
         .toList();
-    return bypassable.isNotEmpty &&
-        bypassable.every((block) => !controller.enabled(block.id));
-  }
-
-  void _toggleBranch(int group) {
-    final slots = _branchSlots(group);
-    final blocks = slots
-        .map((slot) => _chain[slot])
-        .whereType<_RigBlock>()
-        .toList();
-    final bypassable = blocks.where((block) => block.hasBypass).toList();
-    final closed = bypassable.isNotEmpty &&
-        bypassable.every((block) => !widget.controller.enabled(block.id));
-
-    if (closed) {
-      for (final block in bypassable) {
-        widget.controller.setEnabled(block.id, true);
-      }
-      return;
-    }
-
-    final previewSlots = slots
-        .where((slot) => _chain[slot] != null && !_chain[slot]!.isNative)
-        .toList();
-    for (final block in bypassable) {
-      widget.controller.setEnabled(block.id, false);
-    }
-    if (previewSlots.isEmpty) return;
     setState(() {
-      for (final slot in previewSlots) {
-        _chain[slot] = null;
-      }
-      if (_selectedSlot != null && previewSlots.contains(_selectedSlot)) {
-        _selectedSlot = null;
+      if (opening) {
+        _openSplitPaths.add(group);
+      } else {
+        _openSplitPaths.remove(group);
       }
     });
+    for (final block in blocks) {
+      widget.controller.setEnabled(block.id, opening);
+    }
     _syncRigState();
   }
 
@@ -1163,7 +1175,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                     entry.code,
                     style: const TextStyle(
                       color: Color(0xFFE8E8E8),
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1249,7 +1261,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
           _showAllBanks = false;
           _selectedSlot = null;
         });
-        _showRigNotice(context, 'Loaded ${entry.name}.');
         return;
       }
       await widget.controller.loadPreset(id);
@@ -1259,7 +1270,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         _selectedBank = entry.bank;
         _showAllBanks = false;
       });
-      _showRigNotice(context, 'Loaded ${entry.name}.');
     } catch (error) {
       if (mounted) _showRigNotice(context, 'Could not load preset: $error');
     }
@@ -1294,7 +1304,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     try {
       await widget.controller.renamePreset(entry.id!, name);
       if (!mounted) return;
-      _showRigNotice(context, 'Preset renamed.');
     } catch (error) {
       if (mounted) _showRigNotice(context, 'Could not rename preset: $error');
     }
@@ -1321,7 +1330,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         _selectedBank = savedActive.bank;
         _showAllBanks = false;
       });
-      _showRigNotice(context, 'Preset saved.');
     } catch (error) {
       if (mounted) _showRigNotice(context, 'Could not save preset: $error');
     }
@@ -1355,7 +1363,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         _selectedBank = active.bank;
         _showAllBanks = false;
       });
-      _showRigNotice(context, 'Preset added.');
     } catch (error) {
       if (mounted) _showRigNotice(context, 'Could not add preset: $error');
     }
@@ -1403,7 +1410,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         _activeScene = 0;
         _resetScenes();
       });
-      _showRigNotice(context, 'Preset deleted.');
     } catch (error) {
       if (mounted) _showRigNotice(context, 'Could not delete preset: $error');
     }
@@ -1524,27 +1530,24 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                 selected.id != 'input' &&
                 selected.id != 'output';
 
-            final outputTargets = _rowOutputTargets();
             final stage = RoutingStage(
               chain: [
                 for (final block in _chain)
                   block == null ? null : _stageBlock(block, controller),
               ],
               outputs: [
-                for (var row = 0; row < 4; row++)
-                  _stageBlock(
-                    outputTargets[row],
-                    controller,
-                    output: true,
-                    selected: _selectedSlot == -1 &&
-                        (_selectedOutputRow ?? 0) == row,
-                    id: const [
-                      'output_left',
-                      'output_branch_left',
-                      'output_right',
-                      'output_branch_right',
-                    ][row],
-                  ),
+                _stageBlock(
+                  _output1Block,
+                  controller,
+                  output: true,
+                  selected: _selectedSlot == -1 && (_selectedOutputRow ?? 0) == 0,
+                ),
+                _stageBlock(
+                  _output2Block,
+                  controller,
+                  output: true,
+                  selected: _selectedSlot == -1 && (_selectedOutputRow ?? 0) == 1,
+                ),
               ],
               selectedSlot: _selectedSlot,
               activeCode: displayCode,
@@ -1556,15 +1559,16 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               allBanksSubLabel: allBanksSubLabel,
               triggerKey: _presetTriggerKey,
               branchClosed: [
-                _branchClosed(0, controller),
-                _branchClosed(1, controller),
+                _branchClosed(0),
+                _branchClosed(1),
               ],
               onSlotTap: _selectSlot,
               onEmptySlotTap: (slot) => _openFxChooser(preferredSlot: slot),
-              onOutputTap: (row) => setState(() {
-                _selectedSlot = -1;
-                _selectedOutputRow = row;
-              }),
+              onInputTap: _selectInput,
+              onBranchAddTap: (group) => _openFxChooser(
+                preferredSlot: group == 0 ? 8 : 24,
+              ),
+              onOutputTap: _selectOutput,
               onAddTap: () => _openFxChooser(),
               onToggleBranch: _toggleBranch,
               onPresetTap: _openPresetMenu,
@@ -1576,6 +1580,32 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               onMenuAction: _handleMenuAction,
               onMoveSlot: _moveBlock,
             );
+
+            if (_paramsFullscreen && selected != null) {
+              return Stack(
+                children: [
+                  Positioned.fill(child: stage),
+                  Positioned.fill(
+                    child: _BottomParameterPanel(
+                      block: selected,
+                      controller: controller,
+                      parameterPage: _selectedParameterPage,
+                      onParameterPageChanged: (page) => setState(() => _selectedParameterPage = page),
+                      fullScreen: true,
+                      onRemove: canRemoveSelected ? _removeSelected : null,
+                      onToggleFullscreen: () => setState(() => _paramsFullscreen = false),
+                      onClose: () => setState(() {
+                        _selectedSlot = null;
+                        _selectedOutputRow = null;
+                        _selectedIoBlock = null;
+                        _selectedParameterPage = 0;
+                        _paramsFullscreen = false;
+                      }),
+                    ),
+                  ),
+                ],
+              );
+            }
 
             if (compactLandscape) {
               final overlayHeight =
@@ -1599,8 +1629,16 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                           child: _BottomParameterPanel(
                             block: selected,
                             controller: controller,
+                            parameterPage: _selectedParameterPage,
+                            onParameterPageChanged: (page) => setState(() => _selectedParameterPage = page),
                             onRemove: canRemoveSelected ? _removeSelected : null,
-                            onClose: () => setState(() => _selectedSlot = null),
+                            onToggleFullscreen: () => setState(() => _paramsFullscreen = true),
+                            onClose: () => setState(() {
+                              _selectedSlot = null;
+                              _selectedOutputRow = null;
+                              _selectedIoBlock = null;
+                              _selectedParameterPage = 0;
+                            }),
                           ),
                         ),
                       ),
@@ -1690,10 +1728,15 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                         child: _BottomParameterPanel(
                           block: selected,
                           controller: controller,
+                          parameterPage: _selectedParameterPage,
+                          onParameterPageChanged: (page) => setState(() => _selectedParameterPage = page),
                           onRemove: canRemoveSelected ? _removeSelected : null,
+                          onToggleFullscreen: () => setState(() => _paramsFullscreen = true),
                           onClose: () => setState(() {
                             _selectedSlot = null;
                             _selectedOutputRow = null;
+                            _selectedIoBlock = null;
+                            _selectedParameterPage = 0;
                           }),
                         ),
                       ),
@@ -2114,7 +2157,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                     '${variants.length} FX',
                                     style: const TextStyle(
                                       color: _rigMuted,
-                                      fontSize: 10.5,
+                                      fontSize: 11,
                                     ),
                                   ),
                                 ],
@@ -2135,7 +2178,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                             SizedBox(height: 3),
                                             Text(
                                               'Try another name or category.',
-                                              style: TextStyle(color: _rigMuted, fontSize: 10.5),
+                                              style: TextStyle(color: _rigMuted, fontSize: 11),
                                             ),
                                           ],
                                         ),
@@ -2203,7 +2246,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                                         overflow: TextOverflow.ellipsis,
                                                         style: const TextStyle(
                                                           color: _rigMuted,
-                                                          fontSize: 9,
+                                                          fontSize: 11,
                                                         ),
                                                       ),
                                                     ],
@@ -2239,7 +2282,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                                           : Colors
                                                                 .amber
                                                                 .shade600,
-                                                      fontSize: 8.5,
+                                                      fontSize: 11,
                                                       fontWeight:
                                                           FontWeight.w800,
                                                       letterSpacing: 0.4,
@@ -2282,465 +2325,412 @@ class _BottomParameterPanel extends StatefulWidget {
   const _BottomParameterPanel({
     required this.block,
     required this.controller,
+    required this.parameterPage,
+    required this.onParameterPageChanged,
     required this.onRemove,
     this.onClose,
+    this.fullScreen = false,
+    this.onToggleFullscreen,
   });
 
   final _RigBlock? block;
   final ToneController controller;
+  final int parameterPage;
+  final ValueChanged<int> onParameterPageChanged;
   final VoidCallback? onRemove;
   final VoidCallback? onClose;
+  final bool fullScreen;
+  final VoidCallback? onToggleFullscreen;
 
   @override
   State<_BottomParameterPanel> createState() => _BottomParameterPanelState();
 }
 
 class _BottomParameterPanelState extends State<_BottomParameterPanel> {
-  int _cabPage = 0;
-
-  _RigBlock? get block => widget.block;
-  ToneController get controller => widget.controller;
-  VoidCallback? get onRemove => widget.onRemove;
-  VoidCallback? get onClose => widget.onClose;
-
   @override
   Widget build(BuildContext context) {
-    final isGateBlock =
-        block?.id == 'gate' || (block?.id.startsWith('gate_') ?? false);
-    final isNamAmp = block?.id == 'amp' && controller.namModelName != null;
-    final parameterIds = isNamAmp
-        ? const <int>[394, 395, 396, 397, 398, 399, 400]
-        : block?.parameterIds ?? const <int>[];
-    final parameterLabels = isNamAmp
-        ? const <String>['Gain', 'Bass', 'Mid', 'Treble', 'Low Cut', 'High Cut', 'Volume']
-        : block?.labels ?? const <String>[];
+    final block = widget.block;
+    if (block == null) {
+      return Container(
+        color: _rigDock,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        alignment: Alignment.centerLeft,
+        child: const Row(
+          children: [
+            Icon(Icons.tune_rounded, color: _rigMuted, size: 20),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Select a block to edit its parameters.',
+                style: TextStyle(color: _rigMuted, fontSize: 12),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final controller = widget.controller;
+    final isNamAmp = block.id == 'nam_amp';
+    final isCab = block.id.startsWith('cab_');
+    final isEq = block.id == 'eq_parametric';
+    final isGate = block.id == 'gate' || block.id.startsWith('gate_');
+    final isCompressor = const {
+      'compressor',
+      'compressor_vintage',
+      'compressor_vca',
+      'compressor_tube',
+      'compressor_digital',
+      'compressor_studio',
+    }.contains(block.id);
     final gateReductionDb = controller.gateGainReductionDb.clamp(0.0, 80.0);
     final gateStatus = !controller.isRunning
         ? 'IDLE'
-        : !controller.enabled(block?.id ?? '')
+        : !controller.enabled(block.id)
             ? 'BYPASSED'
             : gateReductionDb < 1.0
                 ? 'OPEN'
                 : 'REDUCING';
-    return Container(
+    final compressorReductionDb = switch (block.id) {
+      'compressor' => controller.opticalGainReductionDb,
+      'compressor_vintage' => controller.vintageGainReductionDb,
+      'compressor_vca' => controller.vcaGainReductionDb,
+      'compressor_tube' => controller.tubeGainReductionDb,
+      'compressor_digital' => controller.digitalGainReductionDb,
+      'compressor_studio' => controller.studioGainReductionDb,
+      _ => 0.0,
+    };
+    final ids = isNamAmp
+        ? const <int>[394, 395, 396, 397, 398, 399, 400]
+        : block.parameterIds;
+    final labels = isNamAmp
+        ? const <String>['Gain', 'Bass', 'Mid', 'Treble', 'Low Cut', 'High Cut', 'Volume']
+        : block.labels;
+    // Cabinet tone uses one five-control page; its second page restores the
+    // dual-mic placement editor with four controls for the selected mic.
+    final pageCount = isCab ? 2 : (ids.isEmpty ? 0 : (ids.length + 4) ~/ 5);
+    final page = pageCount == 0 ? 0 : widget.parameterPage.clamp(0, pageCount - 1).toInt();
+    final first = page * 5;
+    final pageIds = isCab
+        ? (page == 0 ? ids.take(5).toList(growable: false) : const <int>[])
+        : ids.skip(first).take(5).toList(growable: false);
+    final pageLabels = isCab
+        ? (page == 0 ? labels.take(5).toList(growable: false) : const <String>[])
+        : labels.skip(first).take(5).toList(growable: false);
+    final title = isNamAmp ? 'NAM Amp + Cab' : (block.model.isEmpty ? block.name : block.model);
+
+    Widget parameterControl(int index) {
+      final id = pageIds[index];
+      return SizedBox(
+        key: ValueKey('rig-parameter-$id'),
+        width: 150,
+        height: widget.fullScreen ? 150 : double.infinity,
+        child: _BottomParameter(
+          id: id,
+          label: pageLabels[index],
+          value: controller.parameter(id),
+          accentColor: _routingColor(block),
+          onChanged: (value) => controller.setParameter(id, value),
+        ),
+      );
+    }
+
+    final panel = Container(
       color: _rigDock,
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
-      child: block == null
-          ? const Row(
-              children: [
-                Icon(Icons.tune_rounded, color: _rigMuted, size: 20),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Select an effect block to show its parameters here.',
-                    style: TextStyle(color: _rigMuted, fontSize: 11),
-                  ),
+      padding: EdgeInsets.fromLTRB(
+        widget.fullScreen ? 22 : 14,
+        widget.fullScreen ? 16 : 7,
+        widget.fullScreen ? 22 : 14,
+        widget.fullScreen ? 18 : 7,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: widget.fullScreen ? 42 : 34,
+                height: widget.fullScreen ? 42 : 34,
+                decoration: BoxDecoration(
+                  color: _rigCyan.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(9),
                 ),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
+                child: Icon(block.icon, color: _rigCyan, size: widget.fullScreen ? 23 : 19),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 29,
-                      height: 29,
-                      decoration: BoxDecoration(
-                        color: _rigCyan.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(block!.icon, color: _rigCyan, size: 17),
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            isNamAmp
-                                ? 'NAM Amp + Cab'
-                                : block!.model.isEmpty
-                                    ? block!.name
-                                    : block!.model,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: _rigText, fontSize: 12, fontWeight: FontWeight.w800),
-                          ),
-                          Text(
-                            block!.id == 'amp' && controller.namModelName != null
-                                ? 'NAM AMP + CAB CAPTURE'
-                                : block!.isNative
-                                    ? 'NATIVE DSP PARAMETERS'
-                                    : 'CATALOG PREVIEW · DSP NOT CONNECTED',
-                            style: TextStyle(
-                              color: block!.isNative ? _rigTeal : Colors.amber.shade700,
-                              fontSize: 8,
-                              letterSpacing: 0.7,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _rigText,
+                        fontSize: widget.fullScreen ? 20 : 15,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                    if (block!.hasBypass) ...[
-                      Text(
-                        controller.enabled(block!.id) ? 'ACTIVE' : 'BYPASSED',
-                        style: const TextStyle(color: _rigMuted, fontSize: 8, letterSpacing: 0.6),
+                    const SizedBox(height: 2),
+                    Text(
+                      isNamAmp ? 'NEURAL AMP MODELER' : (block.isNative ? 'NATIVE DSP PARAMETERS' : 'CATALOG PREVIEW · DSP NOT CONNECTED'),
+                      style: const TextStyle(
+                        color: _rigMuted,
+                        fontSize: 11,
+                        letterSpacing: 0.8,
+                        fontWeight: FontWeight.w700,
                       ),
-                      const SizedBox(width: 4),
-                      Switch.adaptive(
-                        value: controller.enabled(block!.id),
-                        activeTrackColor: _rigCyan,
-                        onChanged: (value) => controller.setEnabled(block!.id, value),
-                      ),
-                    ],
-                    if (onRemove != null)
-                      IconButton(
-                        key: const ValueKey('rig-remove-selected'),
-                        tooltip: 'Remove effect',
-                        onPressed: onRemove,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 40,
-                          height: 40,
-                        ),
-                        icon: const Icon(Icons.delete_outline_rounded, color: _rigMuted, size: 19),
-                      ),
-                    if (onClose != null)
-                      IconButton(
-                        tooltip: 'Close parameters',
-                        onPressed: onClose,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 44,
-                          height: 44,
-                        ),
-                        icon: const Icon(Icons.close_rounded, color: _rigMuted, size: 20),
-                      ),
+                    ),
                   ],
                 ),
-                const Divider(height: 10, color: Color(0x1AFFFFFF)),
-                if (block!.id == 'amp')
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 5),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.memory_rounded, color: _rigTeal, size: 15),
-                        const SizedBox(width: 7),
-                        Expanded(
-                          child: Text(
-                            controller.namModelName ?? 'Built-in Clean Amp',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: _rigMuted,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        if (controller.namModelBusy)
-                          const SizedBox(
-                            width: 13,
-                            height: 13,
-                            child: CircularProgressIndicator(strokeWidth: 1.5),
-                          )
-                        else if (controller.namModelName != null)
-                          TextButton(
-                            onPressed: () async {
-                              final unloaded = await controller.unloadNamModel();
-                              if (!mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(unloaded
-                                      ? 'NAM amp unloaded. Built-in Clean Amp restored.'
-                                      : 'Could not unload the NAM amp.'),
-                                ),
-                              );
-                            },
-                            style: TextButton.styleFrom(
-                              visualDensity: VisualDensity.compact,
-                              padding: const EdgeInsets.symmetric(horizontal: 7),
-                              minimumSize: const Size(0, 28),
-                            ),
-                            child: const Text('Unload', style: TextStyle(fontSize: 9)),
-                          ),
-                        TextButton.icon(
-                          onPressed: controller.namModelBusy
-                              ? null
-                              : () async {
-                                  final loaded = await controller.selectNamModel();
-                                  if (!mounted) return;
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(loaded
-                                          ? 'NAM amp loaded.'
-                                          : 'NAM model selection was cancelled or could not be loaded.'),
-                                    ),
-                                  );
-                                },
-                          icon: Icon(
-                            controller.namModelName == null
-                                ? Icons.folder_open_rounded
-                                : Icons.swap_horiz_rounded,
-                            size: 13,
-                          ),
-                          label: Text(
-                            controller.namModelName == null ? 'Load NAM' : 'Change',
-                            style: const TextStyle(fontSize: 9),
-                          ),
-                          style: TextButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 7),
-                            minimumSize: const Size(0, 28),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (isNamAmp)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 5),
-                    child: Text(
-                      'CAPTURED AMP + CAB · GAIN DRIVES THE CAPTURE; EQ AND CUTS ARE POST-CAPTURE SHAPING. ORIGINAL AMP/CAB/MIC CONTROLS ARE NOT EXTRACTED.',
-                      style: TextStyle(
-                        color: _rigMuted,
-                        fontSize: 8,
-                        height: 1.25,
-                        letterSpacing: 0.25,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                if (isGateBlock)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 5),
-                    child: Row(
-                      children: [
-                        const Text(
-                          'GATE REDUCTION',
-                          style: TextStyle(
-                            color: _rigMuted,
-                            fontSize: 8,
-                            letterSpacing: 0.6,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: gateStatus == 'OPEN' || gateStatus == 'REDUCING'
-                                  ? gateReductionDb / 80.0
-                                  : 0.0,
-                              minHeight: 5,
-                              backgroundColor: const Color(0xFF263345),
-                              color: _rigTeal,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          gateStatus == 'OPEN' || gateStatus == 'REDUCING'
-                              ? '${gateReductionDb.toStringAsFixed(1)} dB'
-                              : '-- dB',
-                          style: const TextStyle(
-                            color: _rigCyan,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          gateStatus,
-                          style: const TextStyle(
-                            color: _rigMuted,
-                            fontSize: 8,
-                            letterSpacing: 0.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (block!.id == 'gate_sidechain') ...[
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 5),
-                    child: Text(
-                      'INTERNAL SIDECHAIN DETECTOR · HPF APPLIES TO DETECTION ONLY',
-                      style: TextStyle(color: _rigMuted, fontSize: 8, letterSpacing: 0.4, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
-                if (block!.id == 'gate_adaptive') ...[
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 5),
-                    child: Text(
-                      'ADAPTIVE NOISE-FLOOR TRACKING',
-                      style: TextStyle(color: _rigMuted, fontSize: 8, letterSpacing: 0.4, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
-                if (block!.id == 'compressor' || block!.id == 'compressor_vintage' || block!.id == 'compressor_vca' || block!.id == 'compressor_tube' || block!.id == 'compressor_digital' || block!.id == 'compressor_studio') ...[
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 5),
-                    child: Row(
-                      children: [
-                        const Text(
-                          'GAIN REDUCTION',
-                          style: TextStyle(color: _rigMuted, fontSize: 8, letterSpacing: 0.7, fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: ((
-                                block!.id == 'compressor'
-                                    ? controller.opticalGainReductionDb
-                                    : block!.id == 'compressor_vintage'
-                                        ? controller.vintageGainReductionDb
-                                        : block!.id == 'compressor_vca'
-                                            ? controller.vcaGainReductionDb
-                                            : block!.id == 'compressor_tube'
-                                                ? controller.tubeGainReductionDb
-                                                : block!.id == 'compressor_digital'
-                                                    ? controller.digitalGainReductionDb
-                                                    : controller.studioGainReductionDb
-                              ) / 24).clamp(0.0, 1.0),
-                              minHeight: 5,
-                              backgroundColor: const Color(0xFF263345),
-                              color: _rigTeal,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          (
-                            block!.id == 'compressor'
-                                ? controller.opticalGainReductionDb
-                                : block!.id == 'compressor_vintage'
-                                    ? controller.vintageGainReductionDb
-                                    : block!.id == 'compressor_vca'
-                                        ? controller.vcaGainReductionDb
-                                        : block!.id == 'compressor_tube'
-                                            ? controller.tubeGainReductionDb
-                                            : block!.id == 'compressor_digital'
-                                                ? controller.digitalGainReductionDb
-                                                : controller.studioGainReductionDb
-                          ).toStringAsFixed(1) +
-                              ' dB',
-                          style: const TextStyle(color: _rigCyan, fontSize: 9, fontWeight: FontWeight.w800),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                if (block != null && block!.id.startsWith('cab_')) ...[
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Row(
-                      children: [
-                        TextButton(
-                          onPressed: () => setState(() => _cabPage = 0),
-                          child: Text('TONE', style: TextStyle(color: _cabPage == 0 ? _rigCyan : _rigMuted, fontSize: 10, fontWeight: FontWeight.w800)),
-                        ),
-                        TextButton(
-                          onPressed: () => setState(() => _cabPage = 1),
-                          child: Text('MIC', style: TextStyle(color: _cabPage == 1 ? _rigCyan : _rigMuted, fontSize: 10, fontWeight: FontWeight.w800)),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                if (block != null && block!.id == 'eq_parametric')
-                  SizedBox(
-                    height: 64,
-                    child: CustomPaint(
-                      key: const ValueKey('eq-graph'),
-                      painter: _EqGraphPainter(block!, controller),
-                      size: Size.infinite,
-                    ),
-                  ),
+              ),
+              if (block.hasBypass && block.family != 'Routing') ...[
+                Text(
+                  controller.enabled(block.id) ? 'ON' : 'BYPASS',
+                  style: const TextStyle(color: _rigMuted, fontSize: 11, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(width: 5),
+                Switch.adaptive(
+                  value: controller.enabled(block.id),
+                  activeTrackColor: _rigCyan,
+                  onChanged: (value) => controller.setEnabled(block.id, value),
+                ),
+              ],
+              if (widget.onRemove != null)
+                IconButton(
+                  key: const ValueKey('rig-remove-selected'),
+                  tooltip: 'Remove effect',
+                  onPressed: widget.onRemove,
+                  icon: const Icon(Icons.delete_outline_rounded, color: _rigMuted),
+                  constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                ),
+              if (widget.onToggleFullscreen != null)
+                IconButton(
+                  key: const ValueKey('rig-parameters-fullscreen'),
+                  tooltip: widget.fullScreen ? 'Restore normal layout' : 'Full-screen parameters',
+                  onPressed: widget.onToggleFullscreen,
+                  icon: Icon(widget.fullScreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded),
+                  iconSize: 23,
+                  constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                ),
+              if (widget.onClose != null)
+                IconButton(
+                  tooltip: 'Close parameters',
+                  onPressed: widget.onClose,
+                  icon: const Icon(Icons.close_rounded, color: _rigMuted),
+                  constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                ),
+            ],
+          ),
+          if (isNamAmp) ...[
+            const Divider(height: 18, color: Color(0x1AFFFFFF)),
+            Row(
+              children: [
+                const Icon(Icons.memory_rounded, color: _rigTeal, size: 18),
+                const SizedBox(width: 9),
                 Expanded(
-                  child: block != null && block!.id.startsWith('cab_') && _cabPage == 1
-                      ? _CabMicPositionPanel(block: block!, controller: controller)
-                      : block != null && (block!.id == 'output' || block!.id.startsWith('output_'))
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              'Output block. This lane sends audio to ${block!.name}.',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: _rigMuted, fontSize: 10),
-                            ),
-                            if (block!.isNative && block!.parameterIds.isNotEmpty)
-                              Expanded(
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: block!.parameterIds.length,
-                                  separatorBuilder: (_, __) => const SizedBox(width: 12),
-                                  itemBuilder: (context, index) {
-                                    final id = block!.parameterIds[index];
-                                    return SizedBox(
-                                      width: block!.parameterIds.length > 6 ? 96 : 112,
-                                      child: _BottomParameter(
-                                        id: id,
-                                        label: block!.labels[index],
-                                        value: controller.parameter(id),
-                                        accentColor: _routingColor(block!),
-                                        onChanged: (value) => controller.setParameter(id, value),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                          ],
-                        )
-                      : block!.isNative
-                      ? parameterIds.isEmpty
-                          ? const Center(
-                              child: Text('No editable parameters for this stage.', style: TextStyle(color: _rigMuted, fontSize: 10)),
-                            )
-                          : ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: parameterIds.length,
-                              separatorBuilder: (_, __) => const SizedBox(width: 12),
-                              itemBuilder: (context, index) {
-                                final id = parameterIds[index];
-                                return SizedBox(
-                                  width: parameterIds.length > 6 ? 96 : 112,
-                                  child: _BottomParameter(
-                                    id: id,
-                                    label: parameterLabels[index],
-                                    value: controller.parameter(id),
-                                    accentColor: _routingColor(block!),
-                                    onChanged: (value) => controller.setParameter(id, value),
-                                  ),
-                                );
-                              },
-                            )
-                      : const Row(
-                          children: [
-                            Icon(Icons.info_outline_rounded, color: Colors.amber, size: 17),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'This effect is in the block catalog. Its audio-processing module has not been implemented in the native engine yet.',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: _rigMuted, fontSize: 10),
-                              ),
-                            ),
-                          ],
-                        ),
+                  child: Text(
+                    controller.namModelName ?? 'No NAM capture loaded',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: _rigText, fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                if (controller.namModelBusy)
+                  const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                else if (controller.namModelName != null)
+                  TextButton(onPressed: () => controller.unloadNamModel(), child: const Text('Unload')),
+                const SizedBox(width: 6),
+                FilledButton.tonalIcon(
+                  onPressed: controller.namModelBusy ? null : () => controller.selectNamModel(),
+                  icon: const Icon(Icons.folder_open_rounded, size: 17),
+                  label: Text(controller.namModelName == null ? 'Load NAM' : 'Change'),
                 ),
               ],
             ),
+          ],
+          if (isGate && !widget.fullScreen) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Text(
+                  'GATE REDUCTION',
+                  style: TextStyle(color: _rigMuted, fontSize: 11, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: LinearProgressIndicator(
+                    value: gateStatus == 'OPEN' || gateStatus == 'REDUCING'
+                        ? gateReductionDb / 80.0
+                        : 0.0,
+                    minHeight: 5,
+                    backgroundColor: const Color(0xFF263345),
+                    color: _rigTeal,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  gateStatus == 'OPEN' || gateStatus == 'REDUCING'
+                      ? '${gateReductionDb.toStringAsFixed(1)} dB'
+                      : '-- dB',
+                  style: const TextStyle(color: _rigText, fontSize: 11),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  gateStatus,
+                  style: const TextStyle(
+                    color: _rigMuted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (isCompressor && !widget.fullScreen) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Text(
+                  'GAIN REDUCTION',
+                  style: TextStyle(color: _rigMuted, fontSize: 11, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: LinearProgressIndicator(
+                    value: (compressorReductionDb / 24).clamp(0.0, 1.0),
+                    minHeight: 5,
+                    backgroundColor: const Color(0xFF263345),
+                    color: _rigTeal,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${compressorReductionDb.toStringAsFixed(1)} dB',
+                  style: const TextStyle(color: _rigText, fontSize: 11),
+                ),
+              ],
+            ),
+          ],
+          if (block.id == 'gate_sidechain' && !widget.fullScreen)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                'INTERNAL SIDECHAIN DETECTOR · HPF APPLIES TO DETECTION ONLY',
+                style: TextStyle(
+                  color: _rigMuted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          if (block.id == 'gate_adaptive' && !widget.fullScreen)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                'ADAPTIVE NOISE-FLOOR TRACKING',
+                style: TextStyle(
+                  color: _rigMuted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          if (isEq) ...[
+            SizedBox(height: widget.fullScreen ? 126 : 52),
+            Expanded(
+              flex: widget.fullScreen ? 2 : 1,
+              child: CustomPaint(
+                key: const ValueKey('eq-graph'),
+                painter: _EqGraphPainter(block, controller),
+                size: Size.infinite,
+              ),
+            ),
+          ] else
+            const SizedBox(height: 8),
+          if (pageCount > 1)
+            Row(
+              children: [
+                Text(
+                  isCab ? 'CAB / MIC CONTROLS' : 'PARAMETERS',
+                  style: const TextStyle(color: _rigMuted, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+                ),
+                const Spacer(),
+                IconButton(
+                  key: const ValueKey('rig-parameter-previous'),
+                  tooltip: 'Previous parameter page',
+                  onPressed: page > 0 ? () => widget.onParameterPageChanged(page - 1) : null,
+                  icon: const Icon(Icons.chevron_left_rounded),
+                  constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                  visualDensity: VisualDensity.compact,
+                ),
+                Text(
+                  '${page + 1} / $pageCount',
+                  key: const ValueKey('rig-parameter-page-indicator'),
+                  style: const TextStyle(color: _rigText, fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+                IconButton(
+                  key: const ValueKey('rig-parameter-next'),
+                  tooltip: 'Next parameter page',
+                  onPressed: page < pageCount - 1 ? () => widget.onParameterPageChanged(page + 1) : null,
+                  icon: const Icon(Icons.chevron_right_rounded),
+                  constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ),
+          Expanded(
+            flex: isEq ? (widget.fullScreen ? 4 : 3) : 1,
+            child: isCab && page > 0
+                ? _CabMicPositionPanel(
+                    key: const ValueKey('cab-mic-editor'),
+                    block: block,
+                    controller: controller,
+                  )
+                : block.isNative
+                ? widget.fullScreen
+                    ? LayoutBuilder(
+                        builder: (context, constraints) {
+                          final columns = constraints.maxWidth > 920 ? 3 : 2;
+                          return GridView.builder(
+                            padding: const EdgeInsets.only(top: 8),
+                            physics: const ClampingScrollPhysics(),
+                            itemCount: pageIds.length,
+                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: columns,
+                              mainAxisExtent: 154,
+                              crossAxisSpacing: 14,
+                              mainAxisSpacing: 10,
+                            ),
+                            itemBuilder: (_, index) => parameterControl(index),
+                          );
+                        },
+                      )
+                    : ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: pageIds.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 12),
+                        itemBuilder: (_, index) => parameterControl(index),
+                      )
+                : const Row(
+                    children: [
+                      Icon(Icons.info_outline_rounded, color: Colors.amber, size: 18),
+                      SizedBox(width: 9),
+                      Expanded(child: Text(
+                        'The native audio-processing module for this effect is not connected yet.',
+                        style: TextStyle(color: _rigMuted, fontSize: 12),
+                      )),
+                    ],
+                  ),
+          ),
+        ],
+      ),
     );
+
+    if (!widget.fullScreen) return panel;
+    return SafeArea(child: Material(color: _rigPanel, child: panel));
   }
 }
 
@@ -3028,11 +3018,11 @@ class _BottomParameter extends StatelessWidget {
                 label.toUpperCase(),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: _rigMuted, fontSize: 9, fontWeight: FontWeight.w800),
+                style: const TextStyle(color: _rigMuted, fontSize: 11, fontWeight: FontWeight.w800),
               ),
             ),
             if (!_choiceOptions.containsKey(id) && !_eqBandTypeIds.contains(id))
-              Text(_displayValue, style: TextStyle(color: accentColor, fontSize: 9, fontWeight: FontWeight.w800)),
+              Text(_displayValue, style: TextStyle(color: accentColor, fontSize: 11, fontWeight: FontWeight.w800)),
           ],
         ),
         Expanded(
@@ -3150,51 +3140,39 @@ class _ChoiceToggleGroup extends StatelessWidget {
   final Color accentColor;
   final ValueChanged<double> onChanged;
 
-  int get _selectedIndex => _choiceIndexFor(id, value, options);
-
   @override
   Widget build(BuildContext context) {
-    final selectedIndex = _selectedIndex;
-    return Wrap(
-      alignment: WrapAlignment.center,
-      spacing: 3,
-      runSpacing: 3,
-      children: List.generate(options.length, (index) {
-        final option = options[index];
-        final selected = index == selectedIndex;
-        return Material(
-          color: selected ? accentColor.withValues(alpha: 0.18) : Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(6),
-            side: BorderSide(
-              color: selected ? accentColor : const Color(0x334B6178),
-            ),
-          ),
-          child: InkWell(
-            key: ValueKey('rig-choice-$id-${option.label}'),
-            borderRadius: BorderRadius.circular(6),
-            onTap: () => onChanged(option.value),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 20, minHeight: 22),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                child: Center(
-                  widthFactor: 1,
-                  child: Text(
-                    option.label.toUpperCase(),
-                    maxLines: 1,
-                    style: TextStyle(
-                      color: selected ? _rigText : _rigMuted,
-                      fontSize: 6,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
+    final selected = options[_choiceIndexFor(id, value, options)];
+    return Container(
+      key: ValueKey('rig-choice-$id'),
+      height: 42,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: _rigCard,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: accentColor.withValues(alpha: 0.38)),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<double>(
+          key: ValueKey('rig-choice-dropdown-$id'),
+          value: selected.value,
+          isExpanded: true,
+          icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+          dropdownColor: _rigCard,
+          borderRadius: BorderRadius.circular(10),
+          style: const TextStyle(color: _rigText, fontSize: 12, fontWeight: FontWeight.w700),
+          items: [
+            for (final option in options)
+              DropdownMenuItem<double>(
+                value: option.value,
+                child: Text(option.label, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
-            ),
-          ),
-        );
-      }),
+          ],
+          onChanged: (next) {
+            if (next != null) onChanged(next);
+          },
+        ),
+      ),
     );
   }
 }
@@ -3214,26 +3192,34 @@ class _EqBandTypeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const icons = [
-      Icons.radio_button_checked_rounded,
-      Icons.call_made_rounded,
-      Icons.call_received_rounded,
-      Icons.vertical_align_top_rounded,
-      Icons.vertical_align_bottom_rounded,
-    ];
     const labels = ['Peak', 'Low Shelf', 'High Shelf', 'HPF', 'LPF'];
-    return Wrap(
-      spacing: 4,
-      children: List.generate(5, (index) {
-        final selected = _mode == index;
-        return IconButton(
-          tooltip: labels[index],
-          icon: Icon(icons[index], size: 16, color: selected ? _rigCyan : _rigMuted),
-          onPressed: () => onChanged(index * 25.0 + 12.5),
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-        );
-      }),
+    const values = [12.5, 37.5, 62.5, 87.5, 100.0];
+    return Container(
+      key: const ValueKey('rig-eq-band-type-dropdown'),
+      height: 42,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: _rigCard,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: _rigCyan.withValues(alpha: 0.38)),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<double>(
+          value: values[_mode],
+          isExpanded: true,
+          icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+          dropdownColor: _rigCard,
+          borderRadius: BorderRadius.circular(10),
+          style: const TextStyle(color: _rigText, fontSize: 12, fontWeight: FontWeight.w700),
+          items: [
+            for (var i = 0; i < labels.length; i++)
+              DropdownMenuItem<double>(value: values[i], child: Text(labels[i])),
+          ],
+          onChanged: (next) {
+            if (next != null) onChanged(next);
+          },
+        ),
+      ),
     );
   }
 }
@@ -3346,14 +3332,14 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
             children: [
               Row(
                 children: [
-                  TextButton(onPressed: () => setState(() => _selectedMic = 0), child: Text('MIC 1', style: TextStyle(color: _selectedMic == 0 ? _rigCyan : _rigMuted, fontSize: 10, fontWeight: FontWeight.w800))),
-                  TextButton(onPressed: () => setState(() => _selectedMic = 1), child: Text('MIC 2', style: TextStyle(color: _selectedMic == 1 ? _rigCyan : _rigMuted, fontSize: 10, fontWeight: FontWeight.w800))),
+                  TextButton(onPressed: () => setState(() => _selectedMic = 0), child: Text('MIC 1', style: TextStyle(color: _selectedMic == 0 ? _rigCyan : _rigMuted, fontSize: 11, fontWeight: FontWeight.w800))),
+                  TextButton(onPressed: () => setState(() => _selectedMic = 1), child: Text('MIC 2', style: TextStyle(color: _selectedMic == 1 ? _rigCyan : _rigMuted, fontSize: 11, fontWeight: FontWeight.w800))),
                 ],
               ),
               _micSlider('Proximity', proxId),
               _micSlider('Level', levelId),
               _micSlider('Pan', panId),
-              Text('Pos ${pos.round()}', style: const TextStyle(color: _rigMuted, fontSize: 9)),
+              Text('Pos ${pos.round()}', style: const TextStyle(color: _rigMuted, fontSize: 11)),
             ],
           ),
           ],
@@ -3438,7 +3424,7 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
       width: 160,
       child: Row(
         children: [
-          SizedBox(width: 70, child: Text(label, style: const TextStyle(color: _rigMuted, fontSize: 9))),
+          SizedBox(width: 70, child: Text(label, style: const TextStyle(color: _rigMuted, fontSize: 11))),
           Expanded(
             child: Slider(
               value: widget.controller.parameter(id),
@@ -3465,6 +3451,274 @@ class _CabSpeakerPainter extends CustomPainter {
   }
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _CabMicPositionPanel extends StatefulWidget {
+  const _CabMicPositionPanel({
+    super.key,
+    required this.block,
+    required this.controller,
+  });
+
+  final _RigBlock block;
+  final ToneController controller;
+
+  @override
+  State<_CabMicPositionPanel> createState() => _CabMicPositionPanelState();
+}
+
+class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
+  int _selectedMic = 0;
+  int? _draggingMic;
+
+  List<int> _idsFor(int mic) {
+    final offset = mic == 0 ? 5 : 9;
+    return widget.block.parameterIds.sublist(offset, offset + 4);
+  }
+
+  void _setMic(int mic) {
+    setState(() {
+      _selectedMic = mic;
+      _draggingMic = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ids = _idsFor(_selectedMic);
+    final position = widget.controller.parameter(ids[0]);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxSize = math.min(
+          150.0,
+          math.min(constraints.maxHeight - 12, constraints.maxWidth * 0.42),
+        );
+        final size = maxSize.clamp(84.0, 150.0).toDouble();
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              GestureDetector(
+                key: const ValueKey('cab-mic-visual'),
+                behavior: HitTestBehavior.opaque,
+                onPanStart: (details) => _startDrag(details.localPosition, size),
+                onPanUpdate: (details) => _updateDrag(details.localPosition, size),
+                onPanEnd: (_) => setState(() => _draggingMic = null),
+                onPanCancel: () => setState(() => _draggingMic = null),
+                child: SizedBox(
+                  width: size,
+                  height: size,
+                  child: Stack(
+                    children: [
+                      CustomPaint(
+                        size: Size(size, size),
+                        painter: const _CabSpeakerPainter(),
+                      ),
+                      for (var mic = 0; mic < 2; mic++)
+                        _micDot(mic, _idsFor(mic), size),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 18),
+              SizedBox(
+                width: math.max(210.0, constraints.maxWidth - size - 24).toDouble(),
+                height: size,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                    const Text(
+                      'MIC PLACEMENT',
+                      style: TextStyle(
+                        color: _rigMuted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      height: 42,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: _rigCard,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: _rigCyan.withValues(alpha: 0.38)),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<int>(
+                          key: const ValueKey('cab-mic-selector'),
+                          value: _selectedMic,
+                          isExpanded: true,
+                          dropdownColor: _rigCard,
+                          borderRadius: BorderRadius.circular(10),
+                          style: const TextStyle(
+                            color: _rigText,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          items: const [
+                            DropdownMenuItem(value: 0, child: Text('Microphone 1')),
+                            DropdownMenuItem(value: 1, child: Text('Microphone 2')),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) _setMic(value);
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    _micSlider('Position', ids[0]),
+                    _micSlider('Proximity', ids[1]),
+                    _micSlider('Level', ids[2]),
+                    _micSlider('Pan', ids[3]),
+                    Text(
+                      'Position ${position.round()}%',
+                      style: const TextStyle(color: _rigMuted, fontSize: 11),
+                    ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _micDot(int index, List<int> ids, double size) {
+    final position = widget.controller.parameter(ids[0]);
+    final proximity = widget.controller.parameter(ids[1]);
+    return Positioned(
+      left: (position / 100.0) * (size - 24),
+      top: (proximity / 100.0) * (size - 24),
+      child: Container(
+        key: ValueKey('cab-mic-dot-$index'),
+        width: 20,
+        height: 20,
+        decoration: BoxDecoration(
+          color: index == _selectedMic ? _rigCyan : Colors.white,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.black, width: 1),
+          boxShadow: const [
+            BoxShadow(color: Color(0x66000000), blurRadius: 5, offset: Offset(0, 2)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _startDrag(Offset local, double size) {
+    var best = double.infinity;
+    int? bestIndex;
+    for (var mic = 0; mic < 2; mic++) {
+      final ids = _idsFor(mic);
+      final position = widget.controller.parameter(ids[0]);
+      final proximity = widget.controller.parameter(ids[1]);
+      final point = Offset(
+        (position / 100.0) * (size - 24) + 10,
+        (proximity / 100.0) * (size - 24) + 10,
+      );
+      final distance = (point - local).distance;
+      if (distance < best) {
+        best = distance;
+        bestIndex = mic;
+      }
+    }
+    if (bestIndex == null || best >= 40) return;
+    setState(() {
+      _draggingMic = bestIndex;
+      _selectedMic = bestIndex!;
+    });
+    _applyDrag(local, size);
+  }
+
+  void _updateDrag(Offset local, double size) {
+    if (_draggingMic == null) return;
+    _applyDrag(local, size);
+  }
+
+  void _applyDrag(Offset local, double size) {
+    final ids = _idsFor(_draggingMic!);
+    final center = Offset(size / 2, size / 2);
+    final radius = size / 2 - 12;
+    var dx = local.dx - center.dx;
+    var dy = local.dy - center.dy;
+    final distance = math.sqrt(dx * dx + dy * dy);
+    if (distance > radius && distance > 0) {
+      final scale = radius / distance;
+      dx *= scale;
+      dy *= scale;
+    }
+    final position = (((center.dx + dx - 10) / (size - 24)) * 100)
+        .clamp(0.0, 100.0)
+        .toDouble();
+    final proximity = (((center.dy + dy - 10) / (size - 24)) * 100)
+        .clamp(0.0, 100.0)
+        .toDouble();
+    widget.controller.setParameter(ids[0], position);
+    widget.controller.setParameter(ids[1], proximity);
+  }
+
+  Widget _micSlider(String label, int id) {
+    return SizedBox(
+      height: 38,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 82,
+            child: Text(
+              label,
+              style: const TextStyle(color: _rigMuted, fontSize: 11),
+            ),
+          ),
+          Expanded(
+            child: Slider(
+              value: widget.controller.parameter(id),
+              min: 0,
+              max: 100,
+              onChanged: (value) => widget.controller.setParameter(id, value),
+            ),
+          ),
+          SizedBox(
+            width: 34,
+            child: Text(
+              widget.controller.parameter(id).round().toString(),
+              textAlign: TextAlign.end,
+              style: const TextStyle(color: _rigText, fontSize: 11),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CabSpeakerPainter extends CustomPainter {
+  const _CabSpeakerPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final outer = Paint()..color = const Color(0xFF2A3441);
+    canvas.drawCircle(center, size.width / 2 - 4, outer);
+    final cone = Paint()..color = const Color(0xFF1B2330);
+    canvas.drawCircle(center, size.width / 3, cone);
+    final dust = Paint()..color = const Color(0xFF0F1720);
+    canvas.drawCircle(center, size.width / 8, dust);
+    final ring = Paint()
+      ..color = const Color(0x557A8A9C)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    canvas.drawCircle(center, size.width / 3, ring);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CabSpeakerPainter oldDelegate) => false;
 }
 
 class _SmartKnob extends StatefulWidget {

@@ -83,10 +83,10 @@ int tc_engine_metronome_beat_count(void);
 int tc_engine_set_bypass(int block, int bypassed);
 
 /* Number of native DSP blocks in a chain order. */
-#define TC_BLOCK_COUNT 66
+#define TC_BLOCK_COUNT 67
 
 /* Set the order in which the native blocks process audio. blocks holds
- * TC_BLOCK_COUNT block IDs (0..16), each exactly once. The order takes effect
+ * TC_BLOCK_COUNT block IDs (0..66), each exactly once. The order takes effect
  * on the next audio callback. Call from the UI thread. Returns 0 on success. */
 int tc_engine_set_chain_order(const int* blocks, int count);
 

@@ -61,6 +61,42 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
           secondary: _teal,
           onSurface: _white,
         ),
+        textTheme: const TextTheme(
+          titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+          titleMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          titleSmall: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          bodyLarge: TextStyle(fontSize: 14),
+          bodyMedium: TextStyle(fontSize: 13),
+          bodySmall: TextStyle(fontSize: 12),
+          labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          labelSmall: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+        ),
+        visualDensity: VisualDensity.standard,
+        filledButtonTheme: FilledButtonThemeData(
+          style: ButtonStyle(
+            minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16)),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: ButtonStyle(
+            minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16)),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: ButtonStyle(
+            minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
+          ),
+        ),
+        iconButtonTheme: IconButtonThemeData(
+          style: ButtonStyle(
+            minimumSize: const WidgetStatePropertyAll(Size.square(44)),
+            tapTargetSize: MaterialTapTargetSize.padded,
+          ),
+        ),
         appBarTheme: const AppBarTheme(
           backgroundColor: _slate0,
           foregroundColor: _white,
@@ -483,7 +519,7 @@ class _RigModeSwitch extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: mode == entry.$1 ? _white : _slate2,
-                                fontSize: 8.5,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 0.2,
                               ),
@@ -612,7 +648,7 @@ class _Sidebar extends StatelessWidget {
                 padding: EdgeInsets.only(bottom: 16),
                 child: Text(
                   'ANDROID · LANDSCAPE',
-                  style: TextStyle(color: _slate2, fontSize: 8, letterSpacing: 0.8),
+                  style: TextStyle(color: _slate2, fontSize: 11, letterSpacing: 0.8),
                 ),
               ),
           ],
@@ -642,7 +678,7 @@ class CommunityScreen extends StatelessWidget {
       animation: controller,
       builder: (context, _) {
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -785,6 +821,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       context,
       () => widget.controller.saveCurrentPreset(name),
       'Preset saved to Library.',
+      silentSuccess: true,
     );
   }
 
@@ -795,6 +832,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       context,
       () => widget.controller.renamePreset(preset.id, name),
       'Preset renamed.',
+      silentSuccess: true,
     );
   }
 
@@ -821,6 +859,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       context,
       () => widget.controller.deletePreset(preset.id),
       'Preset deleted.',
+      silentSuccess: true,
     );
   }
 
@@ -835,7 +874,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             .toList();
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -897,6 +936,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           context,
                           () => widget.controller.loadPreset(preset.id),
                           'Loaded ${preset.name}.',
+                          silentSuccess: true,
                         ),
                         leading: const Icon(Icons.graphic_eq_rounded, color: _cyan),
                         title: Text(
@@ -947,7 +987,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       leading: Icon(Icons.graphic_eq_rounded, color: _cyan),
                       title: Text('NAM models'),
                       subtitle: Text(
-                        'Load or replace a .nam capture from the Amp block in Rig.',
+                        'Load or replace a .nam capture from the dedicated NAM block in Rig.',
                         style: TextStyle(color: _slate2, fontSize: 11),
                       ),
                     ),
@@ -1226,9 +1266,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
             const Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('FLAT', style: TextStyle(color: _slate2, fontSize: 9)),
-                Text('IN TUNE', style: TextStyle(color: _slate2, fontSize: 9)),
-                Text('SHARP', style: TextStyle(color: _slate2, fontSize: 9)),
+                Text('FLAT', style: TextStyle(color: _slate2, fontSize: 11)),
+                Text('IN TUNE', style: TextStyle(color: _slate2, fontSize: 11)),
+                Text('SHARP', style: TextStyle(color: _slate2, fontSize: 11)),
               ],
             ),
             const SizedBox(height: 14),
@@ -1251,7 +1291,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 style: TextStyle(
                   color: inTune ? _teal : _slate2,
                   fontWeight: FontWeight.w800,
-                  fontSize: 10,
+                  fontSize: 11,
                   letterSpacing: 0.8,
                 ),
               ),
@@ -1259,7 +1299,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
             const Text(
               'Pitch is measured from the selected input before gate, amp, and effects.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: _slate2, fontSize: 10, height: 1.4),
+              style: TextStyle(color: _slate2, fontSize: 11, height: 1.4),
             ),
           ],
         ),
@@ -1320,20 +1360,20 @@ class _ToolsScreenState extends State<ToolsScreen> {
             const Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('40', style: TextStyle(color: _slate2, fontSize: 9)),
-                Text('240 BPM', style: TextStyle(color: _slate2, fontSize: 9)),
+                Text('40', style: TextStyle(color: _slate2, fontSize: 11)),
+                Text('240 BPM', style: TextStyle(color: _slate2, fontSize: 11)),
               ],
             ),
             const SizedBox(height: 15),
             Row(
               children: [
                 const Text('CLICK LEVEL', style: TextStyle(
-                  color: _slate2, fontSize: 9, fontWeight: FontWeight.w800,
+                  color: _slate2, fontSize: 11, fontWeight: FontWeight.w800,
                   letterSpacing: 0.6,
                 )),
                 const Spacer(),
                 Text(_level.round().toString() + '%', style: const TextStyle(
-                  color: _cyan, fontSize: 10, fontWeight: FontWeight.w800,
+                  color: _cyan, fontSize: 11, fontWeight: FontWeight.w800,
                 )),
               ],
             ),
@@ -1382,7 +1422,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
             const Text(
               'The click is mixed after the rig, so it does not pass through your guitar effects.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: _slate2, fontSize: 10, height: 1.4),
+              style: TextStyle(color: _slate2, fontSize: 11, height: 1.4),
             ),
           ],
         ),
@@ -1399,7 +1439,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 760;
             return SingleChildScrollView(
-              padding: const EdgeInsets.all(22),
+              padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -1464,7 +1504,7 @@ class SettingsScreen extends StatelessWidget {
             : 'Not connected';
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1642,7 +1682,7 @@ class _SectionHeading extends StatelessWidget {
           eyebrow,
           style: const TextStyle(
             color: _slate2,
-            fontSize: 10,
+            fontSize: 11,
             letterSpacing: 1.5,
             fontWeight: FontWeight.w700,
           ),
@@ -1761,11 +1801,12 @@ Future<String?> _promptForText(
 Future<void> _runPresetAction(
   BuildContext context,
   Future<void> Function() action,
-  String successMessage,
-) async {
+  String successMessage, {
+  bool silentSuccess = false,
+}) async {
   try {
     await action();
-    if (!context.mounted) return;
+    if (!context.mounted || silentSuccess) return;
     _showNotice(context, successMessage);
   } catch (error) {
     if (!context.mounted) return;

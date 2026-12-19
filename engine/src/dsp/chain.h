@@ -32,7 +32,7 @@ namespace tc
         static constexpr int maxBlockSize = 256;
 
         /* Number of native processing blocks (one entry per Block value). */
-        static constexpr int blockCount = 66;
+        static constexpr int blockCount = 67;
 
         /* Every native processing stage has an independent bypass. The host
          * test compares renders with a stage active and bypassed. */
@@ -103,7 +103,8 @@ namespace tc
             gain,                  // Native gain utility.
             phaseDoctor,           // Native phase doctor.
             blend,                 // Native blend utility.
-            doubler                // Native doubler utility.
+            doubler,               // Native doubler utility.
+            namAmp                  // Independent Neural Amp Modeler stage.
         };
 
         ToneChain();
@@ -128,7 +129,7 @@ namespace tc
          * position. Safe to call from the UI thread while process() runs. */
         void setBlockOrder (const Block* order, int count);
 
-        /* Load a Neural Amp Modeler model for the Clean Amp stage. Loading and
+        /* Load a Neural Amp Modeler model for the dedicated NAM stage. Loading and
          * prewarming happen off the audio thread; the audio callback adopts the
          * completed model at its next block boundary. 0 means success. */
         int loadNamModel (const std::filesystem::path& path, double sampleRate);
@@ -192,7 +193,7 @@ namespace tc
         void setGrid (const int* slots, const int* outputs, int rows, int columns);
 
         /* Applies one NAM model independently to every grid row that contains
-         * the native Clean Amp block. Rows keep independent recurrent state. */
+         * the dedicated native NAM Amp block. Rows keep independent recurrent state. */
         int loadNamModel (const std::filesystem::path& path, double sampleRate);
         int unloadNamModel();
         void activatePendingNamModel();

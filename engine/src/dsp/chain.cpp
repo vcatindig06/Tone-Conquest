@@ -3587,23 +3587,23 @@ struct tc::ToneChain::Impl
                     cleanBoosterDrive[1].process (right, numSamples, values[159], values[160], values[161], values[162], values[163]);
                     break;
                 case ToneChain::Block::amp:
+                    amp[0].process (left, numSamples, values[11], values[12], values[13],
+                                    values[14], values[15], values[89], values[16]);
+                    amp[1].process (right, numSamples, values[11], values[12], values[13],
+                                    values[14], values[15], values[89], values[16]);
+                    break;
+                case ToneChain::Block::namAmp:
 #if TC_USE_NAM
-                    if (! namAmp.process (
-                            left, right, numSamples,
-                            (std::clamp (values[394], 0.0f, 100.0f) - 50.0f) * 0.24f,
-                            (std::clamp (values[395], 0.0f, 100.0f) - 50.0f) * 0.24f,
-                            (std::clamp (values[396], 0.0f, 100.0f) - 50.0f) * 0.24f,
-                            (std::clamp (values[397], 0.0f, 100.0f) - 50.0f) * 0.24f,
-                            20.0f * std::pow (25.0f, std::clamp (values[398], 0.0f, 100.0f) / 100.0f),
-                            2000.0f * std::pow (10.0f, std::clamp (values[399], 0.0f, 100.0f) / 100.0f),
-                            -18.0f + std::clamp (values[400], 0.0f, 100.0f) * 0.30f))
+                    (void) namAmp.process (
+                        left, right, numSamples,
+                        (std::clamp (values[394], 0.0f, 100.0f) - 50.0f) * 0.24f,
+                        (std::clamp (values[395], 0.0f, 100.0f) - 50.0f) * 0.24f,
+                        (std::clamp (values[396], 0.0f, 100.0f) - 50.0f) * 0.24f,
+                        (std::clamp (values[397], 0.0f, 100.0f) - 50.0f) * 0.24f,
+                        20.0f * std::pow (25.0f, std::clamp (values[398], 0.0f, 100.0f) / 100.0f),
+                        2000.0f * std::pow (10.0f, std::clamp (values[399], 0.0f, 100.0f) / 100.0f),
+                        -18.0f + std::clamp (values[400], 0.0f, 100.0f) * 0.30f);
 #endif
-                    {
-                        amp[0].process (left, numSamples, values[11], values[12], values[13],
-                                        values[14], values[15], values[89], values[16]);
-                        amp[1].process (right, numSamples, values[11], values[12], values[13],
-                                        values[14], values[15], values[89], values[16]);
-                    }
                     break;
                 case ToneChain::Block::gritAmp:
                     gritAmp[0].process (left, numSamples, values[11], values[12], values[13],
@@ -3910,33 +3910,71 @@ struct tc::ToneChain::Impl
     static constexpr std::array<ToneChain::Block, ToneChain::blockCount> defaultOrder {
         ToneChain::Block::inputGain,
         ToneChain::Block::gate,
-        ToneChain::Block::utilityGate,
-        ToneChain::Block::adaptiveGate,
-        ToneChain::Block::sidechainGate,
         ToneChain::Block::compressor,
         ToneChain::Block::vintageCompressor,
+        ToneChain::Block::drive,
+        ToneChain::Block::amp,
+        ToneChain::Block::cab,
+        ToneChain::Block::studioCompressor,
+        ToneChain::Block::eq,
+        ToneChain::Block::delay,
+        ToneChain::Block::reverb,
         ToneChain::Block::vcaCompressor,
         ToneChain::Block::tubeCompressor,
         ToneChain::Block::digitalCompressor,
-        ToneChain::Block::drive,
-        ToneChain::Block::goldDrive,
-        ToneChain::Block::timmyDrive,
-        ToneChain::Block::ratDrive,
-        ToneChain::Block::vintageFuzzDrive,
-        ToneChain::Block::sustainFuzzDrive,
-        ToneChain::Block::cleanBoosterDrive,
-        ToneChain::Block::amp,
+        ToneChain::Block::utilityGate,
+        ToneChain::Block::adaptiveGate,
+        ToneChain::Block::sidechainGate,
         ToneChain::Block::gritAmp,
         ToneChain::Block::odAmp,
         ToneChain::Block::leadAmp,
         ToneChain::Block::chimeCab,
         ToneChain::Block::americanCab,
         ToneChain::Block::britishCab,
-        ToneChain::Block::cab,
-        ToneChain::Block::studioCompressor,
-        ToneChain::Block::eq,
-        ToneChain::Block::delay,
-        ToneChain::Block::reverb
+        ToneChain::Block::goldDrive,
+        ToneChain::Block::timmyDrive,
+        ToneChain::Block::ratDrive,
+        ToneChain::Block::vintageFuzzDrive,
+        ToneChain::Block::sustainFuzzDrive,
+        ToneChain::Block::cleanBoosterDrive,
+        ToneChain::Block::dynamicEq,
+        ToneChain::Block::toneStackEq,
+        ToneChain::Block::vintageEq,
+        ToneChain::Block::reverbHall,
+        ToneChain::Block::reverbPlate,
+        ToneChain::Block::reverbSpring,
+        ToneChain::Block::reverbShimmer,
+        ToneChain::Block::reverbCloud,
+        ToneChain::Block::reverbBloom,
+        ToneChain::Block::analogDelay,
+        ToneChain::Block::tapeDelay,
+        ToneChain::Block::dualDelay,
+        ToneChain::Block::slapbackDelay,
+        ToneChain::Block::stereoChorus,
+        ToneChain::Block::flanger,
+        ToneChain::Block::phaser,
+        ToneChain::Block::tremolo,
+        ToneChain::Block::vibrato,
+        ToneChain::Block::octaver,
+        ToneChain::Block::pitchShifter,
+        ToneChain::Block::whammy,
+        ToneChain::Block::output,
+        ToneChain::Block::routeSplit,
+        ToneChain::Block::routeStereo,
+        ToneChain::Block::routeParallel,
+        ToneChain::Block::routeSingle,
+        ToneChain::Block::routeSend,
+        ToneChain::Block::routeMulti,
+        ToneChain::Block::fxLoop,
+        ToneChain::Block::send,
+        ToneChain::Block::returnIn,
+        ToneChain::Block::sidechain,
+        ToneChain::Block::volume,
+        ToneChain::Block::gain,
+        ToneChain::Block::phaseDoctor,
+        ToneChain::Block::blend,
+        ToneChain::Block::doubler,
+        ToneChain::Block::namAmp,
     };
     std::array<std::atomic<int>, ToneChain::blockCount> orderedBlocks {};
     std::atomic<std::uint32_t> orderVersion { 0 };
@@ -4231,7 +4269,7 @@ namespace tc
         int result = 0;
         for (int row = 0; row < GridRouter::rowCount; ++row)
         {
-            if (! impl->present[(size_t) row][(size_t) ToneChain::Block::amp])
+            if (! impl->present[(size_t) row][(size_t) ToneChain::Block::namAmp])
                 continue;
             const int rowResult = impl->chains[(size_t) row].loadNamModel (path, sampleRate);
             if (rowResult != 0)

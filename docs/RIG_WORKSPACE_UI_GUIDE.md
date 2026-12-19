@@ -1,0 +1,24 @@
+# Tone Conquest Rig Workspace UI Guide
+
+## Layout scale
+- Use 20 px page insets for standard application pages.
+- Use 12–16 px for compact rig panels and 20–24 px for full-screen editing.
+- Primary labels should remain at least 12 px; metadata should remain at least 10 px.
+- Interactive controls should provide a minimum 40–44 px hit area.
+
+## Parameter pages
+- Display no more than five parameters on a page.
+- Provide previous/next controls and a visible page count when more than five parameters exist.
+- Provide full-screen editing and a return-to-normal control.
+- Use dropdowns for discrete multi-choice parameters, including EQ filter type.
+
+## Routing
+- The default signal lanes are straight.
+- In 1 / In 2 and Out 1 / Out 2 are interactive fixed endpoints, not effect blocks.
+- Output routing effects remain in the Routing catalogue.
+- Secondary rows remain disconnected until the user creates a split.
+- The native four-row grid processes populated rows independently and sums them to their selected output bus.
+
+## NAM
+- NAM Amp + Cab is a separate effect in the NAM category.
+- Load, change, and unload captures from the NAM block, not from the built-in Amp block. NAM is an independent native stage and can coexist with a regular Amp block.

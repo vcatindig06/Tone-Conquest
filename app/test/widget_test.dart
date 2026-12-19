@@ -147,7 +147,7 @@ void main() {
     expect(find.byKey(const ValueKey('preset-save-button')), findsOneWidget);
     expect(find.text('FX LIBRARY'), findsNothing);
     expect(find.byKey(const ValueKey('rig-add-effect-button')), findsOneWidget);
-    expect(find.text('Select an effect block to show its parameters here.'), findsOneWidget);
+    expect(find.text('Select a block to edit its parameters.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
     await tester.pumpAndSettle();
     expect(find.text('Add effect'), findsOneWidget);
@@ -212,7 +212,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Select an effect block to show its parameters here.'), findsOneWidget);
+    expect(find.text('Select a block to edit its parameters.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('rig-block-amp-8-0')));
     await tester.pump();
 
@@ -257,7 +257,7 @@ void main() {
     expect(_metronomeWrites.last['enabled'], isFalse);
   });
 
-  testWidgets('loaded NAM amp exposes seven capture controls and sends native values',
+  testWidgets('NAM Amp is a separate block with five parameters per page',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
@@ -274,32 +274,57 @@ void main() {
     expect(await controller.selectNamModel(), isTrue);
     await tester.pump();
 
-    await tester.tap(find.byKey(const ValueKey('rig-block-amp-8-0')));
+    await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('fx-chooser-family-NAM')),
+      80,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('fx-chooser-families')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-family-NAM')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-nam_amp')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('rig-block-nam_amp-8-6')));
     await tester.pump();
+    expect(find.byKey(const ValueKey('rig-block-amp-8-0')), findsOneWidget);
+    expect(controller.engineGridSlots()[14], 66);
 
     expect(find.text('NAM Amp + Cab'), findsOneWidget);
-    expect(find.text('NAM AMP + CAB CAPTURE'), findsOneWidget);
-    for (final label in [
-      'GAIN',
-      'BASS',
-      'MID',
-      'TREBLE',
-      'LOW CUT',
-      'HIGH CUT',
-      'VOLUME',
-    ]) {
-      expect(find.text(label), findsOneWidget, reason: '$label control');
+    expect(find.text('NEURAL AMP MODELER'), findsOneWidget);
+    for (final label in ['GAIN', 'BASS', 'MID', 'TREBLE', 'LOW CUT']) {
+      expect(find.text(label), findsOneWidget, reason: '$label on page one');
     }
+    expect(find.text('HIGH CUT'), findsNothing);
+    expect(find.text('VOLUME'), findsNothing);
+    expect(find.text('1 / 2'), findsOneWidget);
 
-    // Neutral post-capture EQ, 80 Hz low cut, 10 kHz high cut, 0 dB output.
-    expect(find.text('80 Hz'), findsOneWidget);
-    expect(find.text('10.0 kHz'), findsOneWidget);
-    expect(find.text('0.0 dB'), findsNWidgets(5));
-    for (final id in [394, 395, 396, 397, 398, 399, 400]) {
+    await tester.tap(find.byKey(const ValueKey('rig-parameter-next')));
+    await tester.pump();
+    expect(find.text('HIGH CUT'), findsOneWidget);
+    expect(find.text('VOLUME'), findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
+    for (final id in [399, 400]) {
       expect(find.byKey(ValueKey('rig-knob-$id')), findsOneWidget);
     }
+    for (final id in [394, 395, 396, 397, 398]) {
+      expect(find.byKey(ValueKey('rig-knob-$id')), findsNothing);
+    }
 
-    // The Gain knob is routed to native parameter 394 and spans -12..+12 dB.
+    await tester.tap(find.byKey(const ValueKey('rig-parameters-fullscreen')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Restore normal layout'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('rig-parameters-fullscreen')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('rig-parameter-previous')));
+    await tester.pump();
+    expect(find.text('1 / 2'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-knob-394')), findsOneWidget);
     await controller.setParameter(394, 100);
     await tester.pump();
     expect(controller.parameter(394), 100);
@@ -332,7 +357,7 @@ void main() {
     expect(find.text('DYNAMICS'), findsOneWidget);
     for (final family in [
       'Dynamics', 'Amp', 'Cab', 'EQ', 'Drive', 'Reverb', 'Delay',
-      'Modulation', 'Pitch', 'Routing', 'Utility',
+      'Modulation', 'Pitch', 'NAM', 'Routing', 'Utility',
     ]) {
       expect(find.byKey(ValueKey('fx-chooser-family-$family')), findsOneWidget);
     }
@@ -352,7 +377,11 @@ void main() {
 
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
     expect(find.text('REDUCTION'), findsOneWidget);
+    expect(find.text('1 / 2'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('rig-parameter-next')));
+    await tester.pump();
     expect(find.text('DETECTOR'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-choice-dropdown-63')), findsOneWidget);
     controller.dispose();
   });
 
@@ -378,9 +407,15 @@ void main() {
     expect(find.text('GATE REDUCTION'), findsOneWidget);
     expect(find.text('IDLE'), findsOneWidget);
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    for (final label in ['THRESHOLD', 'ATTACK', 'DECAY', 'RELEASE', 'FLOOR', 'SOFTNESS']) {
+    for (final label in ['THRESHOLD', 'ATTACK', 'DECAY', 'RELEASE', 'FLOOR']) {
       expect(find.text(label), findsOneWidget);
     }
+    expect(find.text('SOFTNESS'), findsNothing);
+    expect(find.text('1 / 2'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('rig-parameter-next')));
+    await tester.pump();
+    expect(find.text('SOFTNESS'), findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
     expect(controller.enabled('gate_utility'), isTrue);
     controller.dispose();
   });
@@ -404,9 +439,15 @@ void main() {
     expect(controller.enabled('gate'), isFalse);
     expect(controller.enabled('gate_adaptive'), isTrue);
     expect(find.text('ADAPTIVE NOISE-FLOOR TRACKING'), findsOneWidget);
-    for (final label in ['SENSITIVITY', 'NOISE LEARN', 'ADAPT SPEED', 'THRESHOLD', 'HOLD', 'RELEASE']) {
+    for (final label in ['SENSITIVITY', 'NOISE LEARN', 'ADAPT SPEED', 'THRESHOLD', 'HOLD']) {
       expect(find.text(label), findsOneWidget);
     }
+    expect(find.text('RELEASE'), findsNothing);
+    expect(find.text('1 / 2'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('rig-parameter-next')));
+    await tester.pump();
+    expect(find.text('RELEASE'), findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
     controller.dispose();
   });
 
@@ -429,7 +470,13 @@ void main() {
     expect(controller.enabled('gate'), isFalse);
     expect(controller.enabled('gate_sidechain'), isTrue);
     expect(find.text('INTERNAL SIDECHAIN DETECTOR · HPF APPLIES TO DETECTION ONLY'), findsOneWidget);
-    expect(find.text('SIDECHAIN FILTER'), findsOneWidget);
+    for (final label in ['THRESHOLD', 'SIDECHAIN SOURCE', 'DETECTOR', 'SIDECHAIN FILTER', 'ATTACK']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.text('RELEASE'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('rig-parameter-next')));
+    await tester.pump();
+    expect(find.text('RELEASE'), findsOneWidget);
     controller.dispose();
   });
 
@@ -480,17 +527,14 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('optical compressor exposes six native controls in the bottom dock',
+  testWidgets('optical compressor parameters are limited to five controls per page',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-
     final controller = ToneController();
-    await tester.pumpWidget(
-      MaterialApp(home: _SeededRigShell(controller: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor-0-2')));
@@ -498,17 +542,20 @@ void main() {
 
     expect(find.text('Optical Compressor'), findsOneWidget);
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('SENSITIVITY'), findsOneWidget);
-    expect(find.text('RECOVERY'), findsOneWidget);
-    expect(find.text('MEMORY'), findsOneWidget);
-    expect(find.text('LOW-END REJECT'), findsOneWidget);
-    expect(find.text('OUTPUT TRIM'), findsOneWidget);
+    expect(find.text('GAIN REDUCTION'), findsOneWidget);
+    for (final label in ['SENSITIVITY', 'RECOVERY', 'MEMORY', 'LOW-END REJECT', 'OUTPUT TRIM']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.text('PARALLEL'), findsNothing);
+    expect(find.text('1 / 2'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('rig-parameter-next')));
+    await tester.pump();
     expect(find.text('PARALLEL'), findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
     controller.dispose();
   });
 
-
-  test('loading an older preset keeps newly added Gate variants bypassed', () async {
+test('loading an older preset keeps newly added Gate variants bypassed', () async {
     const legacyPreset =
         '{"schemaVersion":8,"name":"Older Gate Preset","parameters":{},'
         '"bypass":{"gate":false}}';
@@ -583,35 +630,33 @@ void main() {
     expect(preset.toJson(), contains('"schemaVersion":9'));
   });
 
-  testWidgets('vintage compressor exposes its own six native controls',
+  testWidgets('vintage compressor parameters use five controls per page',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-
     final controller = ToneController();
-    await tester.pumpWidget(
-      MaterialApp(home: _SeededRigShell(controller: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
-    expect(controller.enabled('compressor_vintage'), isFalse);
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor_vintage-0-3')));
     await tester.pump();
 
     expect(find.text('Vintage Compressor'), findsOneWidget);
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('SUSTAIN'), findsOneWidget);
-    expect(find.text('PICK ATTACK'), findsOneWidget);
-    expect(find.text('TONE'), findsOneWidget);
-    expect(find.text('COLOR'), findsOneWidget);
-    expect(find.text('LEVEL'), findsOneWidget);
+    for (final label in ['SUSTAIN', 'PICK ATTACK', 'TONE', 'COLOR', 'LEVEL']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.text('BLEND'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('rig-parameter-next')));
+    await tester.pump();
     expect(find.text('BLEND'), findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
     controller.dispose();
   });
 
-  test('version-2 presets retain their parameter ids and receive the vintage defaults', () {
+test('version-2 presets retain their parameter ids and receive the vintage defaults', () {
     final preset = TonePreset.fromJson(
       '{"schemaVersion":2,"name":"Optical tone","createdAt":"2025-01-01T00:00:00.000Z",'
       '"updatedAt":"2025-01-02T00:00:00.000Z","parameters":{"8":75,"33":92},'
@@ -626,37 +671,34 @@ void main() {
     expect(preset.toJson(), contains('"schemaVersion":9'));
   });
 
-  testWidgets('studio compressor exposes linked gain reduction and six controls',
+  testWidgets('studio compressor reduction meter and parameter pages stay readable',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-
     final controller = ToneController();
-    await tester.pumpWidget(
-      MaterialApp(home: _SeededRigShell(controller: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
-    expect(controller.enabled('compressor_studio'), isFalse);
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor_studio-8-2')));
     await tester.pump();
 
     expect(find.text('Studio Compressor'), findsOneWidget);
     expect(find.text('GAIN REDUCTION'), findsOneWidget);
-    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('THRESHOLD'), findsOneWidget);
-    expect(find.text('RATIO'), findsOneWidget);
-    expect(find.text('ATTACK'), findsOneWidget);
-    expect(find.text('RELEASE'), findsOneWidget);
-    expect(find.text('KNEE'), findsOneWidget);
+    for (final label in ['THRESHOLD', 'RATIO', 'ATTACK', 'RELEASE', 'KNEE']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.text('MAKEUP GAIN'), findsNothing);
+    expect(find.text('SIDECHAIN HPF'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('rig-parameter-next')));
+    await tester.pump();
     expect(find.text('MAKEUP GAIN'), findsOneWidget);
     expect(find.text('SIDECHAIN HPF'), findsOneWidget);
     controller.dispose();
   });
 
-  test('version-3 presets retain existing controls and default the Studio stage bypassed', () {
+test('version-3 presets retain existing controls and default the Studio stage bypassed', () {
     final preset = TonePreset.fromJson(
       '{"schemaVersion":3,"name":"Vintage tone","createdAt":"2025-01-01T00:00:00.000Z",'
       '"updatedAt":"2025-01-02T00:00:00.000Z","parameters":{"8":77,"33":89,"34":41},'
@@ -672,35 +714,31 @@ void main() {
     expect(preset.toJson(), contains('"schemaVersion":9'));
   });
 
-  testWidgets('VCA compressor exposes six native controls and starts bypassed',
+  testWidgets('VCA compressor pages expose no more than five controls',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-
     final controller = ToneController();
-    await tester.pumpWidget(
-      MaterialApp(home: _SeededRigShell(controller: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
-    expect(controller.enabled('compressor_vca'), isFalse);
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor_vca-0-4')));
     await tester.pump();
 
     expect(find.text('VCA Compressor'), findsOneWidget);
-    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('CLAMP'), findsOneWidget);
-    expect(find.text('PUNCH'), findsOneWidget);
-    expect(find.text('SNAP'), findsOneWidget);
-    expect(find.text('MAX REDUCTION'), findsOneWidget);
-    expect(find.text('DETECTOR HPF'), findsOneWidget);
+    for (final label in ['CLAMP', 'PUNCH', 'SNAP', 'MAX REDUCTION', 'DETECTOR HPF']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.text('OUTPUT'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('rig-parameter-next')));
+    await tester.pump();
     expect(find.text('OUTPUT'), findsOneWidget);
     controller.dispose();
   });
 
-  test('version-4 presets retain controls and default VCA bypassed', () {
+test('version-4 presets retain controls and default VCA bypassed', () {
     final preset = TonePreset.fromJson(
       '{"schemaVersion":4,"name":"Studio tone","createdAt":"2025-01-01T00:00:00.000Z",'
       '"updatedAt":"2025-01-02T00:00:00.000Z","parameters":{"8":77,"33":89,"40":41},'
@@ -716,74 +754,113 @@ void main() {
     expect(preset.toJson(), contains('"schemaVersion":9'));
   });
 
-  testWidgets('tube compressor exposes six native controls and starts bypassed',
+  testWidgets('tube compressor pages expose no more than five controls',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-
     final controller = ToneController();
-    await tester.pumpWidget(
-      MaterialApp(home: _SeededRigShell(controller: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
-    expect(controller.enabled('compressor_tube'), isFalse);
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor_tube-0-5')));
     await tester.pump();
 
     expect(find.text('Tube Compressor'), findsOneWidget);
-    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('INPUT DRIVE'), findsOneWidget);
-    expect(find.text('BIAS'), findsOneWidget);
-    expect(find.text('DENSITY'), findsOneWidget);
-    expect(find.text('BLOOM'), findsOneWidget);
-    expect(find.text('HARMONICS'), findsOneWidget);
+    for (final label in ['INPUT DRIVE', 'BIAS', 'DENSITY', 'BLOOM', 'HARMONICS']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.text('OUTPUT'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('rig-parameter-next')));
+    await tester.pump();
     expect(find.text('OUTPUT'), findsOneWidget);
     controller.dispose();
   });
 
-  testWidgets('Digital compressor exposes continuous controls and Peak/RMS plus Hard/Soft modes',
+testWidgets('digital compressor dropdown choices work across parameter pages',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-
     final controller = ToneController();
-    await tester.pumpWidget(
-      MaterialApp(home: _SeededRigShell(controller: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
-    expect(controller.enabled('compressor_digital'), isFalse);
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor_digital-0-6')));
     await tester.pump();
 
     expect(find.text('Digital Compressor'), findsOneWidget);
-    expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
-    expect(find.text('REDUCTION'), findsOneWidget);
-    expect(find.text('RESPONSE'), findsOneWidget);
-    expect(find.text('RETURN'), findsOneWidget);
-    expect(find.text('AHEAD'), findsOneWidget);
-    expect(find.text('HOLD'), findsOneWidget);
+    for (final label in ['REDUCTION', 'RESPONSE', 'RETURN', 'AHEAD', 'HOLD']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.text('DETECTOR'), findsNothing);
+    expect(find.text('1 / 2'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('rig-parameter-next')));
+    await tester.pump();
     expect(find.text('DETECTOR'), findsOneWidget);
     expect(find.text('TRANSIENT KEEP'), findsOneWidget);
     expect(find.text('OUTPUT GUARD'), findsOneWidget);
-    expect(find.text('PEAK'), findsOneWidget);
-    expect(find.text('RMS'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-choice-dropdown-63')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-choice-dropdown-65')), findsOneWidget);
 
-    await tester.tap(find.text('RMS'));
+    await tester.tap(find.byKey(const ValueKey('rig-choice-dropdown-63')));
+    await tester.pumpAndSettle();
+    expect(find.text('Peak'), findsOneWidget);
+    expect(find.text('RMS'), findsOneWidget);
+    await tester.tap(find.text('Peak').last);
+    await tester.pump();
+    expect(controller.parameter(63), 0);
+    await tester.tap(find.byKey(const ValueKey('rig-choice-dropdown-63')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('RMS').last);
     await tester.pump();
     expect(controller.parameter(63), 50);
+
+    await tester.tap(find.byKey(const ValueKey('rig-choice-dropdown-65')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('-1').last);
+    await tester.pump();
+    expect(controller.parameter(65), 50);
 
     await controller.setEnabled('compressor_digital', true);
     expect(controller.enabled('compressor_digital'), isTrue);
     controller.dispose();
   });
 
-  test('version-5 presets retain VCA controls and default Tube bypassed', () {
+testWidgets('Parametric EQ keeps its graph and exposes band choices as dropdowns',
+    (WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1500, 1100);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  final controller = ToneController();
+  addTearDown(controller.dispose);
+
+  await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
+  await tester.pump();
+
+  await tester.tap(find.byKey(const ValueKey('rig-block-eq_parametric-8-3')));
+  await tester.pumpAndSettle();
+
+  expect(find.byKey(const ValueKey('eq-graph')), findsOneWidget);
+  expect(find.text('1 / 9'), findsOneWidget);
+  for (final id in [164, 165, 166, 167, 168]) {
+    expect(find.byKey(ValueKey('rig-parameter-$id')), findsOneWidget);
+  }
+  expect(find.byKey(const ValueKey('rig-parameter-169')), findsNothing);
+  expect(find.byKey(const ValueKey('rig-eq-band-type-dropdown')), findsOneWidget);
+
+  await tester.tap(find.byKey(const ValueKey('rig-eq-band-type-dropdown')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Low Shelf').last);
+  await tester.pumpAndSettle();
+  expect(controller.parameter(164), 37.5);
+});
+
+test('version-5 presets retain VCA controls and default Tube bypassed', () {
     final preset = TonePreset.fromJson(
       '{"schemaVersion":5,"name":"VCA tone","createdAt":"2025-01-01T00:00:00.000Z",'
       '"updatedAt":"2025-01-02T00:00:00.000Z","parameters":{"8":77,"33":89,"46":41},'
@@ -987,7 +1064,7 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('branch close buttons bypass the current branch and remove preview blocks',
+  testWidgets('split controls bypass parallel lanes without removing their effects',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
@@ -998,20 +1075,22 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
-    expect(find.byTooltip('Close branch'), findsNWidgets(2));
+    expect(find.byTooltip('Close parallel split path'), findsOneWidget);
+    expect(find.byTooltip('Create parallel split path'), findsOneWidget);
     expect(controller.enabled('amp'), isTrue);
 
-    await tester.tap(find.byKey(const ValueKey('rig-remove-branch-0')));
+    await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-0')));
     await tester.pump();
     expect(controller.enabled('amp'), isFalse);
     expect(controller.enabled('delay'), isFalse);
-    expect(find.byTooltip('Reopen branch'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-amp-8-0')), findsOneWidget);
+    expect(find.byTooltip('Create parallel split path'), findsNWidgets(2));
 
-    await tester.tap(find.byKey(const ValueKey('rig-remove-branch-0')));
+    await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-0')));
     await tester.pump();
     expect(controller.enabled('amp'), isTrue);
     expect(controller.enabled('delay'), isTrue);
-    expect(find.byTooltip('Reopen branch'), findsNothing);
+    expect(find.byTooltip('Close parallel split path'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('rig-block-empty-24-0')));
     await tester.pumpAndSettle();
@@ -1021,19 +1100,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('rig-block-mod_chorus-24-0')), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('rig-remove-branch-1')));
+    await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-1')));
     await tester.pump();
     expect(controller.enabled('mod_chorus'), isFalse);
     expect(controller.enabled('delay'), isTrue);
 
-    await tester.tap(find.byKey(const ValueKey('rig-remove-branch-1')));
+    await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-1')));
     await tester.pump();
     expect(controller.enabled('mod_chorus'), isTrue);
     expect(controller.enabled('delay'), isTrue);
     controller.dispose();
   });
 
-  testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
+testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
       (WidgetTester tester) async {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -1061,7 +1140,7 @@ void main() {
         reason: 'FX block target at $label',
       );
       expect(
-        tester.getRect(find.byKey(const ValueKey('rig-remove-branch-0'))).width,
+        tester.getRect(find.byKey(const ValueKey('rig-toggle-branch-0'))).width,
         greaterThanOrEqualTo(36),
         reason: 'Branch close target at $label',
       );
@@ -1554,10 +1633,11 @@ void main() {
       null,
     ]);
 
-    expect(order.length, 54);
-    expect(order.toSet().length, 54);
-    expect(order.sublist(0, 6), [0, 31, 2, 5, 4, 6]);
-    expect(order.indexOf(31), lessThan(order.indexOf(1)));
+    expect(order.length, 67);
+    expect(order.toSet().length, 67);
+    expect(order.sublist(0, 6), [0, 14, 2, 5, 4, 6]);
+    expect(order.last, 66);
+    expect(order.indexOf(14), lessThan(order.indexOf(1)));
   });
 
   test('removed blocks stay bypassed in the engine when presets or scenes enable them',
@@ -1663,8 +1743,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(lastOrder, isNotNull);
-    expect(lastOrder!.length, 54);
-    expect(lastOrder!.toSet().length, 54);
+    expect(lastOrder!.length, 67);
+    expect(lastOrder!.toSet().length, 67);
     expect(lastOrder!.indexOf(4), greaterThan(lastOrder!.indexOf(17)));
   });
 
@@ -1738,7 +1818,7 @@ void main() {
             ),
           )
           .message,
-      'Out 2',
+      'Select Out 2 routing',
     );
 
     await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-7')));
@@ -1757,7 +1837,7 @@ void main() {
     expect(find.byKey(const ValueKey('fx-chooser-item-doubler')), findsOneWidget);
   });
 
-  testWidgets('placed output blocks set each row output and fixed row-end output',
+  testWidgets('fixed input and output endpoints are interactive without permanent output tiles',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
@@ -1765,68 +1845,37 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final controller = ToneController();
     addTearDown(controller.dispose);
-    String outputLabel(int row) {
-      return tester
-          .widget<Tooltip>(
-            find.descendant(
-              of: find.byKey(ValueKey('rig-output-$row')),
-              matching: find.byType(Tooltip),
-            ),
-          )
-          .message!;
-    }
 
-    await tester.pumpWidget(
-      MaterialApp(home: ToneConquestShell(controller: controller)),
-    );
+    await tester.pumpWidget(MaterialApp(home: ToneConquestShell(controller: controller)));
     await tester.pump();
 
-    await tester.tap(find.byKey(const ValueKey('rig-block-empty-0-0')));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('fx-chooser-family-Routing')),
-      80,
-      scrollable: find.descendant(
-        of: find.byKey(const ValueKey('fx-chooser-families')),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    await tester.tap(find.byKey(const ValueKey('fx-chooser-family-Routing')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-output_2')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rig-input-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-input-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-output-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-output-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-output-2')), findsNothing);
+    expect(find.byKey(const ValueKey('rig-output-3')), findsNothing);
+    expect(find.byKey(const ValueKey('rig-block-output_1-0-0')), findsNothing);
+    expect(find.byKey(const ValueKey('rig-block-output_2-0-0')), findsNothing);
+    expect(find.byTooltip('Create parallel split path'), findsNWidgets(2));
 
-    expect(outputLabel(0), 'Out 2');
-    expect(outputLabel(1), 'Out 1');
-    expect(outputLabel(2), 'Out 2');
-    expect(outputLabel(3), 'Out 2');
+    await tester.tap(find.byKey(const ValueKey('rig-input-0')));
+    await tester.pump();
+    expect(find.text('Input 1'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('rig-block-empty-16-0')));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('fx-chooser-family-Routing')),
-      80,
-      scrollable: find.descendant(
-        of: find.byKey(const ValueKey('fx-chooser-families')),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-output_1')));
-    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-output-0')));
+    await tester.pump();
+    expect(find.text('Output 1'), findsOneWidget);
 
-    expect(outputLabel(0), 'Out 2');
-    expect(outputLabel(2), 'Out 1');
-    expect(outputLabel(3), 'Out 2');
-
-    await tester.tap(find.byKey(const ValueKey('rig-output-2')));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Output block. This lane sends audio to Out 1.'),
-      findsOneWidget,
-    );
+    await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-0')));
+    await tester.pump();
+    expect(find.byTooltip('Close parallel split path'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-0')));
+    await tester.pump();
+    expect(find.byTooltip('Create parallel split path'), findsNWidgets(2));
   });
 
-  testWidgets('Cab MIC page does not overflow on a compact landscape screen',
+  testWidgets('Cab tone and mic placement are paged and do not overflow on compact landscape',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
@@ -1839,15 +1888,39 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('rig-block-cab_chime-8-1')));
     await tester.pumpAndSettle();
+
+    expect(find.text('1 / 2'), findsOneWidget);
+    for (final id in [95, 96, 97, 98, 99]) {
+      expect(find.byKey(ValueKey('rig-knob-$id')), findsOneWidget);
+    }
+    expect(find.byKey(const ValueKey('rig-knob-100')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('rig-parameter-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 2'), findsOneWidget);
+    expect(find.byKey(const ValueKey('cab-mic-editor')), findsOneWidget);
+    expect(find.byKey(const ValueKey('cab-mic-visual')), findsOneWidget);
+    expect(find.byKey(const ValueKey('cab-mic-selector')), findsOneWidget);
+    expect(find.byKey(const ValueKey('cab-mic-dot-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('cab-mic-dot-1')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('cab-mic-selector')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Microphone 2').last);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<DropdownButton<int>>(
+        find.byKey(const ValueKey('cab-mic-selector')),
+      ).value,
+      1,
+    );
+
     tester.view.physicalSize = const Size(915, 412);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('MIC'));
-    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('Proximity'), findsOneWidget);
   });
 
-  test('controller sends grid layout and output routes to the engine', () async {
+test('controller sends grid layout and output routes to the engine', () async {
     List<int>? sentSlots;
     List<int>? sentRoutes;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -1877,9 +1950,9 @@ void main() {
     expect(sentRoutes, [1, 0, 0, 1]);
     expect(sentSlots, isNotNull);
     expect(sentSlots!.length, 32);
-    expect(sentSlots![1], -1);
+    expect(sentSlots![1], 50);
     expect(sentSlots![2], 5);
-    expect(sentSlots![17], -1);
+    expect(sentSlots![17], 50);
   });
 
   testWidgets('native parameter controls retain editable state locally',

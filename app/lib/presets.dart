@@ -437,6 +437,8 @@ class ToneController extends ChangeNotifier {
 
   static const Set<String> nativeBlockIds = {
     'input',
+    'input_1',
+    'input_2',
     'gate',
     'compressor',
     'compressor_vintage',
@@ -455,6 +457,7 @@ class ToneController extends ChangeNotifier {
     'drive_sustain_fuzz',
     'drive_clean_booster',
     'amp',
+    'nam_amp',
     'amp_edge',
     'amp_overdrive',
     'amp_lead',
@@ -484,6 +487,19 @@ class ToneController extends ChangeNotifier {
     'pitch_octave',
     'pitch_chromatic',
     'pitch_expression',
+    'output',
+    'output_1',
+    'output_2',
+    'route_split',
+    'route_stereo',
+    'route_parallel',
+    'route_single',
+    'route_send',
+    'route_multi',
+    'fx_loop',
+    'send',
+    'return',
+    'sidechain',
     'volume',
     'gain',
     'phase_doctor',
@@ -865,6 +881,8 @@ class ToneController extends ChangeNotifier {
     }
   }
 
+  // Must match ToneChain::Block in engine/src/dsp/chain.h exactly.
+  // Routing stages are included so the later utility IDs stay aligned.
   static const List<String> nativeBlockOrder = [
     'input',
     'gate',
@@ -875,25 +893,8 @@ class ToneController extends ChangeNotifier {
     'cab',
     'compressor_studio',
     'eq_parametric',
-    'eq_dynamic',
-    'eq_tonestack',
-    'eq_vintage',
     'delay',
-    'delay_warm',
-    'delay_tape',
-    'delay_dual',
-    'delay_slap',
-    'reverb_hall',
-    'reverb_plate',
-    'reverb_spring',
-    'reverb_shimmer',
-    'reverb_cloud',
-    'reverb_bloom',
-    'mod_chorus',
-    'mod_flanger',
-    'mod_phaser',
-    'mod_tremolo',
-    'mod_vibrato',
+    'reverb',
     'compressor_vca',
     'compressor_tube',
     'compressor_digital',
@@ -912,15 +913,55 @@ class ToneController extends ChangeNotifier {
     'drive_vintage_fuzz',
     'drive_sustain_fuzz',
     'drive_clean_booster',
+    'eq_dynamic',
+    'eq_tonestack',
+    'eq_vintage',
+    'reverb_hall',
+    'reverb_plate',
+    'reverb_spring',
+    'reverb_shimmer',
+    'reverb_cloud',
+    'reverb_bloom',
+    'delay_warm',
+    'delay_tape',
+    'delay_dual',
+    'delay_slap',
+    'mod_chorus',
+    'mod_flanger',
+    'mod_phaser',
+    'mod_tremolo',
+    'mod_vibrato',
     'pitch_octave',
     'pitch_chromatic',
     'pitch_expression',
+    'output',
+    'route_split',
+    'route_stereo',
+    'route_parallel',
+    'route_single',
+    'route_send',
+    'route_multi',
+    'fx_loop',
+    'send',
+    'return',
+    'sidechain',
     'volume',
     'gain',
     'phase_doctor',
     'blend',
     'doubler',
+    'nam_amp',
   ];
+
+  int? _nativeBlockIndex(String block) {
+    final nativeId = switch (block) {
+      'input_1' || 'input_2' => 'input',
+      'output_1' || 'output_2' => 'output',
+      _ => block,
+    };
+    final index = nativeBlockOrder.indexOf(nativeId);
+    return index < 0 ? null : index;
+  }
 
   int? _nativeBlockIndex(String block) {
     final index = nativeBlockOrder.indexOf(block);
@@ -987,8 +1028,12 @@ class ToneController extends ChangeNotifier {
   /// Removed blocks that stay appended in the engine order remain bypassed.
   bool _engineEnabled(String block) {
     final index = _nativeBlockIndex(block);
-    if (index == null) return false;
-    return _nativeBlockInLayout(index) && enabled(block);
+    if (index == null || !_nativeBlockInLayout(index)) return false;
+    // Several UI endpoints can alias one native stage. Keep its bypass state
+    // active when any matching block ID is enabled in the current chain.
+    return nativeBlockIds.any(
+      (id) => _nativeBlockIndex(id) == index && enabled(id),
+    );
   }
 
   void _pushBypassStates() {

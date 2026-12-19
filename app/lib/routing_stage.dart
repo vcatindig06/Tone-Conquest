@@ -143,6 +143,8 @@ class RoutingStage extends StatelessWidget {
     required this.branchClosed,
     required this.onSlotTap,
     required this.onEmptySlotTap,
+    required this.onInputTap,
+    required this.onBranchAddTap,
     required this.onOutputTap,
     required this.onAddTap,
     required this.onToggleBranch,
@@ -170,6 +172,8 @@ class RoutingStage extends StatelessWidget {
   final List<bool> branchClosed;
   final ValueChanged<int> onSlotTap;
   final ValueChanged<int> onEmptySlotTap;
+  final ValueChanged<int> onInputTap;
+  final ValueChanged<int> onBranchAddTap;
   final ValueChanged<int> onOutputTap;
   final VoidCallback onAddTap;
   final ValueChanged<int> onToggleBranch;
@@ -251,10 +255,10 @@ class RoutingStage extends StatelessWidget {
                         ),
                       ),
                     ),
-                    _laneCard('In', '1', layout.main0Y),
-                    _lanePlusCard(layout.branch0Y),
-                    _laneCard('In', '2', layout.main1Y),
-                    _lanePlusCard(layout.branch1Y),
+                    _laneCard('In', '1', layout.main0Y, inputIndex: 0, onTap: () => onInputTap(0)),
+                    _lanePlusCard(0, layout.branch0Y),
+                    _laneCard('In', '2', layout.main1Y, inputIndex: 1, onTap: () => onInputTap(1)),
+                    _lanePlusCard(1, layout.branch1Y),
                     for (var i = 0; i < 8; i++)
                       _blockAt(
                         slot: i,
@@ -287,14 +291,8 @@ class RoutingStage extends StatelessWidget {
                         rowOffset: 24,
                         index: i,
                       ),
-                    _outputBlock(0, layout.main0Y, layout),
-                    _outputBlock(1, layout.branch0Y, layout),
-                    _outputBlock(2, layout.main1Y, layout),
-                    _outputBlock(3, layout.branch1Y, layout),
                     _outputLabel(0, layout.main0Y, layout),
-                    _outputLabel(1, layout.branch0Y, layout),
-                    _outputLabel(2, layout.main1Y, layout),
-                    _outputLabel(3, layout.branch1Y, layout),
+                    _outputLabel(1, layout.main1Y, layout),
                     _inlineAdd(0, layout.branch0Y),
                     _inlineAdd(1, layout.branch1Y),
                     _removeBranchButton(0, layout.branch0Y, layout),
@@ -309,52 +307,13 @@ class RoutingStage extends StatelessWidget {
     );
   }
 
-  Widget _laneCard(String topLabel, String bottomLabel, double centerY) {
-    return Positioned(
-      left: _cardLeft,
-      top: centerY - _cardHeight / 2,
-      width: _cardWidth,
-      height: _cardHeight,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF1B2A39), Color(0xFF121E2B)],
-          ),
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: const Color(0x24FFFFFF)),
-          boxShadow: const [
-            BoxShadow(color: Color(0x44000000), blurRadius: 10, offset: Offset(0, 4)),
-          ],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              topLabel,
-              style: const TextStyle(
-                color: Color(0xFFD4D4D4),
-                fontSize: 10.5,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            Text(
-              bottomLabel,
-              style: const TextStyle(
-                color: Color(0xFFF2F2F2),
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                height: 1.08,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _lanePlusCard(double centerY) {
+  Widget _laneCard(
+    String topLabel,
+    String bottomLabel,
+    double centerY, {
+    required int inputIndex,
+    required VoidCallback onTap,
+  }) {
     return Positioned(
       left: _cardLeft,
       top: centerY - _cardHeight / 2,
@@ -365,18 +324,50 @@ class RoutingStage extends StatelessWidget {
         borderRadius: BorderRadius.circular(9),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onAddTap,
-          hoverColor: _stageAccent.withValues(alpha: 0.10),
+          key: ValueKey('rig-input-$inputIndex'),
+          onTap: onTap,
           child: Container(
             decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF1B2A39), Color(0xFF121E2B)],
+              ),
               borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: const Color(0x30FFFFFF)),
+              border: Border.all(color: const Color(0x24FFFFFF)),
             ),
-            child: const Center(
-              child: Icon(Icons.add_rounded, color: Color(0xFFD6D6D6), size: 25),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(topLabel, style: const TextStyle(
+                  color: Color(0xFFD4D4D4),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                )),
+                Text(bottomLabel, style: const TextStyle(
+                  color: Color(0xFFF2F2F2),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  height: 1.08,
+                )),
+              ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _lanePlusCard(int group, double centerY) {
+    return Positioned(
+      left: _cardLeft,
+      top: centerY - _cardHeight / 2,
+      width: _cardWidth,
+      height: _cardHeight,
+      child: _AddTile(
+        key: ValueKey('rig-add-start-branch-$group'),
+        onTap: () => onBranchAddTap(group),
+        tooltip: 'Add an effect to this branch',
       ),
     );
   }
@@ -475,51 +466,34 @@ class RoutingStage extends StatelessWidget {
     );
   }
 
-  Widget _outputBlock(int group, double centerY, _StageLayout layout) {
-    return Positioned(
-      left: layout.outputX - _blockSize / 2,
-      top: centerY - _blockSize / 2,
-      child: _SignalBlockTile(
-        key: ValueKey('rig-output-$group'),
-        block: outputs[group],
-        onTap: () => onOutputTap(group),
-      ),
-    );
-  }
-
   Widget _outputLabel(int group, double centerY, _StageLayout layout) {
-    final parts = outputs[group].label.trim().split(' ');
-    final topLabel = parts.length > 1
-        ? parts.sublist(0, parts.length - 1).join(' ')
-        : outputs[group].label;
-    final bottomLabel = parts.length > 1 ? parts.last : '';
+    final output = outputs[group];
     return Positioned(
       left: layout.outputLabelX,
-      top: centerY - 17,
+      top: centerY - 18,
       width: layout.outputLabelWidth,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            topLabel,
-            style: const TextStyle(
-              color: Color(0xFFD4D4D4),
-              fontSize: 10.5,
-              fontWeight: FontWeight.w500,
-              height: 1.05,
+      height: 36,
+      child: Tooltip(
+        message: 'Select ${output.label} routing',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: ValueKey('rig-output-$group'),
+            borderRadius: BorderRadius.circular(6),
+            onTap: () => onOutputTap(group),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                output.label,
+                style: TextStyle(
+                  color: output.selected ? _stageAccent : const Color(0xFFF2F2F2),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
           ),
-          Text(
-            bottomLabel,
-            style: const TextStyle(
-              color: Color(0xFFF2F2F2),
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              height: 1.12,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -530,7 +504,7 @@ class RoutingStage extends StatelessWidget {
       top: centerY - _blockSize / 2,
       child: _AddTile(
         key: ValueKey('rig-add-branch-$group'),
-        onTap: onAddTap,
+        onTap: () => onBranchAddTap(group),
         tooltip: 'Add an effect to this branch',
       ),
     );
@@ -541,7 +515,7 @@ class RoutingStage extends StatelessWidget {
       left: layout.branchHitLeft,
       top: centerY - _blockSize / 2 - layout.branchHitSize / 2,
       child: _BranchToggleButton(
-        key: ValueKey('rig-remove-branch-$group'),
+        key: ValueKey('rig-toggle-branch-$group'),
         closed: branchClosed[group],
         hitSize: layout.branchHitSize,
         onTap: () => onToggleBranch(group),
@@ -787,7 +761,7 @@ class _RoutingTopBar extends StatelessWidget {
                           allBanksLabel,
                           style: const TextStyle(
                             color: Color(0xFFE4E4E4),
-                            fontSize: 10.5,
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
                             height: 1.0,
                           ),
@@ -797,7 +771,7 @@ class _RoutingTopBar extends StatelessWidget {
                           allBanksSubLabel,
                           style: const TextStyle(
                             color: Color(0xFF8F8F8F),
-                            fontSize: 5.6,
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.35,
                             height: 1.0,
@@ -1052,7 +1026,7 @@ class _BranchToggleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: closed ? 'Reopen branch' : 'Close branch',
+      message: closed ? 'Create parallel split path' : 'Close parallel split path',
       child: SizedBox(
         width: hitSize,
         height: hitSize,
@@ -1142,16 +1116,11 @@ class _RoutingWirePainter extends CustomPainter {
     final node = Paint()
       ..color = const Color(0xFFE8D994)
       ..style = PaintingStyle.fill;
-    final closedNode = Paint()
-      ..color = const Color(0xFF526171)
-      ..style = PaintingStyle.fill;
-
     _drawPathGroup(
       canvas,
       wire,
       closedWire,
       node,
-      closedNode,
       mainY: layout.main0Y,
       branchY: layout.branch0Y,
       splitX: layout.split0X,
@@ -1162,7 +1131,6 @@ class _RoutingWirePainter extends CustomPainter {
       wire,
       closedWire,
       node,
-      closedNode,
       mainY: layout.main1Y,
       branchY: layout.branch1Y,
       splitX: layout.split1X,
@@ -1174,8 +1142,7 @@ class _RoutingWirePainter extends CustomPainter {
     Canvas canvas,
     Paint wire,
     Paint closedWire,
-    Paint node,
-    Paint closedNode, {
+    Paint node, {
     required double mainY,
     required double branchY,
     required double splitX,
@@ -1193,30 +1160,41 @@ class _RoutingWirePainter extends CustomPainter {
       closed ? closedWire : wire,
     );
 
-    final branchConnector = Path()
-      ..moveTo(splitX, mainY)
-      ..cubicTo(
-        splitX,
-        mainY + (branchY - mainY) * 0.42,
-        splitX,
-        branchY - (branchY - mainY) * 0.42,
-        splitX,
-        branchY,
-      );
-    canvas.drawPath(branchConnector, closed ? closedWire : wire);
-
-    canvas.drawCircle(Offset(splitX, mainY), 4.1, node);
-    canvas.drawCircle(
-      Offset(splitX, branchY),
-      4.1,
-      closed ? closedNode : node,
-    );
-    canvas.drawCircle(Offset(layout.outputNodeX, mainY), 4.1, node);
-    canvas.drawCircle(
-      Offset(layout.outputNodeX, branchY),
-      4.1,
-      closed ? closedNode : node,
-    );
+    // Straight-through is the default. The curved splitter/mixer route
+    // is shown only when the paired parallel lane is explicitly enabled.
+    if (!closed) {
+      final branchConnector = Path()
+        ..moveTo(splitX, mainY)
+        ..cubicTo(
+          splitX,
+          mainY + (branchY - mainY) * 0.42,
+          splitX,
+          branchY - (branchY - mainY) * 0.42,
+          splitX,
+          branchY,
+        );
+      canvas.drawPath(branchConnector, wire);
+      canvas.drawCircle(Offset(splitX, mainY), 5.2, node);
+      canvas.drawCircle(Offset(splitX, branchY), 5.2, node);
+      canvas.drawCircle(Offset(layout.outputNodeX, mainY), 5.2, node);
+      canvas.drawCircle(Offset(layout.outputNodeX, branchY), 5.2, node);
+      final splitter = TextPainter(
+        text: const TextSpan(
+          text: 'S',
+          style: TextStyle(color: Color(0xFF071018), fontSize: 11, fontWeight: FontWeight.w900),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      splitter.paint(canvas, Offset(splitX - splitter.width / 2, mainY - splitter.height / 2));
+      final mixer = TextPainter(
+        text: const TextSpan(
+          text: 'M',
+          style: TextStyle(color: Color(0xFF071018), fontSize: 11, fontWeight: FontWeight.w900),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      mixer.paint(canvas, Offset(layout.outputNodeX - mixer.width / 2, mainY - mixer.height / 2));
+    }
   }
 
   @override
