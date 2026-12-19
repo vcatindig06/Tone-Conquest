@@ -883,7 +883,7 @@ namespace
                 + std::clamp (inputDriveValue, 0.0f, 100.0f) * 0.24f;
             const float inputDriveGain = decibelsToGain (inputDriveDb);
             constexpr float thresholdDb = -27.0f;
-            const float tubeBias = (std::clamp (biasValue, 0.0f, 100.0f) - 50.0f) * 0.009f;
+            const float tubeBias = (std::clamp (biasValue, 0.0f, 100.0f) - 50.0f) * 0.005f;
             const float density = std::clamp (densityValue, 0.0f, 100.0f);
             const float baseRatio = 1.25f + density * 0.035f;
             const float attackMs = 2.0f + density * 0.48f;
@@ -958,7 +958,9 @@ namespace
                 appliedGainDb += gainCoefficient * (targetGainDb - appliedGainDb);
 
                 const float reduction = std::clamp (-appliedGainDb / 18.0f, 0.0f, 1.0f);
-                const float saturationDrive = 1.35f + reduction * 0.65f + harmonicsMix * 1.8f;
+                // Bias shifts the transfer curve; Harmonics controls how much of
+                // the stronger even/odd saturation is blended into the dry path.
+                const float saturationDrive = 1.4f + reduction * 0.65f + harmonicsMix * 8.0f;
                 const float biasOutput = std::tanh (tubeBias * saturationDrive);
                 const float smallSignalSlope = std::max (
                     saturationDrive * (1.0f - biasOutput * biasOutput), 1.0e-4f);
