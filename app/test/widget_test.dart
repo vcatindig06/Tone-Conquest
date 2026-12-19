@@ -1131,6 +1131,47 @@ test('version-5 presets retain VCA controls and default Tube bypassed', () {
     controller.dispose();
   });
 
+  testWidgets('parallel lane blocks render downstream of the native split point',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
+    await tester.pump();
+
+    for (final group in [0, 1]) {
+      final mainRow = group == 0 ? 0 : 16;
+      final branchRow = group == 0 ? 8 : 24;
+      final splitX = (
+        tester.getCenter(find.byKey(ValueKey('rig-slot-${mainRow + 3}'))).dx +
+        tester.getCenter(find.byKey(ValueKey('rig-slot-${mainRow + 4}'))).dx
+      ) / 2;
+      final addRect = tester.getRect(find.byKey(ValueKey('rig-add-branch-${group}')));
+      expect(addRect.left, closeTo(splitX, 1.0));
+
+      var previousCenter = double.negativeInfinity;
+      for (var slot = 0; slot < 8; slot++) {
+        final rect = tester.getRect(
+          find.byKey(ValueKey('rig-slot-${branchRow + slot}')),
+        );
+        expect(rect.left, greaterThanOrEqualTo(addRect.right));
+        final mainBlockWidth = tester.getRect(
+          find.byKey(ValueKey('rig-slot-${mainRow + 3}')),
+        ).width;
+        expect(rect.width, lessThan(mainBlockWidth));
+        expect(rect.right, lessThan(
+          tester.getRect(find.byKey(ValueKey('rig-output-${group}'))).left,
+        ));
+        expect(rect.center.dx, greaterThan(previousCenter));
+        previousCenter = rect.center.dx;
+      }
+    }
+  });
+
   testWidgets('split controls bypass parallel lanes without removing their effects',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);

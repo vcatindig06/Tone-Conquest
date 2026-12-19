@@ -42,6 +42,7 @@ Host tests verify the tuner against a synthetic 440 Hz tone and verify metronome
 
 
 ## Native split/merge routing
+- [ ] Confirm all eight branch slots appear after the column-4 split node and before the merge node; the branch add control sits at the split junction.
 - [ ] Put a gain block in main-lane column 1 and a volume block in the parallel branch; confirm the branch receives the post-column-4 main signal.
 - [ ] Move the main-lane gain to column 5; confirm the branch no longer inherits that post-split gain.
 - [ ] Bypass or remove every block in a branch; confirm the branch stops contributing at its merge node.
