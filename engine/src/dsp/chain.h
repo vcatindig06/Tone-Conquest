@@ -129,6 +129,19 @@ namespace tc
          * position. Safe to call from the UI thread while process() runs. */
         void setBlockOrder (const Block* order, int count);
 
+        /* Grid order preserves all eight physical slots, including empty
+         * positions, so split taps can occur at the exact column boundary. */
+        void setGridOrder (const int* slots, int columns);
+
+        /* Processes a grid segment in-place. The first main segment initializes
+         * the audio buffer from source (or the test tone); later segments continue
+         * the same buffer. Parameter smoothing and telemetry are finalized only
+         * on the requested segment boundaries. */
+        void processGridSegment (const float* source, float* left, float* right,
+                                 int numSamples, int startColumn, int endColumn,
+                                 bool initializeInput, bool updateParameters,
+                                 bool publishTelemetry);
+
         /* Load a Neural Amp Modeler model for the dedicated NAM stage. Loading and
          * prewarming happen off the audio thread; the audio callback adopts the
          * completed model at its next block boundary. 0 means success. */
@@ -169,8 +182,9 @@ namespace tc
         std::unique_ptr<Impl> impl;
     };
 
-    /* Processes the four-row grid as parallel lanes and sends each row to its
-     * selected output bus: route 0 is Out 1 (left), route 1 is Out 2 (right). */
+    /* Processes two split-capable signal paths. Rows 0 and 2 are main lanes;
+     * rows 1 and 3 branch from their main lane after column 4 and merge at the
+     * output. Every row can choose Out 1 (0) or Out 2 (1) independently. */
     class GridRouter
     {
     public:

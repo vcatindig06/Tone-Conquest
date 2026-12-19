@@ -39,3 +39,10 @@ Run these checks on a phone with a USB audio interface or supported input device
 - [ ] Stop the audio engine and confirm both tools become silent without crashing the app.
 
 Host tests verify the tuner against a synthetic 440 Hz tone and verify metronome timing, stereo linkage, and stop behaviour.
+
+
+## Native split/merge routing
+- [ ] Put a gain block in main-lane column 1 and a volume block in the parallel branch; confirm the branch receives the post-column-4 main signal.
+- [ ] Move the main-lane gain to column 5; confirm the branch no longer inherits that post-split gain.
+- [ ] Bypass or remove every block in a branch; confirm the branch stops contributing at its merge node.
+- [ ] Route the main and branch outputs to different buses; confirm each lane reaches only its selected output.

@@ -3387,52 +3387,88 @@ struct tc::ToneChain::Impl
         orderVersion.fetch_add (1, std::memory_order_release);
     }
 
-    void process (const float* source, float* left, float* right, int numSamples)
+    void setGridOrder (const int* slots, int columns)
+    {
+        if (slots == nullptr || columns <= 0)
+            return;
+
+        std::array<int, ToneChain::blockCount> next {};
+        next.fill (-1);
+        std::array<bool, ToneChain::blockCount> seen {};
+        const int count = std::min (columns, ToneChain::blockCount);
+        for (int column = 0; column < count; ++column)
+        {
+            const int value = slots[column];
+            if (value >= 0 && value < ToneChain::blockCount && ! seen[(size_t) value])
+            {
+                next[(size_t) column] = value;
+                seen[(size_t) value] = true;
+            }
+        }
+
+        orderVersion.fetch_add (1, std::memory_order_acq_rel);
+        for (int i = 0; i < ToneChain::blockCount; ++i)
+            orderedBlocks[(size_t) i].store (next[(size_t) i], std::memory_order_relaxed);
+        orderVersion.fetch_add (1, std::memory_order_release);
+    }
+
+    void process (const float* source, float* left, float* right, int numSamples,
+                  int startColumn = 0, int endColumn = ToneChain::blockCount,
+                  bool initializeInput = true, bool updateParameters = true,
+                  bool publishTelemetry = true)
     {
         if (numSamples > maxBlock)
             numSamples = maxBlock;
+        startColumn = std::clamp (startColumn, 0, ToneChain::blockCount);
+        endColumn = std::clamp (endColumn, startColumn, ToneChain::blockCount);
 
         const auto skipped = [this] (ToneChain::Block block)
         {
             return bypassed[(size_t) block].load (std::memory_order_relaxed);
         };
 
-        const auto version = parameterVersion.load (std::memory_order_acquire);
-        if (version != lastParameterVersion || smoothingParameters)
+        if (updateParameters)
         {
-            float remaining = 0.0f;
-            for (int i = 0; i < ToneChain::parameterCount; ++i)
+            const auto version = parameterVersion.load (std::memory_order_acquire);
+            if (version != lastParameterVersion || smoothingParameters)
             {
-                const float target = parameterValues[(size_t) i].load (std::memory_order_relaxed);
-                float& current = currentValues[(size_t) i];
-                const float difference = target - current;
-                if (difference != 0.0f)
+                float remaining = 0.0f;
+                for (int i = 0; i < ToneChain::parameterCount; ++i)
                 {
-                    if (std::fabs (difference) <= 1.0e-5f)
-                        current = target;
-                    else
+                    const float target = parameterValues[(size_t) i].load (std::memory_order_relaxed);
+                    float& current = currentValues[(size_t) i];
+                    const float difference = target - current;
+                    if (difference != 0.0f)
                     {
-                        current += 0.18f * difference;
-                        remaining = std::max (remaining, std::fabs (target - current));
+                        if (std::fabs (difference) <= 1.0e-5f)
+                            current = target;
+                        else
+                        {
+                            current += 0.18f * difference;
+                            remaining = std::max (remaining, std::fabs (target - current));
+                        }
                     }
                 }
+                lastParameterVersion = version;
+                smoothingParameters = remaining > 1.0e-5f;
             }
-            lastParameterVersion = version;
-            smoothingParameters = remaining > 1.0e-5f;
         }
         const float* values = currentValues.data();
 
-        /* The guitar fills the chain when the device has an input. Without one
-         * the test tone stands in, so the app still makes sound. */
-        if (source != nullptr)
+        /* Only the first segment in a signal path seeds the buffer. Subsequent
+         * main/branch segments continue from the preceding DSP output. */
+        if (initializeInput)
         {
-            juce::FloatVectorOperations::copy (left, source, numSamples);
-            juce::FloatVectorOperations::copy (right, source, numSamples);
-        }
-        else
-        {
-            tone.render (left, numSamples);
-            juce::FloatVectorOperations::copy (right, left, numSamples);
+            if (source != nullptr)
+            {
+                juce::FloatVectorOperations::copy (left, source, numSamples);
+                juce::FloatVectorOperations::copy (right, source, numSamples);
+            }
+            else
+            {
+                tone.render (left, numSamples);
+                juce::FloatVectorOperations::copy (right, left, numSamples);
+            }
         }
 
         /* Read a stable snapshot of the block order. The UI thread publishes
@@ -3458,8 +3494,22 @@ struct tc::ToneChain::Impl
         float tubeReductionDb = 0.0f;
         float digitalReductionDb = 0.0f;
 
-        for (const int blockIndex : order)
+        if (startColumn == 0)
         {
+            pendingGateReductionDb = 0.0f;
+            pendingStudioReductionDb = 0.0f;
+            pendingOpticalReductionDb = 0.0f;
+            pendingVintageReductionDb = 0.0f;
+            pendingVcaReductionDb = 0.0f;
+            pendingTubeReductionDb = 0.0f;
+            pendingDigitalReductionDb = 0.0f;
+        }
+
+        for (int orderIndex = startColumn; orderIndex < endColumn; ++orderIndex)
+        {
+            const int blockIndex = order[(size_t) orderIndex];
+            if (blockIndex < 0 || blockIndex >= ToneChain::blockCount)
+                continue;
             const auto block = static_cast<ToneChain::Block> (blockIndex);
             if (skipped (block))
                 continue;
@@ -3832,31 +3882,41 @@ struct tc::ToneChain::Impl
             }
         }
 
-        gateGainReductionDb.store (std::clamp (gateReductionDb, 0.0f, 80.0f),
-                                   std::memory_order_relaxed);
-        studioGainReductionDb.store (studioReductionDb, std::memory_order_relaxed);
-        opticalGainReductionDb.store (std::clamp (opticalReductionDb, 0.0f, 24.0f),
-                                     std::memory_order_relaxed);
-        vintageGainReductionDb.store (std::clamp (vintageReductionDb, 0.0f, 24.0f),
-                                      std::memory_order_relaxed);
-        vcaGainReductionDb.store (std::clamp (vcaReductionDb, 0.0f, 24.0f),
-                                  std::memory_order_relaxed);
-        tubeGainReductionDb.store (std::clamp (tubeReductionDb, 0.0f, 24.0f),
-                                   std::memory_order_relaxed);
-        digitalGainReductionDb.store (std::clamp (digitalReductionDb, 0.0f, 24.0f),
-                                      std::memory_order_relaxed);
+        pendingGateReductionDb = std::max (pendingGateReductionDb, gateReductionDb);
+        pendingStudioReductionDb = std::max (pendingStudioReductionDb, studioReductionDb);
+        pendingOpticalReductionDb = std::max (pendingOpticalReductionDb, opticalReductionDb);
+        pendingVintageReductionDb = std::max (pendingVintageReductionDb, vintageReductionDb);
+        pendingVcaReductionDb = std::max (pendingVcaReductionDb, vcaReductionDb);
+        pendingTubeReductionDb = std::max (pendingTubeReductionDb, tubeReductionDb);
+        pendingDigitalReductionDb = std::max (pendingDigitalReductionDb, digitalReductionDb);
 
-        /* Make-up gain. The cab normalises its impulse, which costs most of the
-         * level the amp puts in, so the chain brings it back here. Kept below
-         * the point where the default tone clips. */
-        const float outputGain = decibelsToGain (outputTrimDecibels)
-                                 * (values[33] / 100.0f);
-        juce::FloatVectorOperations::multiply (left, outputGain, numSamples);
-        juce::FloatVectorOperations::multiply (right, outputGain, numSamples);
+        if (publishTelemetry)
+        {
+            gateGainReductionDb.store (std::clamp (pendingGateReductionDb, 0.0f, 80.0f),
+                                       std::memory_order_relaxed);
+            studioGainReductionDb.store (pendingStudioReductionDb, std::memory_order_relaxed);
+            opticalGainReductionDb.store (std::clamp (pendingOpticalReductionDb, 0.0f, 24.0f),
+                                          std::memory_order_relaxed);
+            vintageGainReductionDb.store (std::clamp (pendingVintageReductionDb, 0.0f, 24.0f),
+                                          std::memory_order_relaxed);
+            vcaGainReductionDb.store (std::clamp (pendingVcaReductionDb, 0.0f, 24.0f),
+                                      std::memory_order_relaxed);
+            tubeGainReductionDb.store (std::clamp (pendingTubeReductionDb, 0.0f, 24.0f),
+                                       std::memory_order_relaxed);
+            digitalGainReductionDb.store (std::clamp (pendingDigitalReductionDb, 0.0f, 24.0f),
+                                          std::memory_order_relaxed);
 
-        const float blockPeak = std::max (peakOf (left, numSamples), peakOf (right, numSamples));
-        peak.store (std::max (peak.load (std::memory_order_relaxed), blockPeak),
-                    std::memory_order_relaxed);
+            /* The fixed output trim is applied after the final main/branch DSP
+             * segment, never to the signal at an intermediate split point. */
+            const float outputGain = decibelsToGain (outputTrimDecibels)
+                                     * (values[33] / 100.0f);
+            juce::FloatVectorOperations::multiply (left, outputGain, numSamples);
+            juce::FloatVectorOperations::multiply (right, outputGain, numSamples);
+
+            const float blockPeak = std::max (peakOf (left, numSamples), peakOf (right, numSamples));
+            peak.store (std::max (peak.load (std::memory_order_relaxed), blockPeak),
+                        std::memory_order_relaxed);
+        }
     }
 
     tc::TestTone tone;
@@ -3989,6 +4049,14 @@ struct tc::ToneChain::Impl
     std::atomic<float> vcaGainReductionDb { 0.0f };
     std::atomic<float> tubeGainReductionDb { 0.0f };
     std::atomic<float> digitalGainReductionDb { 0.0f };
+    // Audio-thread-owned reduction aggregation across main-prefix and suffix segments.
+    float pendingGateReductionDb = 0.0f;
+    float pendingStudioReductionDb = 0.0f;
+    float pendingOpticalReductionDb = 0.0f;
+    float pendingVintageReductionDb = 0.0f;
+    float pendingVcaReductionDb = 0.0f;
+    float pendingTubeReductionDb = 0.0f;
+    float pendingDigitalReductionDb = 0.0f;
     // Audio-thread-owned smoothed values; keeps slider movement from zippering.
     std::array<float, ToneChain::parameterCount> currentValues {};
     std::uint32_t lastParameterVersion = 0;
@@ -4082,6 +4150,20 @@ namespace tc
     void ToneChain::setBlockOrder (const Block* order, int count)
     {
         impl->setBlockOrder (order, count);
+    }
+
+    void ToneChain::setGridOrder (const int* slots, int columns)
+    {
+        impl->setGridOrder (slots, columns);
+    }
+
+    void ToneChain::processGridSegment (const float* source, float* left, float* right,
+                                        int numSamples, int startColumn, int endColumn,
+                                        bool initializeInput, bool updateParameters,
+                                        bool publishTelemetry)
+    {
+        impl->process (source, left, right, numSamples, startColumn, endColumn,
+                       initializeInput, updateParameters, publishTelemetry);
     }
 
     int ToneChain::loadNamModel (const std::filesystem::path& path, double sampleRate)
@@ -4252,8 +4334,8 @@ namespace tc
                     order[(size_t) count++] = static_cast<ToneChain::Block> (block);
                 }
             }
-            if (count > 0)
-                impl->chains[(size_t) row].setBlockOrder (order.data(), count);
+            impl->chains[(size_t) row].setGridOrder (
+                slots + row * columns, columns);
             impl->routes[(size_t) row].store (
                 std::clamp (outputs[row], 0, 1), std::memory_order_relaxed);
         }
@@ -4308,18 +4390,56 @@ namespace tc
         std::fill (left, left + numSamples, 0.0f);
         std::fill (right, right + numSamples, 0.0f);
 
-        std::array<float, (size_t) ToneChain::maxBlockSize> rowLeft {};
-        std::array<float, (size_t) ToneChain::maxBlockSize> rowRight {};
-        for (int row = 0; row < GridRouter::rowCount; ++row)
+        std::array<float, (size_t) ToneChain::maxBlockSize> mainLeft {};
+        std::array<float, (size_t) ToneChain::maxBlockSize> mainRight {};
+        std::array<float, (size_t) ToneChain::maxBlockSize> branchLeft {};
+        std::array<float, (size_t) ToneChain::maxBlockSize> branchRight {};
+
+        // Each visible path is a true parallel split: the main row runs through
+        // columns 0-3, its output is tapped into the branch row, then the main
+        // row resumes through columns 4-7. Both lanes are mixed at their outputs.
+        for (int group = 0; group < 2; ++group)
         {
-            if (! impl->active[(size_t) row].load (std::memory_order_relaxed))
+            const int mainRow = group * 2;
+            const int branchRow = mainRow + 1;
+
+            if (! impl->active[(size_t) mainRow].load (std::memory_order_relaxed))
                 continue;
-            impl->chains[(size_t) row].process (
-                source, rowLeft.data(), rowRight.data(), numSamples);
-            const int route = impl->routes[(size_t) row].load (std::memory_order_relaxed);
-            float* destination = route == 0 ? left : right;
+
+            auto& mainChain = impl->chains[(size_t) mainRow];
+            mainChain.processGridSegment (
+                source, mainLeft.data(), mainRight.data(), numSamples,
+                0, 4, true, true, false);
+
+            const bool branchActive = impl->active[(size_t) branchRow].load (
+                std::memory_order_relaxed);
+            if (branchActive)
+            {
+                std::copy_n (mainLeft.data(), numSamples, branchLeft.data());
+                std::copy_n (mainRight.data(), numSamples, branchRight.data());
+                impl->chains[(size_t) branchRow].processGridSegment (
+                    nullptr, branchLeft.data(), branchRight.data(), numSamples,
+                    0, GridRouter::columnCount, false, true, true);
+            }
+
+            mainChain.processGridSegment (
+                nullptr, mainLeft.data(), mainRight.data(), numSamples,
+                4, GridRouter::columnCount, false, false, true);
+
+            const int mainRoute = impl->routes[(size_t) mainRow].load (std::memory_order_relaxed);
+            float* mainDestination = mainRoute == 0 ? left : right;
             for (int i = 0; i < numSamples; ++i)
-                destination[i] += 0.5f * (rowLeft[(size_t) i] + rowRight[(size_t) i]);
+                mainDestination[i] += 0.5f * (mainLeft[(size_t) i] + mainRight[(size_t) i]);
+
+            if (branchActive)
+            {
+                const int branchRoute = impl->routes[(size_t) branchRow].load (
+                    std::memory_order_relaxed);
+                float* branchDestination = branchRoute == 0 ? left : right;
+                for (int i = 0; i < numSamples; ++i)
+                    branchDestination[i] += 0.5f
+                        * (branchLeft[(size_t) i] + branchRight[(size_t) i]);
+            }
         }
 
         const float blockPeak = std::max (peakOf (left, numSamples), peakOf (right, numSamples));
