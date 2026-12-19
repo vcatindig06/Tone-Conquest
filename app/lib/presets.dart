@@ -734,14 +734,37 @@ class ToneController extends ChangeNotifier {
   bool _meterReadPending = false;
   bool _busy = false;
   bool _namModelBusy = false;
+  bool _namModelLoaded = false;
   String? _namModelName;
   String? _namModelError;
   List<NamModelSummary> _namModels = const [];
 
   EngineStatus? get status => _status;
   bool get namModelBusy => _namModelBusy;
+  bool get namModelLoaded => _namModelLoaded;
   String? get namModelName => _namModelName;
   String? get namModelError => _namModelError;
+
+  bool get namModelNeedsAttention =>
+      isRunning && _namModelName != null && !_namModelLoaded;
+
+  String get namModelStatusLabel {
+    if (_namModelLoaded) return 'Capture active';
+    if (_namModelName == null) return 'No capture selected';
+    if (!isRunning) return 'Selected · loads when audio starts';
+    final rate = _status?.sampleRate ?? 0;
+    if (rate <= 0) return 'Selected · not active in current rig';
+    final khz = (rate / 1000).toStringAsFixed(rate % 1000 == 0 ? 0 : 1);
+    return 'Selected · not active at $khz kHz';
+  }
+
+  String get namModelInactiveHint {
+    final rate = _status?.sampleRate ?? 0;
+    final rateLabel = rate > 0
+        ? '${(rate / 1000).toStringAsFixed(rate % 1000 == 0 ? 0 : 1)} kHz'
+        : 'the current device rate';
+    return 'The selected capture is not active. Check that NAM Amp + Cab is in the rig and that the capture supports $rateLabel.';
+  }
   List<NamModelSummary> get namModels => List.unmodifiable(_namModels);
   List<PresetSummary> get presets => List.unmodifiable(_presets);
   String? get currentPresetId => _currentPresetId;
@@ -799,16 +822,18 @@ class ToneController extends ChangeNotifier {
 
   Future<void> refreshStatus() async {
     _status = await EngineChannel.probe();
+    _namModelLoaded = await EngineChannel.namModelLoaded();
     final restoredNamName = await EngineChannel.currentNamModelName();
     if (restoredNamName != null && restoredNamName.isNotEmpty) {
       _namModelName = restoredNamName;
-    } else if (!await EngineChannel.namModelLoaded()) {
+    } else if (!_namModelLoaded) {
       _namModelName = null;
     }
     await _reloadNamModels();
     final selectedModels = _namModels.where((model) => model.selected);
     if (selectedModels.isNotEmpty) {
       _namModelName = selectedModels.first.name;
+      _namModelLoaded = selectedModels.first.loaded;
     }
     notifyListeners();
   }
@@ -823,6 +848,7 @@ class ToneController extends ChangeNotifier {
 
   Future<void> refreshNamModels() async {
     await _reloadNamModels();
+    _namModelLoaded = _namModels.any((model) => model.loaded);
     notifyListeners();
   }
 
@@ -834,6 +860,7 @@ class ToneController extends ChangeNotifier {
     try {
       final value = await action();
       await _reloadNamModels();
+      _namModelLoaded = _namModels.any((model) => model.loaded);
       return value;
     } on PlatformException catch (error) {
       _namModelError = error.message ?? 'NAM capture operation failed.';
@@ -896,8 +923,22 @@ class ToneController extends ChangeNotifier {
     );
     if (name == null || name.isEmpty) return false;
     _namModelName = name;
+    _namModelLoaded = await EngineChannel.namModelLoaded();
     notifyListeners();
     return true;
+  }
+
+  /// Re-tries the persisted capture after a device-rate fallback or rig change.
+  Future<bool> reloadSelectedNamModel() async {
+    NamModelSummary? selected;
+    for (final model in _namModels) {
+      if (model.selected) {
+        selected = model;
+        break;
+      }
+    }
+    if (selected == null) return false;
+    return loadNamModel(selected.id);
   }
 
   Future<bool> deleteNamModel(String id) async {
@@ -909,6 +950,7 @@ class ToneController extends ChangeNotifier {
     );
     if (deleted == true && wasSelected) {
       _namModelName = null;
+      _namModelLoaded = false;
       notifyListeners();
     }
     return deleted == true;
@@ -920,6 +962,7 @@ class ToneController extends ChangeNotifier {
     );
     if (unloaded == true) {
       _namModelName = null;
+      _namModelLoaded = false;
       notifyListeners();
     }
     return unloaded == true;
