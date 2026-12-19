@@ -147,12 +147,26 @@ int tc_engine_set_grid_routing(const int* slots, const int* outputs,
  */
 int tc_engine_set_parameter(int parameter, float value);
 
-/* Load or unload a .nam model for the native Clean Amp stage.
+/* Load or unload a .nam model for the dedicated NAM stage.
  * Loading/prewarming happens on the caller thread; the callback adopts it
  * at a block boundary. If the engine is stopped, it is activated immediately.
  * Status: 0 success, 1 invalid path, 2 model load failed, 3 swap pending,
  * 4 NAM backend was compiled out. The active built-in amp remains the fallback.
  */
+typedef struct TcNamModelInfo
+{
+    int input_channels;
+    int output_channels;
+    int expected_sample_rate;
+    int supports_arbitrary_sample_rate;
+    int compatible;
+} TcNamModelInfo;
+
+/* Inspect a .nam model without replacing the active model.
+ * Status: 0 success, 1 invalid path, 2 model inspection failed,
+ * 4 NAM backend was compiled out. */
+int tc_engine_probe_nam_model(const char* path, TcNamModelInfo* info);
+
 int tc_engine_load_nam_model(const char* path);
 int tc_engine_unload_nam_model(void);
 int tc_engine_nam_model_loaded(void);

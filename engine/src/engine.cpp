@@ -21,6 +21,7 @@
 #include "dsp/chain.h"
 #include "dsp/input_select.h"
 #include "dsp/test_tone.h"
+#include "nam/nam_model.h"
 #include "tools/audio_tools.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
@@ -633,6 +634,45 @@ extern "C"
 
         outputCallback.setParameter (parameter, value);
         return 0;
+    }
+
+    int tc_engine_probe_nam_model(const char* path, TcNamModelInfo* info)
+    {
+        if (info == nullptr)
+            return 1;
+
+        *info = TcNamModelInfo {};
+        if (path == nullptr || path[0] == '\0')
+            return 1;
+
+#if defined(TC_USE_NAM)
+        const std::filesystem::path modelPath (path);
+        double sampleRate = (double) TC_SAMPLE_RATE;
+        {
+            const std::lock_guard<std::mutex> lock (stateLock());
+            if (deviceSampleRate() > 0)
+                sampleRate = (double) deviceSampleRate();
+        }
+
+        try
+        {
+            const auto modelInfo = tc::NamModel::probe(modelPath, sampleRate);
+            info->input_channels = modelInfo.inputChannels;
+            info->output_channels = modelInfo.outputChannels;
+            info->expected_sample_rate = (int) std::lround(modelInfo.expectedSampleRate);
+            info->supports_arbitrary_sample_rate =
+                modelInfo.supportsArbitrarySampleRate ? 1 : 0;
+            info->compatible = modelInfo.compatible ? 1 : 0;
+            return 0;
+        }
+        catch (...)
+        {
+            return 2;
+        }
+#else
+        (void) path;
+        return 4;
+#endif
     }
 
     int tc_engine_load_nam_model(const char* path)

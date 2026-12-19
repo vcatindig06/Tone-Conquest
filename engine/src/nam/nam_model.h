@@ -18,6 +18,19 @@ namespace tc
     public:
         static constexpr int maxBlockSize = 256;
 
+        struct ProbeInfo
+        {
+            int inputChannels = 0;
+            int outputChannels = 0;
+            double expectedSampleRate = 0.0;
+            bool supportsArbitrarySampleRate = false;
+            bool compatible = false;
+        };
+
+        static ProbeInfo probe(
+            const std::filesystem::path& modelPath,
+            double processingSampleRate);
+
         static std::unique_ptr<NamModel> load(
             const std::filesystem::path& modelPath,
             double processingSampleRate,

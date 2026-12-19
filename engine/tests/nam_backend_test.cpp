@@ -108,6 +108,21 @@ int main()
             || !require(model->outputChannels() == 1, "model has one output channel"))
             return 1;
 
+        const auto probe = tc::NamModel::probe(fixture.path, 48000.0);
+        if (!require(probe.inputChannels == 1, "NAM probe reports mono input")
+            || !require(probe.outputChannels == 1, "NAM probe reports mono output")
+            || !require(std::abs(probe.expectedSampleRate - 48000.0) < 0.5,
+                        "NAM probe reports the expected 48 kHz model rate")
+            || !require(!probe.supportsArbitrarySampleRate,
+                        "NAM probe reports fixed-rate model behaviour")
+            || !require(probe.compatible, "NAM probe accepts the 48 kHz mono model"))
+            return 1;
+
+        const auto incompatibleProbe = tc::NamModel::probe(fixture.path, 44100.0);
+        if (!require(!incompatibleProbe.compatible,
+                     "NAM probe rejects the fixed-rate model at 44.1 kHz"))
+            return 1;
+
         std::array<float, 64> input {};
         std::array<float, 64> output {};
         for (size_t i = 0; i < input.size(); ++i)

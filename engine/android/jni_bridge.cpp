@@ -134,6 +134,44 @@ extern "C"
         return result;
     }
 
+    JNIEXPORT jintArray JNICALL
+    Java_app_toneconquest_EngineNative_nativeProbeNamModel (JNIEnv* env, jobject, jstring path)
+    {
+        jint values[6] { 2, 0, 0, 0, 0, 0 };
+        if (path == nullptr)
+        {
+            jintArray result = env->NewIntArray(6);
+            env->SetIntArrayRegion(result, 0, 6, values);
+            return result;
+        }
+
+        const char* utfPath = env->GetStringUTFChars(path, nullptr);
+        if (utfPath == nullptr)
+        {
+            jintArray result = env->NewIntArray(6);
+            env->SetIntArrayRegion(result, 0, 6, values);
+            return result;
+        }
+
+        TcNamModelInfo info {};
+        const int status = tc_engine_probe_nam_model(utfPath, &info);
+        env->ReleaseStringUTFChars(path, utfPath);
+
+        values[0] = status;
+        if (status == 0)
+        {
+            values[1] = info.expected_sample_rate;
+            values[2] = info.input_channels;
+            values[3] = info.output_channels;
+            values[4] = info.supports_arbitrary_sample_rate;
+            values[5] = info.compatible;
+        }
+
+        jintArray result = env->NewIntArray(6);
+        env->SetIntArrayRegion(result, 0, 6, values);
+        return result;
+    }
+
     JNIEXPORT jint JNICALL
     Java_app_toneconquest_EngineNative_nativeUnloadNamModel (JNIEnv*, jobject)
     {

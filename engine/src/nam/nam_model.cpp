@@ -21,6 +21,34 @@
 
 namespace tc
 {
+    namespace
+    {
+        std::unique_ptr<::nam::DSP> loadDspForInspection(
+            const std::filesystem::path& modelPath)
+        {
+            if (modelPath.empty())
+                throw std::invalid_argument("NAM model path is empty");
+
+            std::string extension = modelPath.extension().string();
+            std::transform(extension.begin(), extension.end(), extension.begin(),
+                [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+            if (extension != ".nam")
+                throw std::invalid_argument("NAM backend accepts .nam model files only");
+
+            auto dsp = ::nam::get_dsp(modelPath);
+            if (!dsp)
+                throw std::runtime_error("NeuralAmpModelerCore returned an empty DSP model");
+            return dsp;
+        }
+
+        double expectedRateFor(const ::nam::DSP& dsp) noexcept
+        {
+            return dsp.GetExpectedSampleRate() > 0.0
+                ? dsp.GetExpectedSampleRate()
+                : 48000.0;
+        }
+    }
+
     struct NamModel::Impl
     {
         explicit Impl(std::unique_ptr<::nam::DSP> model, int preparedBlockSize)
@@ -40,42 +68,50 @@ namespace tc
 
     NamModel::~NamModel() = default;
 
+    NamModel::ProbeInfo NamModel::probe(
+        const std::filesystem::path& modelPath,
+        double processingSampleRate)
+    {
+        if (!std::isfinite(processingSampleRate) || processingSampleRate <= 0.0)
+            throw std::invalid_argument("NAM processing sample rate must be finite and positive");
+
+        auto dsp = loadDspForInspection(modelPath);
+        const double expectedRate = expectedRateFor(*dsp);
+        const bool channelsSupported =
+            dsp->NumInputChannels() == 1 && dsp->NumOutputChannels() == 1;
+        const bool rateSupported =
+            dsp->SupportsArbitrarySampleRate()
+            || std::abs(expectedRate - processingSampleRate) <= 0.5;
+
+        ProbeInfo info;
+        info.inputChannels = dsp->NumInputChannels();
+        info.outputChannels = dsp->NumOutputChannels();
+        info.expectedSampleRate = expectedRate;
+        info.supportsArbitrarySampleRate = dsp->SupportsArbitrarySampleRate();
+        info.compatible = channelsSupported && rateSupported;
+        return info;
+    }
+
     std::unique_ptr<NamModel> NamModel::load(
         const std::filesystem::path& modelPath,
         double processingSampleRate,
         int maxBlockSize)
     {
-        if (modelPath.empty())
-            throw std::invalid_argument("NAM model path is empty");
-
         if (maxBlockSize <= 0 || maxBlockSize > NamModel::maxBlockSize)
             throw std::invalid_argument("NAM block size must be between 1 and 256 frames");
 
         if (!std::isfinite(processingSampleRate) || processingSampleRate <= 0.0)
             throw std::invalid_argument("NAM processing sample rate must be finite and positive");
 
-        std::string extension = modelPath.extension().string();
-        std::transform(extension.begin(), extension.end(), extension.begin(),
-            [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-        if (extension != ".nam")
-            throw std::invalid_argument("NAM backend accepts .nam model files only");
-
-        auto dsp = ::nam::get_dsp(modelPath);
-        if (!dsp)
-            throw std::runtime_error("NeuralAmpModelerCore returned an empty DSP model");
+        auto dsp = loadDspForInspection(modelPath);
 
         if (dsp->NumInputChannels() != 1 || dsp->NumOutputChannels() != 1)
             throw std::runtime_error(
                 "Tone Conquest NAM amp models must be mono (one input and one output)");
 
-        /* NAM files without an advertised sample rate historically assume
-         * 48 kHz, matching the engine's fixed processing rate. */
-        const double expectedRate = dsp->GetExpectedSampleRate() > 0.0
-            ? dsp->GetExpectedSampleRate()
-            : 48000.0;
-
-        if (std::abs(expectedRate - processingSampleRate) > 0.5
-            && !dsp->SupportsArbitrarySampleRate())
+        const double expectedRate = expectedRateFor(*dsp);
+        if (!dsp->SupportsArbitrarySampleRate()
+            && std::abs(expectedRate - processingSampleRate) > 0.5)
         {
             throw std::runtime_error(
                 "NAM model sample rate is incompatible with the engine rate; "

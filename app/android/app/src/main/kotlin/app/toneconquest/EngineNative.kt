@@ -32,6 +32,7 @@ object EngineNative {
     external fun nativeTunerFrequencyHz(): Float
     external fun nativeSetMetronome(bpm: Float, level: Float, enabled: Boolean): Int
     external fun nativeMetronomeBeatCount(): Int
+    external fun nativeProbeNamModel(path: String): IntArray
     external fun nativeLoadNamModel(path: String): Int
     external fun nativeUnloadNamModel(): Int
     external fun nativeNamModelLoaded(): Int
