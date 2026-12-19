@@ -3,6 +3,62 @@ import 'package:flutter/material.dart';
 const Color toneConquestOrange = Color(0xFFF07832);
 const Color toneConquestIvory = Color(0xFFF5EBDD);
 const Color toneConquestCharcoal = Color(0xFF11161C);
+const String toneConquestFontFamily = 'Roboto';
+
+/// Shared semantic typography tokens for every application surface.
+abstract final class ToneTypeScale {
+  static const double micro = 7;
+  static const double tiny = 8.5;
+  static const double compact = 9;
+  static const double overline = 10;
+  static const double brandCompact = 10.5;
+  static const double caption = 11;
+  static const double captionEmphasis = 11.5;
+  static const double bodySmall = 12;
+  static const double bodyEmphasis = 12.5;
+  static const double body = 13;
+  static const double label = 14;
+  static const double titleSmall = 15;
+  static const double title = 16;
+  static const double titleEmphasis = 17;
+  static const double brand = 20;
+  static const double headline = 22;
+  static const double displaySmall = 24;
+  static const double display = 28;
+  static const double emblem = 38;
+  static const double meter = 43;
+  static const double meterLarge = 54;
+}
+
+/// Shared spacing rhythm used by page, card, and parameter layouts.
+abstract final class ToneSpacing {
+  static const double xxs = 4;
+  static const double xs = 8;
+  static const double sm = 12;
+  static const double md = 16;
+  static const double lg = 20;
+  static const double xl = 24;
+  static const double compact = 8;
+  static const double panel = 16;
+  static const double fullScreen = 24;
+}
+
+/// Shared corner radii for controls, panels, and cards.
+abstract final class ToneRadii {
+  static const double control = 8;
+  static const double panel = 12;
+  static const double card = 18;
+}
+
+/// Minimum touch targets and common rig tile dimensions.
+abstract final class ToneControlMetrics {
+  static const double minTapTarget = 44;
+  static const double iconButton = 44;
+  static const double textFieldHeight = 48;
+  static const double fxBlockSize = 52;
+  static const double endpointWidth = 42;
+  static const double endpointHeight = 58;
+}
 
 /// Scalable Tone Conquest guitar-pick emblem.
 class ToneConquestMark extends StatelessWidget {
@@ -43,13 +99,13 @@ class ToneConquestBrandLockup extends StatelessWidget {
           text: TextSpan(children: [
             TextSpan(text: 'TONE ', style: TextStyle(
               color: toneConquestIvory,
-              fontSize: vertical ? 20 : 10.5,
+              fontSize: vertical ? ToneTypeScale.brand : ToneTypeScale.brandCompact,
               fontWeight: FontWeight.w900,
               letterSpacing: vertical ? 2.2 : 1.1,
             )),
             TextSpan(text: 'CONQUEST', style: TextStyle(
               color: toneConquestOrange,
-              fontSize: vertical ? 20 : 10.5,
+              fontSize: vertical ? ToneTypeScale.brand : ToneTypeScale.brandCompact,
               fontWeight: FontWeight.w900,
               letterSpacing: vertical ? 2.2 : 1.1,
             )),
@@ -62,7 +118,7 @@ class ToneConquestBrandLockup extends StatelessWidget {
             textAlign: vertical ? TextAlign.center : TextAlign.start,
             style: TextStyle(
               color: toneConquestIvory.withValues(alpha: 0.58),
-              fontSize: vertical ? 8.5 : 7,
+              fontSize: vertical ? ToneTypeScale.tiny : ToneTypeScale.micro,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.15,
             ),
@@ -134,7 +190,7 @@ class _ToneConquestMarkPainter extends CustomPainter {
     final monogram = TextPainter(
       text: const TextSpan(text: 'TC', style: TextStyle(
         color: toneConquestIvory,
-        fontSize: 38,
+        fontSize: ToneTypeScale.emblem,
         fontWeight: FontWeight.w900,
         letterSpacing: -4.5,
         height: 1,

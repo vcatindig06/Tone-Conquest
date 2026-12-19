@@ -54,7 +54,7 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
-        fontFamily: 'Roboto',
+        fontFamily: toneConquestFontFamily,
         scaffoldBackgroundColor: _slate0,
         colorScheme: const ColorScheme.dark(
           surface: _slate0,
@@ -63,38 +63,38 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
           onSurface: _white,
         ),
         textTheme: const TextTheme(
-          titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-          titleMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          titleSmall: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-          bodyLarge: TextStyle(fontSize: 14),
-          bodyMedium: TextStyle(fontSize: 13),
-          bodySmall: TextStyle(fontSize: 12),
-          labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-          labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          labelSmall: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+          titleLarge: TextStyle(fontSize: ToneTypeScale.headline, fontWeight: FontWeight.w800),
+          titleMedium: TextStyle(fontSize: ToneTypeScale.title, fontWeight: FontWeight.w700),
+          titleSmall: TextStyle(fontSize: ToneTypeScale.label, fontWeight: FontWeight.w700),
+          bodyLarge: TextStyle(fontSize: ToneTypeScale.label),
+          bodyMedium: TextStyle(fontSize: ToneTypeScale.body),
+          bodySmall: TextStyle(fontSize: ToneTypeScale.bodySmall),
+          labelLarge: TextStyle(fontSize: ToneTypeScale.label, fontWeight: FontWeight.w700),
+          labelMedium: TextStyle(fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w600),
+          labelSmall: TextStyle(fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w600),
         ),
         visualDensity: VisualDensity.standard,
         filledButtonTheme: FilledButtonThemeData(
           style: ButtonStyle(
-            minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
-            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16)),
+            minimumSize: const WidgetStatePropertyAll(Size(0, ToneControlMetrics.minTapTarget)),
+            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: ToneSpacing.md)),
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: ButtonStyle(
-            minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
-            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16)),
+            minimumSize: const WidgetStatePropertyAll(Size(0, ToneControlMetrics.minTapTarget)),
+            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: ToneSpacing.md)),
           ),
         ),
         textButtonTheme: TextButtonThemeData(
           style: ButtonStyle(
-            minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
-            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
+            minimumSize: const WidgetStatePropertyAll(Size(0, ToneControlMetrics.minTapTarget)),
+            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: ToneSpacing.sm)),
           ),
         ),
         iconButtonTheme: IconButtonThemeData(
           style: ButtonStyle(
-            minimumSize: const WidgetStatePropertyAll(Size.square(44)),
+            minimumSize: const WidgetStatePropertyAll(Size.square(ToneControlMetrics.iconButton)),
             tapTargetSize: MaterialTapTargetSize.padded,
           ),
         ),
@@ -109,7 +109,7 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
           elevation: 0,
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(ToneRadii.card),
             side: BorderSide(color: _white.withValues(alpha: 0.06)),
           ),
         ),
@@ -119,15 +119,15 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
           labelStyle: const TextStyle(color: _slate2),
           prefixIconColor: _slate2,
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(ToneRadii.panel),
             borderSide: BorderSide(color: _white.withValues(alpha: 0.09)),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(ToneRadii.panel),
             borderSide: BorderSide(color: _white.withValues(alpha: 0.09)),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(ToneRadii.panel),
             borderSide: const BorderSide(color: _cyan, width: 1.4),
           ),
         ),
@@ -203,7 +203,7 @@ class _StartupScreenState extends State<StartupScreen> {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: _white,
-                          fontSize: 28,
+                          fontSize: ToneTypeScale.display,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -0.6,
                         ),
@@ -233,7 +233,7 @@ class _StartupScreenState extends State<StartupScreen> {
                                               ? '${status.deviceName} · no guitar input found'
                                               : 'Waiting for an audio interface',
                               textAlign: TextAlign.center,
-                              style: const TextStyle(color: _slate2, fontSize: 13),
+                              style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.body),
                             ),
                           ),
                         ],
@@ -520,7 +520,7 @@ class _RigModeSwitch extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: mode == entry.$1 ? _white : _slate2,
-                                fontSize: 11,
+                                fontSize: ToneTypeScale.caption,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 0.2,
                               ),
@@ -615,7 +615,7 @@ class _Sidebar extends StatelessWidget {
                                             _items[i].$1,
                                             style: TextStyle(
                                               color: selectedIndex == i ? _white : _slate2,
-                                              fontSize: 12,
+                                              fontSize: ToneTypeScale.bodySmall,
                                               fontWeight: selectedIndex == i
                                                   ? FontWeight.w800
                                                   : FontWeight.w600,
@@ -649,7 +649,7 @@ class _Sidebar extends StatelessWidget {
                 padding: EdgeInsets.only(bottom: 16),
                 child: Text(
                   'ANDROID · LANDSCAPE',
-                  style: TextStyle(color: _slate2, fontSize: 11, letterSpacing: 0.8),
+                  style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption, letterSpacing: 0.8),
                 ),
               ),
           ],
@@ -695,14 +695,14 @@ class CommunityScreen extends StatelessWidget {
                         'Preset exchange',
                         style: TextStyle(
                           color: _white,
-                          fontSize: 17,
+                          fontSize: ToneTypeScale.titleEmphasis,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 6),
                       const Text(
                         'Import a Tone Conquest preset file, export your own, or share a preset with another player.',
-                        style: TextStyle(color: _slate2, fontSize: 13),
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.body),
                       ),
                       const SizedBox(height: 16),
                       Wrap(
@@ -733,14 +733,14 @@ class CommunityScreen extends StatelessWidget {
                       'Your shareable presets',
                       style: TextStyle(
                         color: _white,
-                        fontSize: 16,
+                        fontSize: ToneTypeScale.title,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                   Text(
                     '${controller.presets.length}',
-                    style: const TextStyle(color: _slate2, fontSize: 12),
+                    style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall),
                   ),
                 ],
               ),
@@ -761,7 +761,7 @@ class CommunityScreen extends StatelessWidget {
                         title: Text(preset.name, style: const TextStyle(color: _white)),
                         subtitle: const Text(
                           'Local preset · ready to share',
-                          style: TextStyle(color: _slate2, fontSize: 11),
+                          style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                         ),
                         trailing: Wrap(
                           spacing: 2,
@@ -911,7 +911,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ),
                   Text(
                     '${presets.length} presets',
-                    style: const TextStyle(color: _slate2, fontSize: 12),
+                    style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall),
                   ),
                   IconButton(
                     tooltip: 'Refresh',
@@ -946,7 +946,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         ),
                         subtitle: Text(
                           'Updated ${_formatDate(preset.updatedAt)}',
-                          style: const TextStyle(color: _slate2, fontSize: 11),
+                          style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                         ),
                         trailing: PopupMenuButton<String>(
                           tooltip: 'Preset actions',
@@ -989,7 +989,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       title: Text('NAM models'),
                       subtitle: Text(
                         'Load or replace a .nam capture from the dedicated NAM block in Rig.',
-                        style: TextStyle(color: _slate2, fontSize: 11),
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                       ),
                     ),
                     const Divider(height: 1, color: Color(0x1AFFFFFF)),
@@ -998,7 +998,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       title: Text('Impulse responses'),
                       subtitle: Text(
                         'The current engine uses its built-in cabinet impulse response.',
-                        style: TextStyle(color: _slate2, fontSize: 11),
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                       ),
                     ),
                   ],
@@ -1200,7 +1200,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 Icon(Icons.graphic_eq_rounded, color: _cyan),
                 SizedBox(width: 9),
                 Text('TUNER', style: TextStyle(
-                  color: _white, fontSize: 13, fontWeight: FontWeight.w900,
+                  color: _white, fontSize: ToneTypeScale.body, fontWeight: FontWeight.w900,
                   letterSpacing: 1.1,
                 )),
               ],
@@ -1210,7 +1210,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
               pitch?.note ?? '—',
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: _white, fontSize: 54, height: 1.05,
+                color: _white, fontSize: ToneTypeScale.meterLarge, height: 1.05,
                 fontWeight: FontWeight.w800, letterSpacing: -1.5,
               ),
             ),
@@ -1221,7 +1221,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   : _frequencyHz.toStringAsFixed(1) + ' Hz  ·  ' +
                       (cents >= 0 ? '+' : '') + cents.toStringAsFixed(1) + ' cents',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: _slate2, fontSize: 12),
+              style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall),
             ),
             const SizedBox(height: 13),
             SizedBox(
@@ -1267,9 +1267,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
             const Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('FLAT', style: TextStyle(color: _slate2, fontSize: 11)),
-                Text('IN TUNE', style: TextStyle(color: _slate2, fontSize: 11)),
-                Text('SHARP', style: TextStyle(color: _slate2, fontSize: 11)),
+                Text('FLAT', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+                Text('IN TUNE', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+                Text('SHARP', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
               ],
             ),
             const SizedBox(height: 14),
@@ -1292,7 +1292,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 style: TextStyle(
                   color: inTune ? _teal : _slate2,
                   fontWeight: FontWeight.w800,
-                  fontSize: 11,
+                  fontSize: ToneTypeScale.caption,
                   letterSpacing: 0.8,
                 ),
               ),
@@ -1300,7 +1300,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
             const Text(
               'Pitch is measured from the selected input before gate, amp, and effects.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: _slate2, fontSize: 11, height: 1.4),
+              style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption, height: 1.4),
             ),
           ],
         ),
@@ -1320,7 +1320,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 Icon(Icons.timer_outlined, color: _cyan),
                 SizedBox(width: 9),
                 Text('METRONOME', style: TextStyle(
-                  color: _white, fontSize: 13, fontWeight: FontWeight.w900,
+                  color: _white, fontSize: ToneTypeScale.body, fontWeight: FontWeight.w900,
                   letterSpacing: 1.1,
                 )),
               ],
@@ -1332,14 +1332,14 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 Text(
                   _bpm.round().toString(),
                   style: const TextStyle(
-                    color: _white, fontSize: 43, height: 1,
+                    color: _white, fontSize: ToneTypeScale.meter, height: 1,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const Padding(
                   padding: EdgeInsets.only(left: 7, bottom: 5),
                   child: Text('BPM', style: TextStyle(
-                    color: _slate2, fontSize: 11, fontWeight: FontWeight.w700,
+                    color: _slate2, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w700,
                   )),
                 ),
                 const Spacer(),
@@ -1361,20 +1361,20 @@ class _ToolsScreenState extends State<ToolsScreen> {
             const Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('40', style: TextStyle(color: _slate2, fontSize: 11)),
-                Text('240 BPM', style: TextStyle(color: _slate2, fontSize: 11)),
+                Text('40', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+                Text('240 BPM', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
               ],
             ),
             const SizedBox(height: 15),
             Row(
               children: [
                 const Text('CLICK LEVEL', style: TextStyle(
-                  color: _slate2, fontSize: 11, fontWeight: FontWeight.w800,
+                  color: _slate2, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800,
                   letterSpacing: 0.6,
                 )),
                 const Spacer(),
                 Text(_level.round().toString() + '%', style: const TextStyle(
-                  color: _cyan, fontSize: 11, fontWeight: FontWeight.w800,
+                  color: _cyan, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800,
                 )),
               ],
             ),
@@ -1423,7 +1423,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
             const Text(
               'The click is mixed after the rig, so it does not pass through your guitar effects.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: _slate2, fontSize: 11, height: 1.4),
+              style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption, height: 1.4),
             ),
           ],
         ),
@@ -1525,7 +1525,7 @@ class SettingsScreen extends StatelessWidget {
                             'Audio connection',
                             style: TextStyle(
                               color: _white,
-                              fontSize: 16,
+                              fontSize: ToneTypeScale.title,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -1556,7 +1556,7 @@ class SettingsScreen extends StatelessWidget {
                       const SizedBox(height: 17),
                       const Text(
                         'Guitar input',
-                        style: TextStyle(color: _slate2, fontSize: 12, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 3),
                       DropdownButton<int>(
@@ -1628,7 +1628,7 @@ class SettingsScreen extends StatelessWidget {
                       title: const Text('Local preset storage'),
                       subtitle: const Text(
                         'Saved in the app-private device storage. No account or cloud connection required.',
-                        style: TextStyle(color: _slate2, fontSize: 11),
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                       ),
                       trailing: Text(
                         controller.presets.length.toString(),
@@ -1641,7 +1641,7 @@ class SettingsScreen extends StatelessWidget {
                       title: const Text('About Tone Conquest'),
                       subtitle: const Text(
                         'Version 1.0.0',
-                        style: TextStyle(color: _slate2, fontSize: 11),
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                       ),
                       trailing: const Icon(Icons.chevron_right_rounded, color: _slate2),
                       onTap: () => showAboutDialog(
@@ -1658,7 +1658,7 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 14),
               const Text(
                 _legalNote,
-                style: TextStyle(color: _slate2, fontSize: 11),
+                style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
               ),
             ],
           ),
@@ -1683,7 +1683,7 @@ class _SectionHeading extends StatelessWidget {
           eyebrow,
           style: const TextStyle(
             color: _slate2,
-            fontSize: 11,
+            fontSize: ToneTypeScale.caption,
             letterSpacing: 1.5,
             fontWeight: FontWeight.w700,
           ),
@@ -1693,7 +1693,7 @@ class _SectionHeading extends StatelessWidget {
           title,
           style: const TextStyle(
             color: _white,
-            fontSize: 24,
+            fontSize: ToneTypeScale.displaySmall,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -1727,14 +1727,14 @@ class _EmptyState extends StatelessWidget {
               style: const TextStyle(
                 color: _white,
                 fontWeight: FontWeight.w700,
-                fontSize: 15,
+                fontSize: ToneTypeScale.titleSmall,
               ),
             ),
             const SizedBox(height: 6),
             Text(
               description,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: _slate2, fontSize: 12),
+              style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall),
             ),
           ],
         ),

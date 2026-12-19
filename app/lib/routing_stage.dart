@@ -1,3 +1,5 @@
+import 'brand.dart';
+
 import 'package:flutter/material.dart';
 
 const Color _stageBg = Color(0xFF080E17);
@@ -7,12 +9,12 @@ const Color _stageWire = Color(0xFF718296);
 const Color _stageAccent = Color(0xFFF07832);
 const Color _stageLit = Color(0xFF58B7A7);
 
-const double _blockSize = 52;
+const double _blockSize = ToneControlMetrics.fxBlockSize;
 
 const double _topBarLeft = 6;
 const double _cardLeft = 7;
-const double _cardWidth = 42;
-const double _cardHeight = 58;
+const double _cardWidth = ToneControlMetrics.endpointWidth;
+const double _cardHeight = ToneControlMetrics.endpointHeight;
 const double _wireStartX = 49;
 const double _inlineAddX = 166;
 const double _branchVisualSize = 18;
@@ -361,12 +363,12 @@ class RoutingStage extends StatelessWidget {
               children: [
                 Text(topLabel, style: const TextStyle(
                   color: Color(0xFFD4D4D4),
-                  fontSize: 11,
+                  fontSize: ToneTypeScale.caption,
                   fontWeight: FontWeight.w600,
                 )),
                 Text(bottomLabel, style: const TextStyle(
                   color: Color(0xFFF2F2F2),
-                  fontSize: 14,
+                  fontSize: ToneTypeScale.label,
                   fontWeight: FontWeight.w800,
                   height: 1.08,
                 )),
@@ -525,7 +527,7 @@ class RoutingStage extends StatelessWidget {
                       color: output.selected
                           ? _stageAccent
                           : const Color(0xFFF2F2F2),
-                      fontSize: 11,
+                      fontSize: ToneTypeScale.caption,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -663,7 +665,7 @@ class _RoutingTopBar extends StatelessWidget {
                           activeCode,
                           style: const TextStyle(
                             color: Color(0xFFAAB4BF),
-                            fontSize: 11.5,
+                            fontSize: ToneTypeScale.captionEmphasis,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.2,
                           ),
@@ -676,7 +678,7 @@ class _RoutingTopBar extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Color(0xFFF0F0F0),
-                              fontSize: 15,
+                              fontSize: ToneTypeScale.titleSmall,
                               fontWeight: FontWeight.w700,
                               letterSpacing: -0.1,
                             ),
@@ -748,25 +750,25 @@ class _RoutingTopBar extends StatelessWidget {
                   key: ValueKey('preset-menu-add'),
                   value: 'add',
                   height: 38,
-                  child: Text('Add preset', style: TextStyle(fontSize: 12)),
+                  child: Text('Add preset', style: TextStyle(fontSize: ToneTypeScale.bodySmall)),
                 ),
                 PopupMenuItem<String>(
                   key: ValueKey('preset-menu-delete'),
                   value: 'delete',
                   height: 38,
-                  child: Text('Delete current preset', style: TextStyle(fontSize: 12)),
+                  child: Text('Delete current preset', style: TextStyle(fontSize: ToneTypeScale.bodySmall)),
                 ),
                 PopupMenuItem<String>(
                   value: 'rename',
                   height: 38,
-                  child: Text('Rename preset', style: TextStyle(fontSize: 12)),
+                  child: Text('Rename preset', style: TextStyle(fontSize: ToneTypeScale.bodySmall)),
                 ),
                 PopupMenuItem<String>(
                   value: 'refresh',
                   height: 38,
                   child: Text(
                     'Refresh presets',
-                    style: TextStyle(fontSize: 12),
+                    style: TextStyle(fontSize: ToneTypeScale.bodySmall),
                   ),
                 ),
               ],
@@ -801,7 +803,7 @@ class _RoutingTopBar extends StatelessWidget {
                           allBanksLabel,
                           style: const TextStyle(
                             color: Color(0xFFE4E4E4),
-                            fontSize: 11,
+                            fontSize: ToneTypeScale.caption,
                             fontWeight: FontWeight.w700,
                             height: 1.0,
                           ),
@@ -811,7 +813,7 @@ class _RoutingTopBar extends StatelessWidget {
                           allBanksSubLabel,
                           style: const TextStyle(
                             color: Color(0xFF8F8F8F),
-                            fontSize: 11,
+                            fontSize: ToneTypeScale.caption,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.35,
                             height: 1.0,
@@ -1221,7 +1223,7 @@ class _RoutingWirePainter extends CustomPainter {
             text: label,
             style: const TextStyle(
               color: Color(0xFF071018),
-              fontSize: 9,
+              fontSize: ToneTypeScale.compact,
               fontWeight: FontWeight.w900,
             ),
           ),

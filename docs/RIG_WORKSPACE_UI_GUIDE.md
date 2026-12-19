@@ -1,10 +1,13 @@
 # Tone Conquest Rig Workspace UI Guide
 
 ## Layout scale
+- Typography, spacing, radii, and touch targets use shared tokens in brand.dart: ToneTypeScale, ToneSpacing, ToneRadii, and ToneControlMetrics.
+- Reuse semantic text tokens for page headings, body copy, metadata, control labels, and numeric readouts across the app.
 - Use 20 px page insets for standard application pages.
 - Use 12–16 px for compact rig panels and 20–24 px for full-screen editing.
-- Primary labels should remain at least 12 px; metadata should remain at least 10 px.
-- Interactive controls should provide a minimum 40–44 px hit area.
+- Primary labels should remain at least 12 px; metadata should remain at least 9 px.
+- Interactive controls should provide a minimum 44 px hit area.
+- The app theme and workspace share the Roboto family and type scale; avoid introducing per-screen font-size literals.
 
 ## Parameter pages
 - Display no more than five parameters on a page.

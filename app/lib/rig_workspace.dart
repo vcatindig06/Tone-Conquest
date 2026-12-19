@@ -948,7 +948,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
             backgroundColor: const Color(0xFF171717),
             title: Text(
               'Assign ${block.name} to footswitch',
-              style: const TextStyle(color: _rigText, fontSize: 16, fontWeight: FontWeight.w700),
+              style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.title, fontWeight: FontWeight.w700),
             ),
             content: SizedBox(
               width: 320,
@@ -970,7 +970,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                         ),
                         title: Text(
                           'Switch $letter',
-                          style: const TextStyle(color: _rigText, fontSize: 13),
+                          style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.body),
                         ),
                         onTap: () {
                           setDialogState(() {
@@ -1188,7 +1188,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
           height: 40,
           child: Text(
             'No presets in this bank',
-            style: TextStyle(color: _rigMuted, fontSize: 12),
+            style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.bodySmall),
           ),
         ),
       for (final entry in visible)
@@ -1213,7 +1213,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                     entry.code,
                     style: const TextStyle(
                       color: Color(0xFFE8E8E8),
-                      fontSize: 11,
+                      fontSize: ToneTypeScale.caption,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1228,7 +1228,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                       color: entry.slot == activeSlot
                           ? const Color(0xFFF1F1F1)
                           : const Color(0xFFC5C5C5),
-                      fontSize: 12.5,
+                      fontSize: ToneTypeScale.bodyEmphasis,
                       fontWeight: entry.slot == activeSlot
                           ? FontWeight.w700
                           : FontWeight.w500,
@@ -1418,7 +1418,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         backgroundColor: const Color(0xFF171717),
         title: const Text(
           'Delete preset?',
-          style: TextStyle(color: _rigText, fontSize: 17, fontWeight: FontWeight.w700),
+          style: TextStyle(color: _rigText, fontSize: ToneTypeScale.titleEmphasis, fontWeight: FontWeight.w700),
         ),
         content: Text(
           'Delete "${entry.name}" from this device?',
@@ -1875,7 +1875,7 @@ class _PresetNameDialogState extends State<_PresetNameDialog> {
       backgroundColor: const Color(0xFF171717),
       title: Text(
         widget.title,
-        style: const TextStyle(color: _rigText, fontSize: 17, fontWeight: FontWeight.w700),
+        style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.titleEmphasis, fontWeight: FontWeight.w700),
       ),
       content: SizedBox(
         width: 320,
@@ -2054,7 +2054,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                               'Add effect',
                               style: TextStyle(
                                 color: _rigText,
-                                fontSize: 17,
+                                fontSize: ToneTypeScale.titleEmphasis,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
@@ -2063,7 +2063,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                               'Choose an effect to place on the routing stage.',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: _rigMuted, fontSize: 11.5),
+                              style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.captionEmphasis),
                             ),
                           ],
                         ),
@@ -2088,11 +2088,11 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                       key: const ValueKey('fx-chooser-search'),
                       controller: _searchController,
                       onChanged: (value) => setState(() => _query = value),
-                      style: const TextStyle(color: _rigText, fontSize: 12),
+                      style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall),
                       cursorColor: _rigCyan,
                       decoration: InputDecoration(
                         hintText: 'Search effects, models, or categories',
-                        hintStyle: const TextStyle(color: _rigMuted, fontSize: 11),
+                        hintStyle: const TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption),
                         prefixIcon: const Icon(Icons.search_rounded, color: _rigMuted, size: 18),
                         suffixIcon: query.isEmpty
                             ? null
@@ -2182,7 +2182,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                                 color: selected
                                                     ? _rigText
                                                     : _rigMuted,
-                                                fontSize: 12.5,
+                                                fontSize: ToneTypeScale.bodyEmphasis,
                                                 fontWeight: selected
                                                     ? FontWeight.w800
                                                     : FontWeight.w600,
@@ -2209,7 +2209,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                     resultHeading,
                                     style: const TextStyle(
                                       color: _rigText,
-                                      fontSize: 11,
+                                      fontSize: ToneTypeScale.caption,
                                       fontWeight: FontWeight.w800,
                                       letterSpacing: 1,
                                     ),
@@ -2219,7 +2219,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                     '${variants.length} FX',
                                     style: const TextStyle(
                                       color: _rigMuted,
-                                      fontSize: 11,
+                                      fontSize: ToneTypeScale.caption,
                                     ),
                                   ),
                                 ],
@@ -2235,12 +2235,12 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                             SizedBox(height: 8),
                                             Text(
                                               'No matching effects',
-                                              style: TextStyle(color: _rigText, fontSize: 12, fontWeight: FontWeight.w700),
+                                              style: TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w700),
                                             ),
                                             SizedBox(height: 3),
                                             Text(
                                               'Try another name or category.',
-                                              style: TextStyle(color: _rigMuted, fontSize: 11),
+                                              style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption),
                                             ),
                                           ],
                                         ),
@@ -2294,7 +2294,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                                             .ellipsis,
                                                         style: const TextStyle(
                                                           color: _rigText,
-                                                          fontSize: 12,
+                                                          fontSize: ToneTypeScale.bodySmall,
                                                           fontWeight:
                                                               FontWeight.w700,
                                                         ),
@@ -2308,7 +2308,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                                         overflow: TextOverflow.ellipsis,
                                                         style: const TextStyle(
                                                           color: _rigMuted,
-                                                          fontSize: 11,
+                                                          fontSize: ToneTypeScale.caption,
                                                         ),
                                                       ),
                                                     ],
@@ -2344,7 +2344,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                                           : Colors
                                                                 .amber
                                                                 .shade600,
-                                                      fontSize: 11,
+                                                      fontSize: ToneTypeScale.caption,
                                                       fontWeight:
                                                           FontWeight.w800,
                                                       letterSpacing: 0.4,
@@ -2426,7 +2426,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
             Expanded(
               child: Text(
                 'Select a block to edit its parameters.',
-                style: TextStyle(color: _rigMuted, fontSize: 12),
+                style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.bodySmall),
               ),
             ),
           ],
@@ -2483,8 +2483,8 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
       final id = pageIds[index];
       return Container(
         key: ValueKey('rig-parameter-$id'),
-        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-        padding: EdgeInsets.all(widget.fullScreen ? 12 : 7),
+        margin: const EdgeInsets.symmetric(horizontal: ToneSpacing.xxs, vertical: ToneSpacing.xxs),
+        padding: EdgeInsets.all(widget.fullScreen ? ToneSpacing.sm : ToneSpacing.xs - 1),
         decoration: BoxDecoration(
           color: _rigCard,
           borderRadius: BorderRadius.circular(10),
@@ -2503,9 +2503,9 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
     final panel = Container(
       color: _rigDock,
       padding: EdgeInsets.fromLTRB(
-        widget.fullScreen ? 22 : 14,
-        widget.fullScreen ? 16 : 7,
-        widget.fullScreen ? 22 : 14,
+        widget.fullScreen ? ToneSpacing.xl - 2 : ToneSpacing.panel - 2,
+        widget.fullScreen ? ToneSpacing.md : ToneSpacing.xs - 1,
+        widget.fullScreen ? ToneSpacing.xl - 2 : ToneSpacing.panel - 2,
         widget.fullScreen ? 18 : 7,
       ),
       child: Column(
@@ -2514,8 +2514,8 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
           Row(
             children: [
               Container(
-                width: widget.fullScreen ? 42 : 34,
-                height: widget.fullScreen ? 42 : 34,
+                width: widget.fullScreen ? ToneControlMetrics.fxBlockSize - 10 : 34,
+                height: widget.fullScreen ? ToneControlMetrics.fxBlockSize - 10 : 34,
                 decoration: BoxDecoration(
                   color: _rigCyan.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(9),
@@ -2543,7 +2543,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                       isNamAmp ? 'NEURAL AMP MODELER' : (block.isNative ? 'NATIVE DSP PARAMETERS' : 'CATALOG PREVIEW · DSP NOT CONNECTED'),
                       style: const TextStyle(
                         color: _rigMuted,
-                        fontSize: 11,
+                        fontSize: ToneTypeScale.caption,
                         letterSpacing: 0.8,
                         fontWeight: FontWeight.w700,
                       ),
@@ -2554,7 +2554,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
               if (block.hasBypass && block.family != 'Routing') ...[
                 Text(
                   controller.enabled(block.id) ? 'ON' : 'BYPASS',
-                  style: const TextStyle(color: _rigMuted, fontSize: 11, fontWeight: FontWeight.w800),
+                  style: const TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(width: 5),
                 Switch.adaptive(
@@ -2608,7 +2608,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                     controller.namModelName ?? 'No NAM capture loaded',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: _rigText, fontSize: 12, fontWeight: FontWeight.w600),
+                    style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w600),
                   ),
                 ),
                 if (controller.namModelBusy)
@@ -2630,7 +2630,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
               children: [
                 const Text(
                   'GATE REDUCTION',
-                  style: TextStyle(color: _rigMuted, fontSize: 11, fontWeight: FontWeight.w800),
+                  style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -2648,14 +2648,14 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                   gateStatus == 'OPEN' || gateStatus == 'REDUCING'
                       ? '${gateReductionDb.toStringAsFixed(1)} dB'
                       : '-- dB',
-                  style: const TextStyle(color: _rigText, fontSize: 11),
+                  style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.caption),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   gateStatus,
                   style: const TextStyle(
                     color: _rigMuted,
-                    fontSize: 11,
+                    fontSize: ToneTypeScale.caption,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -2668,7 +2668,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
               children: [
                 const Text(
                   'GAIN REDUCTION',
-                  style: TextStyle(color: _rigMuted, fontSize: 11, fontWeight: FontWeight.w800),
+                  style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -2682,7 +2682,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 const SizedBox(width: 8),
                 Text(
                   '${compressorReductionDb.toStringAsFixed(1)} dB',
-                  style: const TextStyle(color: _rigText, fontSize: 11),
+                  style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.caption),
                 ),
               ],
             ),
@@ -2694,7 +2694,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 'INTERNAL SIDECHAIN DETECTOR · HPF APPLIES TO DETECTION ONLY',
                 style: TextStyle(
                   color: _rigMuted,
-                  fontSize: 11,
+                  fontSize: ToneTypeScale.caption,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -2706,7 +2706,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 'ADAPTIVE NOISE-FLOOR TRACKING',
                 style: TextStyle(
                   color: _rigMuted,
-                  fontSize: 11,
+                  fontSize: ToneTypeScale.caption,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -2728,7 +2728,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
               children: [
                 Text(
                   isCab ? 'CAB / MIC CONTROLS' : 'PARAMETERS',
-                  style: const TextStyle(color: _rigMuted, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+                  style: const TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800, letterSpacing: 0.8),
                 ),
                 const Spacer(),
                 IconButton(
@@ -2742,7 +2742,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 Text(
                   '${page + 1} / $pageCount',
                   key: const ValueKey('rig-parameter-page-indicator'),
-                  style: const TextStyle(color: _rigText, fontSize: 12, fontWeight: FontWeight.w700),
+                  style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w700),
                 ),
                 IconButton(
                   key: const ValueKey('rig-parameter-next'),
@@ -2811,7 +2811,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                       SizedBox(width: 9),
                       Expanded(child: Text(
                         'The native audio-processing module for this effect is not connected yet.',
-                        style: TextStyle(color: _rigMuted, fontSize: 12),
+                        style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.bodySmall),
                       )),
                     ],
                   ),
@@ -3109,11 +3109,11 @@ class _BottomParameter extends StatelessWidget {
                 label.toUpperCase(),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: _rigMuted, fontSize: 11, fontWeight: FontWeight.w800),
+                style: const TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800),
               ),
             ),
             if (!_choiceOptions.containsKey(id) && !_eqBandTypeIds.contains(id))
-              Text(_displayValue, style: TextStyle(color: accentColor, fontSize: 11, fontWeight: FontWeight.w800)),
+              Text(_displayValue, style: TextStyle(color: accentColor, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800)),
           ],
         ),
         Expanded(
@@ -3251,7 +3251,7 @@ class _ChoiceDropdown extends StatelessWidget {
           icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
           dropdownColor: _rigCard,
           borderRadius: BorderRadius.circular(10),
-          style: const TextStyle(color: _rigText, fontSize: 12, fontWeight: FontWeight.w700),
+          style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w700),
           items: [
             for (final option in options)
               DropdownMenuItem<double>(
@@ -3301,7 +3301,7 @@ class _EqBandTypeSelector extends StatelessWidget {
           icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
           dropdownColor: _rigCard,
           borderRadius: BorderRadius.circular(10),
-          style: const TextStyle(color: _rigText, fontSize: 12, fontWeight: FontWeight.w700),
+          style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w700),
           items: [
             for (var i = 0; i < labels.length; i++)
               DropdownMenuItem<double>(value: values[i], child: Text(labels[i])),
@@ -3447,7 +3447,7 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
                       'MIC PLACEMENT',
                       style: TextStyle(
                         color: _rigMuted,
-                        fontSize: 11,
+                        fontSize: ToneTypeScale.caption,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.7,
                       ),
@@ -3470,7 +3470,7 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
                           borderRadius: BorderRadius.circular(10),
                           style: const TextStyle(
                             color: _rigText,
-                            fontSize: 12,
+                            fontSize: ToneTypeScale.bodySmall,
                             fontWeight: FontWeight.w700,
                           ),
                           items: const [
@@ -3490,7 +3490,7 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
                     _micSlider('Pan', ids[3]),
                     Text(
                       'Position ${position.round()}%',
-                      style: const TextStyle(color: _rigMuted, fontSize: 11),
+                      style: const TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption),
                     ),
                     ],
                   ),
@@ -3586,7 +3586,7 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
             width: 82,
             child: Text(
               label,
-              style: const TextStyle(color: _rigMuted, fontSize: 11),
+              style: const TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption),
             ),
           ),
           Expanded(
@@ -3602,7 +3602,7 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
             child: Text(
               widget.controller.parameter(id).round().toString(),
               textAlign: TextAlign.end,
-              style: const TextStyle(color: _rigText, fontSize: 11),
+              style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.caption),
             ),
           ),
         ],
