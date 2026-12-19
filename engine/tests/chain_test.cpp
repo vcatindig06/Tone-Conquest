@@ -622,6 +622,8 @@ int main()
     const Render tubeHighBias = renderWithParameter (53, 85.0f, false, false, false, true);
     const Render tubeHighDensity = renderWithParameter (54, 85.0f, false, false, false, true);
     const Render tubeHighBloom = renderWithParameter (55, 85.0f, false, false, false, true);
+    // Harmonics is an independent saturation blend; moving it must alter
+    // the waveform without changing input drive, bias, compression, or output.
     const Render tubeHighHarmonics = renderWithParameter (56, 85.0f, false, false, false, true);
     const Render tubeHighOutput = renderWithParameter (57, 85.0f, false, false, false, true);
 

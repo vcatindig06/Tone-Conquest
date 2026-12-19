@@ -889,7 +889,7 @@ namespace
             const float attackMs = 2.0f + density * 0.48f;
             const float releaseMs = 50.0f
                 + std::clamp (bloomValue, 0.0f, 100.0f) * 14.5f;
-            const float harmonicsAmount = std::clamp (harmonicsValue, 0.0f, 100.0f) * 0.05f;
+            const float harmonicsMix = std::clamp (harmonicsValue, 0.0f, 100.0f) * 0.01f;
             const float outputGain = decibelsToGain (
                 -18.0f + std::clamp (outputValue, 0.0f, 100.0f) * 0.30f);
 
@@ -958,7 +958,7 @@ namespace
                 appliedGainDb += gainCoefficient * (targetGainDb - appliedGainDb);
 
                 const float reduction = std::clamp (-appliedGainDb / 18.0f, 0.0f, 1.0f);
-                const float saturationDrive = 1.05f + reduction * 0.65f + harmonicsAmount * 0.5f;
+                const float saturationDrive = 1.35f + reduction * 0.65f + harmonicsMix * 1.8f;
                 const float biasOutput = std::tanh (tubeBias * saturationDrive);
                 const float smallSignalSlope = std::max (
                     saturationDrive * (1.0f - biasOutput * biasOutput), 1.0e-4f);
@@ -969,7 +969,7 @@ namespace
                     (compressed + tubeBias) * saturationDrive) - biasOutput)
                     / smallSignalSlope;
 
-                data[i] = saturated;
+                data[i] = compressed + (saturated - compressed) * harmonicsMix;
             }
 
             blockGainReductionDb = maximumReductionDb;
