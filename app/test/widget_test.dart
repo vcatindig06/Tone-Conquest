@@ -342,7 +342,11 @@ void main() {
     final controller = ToneController();
     addTearDown(controller.dispose);
     await tester.pumpWidget(
-      MaterialApp(home: LibraryScreen(controller: controller)),
+      MaterialApp(
+        home: Scaffold(
+          body: LibraryScreen(controller: controller),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
 
