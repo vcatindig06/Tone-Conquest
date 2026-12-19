@@ -749,7 +749,7 @@ class ToneController extends ChangeNotifier {
       isRunning && _namModelName != null && !_namModelLoaded;
 
   String get namModelStatusLabel {
-    if (_namModelLoaded) return 'Capture active';
+    if (_namModelLoaded) return isRunning ? 'Capture loaded' : 'Loaded · audio stopped';
     if (_namModelName == null) return 'No capture selected';
     if (!isRunning) return 'Selected · loads when audio starts';
     final rate = _status?.sampleRate ?? 0;
