@@ -74,7 +74,7 @@ void main() {
         case 'version':
           return '0.1.0';
         case 'apiVersion':
-          return 18;
+          return 19;
         case 'juceVersion':
           return 'JUCE test';
         case 'isRunning':
@@ -107,6 +107,14 @@ void main() {
                     'selected': model['id'] == _mockActiveNamModelId,
                   })
               .toList();
+        case 'probeNamModel':
+          return {
+            'expectedSampleRate': 48000,
+            'inputChannels': 1,
+            'outputChannels': 1,
+            'supportsArbitrarySampleRate': false,
+            'compatible': true,
+          };
         case 'loadNamModel':
           final id = (call.arguments as Map<Object?, Object?>)['id'];
           final matches = _mockNamModels
@@ -359,6 +367,19 @@ void main() {
     expect(find.text('Clean Capture.nam'), findsOneWidget);
     expect(find.text('Edge Capture.nam'), findsOneWidget);
     expect(find.textContaining('2.0 MB'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey(
+        'nam-model-info-12345678-1234-1234-1234-123456789012-Clean Capture.nam',
+      )),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('NAM model details'), findsOneWidget);
+    expect(find.text('48 kHz'), findsOneWidget);
+    expect(find.text('1 in → 1 out'), findsOneWidget);
+    expect(find.text('Compatible with the current engine rate'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
 
     await tester.tap(
       find.byKey(const ValueKey('nam-model-load-12345678-1234-1234-1234-123456789012-Clean Capture.nam')),

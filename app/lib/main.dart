@@ -849,6 +849,59 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  Future<void> _showNamModelDetails(NamModelSummary model) async {
+    final compatibility = await widget.controller.probeNamModel(model.id);
+    if (!mounted || compatibility == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('NAM model details'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _InfoRow(label: 'Capture', value: model.name),
+            const SizedBox(height: ToneSpacing.smPlus),
+            _InfoRow(label: 'Model sample rate', value: compatibility.sampleRateLabel),
+            const SizedBox(height: ToneSpacing.smPlus),
+            _InfoRow(label: 'Channels', value: compatibility.channelLabel),
+            const SizedBox(height: ToneSpacing.smPlus),
+            _InfoRow(
+              label: 'Arbitrary rates',
+              value: compatibility.supportsArbitrarySampleRate ? 'Supported' : 'No',
+            ),
+            const SizedBox(height: ToneSpacing.md),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  compatibility.compatible ? Icons.check_circle_rounded : Icons.error_rounded,
+                  color: compatibility.compatible ? _cyan : const Color(0xFFFF8B80),
+                ),
+                const SizedBox(width: ToneSpacing.sm),
+                Expanded(
+                  child: Text(
+                    compatibility.compatibilityLabel,
+                    style: TextStyle(
+                      color: compatibility.compatible ? _white : const Color(0xFFFF8B80),
+                      fontSize: ToneTypeScale.bodySmall,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _deleteNamModel(NamModelSummary model) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -1133,6 +1186,17 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             spacing: ToneSpacing.nano,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
+                              IconButton(
+                                key: ValueKey('nam-model-info-${model.id}'),
+                                tooltip: 'NAM model details',
+                                onPressed: widget.controller.namModelBusy
+                                    ? null
+                                    : () => _showNamModelDetails(model),
+                                icon: const Icon(
+                                  Icons.info_outline_rounded,
+                                  color: _slate2,
+                                ),
+                              ),
                               if (!model.selected)
                                 TextButton(
                                   key: ValueKey('nam-model-load-${model.id}'),

@@ -874,6 +874,12 @@ class ToneController extends ChangeNotifier {
     return stopped;
   }
 
+  Future<NamModelCompatibility?> probeNamModel(String id) async {
+    return _runNamModelOperation<NamModelCompatibility>(
+      () => EngineChannel.probeNamModel(id),
+    );
+  }
+
   Future<bool> selectNamModel() async {
     final name = await _runNamModelOperation<String?>(
       EngineChannel.selectNamModel,

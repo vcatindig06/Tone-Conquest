@@ -87,6 +87,7 @@ class MainActivity : FlutterActivity() {
                         }
                         "selectNamModel" -> launchNamModelImport(result)
                         "listNamModels" -> result.success(listNamModels())
+                        "probeNamModel" -> probeNamModelById(call.argument<String>("id"), result)
                         "loadNamModel" -> loadNamModelById(call.argument<String>("id"), result)
                         "deleteNamModel" -> deleteNamModelById(call.argument<String>("id"), result)
                         "unloadNamModel" -> {
@@ -409,6 +410,51 @@ class MainActivity : FlutterActivity() {
             2 -> "The NAM model could not be loaded. Check its format, channel count, and sample rate."
             3 -> "The previous NAM model swap is still being applied. Try again after audio processing resumes."
             else -> "NAM support is unavailable in this build."
+        }
+    }
+
+    private fun probeNamModelById(id: String?, result: MethodChannel.Result) {
+        namModelExecutor.execute {
+            try {
+                val target = requireNamModelFile(id)
+                val values = EngineNative.nativeProbeNamModel(target.absolutePath)
+                require(values.size >= 6) { "NAM compatibility probe returned invalid data." }
+                val status = values[0]
+                if (status != 0) {
+                    runOnUiThread {
+                        result.error(
+                            if (status == 4) "nam_unavailable" else "nam_probe_failed",
+                            if (status == 4) {
+                                "NAM support is unavailable in this build."
+                            } else {
+                                "The NAM model could not be inspected. Check its format."
+                            },
+                            status,
+                        )
+                    }
+                    return@execute
+                }
+
+                runOnUiThread {
+                    result.success(
+                        mapOf(
+                            "expectedSampleRate" to values[1],
+                            "inputChannels" to values[2],
+                            "outputChannels" to values[3],
+                            "supportsArbitrarySampleRate" to (values[4] == 1),
+                            "compatible" to (values[5] == 1),
+                        ),
+                    )
+                }
+            } catch (error: Throwable) {
+                runOnUiThread {
+                    result.error(
+                        "nam_probe_failed",
+                        error.message ?: "NAM model inspection failed.",
+                        null,
+                    )
+                }
+            }
         }
     }
 

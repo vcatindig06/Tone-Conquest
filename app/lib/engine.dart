@@ -60,6 +60,43 @@ class EngineStatus {
   );
 }
 
+class NamModelCompatibility {
+  const NamModelCompatibility({
+    required this.expectedSampleRate,
+    required this.inputChannels,
+    required this.outputChannels,
+    required this.supportsArbitrarySampleRate,
+    required this.compatible,
+  });
+
+  final int expectedSampleRate;
+  final int inputChannels;
+  final int outputChannels;
+  final bool supportsArbitrarySampleRate;
+  final bool compatible;
+
+  String get sampleRateLabel => expectedSampleRate > 0
+      ? '${(expectedSampleRate / 1000).toStringAsFixed(expectedSampleRate % 1000 == 0 ? 0 : 1)} kHz'
+      : 'Unknown sample rate';
+
+  String get channelLabel => '${inputChannels} in → ${outputChannels} out';
+
+  String get compatibilityLabel =>
+      compatible
+          ? 'Compatible with the current engine rate'
+          : 'Not compatible with the current engine rate';
+
+  factory NamModelCompatibility.fromMap(Map<Object?, Object?> map) {
+    return NamModelCompatibility(
+      expectedSampleRate: (map['expectedSampleRate'] as num?)?.toInt() ?? 0,
+      inputChannels: (map['inputChannels'] as num?)?.toInt() ?? 0,
+      outputChannels: (map['outputChannels'] as num?)?.toInt() ?? 0,
+      supportsArbitrarySampleRate: map['supportsArbitrarySampleRate'] == true,
+      compatible: map['compatible'] == true,
+    );
+  }
+}
+
 class NamModelSummary {
   const NamModelSummary({
     required this.id,
@@ -156,6 +193,17 @@ class EngineChannel {
           ),
         )
         .toList(growable: false);
+  }
+
+  static Future<NamModelCompatibility> probeNamModel(String id) async {
+    final raw = await _channel.invokeMethod<Object?>(
+      'probeNamModel',
+      {'id': id},
+    );
+    if (raw is! Map) {
+      throw const FormatException('NAM compatibility probe returned invalid data.');
+    }
+    return NamModelCompatibility.fromMap(Map<Object?, Object?>.from(raw));
   }
 
   static Future<String?> loadNamModel(String id) {

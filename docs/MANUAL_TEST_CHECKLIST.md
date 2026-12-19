@@ -51,6 +51,7 @@ Host tests verify the tuner against a synthetic 440 Hz tone and verify metronome
 ## NAM capture library and lifecycle
 - [ ] Import a valid mono `.nam` capture, including an uppercase `.NAM` extension or long source filename; confirm it appears in Library with a normalized name, file size, and selected state.
 - [ ] Import an invalid extension or malformed model; confirm the error is visible and the existing active capture remains selected.
+- [ ] Open NAM model details and confirm the capture's expected sample rate, channel contract, arbitrary-rate support, and current-engine compatibility without changing the active capture.
 - [ ] Load a previously imported capture from Library without reopening the document picker.
 - [ ] Delete an inactive capture and confirm the active capture remains loaded.
 - [ ] Delete the selected capture; confirm it unloads first and the NAM block reports no capture loaded.
