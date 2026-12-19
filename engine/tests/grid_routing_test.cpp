@@ -90,7 +90,9 @@ int main()
         source.fill (0.25f);
         std::array<float, tc::ToneChain::maxBlockSize> left {};
         std::array<float, tc::ToneChain::maxBlockSize> right {};
-        router.process (source.data(), left.data(), right.data(), blockSize);
+        // Let the UI parameter smoothing settle before checking the split levels.
+        for (int block = 0; block < 80; ++block)
+            router.process (source.data(), left.data(), right.data(), blockSize);
 
         const float mainExpected = 0.25f * std::pow (10.0f, 12.0f / 20.0f)
                                    * std::pow (10.0f, 9.0f / 20.0f);
@@ -120,7 +122,9 @@ int main()
         source.fill (0.25f);
         std::array<float, tc::ToneChain::maxBlockSize> left {};
         std::array<float, tc::ToneChain::maxBlockSize> right {};
-        router.process (source.data(), left.data(), right.data(), blockSize);
+        // Let the UI parameter smoothing settle before checking the split levels.
+        for (int block = 0; block < 80; ++block)
+            router.process (source.data(), left.data(), right.data(), blockSize);
 
         const float unit = 0.25f * std::pow (10.0f, 9.0f / 20.0f);
         const float rightExpected = unit + unit * std::pow (10.0f, -12.0f / 20.0f);

@@ -4322,17 +4322,11 @@ namespace tc
         for (int row = 0; row < GridRouter::rowCount; ++row)
         {
             impl->present[(size_t) row].fill (false);
-            std::array<ToneChain::Block, (size_t) ToneChain::blockCount> order {};
-            int count = 0;
             for (int column = 0; column < columns; ++column)
             {
                 const int block = slots[row * columns + column];
-                if (block >= 0 && block < ToneChain::blockCount
-                    && ! impl->present[(size_t) row][(size_t) block])
-                {
+                if (block >= 0 && block < ToneChain::blockCount)
                     impl->present[(size_t) row][(size_t) block] = true;
-                    order[(size_t) count++] = static_cast<ToneChain::Block> (block);
-                }
             }
             impl->chains[(size_t) row].setGridOrder (
                 slots + row * columns, columns);
