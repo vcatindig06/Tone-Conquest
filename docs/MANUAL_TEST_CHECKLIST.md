@@ -57,4 +57,5 @@ Host tests verify the tuner against a synthetic 440 Hz tone and verify metronome
 - [ ] Delete the selected capture; confirm it unloads first and the NAM block reports no capture loaded.
 - [ ] Restart the app and confirm the selected capture is restored before audio starts.
 - [ ] Change audio device/sample rate and confirm an incompatible capture falls back safely without crashing.
+- [ ] Confirm the Library distinguishes a saved/selected capture from a capture actually loaded in the engine; retry loading after a device-rate fallback.
 - [ ] Replace a capture while audio is running; confirm a clean block-boundary model handoff.
