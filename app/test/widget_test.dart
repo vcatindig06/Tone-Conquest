@@ -1796,7 +1796,9 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     expect(lastOrder, isNotNull);
     expect(lastOrder!.length, 67);
     expect(lastOrder!.toSet().length, 67);
-    expect(lastOrder!.indexOf(4), greaterThan(lastOrder!.indexOf(17)));
+    // Drive was moved from row 0 behind the regular Amp block (native ID 5).
+    // Grit Amp (native ID 17) is not part of this seeded chain.
+    expect(lastOrder!.indexOf(4), greaterThan(lastOrder!.indexOf(5)));
   });
 
   testWidgets('preset dropdown loads empty slots and arrows cycle through all ten presets',
