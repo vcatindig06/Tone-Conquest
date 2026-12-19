@@ -1393,7 +1393,7 @@ test('version-5 presets retain VCA controls and default Tube bypassed', () {
     await tester.pump();
 
     expect(find.byTooltip('Close parallel split path'), findsOneWidget);
-    expect(find.byTooltip('Create parallel split path'), findsNWidgets(2));
+    expect(find.byTooltip('Create parallel split path'), findsOneWidget);
     expect(controller.enabled('amp'), isTrue);
 
     await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-0')));
@@ -1663,7 +1663,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
 
     await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-0')));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Create parallel split path'), findsOneWidget);
+    expect(find.byTooltip('Create parallel split path'), findsNWidgets(2));
     expect(controller.enabled('amp'), isFalse);
     expect(controller.enabled('cab_chime'), isFalse);
 
@@ -1675,7 +1675,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
 
     await tester.tap(find.byKey(const ValueKey('rig-redo')));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Create parallel split path'), findsOneWidget);
+    expect(find.byTooltip('Create parallel split path'), findsNWidgets(2));
     expect(controller.enabled('amp'), isFalse);
     expect(controller.enabled('cab_chime'), isFalse);
   });
