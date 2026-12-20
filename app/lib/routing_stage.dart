@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 const Color _stageBg = Color(0xFF030303);
@@ -7,19 +9,16 @@ const Color _stageWire = Color(0xFFD7D7D7);
 const Color _stageAccent = Color(0xFFF4D21C);
 const Color _stageLit = Color(0xFF50ACB8);
 
-const double _blockSize = 52;
-
+/// Every grid cell, add tile and output uses the same box. This keeps the
+/// 4x8 grid, its icons and the signal points on one shared geometry.
+const double _tileSize = 48;
+const double _iconSize = 24;
 const double _topBarLeft = 6;
-const double _cardLeft = 7;
-const double _cardWidth = 42;
-const double _cardHeight = 58;
-const double _wireStartX = 49;
-const double _inlineAddX = 166;
-const double _branchVisualSize = 18;
+const double _cardLeft = 4;
+const double _cardWidth = 44;
+const double _wireStartX = 50;
 
-/// Two coordinate sets for the routing canvas. The regular set matches the
-/// reference image. The compact set tightens vertical gaps and enlarges hit
-/// targets for short Android landscape screens.
+/// Two coordinate sets for the routing canvas. Both use the same tile size.
 class _StageLayout {
   const _StageLayout({
     required this.width,
@@ -29,9 +28,7 @@ class _StageLayout {
     required this.main1Y,
     required this.branch1Y,
     required this.outputX,
-    required this.outputNodeX,
     required this.outputLabelX,
-    required this.loopDrop,
     required this.main0Centers,
     required this.branch0Centers,
     required this.main1Centers,
@@ -47,9 +44,7 @@ class _StageLayout {
   final double main1Y;
   final double branch1Y;
   final double outputX;
-  final double outputNodeX;
   final double outputLabelX;
-  final double loopDrop;
   final List<double> main0Centers;
   final List<double> branch0Centers;
   final List<double> main1Centers;
@@ -57,48 +52,78 @@ class _StageLayout {
   final double branchHitSize;
   final bool isCompact;
 
-  double get topBarTop => isCompact ? 4 : 7;
+  double get topBarTop => isCompact ? 2 : 6;
   double get topBarWidth => width - _topBarLeft * 2;
-  double get topBarHeight => isCompact ? 48 : 34;
+  double get topBarHeight => isCompact ? 46 : 36;
   double get outputLabelWidth => width - outputLabelX;
-  double get split0X => (main0Centers[3] + main0Centers[4]) / 2;
-  double get split1X => (main1Centers[3] + outputX) / 2;
-  double get branchHitLeft => outputX + _blockSize / 2 - branchHitSize / 2 - 2;
+
+  double centerY(int row) => switch (row) {
+        0 => main0Y,
+        1 => branch0Y,
+        2 => main1Y,
+        _ => branch1Y,
+      };
+
+  List<double> centersFor(int row) => switch (row) {
+        0 => main0Centers,
+        1 => branch0Centers,
+        2 => main1Centers,
+        _ => branch1Centers,
+      };
+
+  double mainY(int group) => group == 0 ? main0Y : main1Y;
+  double branchY(int group) => group == 0 ? branch0Y : branch1Y;
+
+  /// X position of a splitter/mixer column gap. 0 is before column 0 and 8
+  /// is after column 7, just before the output block.
+  double gapX(int column, List<double> centers) {
+    final c = column.clamp(0, centers.length).toInt();
+    if (c == 0) {
+      return (_wireStartX + (centers.first - _tileSize / 2)) / 2;
+    }
+    if (c >= centers.length) {
+      return ((centers.last + _tileSize / 2) +
+              (outputX - _tileSize / 2)) /
+          2;
+    }
+    return (centers[c - 1] + centers[c]) / 2;
+  }
+
+  double gapStep(List<double> centers) {
+    if (centers.length < 2) return 74;
+    return centers[1] - centers[0];
+  }
 
   static const regular = _StageLayout(
     width: 900,
-    height: 420,
-    main0Y: 70,
-    branch0Y: 160,
-    main1Y: 250,
+    height: 396,
+    main0Y: 76,
+    branch0Y: 164,
+    main1Y: 252,
     branch1Y: 340,
-    outputX: 820,
-    outputNodeX: 855,
-    outputLabelX: 865,
-    loopDrop: 28,
-    main0Centers: [120, 210, 300, 390, 480, 570, 660, 750],
-    branch0Centers: [120, 210, 300, 390, 480, 570, 660, 750],
-    main1Centers: [120, 210, 300, 390, 480, 570, 660, 750],
-    branch1Centers: [120, 210, 300, 390, 480, 570, 660, 750],
+    outputX: 800,
+    outputLabelX: 824,
+    main0Centers: [96, 184, 272, 360, 448, 536, 624, 712],
+    branch0Centers: [96, 184, 272, 360, 448, 536, 624, 712],
+    main1Centers: [96, 184, 272, 360, 448, 536, 624, 712],
+    branch1Centers: [96, 184, 272, 360, 448, 536, 624, 712],
     branchHitSize: 40,
     isCompact: false,
   );
 
   static const compact = _StageLayout(
     width: 760,
-    height: 360,
-    main0Y: 82,
-    branch0Y: 162,
-    main1Y: 242,
-    branch1Y: 322,
+    height: 344,
+    main0Y: 78,
+    branch0Y: 154,
+    main1Y: 230,
+    branch1Y: 306,
     outputX: 680,
-    outputNodeX: 710,
-    outputLabelX: 720,
-    loopDrop: 34,
-    main0Centers: [90, 165, 240, 315, 390, 465, 540, 615],
-    branch0Centers: [90, 165, 240, 315, 390, 465, 540, 615],
-    main1Centers: [90, 165, 240, 315, 390, 465, 540, 615],
-    branch1Centers: [90, 165, 240, 315, 390, 465, 540, 615],
+    outputLabelX: 706,
+    main0Centers: [74, 148, 222, 296, 370, 444, 518, 592],
+    branch0Centers: [74, 148, 222, 296, 370, 444, 518, 592],
+    main1Centers: [74, 148, 222, 296, 370, 444, 518, 592],
+    branch1Centers: [74, 148, 222, 296, 370, 444, 518, 592],
     branchHitSize: 52,
     isCompact: true,
   );
@@ -127,8 +152,8 @@ class RoutingStageBlock {
   final bool output;
 }
 
-/// The routing canvas from the reference design: a preset bar, two path
-/// groups, coloured icon-only blocks, and left-to-right signal wires.
+/// The routing canvas: a 4x8 grid with a shared tile geometry, four outputs,
+/// and Quad Cortex style splitter/mixer paths between rows 1-2 and 3-4.
 class RoutingStage extends StatelessWidget {
   const RoutingStage({
     super.key,
@@ -141,11 +166,15 @@ class RoutingStage extends StatelessWidget {
     required this.showAllBanks,
     required this.triggerKey,
     required this.branchClosed,
+    required this.splitColumns,
+    required this.mixerColumns,
     required this.onSlotTap,
     required this.onEmptySlotTap,
     required this.onOutputTap,
     required this.onAddTap,
     required this.onToggleBranch,
+    required this.onSplitChanged,
+    required this.onMixerChanged,
     required this.onPresetTap,
     required this.onSave,
     required this.onPrevious,
@@ -168,11 +197,18 @@ class RoutingStage extends StatelessWidget {
   final bool showAllBanks;
   final GlobalKey triggerKey;
   final List<bool> branchClosed;
+
+  /// Splitter and mixer gap positions for each row pair (rows 1-2 and 3-4).
+  final List<int> splitColumns;
+  final List<int> mixerColumns;
+
   final ValueChanged<int> onSlotTap;
   final ValueChanged<int> onEmptySlotTap;
   final ValueChanged<int> onOutputTap;
   final VoidCallback onAddTap;
   final ValueChanged<int> onToggleBranch;
+  final void Function(int group, int column) onSplitChanged;
+  final void Function(int group, int column) onMixerChanged;
   final VoidCallback onPresetTap;
   final VoidCallback onSave;
   final VoidCallback onPrevious;
@@ -191,12 +227,10 @@ class RoutingStage extends StatelessWidget {
       color: _stageBg,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final useCompact =
-              constraints.maxHeight < 420 ||
+          final useCompact = constraints.maxHeight < 400 ||
               (constraints.maxHeight < 560 && constraints.maxWidth < 830);
-          final layout = useCompact
-              ? _StageLayout.compact
-              : _StageLayout.regular;
+          final layout =
+              useCompact ? _StageLayout.compact : _StageLayout.regular;
           return Padding(
             padding: EdgeInsets.all(layout.isCompact ? 4 : 8),
             child: FittedBox(
@@ -207,30 +241,6 @@ class RoutingStage extends StatelessWidget {
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    Positioned(
-                      top: layout.topBarTop,
-                      left: _topBarLeft,
-                      width: layout.topBarWidth,
-                      height: layout.topBarHeight,
-                      child: _RoutingTopBar(
-                        layout: layout,
-                        activeCode: activeCode,
-                        activeName: activeName,
-                        selectedBank: selectedBank,
-                        showAllBanks: showAllBanks,
-                        litSwitches: litSwitches,
-                        allBanksLabel: allBanksLabel,
-                        allBanksSubLabel: allBanksSubLabel,
-                        triggerKey: triggerKey,
-                        onPresetTap: onPresetTap,
-                        onSave: onSave,
-                        onPrevious: onPrevious,
-                        onNext: onNext,
-                        onBankSelected: onBankSelected,
-                        onAllBanks: onAllBanks,
-                        onMenuAction: onMenuAction,
-                      ),
-                    ),
                     Positioned.fill(
                       child: IgnorePointer(
                         child: CustomPaint(
@@ -238,14 +248,16 @@ class RoutingStage extends StatelessWidget {
                           painter: _RoutingWirePainter(
                             layout: layout,
                             branchClosed: branchClosed,
+                            splitColumns: splitColumns,
+                            mixerColumns: mixerColumns,
                           ),
                         ),
                       ),
                     ),
                     _laneCard('In', '1', layout.main0Y),
-                    _lanePlusCard(layout.branch0Y),
+                    _lanePlusCard(0, layout.branch0Y),
                     _laneCard('In', '2', layout.main1Y),
-                    _lanePlusCard(layout.branch1Y),
+                    _lanePlusCard(1, layout.branch1Y),
                     for (var i = 0; i < 8; i++)
                       _blockAt(
                         slot: i,
@@ -286,10 +298,34 @@ class RoutingStage extends StatelessWidget {
                     _outputLabel(1, layout.branch0Y, layout),
                     _outputLabel(2, layout.main1Y, layout),
                     _outputLabel(3, layout.branch1Y, layout),
-                    _inlineAdd(0, layout.branch0Y),
-                    _inlineAdd(1, layout.branch1Y),
-                    _removeBranchButton(0, layout.branch0Y, layout),
-                    _removeBranchButton(1, layout.branch1Y, layout),
+                    for (var group = 0; group < 2; group++) ..._pathNodes(
+                      group,
+                      layout,
+                    ),
+                    Positioned(
+                      top: layout.topBarTop,
+                      left: _topBarLeft,
+                      width: layout.topBarWidth,
+                      height: layout.topBarHeight,
+                      child: _RoutingTopBar(
+                        layout: layout,
+                        activeCode: activeCode,
+                        activeName: activeName,
+                        selectedBank: selectedBank,
+                        showAllBanks: showAllBanks,
+                        litSwitches: litSwitches,
+                        allBanksLabel: allBanksLabel,
+                        allBanksSubLabel: allBanksSubLabel,
+                        triggerKey: triggerKey,
+                        onPresetTap: onPresetTap,
+                        onSave: onSave,
+                        onPrevious: onPrevious,
+                        onNext: onNext,
+                        onBankSelected: onBankSelected,
+                        onAllBanks: onAllBanks,
+                        onMenuAction: onMenuAction,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -300,16 +336,65 @@ class RoutingStage extends StatelessWidget {
     );
   }
 
+  List<Widget> _pathNodes(int group, _StageLayout layout) {
+    final mainCenters = layout.centersFor(group * 2);
+    final branchCenters = layout.centersFor(group * 2 + 1);
+    final splitCol = splitColumns[group].clamp(0, 7).toInt();
+    final mixCol = mixerColumns[group]
+        .clamp(splitCol, 8)
+        .toInt();
+    final splitX = layout.gapX(splitCol, mainCenters);
+    final mixX = layout.gapX(mixCol, branchCenters);
+    final closed = branchClosed[group];
+    return [
+      Positioned(
+        left: splitX - layout.branchHitSize / 2,
+        top: layout.mainY(group) - layout.branchHitSize / 2,
+        child: _PathToken(
+          key: ValueKey('rig-split-node-$group'),
+          label: 'S',
+          tooltip: 'Split point · drag to move',
+          color: closed ? const Color(0xFF6A6A6A) : _stageAccent,
+          hitSize: layout.branchHitSize,
+          initialColumn: splitCol,
+          minColumn: 0,
+          maxColumn: mixCol,
+          step: layout.gapStep(mainCenters),
+          onColumnChanged: (column) => onSplitChanged(group, column),
+        ),
+      ),
+      Positioned(
+        left: mixX - layout.branchHitSize / 2,
+        top: layout.branchY(group) - layout.branchHitSize / 2,
+        child: _PathToken(
+          key: ValueKey('rig-remove-branch-$group'),
+          // The mixer token also mutes and reopens the parallel path.
+          label: closed ? null : 'M',
+          icon: closed ? Icons.power_settings_new_rounded : null,
+          tooltip: closed ? 'Reopen branch' : 'Close branch',
+          color: closed ? const Color(0xFF6A6A6A) : const Color(0xFFC9C9C9),
+          hitSize: layout.branchHitSize,
+          initialColumn: mixCol,
+          minColumn: splitCol,
+          maxColumn: 8,
+          step: layout.gapStep(branchCenters),
+          onTap: () => onToggleBranch(group),
+          onColumnChanged: (column) => onMixerChanged(group, column),
+        ),
+      ),
+    ];
+  }
+
   Widget _laneCard(String topLabel, String bottomLabel, double centerY) {
     return Positioned(
       left: _cardLeft,
-      top: centerY - _cardHeight / 2,
+      top: centerY - _tileSize / 2,
       width: _cardWidth,
-      height: _cardHeight,
+      height: _tileSize,
       child: Container(
         decoration: BoxDecoration(
           color: _stageCard,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(9),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -318,17 +403,19 @@ class RoutingStage extends StatelessWidget {
               topLabel,
               style: const TextStyle(
                 color: Color(0xFFD4D4D4),
-                fontSize: 10.5,
+                fontSize: 9.5,
                 fontWeight: FontWeight.w500,
+                height: 1.0,
               ),
             ),
+            const SizedBox(height: 2),
             Text(
               bottomLabel,
               style: const TextStyle(
                 color: Color(0xFFF2F2F2),
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
-                height: 1.08,
+                height: 1.0,
               ),
             ),
           ],
@@ -337,15 +424,16 @@ class RoutingStage extends StatelessWidget {
     );
   }
 
-  Widget _lanePlusCard(double centerY) {
+  Widget _lanePlusCard(int group, double centerY) {
     return Positioned(
       left: _cardLeft,
-      top: centerY - _cardHeight / 2,
+      top: centerY - _tileSize / 2,
       width: _cardWidth,
-      height: _cardHeight,
+      height: _tileSize,
       child: Material(
+        key: ValueKey('rig-add-branch-$group'),
         color: _stageCard,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(9),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onAddTap,
@@ -425,16 +513,16 @@ class RoutingStage extends StatelessWidget {
       },
     );
     return Positioned(
-      left: centerX - _blockSize / 2,
-      top: centerY - _blockSize / 2,
+      left: centerX - _tileSize / 2,
+      top: centerY - _tileSize / 2,
       child: child,
     );
   }
 
   Widget _outputBlock(int group, double centerY, _StageLayout layout) {
     return Positioned(
-      left: layout.outputX - _blockSize / 2,
-      top: centerY - _blockSize / 2,
+      left: layout.outputX - _tileSize / 2,
+      top: centerY - _tileSize / 2,
       child: _SignalBlockTile(
         key: ValueKey('rig-output-$group'),
         block: outputs[group],
@@ -453,54 +541,139 @@ class RoutingStage extends StatelessWidget {
       left: layout.outputLabelX,
       top: centerY - 17,
       width: layout.outputLabelWidth,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            topLabel,
-            style: const TextStyle(
-              color: Color(0xFFD4D4D4),
-              fontSize: 10.5,
-              fontWeight: FontWeight.w500,
-              height: 1.05,
+      child: IgnorePointer(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              topLabel,
+              maxLines: 1,
+              overflow: TextOverflow.clip,
+              style: const TextStyle(
+                color: Color(0xFFD4D4D4),
+                fontSize: 10.5,
+                fontWeight: FontWeight.w500,
+                height: 1.05,
+              ),
             ),
-          ),
-          Text(
-            bottomLabel,
-            style: const TextStyle(
-              color: Color(0xFFF2F2F2),
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              height: 1.12,
+            Text(
+              bottomLabel,
+              maxLines: 1,
+              overflow: TextOverflow.clip,
+              style: const TextStyle(
+                color: Color(0xFFF2F2F2),
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                height: 1.12,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
 
-  Widget _inlineAdd(int group, double centerY) {
-    return Positioned(
-      left: _inlineAddX - _blockSize / 2,
-      top: centerY - _blockSize / 2,
-      child: _AddTile(
-        key: ValueKey('rig-add-branch-$group'),
-        onTap: onAddTap,
-        tooltip: 'Add an effect to this branch',
-      ),
-    );
+class _PathToken extends StatefulWidget {
+  const _PathToken({
+    super.key,
+    required this.label,
+    required this.tooltip,
+    required this.color,
+    required this.hitSize,
+    required this.initialColumn,
+    required this.minColumn,
+    required this.maxColumn,
+    required this.step,
+    required this.onColumnChanged,
+    this.icon,
+    this.onTap,
+  });
+
+  final String? label;
+  final IconData? icon;
+  final String tooltip;
+  final Color color;
+  final double hitSize;
+  final int initialColumn;
+  final int minColumn;
+  final int maxColumn;
+  final double step;
+  final ValueChanged<int> onColumnChanged;
+  final VoidCallback? onTap;
+
+  @override
+  State<_PathToken> createState() => _PathTokenState();
+}
+
+class _PathTokenState extends State<_PathToken> {
+  double _dragDx = 0;
+  int _startColumn = 0;
+  int _lastColumn = 0;
+
+  void _startDrag(DragStartDetails _) {
+    _dragDx = 0;
+    _startColumn = widget.initialColumn;
+    _lastColumn = widget.initialColumn;
   }
 
-  Widget _removeBranchButton(int group, double centerY, _StageLayout layout) {
-    return Positioned(
-      left: layout.branchHitLeft,
-      top: centerY - _blockSize / 2 - layout.branchHitSize / 2,
-      child: _BranchToggleButton(
-        key: ValueKey('rig-remove-branch-$group'),
-        closed: branchClosed[group],
-        hitSize: layout.branchHitSize,
-        onTap: () => onToggleBranch(group),
+  void _updateDrag(DragUpdateDetails details) {
+    _dragDx += details.delta.dx;
+    final step = widget.step <= 0 ? 1.0 : widget.step;
+    final offset = (_dragDx / step).round();
+    final next = (_startColumn + offset)
+        .clamp(widget.minColumn, widget.maxColumn)
+        .toInt();
+    if (next != _lastColumn) {
+      _lastColumn = next;
+      widget.onColumnChanged(next);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: widget.tooltip,
+      child: SizedBox(
+        width: widget.hitSize,
+        height: widget.hitSize,
+        child: Center(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onTap,
+            onHorizontalDragStart: _startDrag,
+            onHorizontalDragUpdate: _updateDrag,
+            child: Container(
+              width: 22,
+              height: 22,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: widget.color,
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0x66000000), width: 1),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x66000000),
+                    blurRadius: 4,
+                    offset: Offset(0, 1),
+                  ),
+                ],
+              ),
+              child: widget.icon != null
+                  ? Icon(widget.icon, size: 13, color: const Color(0xFF141414))
+                  : Text(
+                      widget.label ?? '',
+                      style: const TextStyle(
+                        color: Color(0xFF141414),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        height: 1.0,
+                      ),
+                    ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -547,13 +720,13 @@ class _RoutingTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final compact = layout.isCompact;
     final barHeight = layout.topBarHeight;
-    final stepWidth = compact ? 40.0 : 31.0;
-    final saveWidth = compact ? 38.0 : 30.0;
-    final menuWidth = compact ? 32.0 : 27.0;
-    final bankWidth = compact ? 26.0 : 25.0;
-    final bankHeight = compact ? 40.0 : 30.0;
+    final stepWidth = compact ? 38.0 : 31.0;
+    final saveWidth = compact ? 36.0 : 30.0;
+    final menuWidth = compact ? 30.0 : 27.0;
+    final bankWidth = compact ? 25.0 : 25.0;
+    final bankHeight = compact ? 34.0 : 30.0;
     final allWidth = compact ? 28.0 : 31.0;
-    final allHeight = compact ? 40.0 : 31.0;
+    final allHeight = compact ? 34.0 : 31.0;
     return Material(
       color: _stageBar,
       borderRadius: BorderRadius.circular(5),
@@ -689,7 +862,7 @@ class _RoutingTopBar extends StatelessWidget {
             _bankButton(letter, bankWidth, bankHeight, compact),
           Container(
             width: 1,
-            height: compact ? 24 : 18,
+            height: compact ? 22 : 18,
             color: const Color(0x1FFFFFFF),
             margin: const EdgeInsets.only(left: 5, right: 6),
           ),
@@ -846,8 +1019,8 @@ class _SignalBlockTile extends StatelessWidget {
       message: value.label,
       waitDuration: const Duration(milliseconds: 450),
       child: Container(
-        width: _blockSize,
-        height: _blockSize,
+        width: _tileSize,
+        height: _tileSize,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(9),
           boxShadow: value.selected && value.enabled
@@ -871,8 +1044,8 @@ class _SignalBlockTile extends StatelessWidget {
             onTap: onTap,
             child: Center(
               child: value.output
-                  ? _FadersIcon(color: iconColor, size: 27)
-                  : Icon(value.icon, color: iconColor, size: 27),
+                  ? _FadersIcon(color: iconColor, size: _iconSize)
+                  : Icon(value.icon, color: iconColor, size: _iconSize),
             ),
           ),
         ),
@@ -882,7 +1055,7 @@ class _SignalBlockTile extends StatelessWidget {
 }
 
 class _AddTile extends StatelessWidget {
-  const _AddTile({super.key, required this.onTap, required this.tooltip});
+  const _AddTile({required this.onTap, required this.tooltip});
 
   final VoidCallback onTap;
   final String tooltip;
@@ -898,56 +1071,13 @@ class _AddTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: const SizedBox(
-            width: _blockSize,
-            height: _blockSize,
+            width: _tileSize,
+            height: _tileSize,
             child: Center(
               child: Icon(
                 Icons.add_rounded,
                 color: Color(0xFFD6D6D6),
-                size: 26,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BranchToggleButton extends StatelessWidget {
-  const _BranchToggleButton({
-    super.key,
-    required this.closed,
-    required this.hitSize,
-    required this.onTap,
-  });
-
-  final bool closed;
-  final double hitSize;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: closed ? 'Reopen branch' : 'Close branch',
-      child: SizedBox(
-        width: hitSize,
-        height: hitSize,
-        child: Center(
-          child: Material(
-            color: closed ? _stageAccent : const Color(0xFFC9C9C9),
-            shape: const CircleBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: SizedBox(
-                width: _branchVisualSize,
-                height: _branchVisualSize,
-                child: Icon(
-                  closed ? Icons.add_rounded : Icons.close_rounded,
-                  size: _branchVisualSize * 0.72,
-                  color: const Color(0xFF1A1A1A),
-                ),
+                size: _iconSize,
               ),
             ),
           ),
@@ -985,7 +1115,7 @@ class _FadersPainter extends CustomPainter {
     final knobY = [size.height * 0.36, size.height * 0.66, size.height * 0.45];
     for (var i = 0; i < xs.length; i++) {
       canvas.drawLine(Offset(xs[i], 2), Offset(xs[i], size.height - 2), track);
-      canvas.drawCircle(Offset(xs[i], knobY[i]), 2.9, knob);
+      canvas.drawCircle(Offset(xs[i], knobY[i]), 2.6, knob);
     }
   }
 
@@ -995,10 +1125,17 @@ class _FadersPainter extends CustomPainter {
 }
 
 class _RoutingWirePainter extends CustomPainter {
-  const _RoutingWirePainter({required this.layout, required this.branchClosed});
+  const _RoutingWirePainter({
+    required this.layout,
+    required this.branchClosed,
+    required this.splitColumns,
+    required this.mixerColumns,
+  });
 
   final _StageLayout layout;
   final List<bool> branchClosed;
+  final List<int> splitColumns;
+  final List<int> mixerColumns;
 
   bool _isClosed(int index) =>
       index < branchClosed.length && branchClosed[index];
@@ -1006,7 +1143,7 @@ class _RoutingWirePainter extends CustomPainter {
   Paint _wirePaint(Color color) {
     return Paint()
       ..color = color
-      ..strokeWidth = 1.9
+      ..strokeWidth = 2.0
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
@@ -1016,57 +1153,51 @@ class _RoutingWirePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final wire = _wirePaint(_stageWire);
     final closedWire = _wirePaint(const Color(0xFF565656));
-    final node = Paint()
-      ..color = const Color(0xFFE6E6E6)
-      ..style = PaintingStyle.fill;
-    final closedNode = Paint()
-      ..color = const Color(0xFF6A6A6A)
-      ..style = PaintingStyle.fill;
+    final node = Paint()..color = const Color(0xFFE6E6E6);
 
-    _drawPathGroup(
-      canvas,
-      wire,
-      closedWire,
-      node,
-      closedNode,
-      mainY: layout.main0Y,
-      branchY: layout.branch0Y,
-      splitX: layout.split0X,
-      closed: _isClosed(0),
-    );
-    _drawPathGroup(
-      canvas,
-      wire,
-      closedWire,
-      node,
-      closedNode,
-      mainY: layout.main1Y,
-      branchY: layout.branch1Y,
-      splitX: layout.split1X,
-      closed: _isClosed(1),
-    );
-  }
+    for (var group = 0; group < 2; group++) {
+      final mainY = layout.mainY(group);
+      final branchY = layout.branchY(group);
+      final centers = layout.centersFor(group * 2);
+      final branchCenters = layout.centersFor(group * 2 + 1);
+      final closed = _isClosed(group);
+      final line = closed ? closedWire : wire;
+      final splitCol =
+          group < splitColumns.length ? splitColumns[group].clamp(0, 7).toInt() : 0;
+      final mixCol = group < mixerColumns.length
+          ? mixerColumns[group].clamp(splitCol, 8).toInt()
+          : 8;
+      final splitX = layout.gapX(splitCol, centers);
+      final mixX = layout.gapX(mixCol, branchCenters);
 
-  void _drawPathGroup(
-    Canvas canvas,
-    Paint wire,
-    Paint closedWire,
-    Paint node,
-    Paint closedNode, {
-    required double mainY,
-    required double branchY,
-    required double splitX,
-    required bool closed,
-  }) {
-    // Straight signal chain line, left to right through the blocks and output.
-    canvas.drawLine(
-      Offset(_wireStartX, mainY),
-      Offset(layout.outputLabelX, mainY),
-      wire,
-    );
+      // Main path (Path A) runs straight through the row to the output block.
+      canvas.drawLine(
+        Offset(_wireStartX, mainY),
+        Offset(layout.outputX, mainY),
+        line,
+      );
 
-    canvas.drawCircle(Offset(splitX, mainY), 4.1, node);
-    canvas.drawCircle(Offset(layout.outputNodeX, mainY), 4.1, node);
+      // Splitter drops from Path A into Path B. Mixer brings Path B back to
+      // Path A with rounded corners, matching Quad Cortex split/mix lines.
+      final branchPath = Path()..moveTo(splitX, mainY);
+      if (mixX > splitX + 6) {
+        final radius = math.min(18.0, (mixX - splitX) / 2);
+        branchPath.lineTo(splitX, branchY - radius);
+        branchPath.quadraticBezierTo(splitX, branchY, splitX + radius, branchY);
+        branchPath.lineTo(mixX - radius, branchY);
+        branchPath.quadraticBezierTo(mixX, branchY, mixX, branchY - radius);
+        branchPath.lineTo(mixX, mainY);
+      } else {
+        branchPath.lineTo(splitX, branchY);
+        branchPath.lineTo(mixX, branchY);
+        branchPath.lineTo(mixX, mainY);
+      }
+      canvas.drawPath(branchPath, closed ? closedWire : wire);
+
+      // Small junction dots under the draggable S/M tokens.
+      canvas.drawCircle(Offset(splitX, mainY), 3.2, node);
+      canvas.drawCircle(Offset(mixX, branchY), 3.2, node);
+    }
   }
 
   @override
@@ -1075,6 +1206,14 @@ class _RoutingWirePainter extends CustomPainter {
     if (oldDelegate.branchClosed.length != branchClosed.length) return true;
     for (var i = 0; i < branchClosed.length; i++) {
       if (oldDelegate.branchClosed[i] != branchClosed[i]) return true;
+    }
+    if (oldDelegate.splitColumns.length != splitColumns.length) return true;
+    for (var i = 0; i < splitColumns.length; i++) {
+      if (oldDelegate.splitColumns[i] != splitColumns[i]) return true;
+    }
+    if (oldDelegate.mixerColumns.length != mixerColumns.length) return true;
+    for (var i = 0; i < mixerColumns.length; i++) {
+      if (oldDelegate.mixerColumns[i] != mixerColumns[i]) return true;
     }
     return false;
   }

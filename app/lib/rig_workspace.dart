@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -474,6 +473,8 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   String _selectedBank = 'A';
   bool _showAllBanks = false;
   double _paramsHeight = 0.36;
+  final List<int> _splitColumns = [0, 0];
+  final List<int> _mixColumns = [8, 8];
   int _appliedRigRevision = 0;
   final List<_RigHistoryEntry> _undoHistory = [];
   int _undoIndex = -1;
@@ -953,9 +954,10 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               ),
             ),
             actions: [
-              TextButton(
+              IconButton.filled(
+                tooltip: 'Done',
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Done'),
+                icon: const Icon(Icons.check_rounded),
               ),
             ],
           );
@@ -1006,6 +1008,18 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   List<int> _branchSlots(int group) =>
       group == 0 ? const [8, 9, 10, 11, 12, 13, 14, 15] : const [24, 25, 26, 27, 28, 29, 30, 31];
+
+  void _moveSplit(int group, int column) {
+    setState(() {
+      _splitColumns[group] = column.clamp(0, _mixColumns[group]).toInt();
+    });
+  }
+
+  void _moveMixer(int group, int column) {
+    setState(() {
+      _mixColumns[group] = column.clamp(_splitColumns[group], 8).toInt();
+    });
+  }
 
   bool _branchClosed(int group, ToneController controller) {
     final bypassable = _branchSlots(group)
@@ -1540,6 +1554,10 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                 _branchClosed(0, controller),
                 _branchClosed(1, controller),
               ],
+              splitColumns: _splitColumns,
+              mixerColumns: _mixColumns,
+              onSplitChanged: _moveSplit,
+              onMixerChanged: _moveMixer,
               onSlotTap: _selectSlot,
               onEmptySlotTap: (slot) => _openFxChooser(preferredSlot: slot),
               onOutputTap: (row) => setState(() {
@@ -1615,15 +1633,19 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                             children: [
                               IconButton(
                                 key: const ValueKey('rig-undo'),
-                                icon: const Icon(Icons.undo_rounded, size: 16),
+                                icon: const Icon(Icons.undo_rounded, size: 15),
                                 onPressed: _undo,
                                 color: _rigMuted,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints.tightFor(width: 28, height: 24),
                               ),
                               IconButton(
                                 key: const ValueKey('rig-redo'),
-                                icon: const Icon(Icons.redo_rounded, size: 16),
+                                icon: const Icon(Icons.redo_rounded, size: 15),
                                 onPressed: _redo,
                                 color: _rigMuted,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints.tightFor(width: 28, height: 24),
                               ),
                               Expanded(
                                 child: GestureDetector(
@@ -2352,12 +2374,12 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 : 'REDUCING';
     return Container(
       color: _rigDock,
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+      padding: const EdgeInsets.fromLTRB(12, 5, 12, 6),
       child: block == null
           ? const Row(
               children: [
-                Icon(Icons.tune_rounded, color: _rigMuted, size: 20),
-                SizedBox(width: 10),
+                Icon(Icons.tune_rounded, color: _rigMuted, size: 18),
+                SizedBox(width: 9),
                 Expanded(
                   child: Text(
                     'Select an effect block to show its parameters here.',
@@ -2372,50 +2394,58 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 Row(
                   children: [
                     Container(
-                      width: 29,
-                      height: 29,
+                      width: 27,
+                      height: 27,
                       decoration: BoxDecoration(
                         color: _rigCyan.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(7),
                       ),
-                      child: Icon(block!.icon, color: _rigCyan, size: 17),
+                      child: Icon(block!.icon, color: _rigCyan, size: 16),
                     ),
-                    const SizedBox(width: 9),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             block!.model.isEmpty ? block!.name : block!.model,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: _rigText, fontSize: 12, fontWeight: FontWeight.w800),
+                            style: const TextStyle(color: _rigText, fontSize: 11.5, fontWeight: FontWeight.w800, height: 1.1),
                           ),
                           Text(
                             block!.isNative ? 'NATIVE DSP PARAMETERS' : 'CATALOG PREVIEW · DSP NOT CONNECTED',
                             style: TextStyle(
                               color: block!.isNative ? _rigTeal : Colors.amber.shade700,
-                              fontSize: 8,
-                              letterSpacing: 0.7,
+                              fontSize: 7.5,
+                              letterSpacing: 0.6,
                               fontWeight: FontWeight.w700,
+                              height: 1.15,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    if (block!.hasBypass) ...[
-                      Text(
-                        controller.enabled(block!.id) ? 'ACTIVE' : 'BYPASSED',
-                        style: const TextStyle(color: _rigMuted, fontSize: 8, letterSpacing: 0.6),
+                    if (block!.hasBypass)
+                      IconButton(
+                        key: const ValueKey('rig-power-toggle'),
+                        tooltip: controller.enabled(block!.id)
+                            ? 'Bypass ${block!.name}'
+                            : 'Enable ${block!.name}',
+                        onPressed: () => controller.setEnabled(
+                          block!.id,
+                          !controller.enabled(block!.id),
+                        ),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                        icon: Icon(
+                          Icons.power_settings_new_rounded,
+                          size: 18,
+                          color: controller.enabled(block!.id) ? _rigCyan : _rigMuted,
+                        ),
                       ),
-                      const SizedBox(width: 4),
-                      Switch.adaptive(
-                        value: controller.enabled(block!.id),
-                        activeTrackColor: _rigCyan,
-                        onChanged: (value) => controller.setEnabled(block!.id, value),
-                      ),
-                    ],
                     if (onRemove != null)
                       IconButton(
                         key: const ValueKey('rig-remove-selected'),
@@ -2423,10 +2453,10 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                         onPressed: onRemove,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints.tightFor(
-                          width: 40,
-                          height: 40,
+                          width: 36,
+                          height: 34,
                         ),
-                        icon: const Icon(Icons.delete_outline_rounded, color: _rigMuted, size: 19),
+                        icon: const Icon(Icons.delete_outline_rounded, color: _rigMuted, size: 18),
                       ),
                     if (onClose != null)
                       IconButton(
@@ -2435,28 +2465,28 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints.tightFor(
                           width: 44,
-                          height: 44,
+                          height: 40,
                         ),
                         icon: const Icon(Icons.close_rounded, color: _rigMuted, size: 20),
                       ),
                   ],
                 ),
-                const Divider(height: 10, color: Color(0x1AFFFFFF)),
+                const Divider(height: 7, color: Color(0x1AFFFFFF)),
                 if (isGateBlock)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 5),
+                    padding: const EdgeInsets.only(bottom: 4),
                     child: Row(
                       children: [
                         const Text(
                           'GATE REDUCTION',
                           style: TextStyle(
                             color: _rigMuted,
-                            fontSize: 8,
-                            letterSpacing: 0.6,
+                            fontSize: 7.5,
+                            letterSpacing: 0.5,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        const SizedBox(width: 9),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(4),
@@ -2464,7 +2494,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                               value: gateStatus == 'OPEN' || gateStatus == 'REDUCING'
                                   ? gateReductionDb / 80.0
                                   : 0.0,
-                              minHeight: 5,
+                              minHeight: 4,
                               backgroundColor: const Color(0xFF263345),
                               color: _rigTeal,
                             ),
@@ -2477,17 +2507,17 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                               : '-- dB',
                           style: const TextStyle(
                             color: _rigCyan,
-                            fontSize: 9,
+                            fontSize: 8.5,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 7),
                         Text(
                           gateStatus,
                           style: const TextStyle(
                             color: _rigMuted,
-                            fontSize: 8,
-                            letterSpacing: 0.5,
+                            fontSize: 7.5,
+                            letterSpacing: 0.4,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -2496,32 +2526,32 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                   ),
                 if (block!.id == 'gate_sidechain') ...[
                   const Padding(
-                    padding: EdgeInsets.only(bottom: 5),
+                    padding: EdgeInsets.only(bottom: 4),
                     child: Text(
                       'INTERNAL SIDECHAIN DETECTOR · HPF APPLIES TO DETECTION ONLY',
-                      style: TextStyle(color: _rigMuted, fontSize: 8, letterSpacing: 0.4, fontWeight: FontWeight.w700),
+                      style: TextStyle(color: _rigMuted, fontSize: 7.5, letterSpacing: 0.4, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
                 if (block!.id == 'gate_adaptive') ...[
                   const Padding(
-                    padding: EdgeInsets.only(bottom: 5),
+                    padding: EdgeInsets.only(bottom: 4),
                     child: Text(
                       'ADAPTIVE NOISE-FLOOR TRACKING',
-                      style: TextStyle(color: _rigMuted, fontSize: 8, letterSpacing: 0.4, fontWeight: FontWeight.w700),
+                      style: TextStyle(color: _rigMuted, fontSize: 7.5, letterSpacing: 0.4, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
                 if (block!.id == 'compressor' || block!.id == 'compressor_vintage' || block!.id == 'compressor_vca' || block!.id == 'compressor_tube' || block!.id == 'compressor_digital' || block!.id == 'compressor_studio') ...[
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 5),
+                    padding: const EdgeInsets.only(bottom: 4),
                     child: Row(
                       children: [
                         const Text(
                           'GAIN REDUCTION',
-                          style: TextStyle(color: _rigMuted, fontSize: 8, letterSpacing: 0.7, fontWeight: FontWeight.w800),
+                          style: TextStyle(color: _rigMuted, fontSize: 7.5, letterSpacing: 0.6, fontWeight: FontWeight.w800),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 9),
                         Expanded(
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(4),
@@ -2539,7 +2569,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                                                     ? controller.digitalGainReductionDb
                                                     : controller.studioGainReductionDb
                               ) / 24).clamp(0.0, 1.0),
-                              minHeight: 5,
+                              minHeight: 4,
                               backgroundColor: const Color(0xFF263345),
                               color: _rigTeal,
                             ),
@@ -2561,7 +2591,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                                                 : controller.studioGainReductionDb
                           ).toStringAsFixed(1) +
                               ' dB',
-                          style: const TextStyle(color: _rigCyan, fontSize: 9, fontWeight: FontWeight.w800),
+                          style: const TextStyle(color: _rigCyan, fontSize: 8.5, fontWeight: FontWeight.w800),
                         ),
                       ],
                     ),
@@ -2569,16 +2599,23 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 ],
                 if (block != null && block!.id.startsWith('cab_')) ...[
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.only(bottom: 4),
                     child: Row(
                       children: [
-                        TextButton(
-                          onPressed: () => setState(() => _cabPage = 0),
-                          child: Text('TONE', style: TextStyle(color: _cabPage == 0 ? _rigCyan : _rigMuted, fontSize: 10, fontWeight: FontWeight.w800)),
+                        _PanelTab(
+                          key: const ValueKey('cab-tab-tone'),
+                          icon: Icons.graphic_eq_rounded,
+                          tooltip: 'Tone',
+                          selected: _cabPage == 0,
+                          onTap: () => setState(() => _cabPage = 0),
                         ),
-                        TextButton(
-                          onPressed: () => setState(() => _cabPage = 1),
-                          child: Text('MIC', style: TextStyle(color: _cabPage == 1 ? _rigCyan : _rigMuted, fontSize: 10, fontWeight: FontWeight.w800)),
+                        const SizedBox(width: 4),
+                        _PanelTab(
+                          key: const ValueKey('cab-tab-mic'),
+                          icon: Icons.mic_none_rounded,
+                          tooltip: 'Mic',
+                          selected: _cabPage == 1,
+                          onTap: () => setState(() => _cabPage = 1),
                         ),
                       ],
                     ),
@@ -2586,7 +2623,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 ],
                 if (block != null && block!.id == 'eq_parametric')
                   SizedBox(
-                    height: 64,
+                    height: 42,
                     child: CustomPaint(
                       key: const ValueKey('eq-graph'),
                       painter: _EqGraphPainter(block!, controller),
@@ -2603,29 +2640,10 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                             Text(
                               'Output block. This lane sends audio to ${block!.name}.',
                               textAlign: TextAlign.center,
-                              style: const TextStyle(color: _rigMuted, fontSize: 10),
+                              style: const TextStyle(color: _rigMuted, fontSize: 9.5),
                             ),
                             if (block!.isNative && block!.parameterIds.isNotEmpty)
-                              Expanded(
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: block!.parameterIds.length,
-                                  separatorBuilder: (_, __) => const SizedBox(width: 12),
-                                  itemBuilder: (context, index) {
-                                    final id = block!.parameterIds[index];
-                                    return SizedBox(
-                                      width: block!.parameterIds.length > 6 ? 96 : 112,
-                                      child: _BottomParameter(
-                                        id: id,
-                                        label: block!.labels[index],
-                                        value: controller.parameter(id),
-                                        accentColor: _routingColor(block!),
-                                        onChanged: (value) => controller.setParameter(id, value),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
+                              Expanded(child: _parameterList(block!)),
                           ],
                         )
                       : block!.isNative
@@ -2633,24 +2651,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                           ? const Center(
                               child: Text('No editable parameters for this stage.', style: TextStyle(color: _rigMuted, fontSize: 10)),
                             )
-                          : ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: block!.parameterIds.length,
-                              separatorBuilder: (_, __) => const SizedBox(width: 12),
-                              itemBuilder: (context, index) {
-                                final id = block!.parameterIds[index];
-                                return SizedBox(
-                                  width: block!.parameterIds.length > 6 ? 96 : 112,
-                                  child: _BottomParameter(
-                                    id: id,
-                                    label: block!.labels[index],
-                                    value: controller.parameter(id),
-                                    accentColor: _routingColor(block!),
-                                    onChanged: (value) => controller.setParameter(id, value),
-                                  ),
-                                );
-                              },
-                            )
+                          : _parameterList(block!)
                       : const Row(
                           children: [
                             Icon(Icons.info_outline_rounded, color: Colors.amber, size: 17),
@@ -2668,6 +2669,70 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 ),
               ],
             ),
+    );
+  }
+
+  Widget _parameterList(_RigBlock block) {
+    final count = block.parameterIds.length;
+    final width = count > 12 ? 132.0 : 146.0;
+    return ListView.separated(
+      key: ValueKey('param-list-${block.id}'),
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.zero,
+      itemCount: count,
+      separatorBuilder: (_, __) => const SizedBox(width: 8),
+      itemBuilder: (context, index) {
+        final id = block.parameterIds[index];
+        return SizedBox(
+          width: width,
+          child: _BottomParameter(
+            id: id,
+            label: block.labels[index],
+            value: controller.parameter(id),
+            accentColor: _routingColor(block),
+            onChanged: (value) => controller.setParameter(id, value),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PanelTab extends StatelessWidget {
+  const _PanelTab({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: selected ? _rigCyan.withValues(alpha: 0.16) : const Color(0xFF111B28),
+        borderRadius: BorderRadius.circular(6),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 34,
+            height: 28,
+            child: Icon(
+              icon,
+              size: 16,
+              color: selected ? _rigCyan : _rigMuted,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -2691,6 +2756,11 @@ const List<_ChoiceOption> _offOnOptions = [
   _ChoiceOption('Off', 0),
   _ChoiceOption('On', 100),
 ];
+
+const Set<int> _powerChoiceIds = {
+  77, 89, 262, 277, 287, 299, 310, 311, 316, 319,
+  327, 335, 343, 351, 358, 365, 384, 385,
+};
 
 const List<_ChoiceOption> _syncNoteOptions = [
   _ChoiceOption('1/16', 0),
@@ -2930,8 +3000,10 @@ class _BottomParameter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isPowerChoice = _powerChoiceIds.contains(id);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
         Row(
@@ -2941,32 +3013,47 @@ class _BottomParameter extends StatelessWidget {
                 label.toUpperCase(),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: _rigMuted, fontSize: 9, fontWeight: FontWeight.w800),
+                style: const TextStyle(color: _rigMuted, fontSize: 8.5, fontWeight: FontWeight.w800, height: 1.0),
               ),
             ),
             if (!_choiceOptions.containsKey(id) && !_eqBandTypeIds.contains(id))
-              Text(_displayValue, style: TextStyle(color: accentColor, fontSize: 9, fontWeight: FontWeight.w800)),
+              Text(
+                _displayValue,
+                maxLines: 1,
+                style: TextStyle(color: accentColor, fontSize: 8.5, fontWeight: FontWeight.w800, height: 1.0),
+              ),
           ],
         ),
+        const SizedBox(height: 3),
         Expanded(
           child: _eqBandTypeIds.contains(id)
               ? _EqBandTypeSelector(value: value, onChanged: onChanged)
-              : _choiceOptions.containsKey(id)
+              : isPowerChoice
                   ? Center(
-                      child: _ChoiceToggleGroup(
-                        id: id,
-                        options: _choiceOptions[id]!,
-                        value: value,
+                      child: _PowerChoiceToggle(
+                        key: ValueKey('rig-param-$id'),
+                        active: value >= 50,
                         accentColor: accentColor,
-                        onChanged: onChanged,
+                        tooltip: label,
+                        onChanged: (on) => onChanged(on ? 100 : 0),
                       ),
                     )
-                  : _SmartKnob(
-                      key: ValueKey('rig-knob-$id'),
-                      value: value,
-                      color: accentColor,
-                      onChanged: onChanged,
-                    ),
+                  : _choiceOptions.containsKey(id)
+                      ? Center(
+                          child: _ChoiceToggleGroup(
+                            id: id,
+                            options: _choiceOptions[id]!,
+                            value: value,
+                            accentColor: accentColor,
+                            onChanged: onChanged,
+                          ),
+                        )
+                      : _BarParameter(
+                          key: ValueKey('rig-param-$id'),
+                          value: value,
+                          color: accentColor,
+                          onChanged: onChanged,
+                        ),
         ),
       ],
     );
@@ -3259,8 +3346,19 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
             children: [
               Row(
                 children: [
-                  TextButton(onPressed: () => setState(() => _selectedMic = 0), child: Text('MIC 1', style: TextStyle(color: _selectedMic == 0 ? _rigCyan : _rigMuted, fontSize: 10, fontWeight: FontWeight.w800))),
-                  TextButton(onPressed: () => setState(() => _selectedMic = 1), child: Text('MIC 2', style: TextStyle(color: _selectedMic == 1 ? _rigCyan : _rigMuted, fontSize: 10, fontWeight: FontWeight.w800))),
+                  _PanelTab(
+                    icon: Icons.looks_one_outlined,
+                    tooltip: 'Mic 1',
+                    selected: _selectedMic == 0,
+                    onTap: () => setState(() => _selectedMic = 0),
+                  ),
+                  const SizedBox(width: 4),
+                  _PanelTab(
+                    icon: Icons.looks_two_outlined,
+                    tooltip: 'Mic 2',
+                    selected: _selectedMic == 1,
+                    onTap: () => setState(() => _selectedMic = 1),
+                  ),
                 ],
               ),
               _micSlider('Proximity', proxId),
@@ -3380,8 +3478,49 @@ class _CabSpeakerPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-class _SmartKnob extends StatefulWidget {
-  const _SmartKnob({
+class _PowerChoiceToggle extends StatelessWidget {
+  const _PowerChoiceToggle({
+    super.key,
+    required this.active,
+    required this.accentColor,
+    required this.tooltip,
+    required this.onChanged,
+  });
+
+  final bool active;
+  final Color accentColor;
+  final String tooltip;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: active
+            ? accentColor.withValues(alpha: 0.16)
+            : const Color(0xFF111B28),
+        borderRadius: BorderRadius.circular(7),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => onChanged(!active),
+          child: SizedBox(
+            width: 48,
+            height: 28,
+            child: Icon(
+              Icons.power_settings_new_rounded,
+              size: 17,
+              color: active ? accentColor : _rigMuted,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BarParameter extends StatefulWidget {
+  const _BarParameter({
     super.key,
     required this.value,
     required this.color,
@@ -3393,117 +3532,146 @@ class _SmartKnob extends StatefulWidget {
   final ValueChanged<double> onChanged;
 
   @override
-  State<_SmartKnob> createState() => _SmartKnobState();
+  State<_BarParameter> createState() => _BarParameterState();
 }
 
-class _SmartKnobState extends State<_SmartKnob> {
-  double? _dragValue;
-
+class _BarParameterState extends State<_BarParameter> {
   void _setValue(double value) {
     widget.onChanged(value.clamp(0.0, 100.0).toDouble());
   }
 
+  void _step(double delta) => _setValue(widget.value + delta);
+
+  void _setFromDx(double dx, double width) {
+    if (width <= 0) return;
+    _setValue(dx / width * 100.0);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final available = constraints.hasBoundedHeight
-            ? math.min(constraints.maxWidth, constraints.maxHeight)
-            : constraints.maxWidth;
-        final size = available.clamp(38.0, 56.0).toDouble();
-        return Center(
-          child: SizedBox.square(
-            dimension: size,
-            child: Listener(
-              onPointerSignal: (event) {
-                if (event is PointerScrollEvent) {
-                  _setValue(widget.value - event.scrollDelta.dy * 0.6);
-                }
-              },
-              child: GestureDetector(
+    return Row(
+      children: [
+        _StepButton(
+          key: const ValueKey('rig-step-down'),
+          icon: Icons.remove_rounded,
+          tooltip: 'Decrease',
+          onTap: () => _step(-1),
+        ),
+        const SizedBox(width: 2),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return GestureDetector(
+                key: const ValueKey('rig-param-bar'),
                 behavior: HitTestBehavior.opaque,
-                onPanStart: (_) => _dragValue = widget.value,
-                onPanUpdate: (details) {
-                  final next = (_dragValue ?? widget.value) -
-                      details.delta.dy * 0.65 +
-                      details.delta.dx * 0.35;
-                  _dragValue = next.clamp(0.0, 100.0).toDouble();
-                  _setValue(_dragValue!);
-                },
-                onPanEnd: (_) => _dragValue = null,
-                onPanCancel: () => _dragValue = null,
-                child: CustomPaint(
-                  painter: _KnobPainter(
-                    value: widget.value,
-                    color: widget.color,
+                onTapDown: (details) =>
+                    _setFromDx(details.localPosition.dx, constraints.maxWidth),
+                onHorizontalDragStart: (details) =>
+                    _setFromDx(details.localPosition.dx, constraints.maxWidth),
+                onHorizontalDragUpdate: (details) =>
+                    _setFromDx(details.localPosition.dx, constraints.maxWidth),
+                child: SizedBox(
+                  height: 28,
+                  child: CustomPaint(
+                    painter: _BarPainter(
+                      value: widget.value,
+                      color: widget.color,
+                    ),
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
-        );
-      },
+        ),
+        const SizedBox(width: 2),
+        _StepButton(
+          key: const ValueKey('rig-step-up'),
+          icon: Icons.add_rounded,
+          tooltip: 'Increase',
+          onTap: () => _step(1),
+        ),
+      ],
     );
   }
 }
 
-class _KnobPainter extends CustomPainter {
-  const _KnobPainter({required this.value, required this.color});
+class _StepButton extends StatelessWidget {
+  const _StepButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: const Color(0xFF111B28),
+        borderRadius: BorderRadius.circular(6),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 24,
+            height: 28,
+            child: Icon(icon, size: 15, color: _rigMuted),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BarPainter extends CustomPainter {
+  const _BarPainter({required this.value, required this.color});
 
   final double value;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.shortestSide / 2;
-    const start = math.pi * 0.75;
-    const sweep = math.pi * 1.5;
-    final ringRadius = radius - 3.5;
-    final ringRect = Rect.fromCircle(center: center, radius: ringRadius);
-    final background = Paint()
-      ..color = const Color(0xFF263345)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4
-      ..strokeCap = StrokeCap.round;
-    final active = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(ringRect, start, sweep, false, background);
-    canvas.drawArc(ringRect, start, sweep * (value / 100), false, active);
-
-    final bodyRadius = radius * 0.56;
+    final trackHeight = 8.0;
+    final y = (size.height - trackHeight) / 2;
+    final trackRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(0, y, size.width, trackHeight),
+      const Radius.circular(4),
+    );
+    canvas.drawRRect(trackRect, Paint()..color = const Color(0xFF263345));
+    final fraction = (value / 100).clamp(0.0, 1.0).toDouble();
+    final fillWidth = size.width * fraction;
+    if (fillWidth > 0) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(0, y, fillWidth, trackHeight),
+          const Radius.circular(4),
+        ),
+        Paint()..color = color,
+      );
+    }
+    final thumbX = (size.width * fraction).clamp(6.0, size.width - 6.0).toDouble();
     canvas.drawCircle(
-      center,
-      bodyRadius,
-      Paint()..color = const Color(0xFF101A27),
+      Offset(thumbX, size.height / 2),
+      6.0,
+      Paint()..color = const Color(0xFFF8FAFC),
     );
     canvas.drawCircle(
-      center,
-      bodyRadius,
-      Paint()
-        ..color = const Color(0xFF3A4E66)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2,
-    );
-
-    final angle = start + sweep * (value / 100);
-    final direction = Offset(math.cos(angle), math.sin(angle));
-    canvas.drawLine(
-      center + direction * bodyRadius * 0.25,
-      center + direction * bodyRadius * 0.82,
+      Offset(thumbX, size.height / 2),
+      6.0,
       Paint()
         ..color = color
-        ..strokeWidth = 2.6
-        ..strokeCap = StrokeCap.round,
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0,
     );
-    canvas.drawCircle(center, 2.2, Paint()..color = color);
   }
 
   @override
-  bool shouldRepaint(covariant _KnobPainter oldDelegate) =>
+  bool shouldRepaint(covariant _BarPainter oldDelegate) =>
       oldDelegate.value != value || oldDelegate.color != color;
 }
 

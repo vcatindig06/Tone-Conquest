@@ -94,7 +94,8 @@ void main() {
 
     expect(find.text('Connect your guitar'), findsOneWidget);
     expect(find.text('Connect guitar'), findsOneWidget);
-    expect(find.text('Open Rig without connecting'), findsOneWidget);
+    expect(find.byTooltip('Open rig without connecting'), findsOneWidget);
+    expect(find.byKey(const ValueKey('startup-open-rig')), findsOneWidget);
     expect(find.text('Log in'), findsNothing);
     expect(find.text('Sign up'), findsNothing);
     expect(find.text('Email address'), findsNothing);
@@ -108,7 +109,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const _TestApp());
-    await tester.tap(find.text('Open Rig without connecting'));
+    await tester.tap(find.byKey(const ValueKey('startup-open-rig')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -1096,7 +1097,7 @@ void main() {
     expect(find.byKey(const ValueKey('rig-block-empty-0-7')), findsOneWidget);
   });
 
-  testWidgets('effect parameters use rotary knobs that change on drag',
+  testWidgets('effect parameters use interactive bars that change on drag',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
@@ -1110,11 +1111,11 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-7')));
     await tester.pumpAndSettle();
-    final knob = find.byKey(const ValueKey('rig-knob-8'));
-    expect(knob, findsOneWidget);
+    final bar = find.byKey(const ValueKey('rig-param-8'));
+    expect(bar, findsOneWidget);
     expect(find.byType(Slider), findsNothing);
     final before = controller.parameter(8);
-    await tester.drag(knob, const Offset(0, -60));
+    await tester.drag(bar, const Offset(60, 0));
     await tester.pumpAndSettle();
     expect(controller.parameter(8), greaterThan(before));
   });
@@ -1293,7 +1294,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('stomp-assign-A')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.byTooltip('Done'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('rig-mode-preset')));
@@ -1648,7 +1649,7 @@ void main() {
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(915, 412);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('MIC'));
+    await tester.tap(find.byTooltip('Mic'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Proximity'), findsOneWidget);

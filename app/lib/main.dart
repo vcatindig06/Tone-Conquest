@@ -135,111 +135,99 @@ class _StartupScreenState extends State<StartupScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 540),
-              child: AnimatedBuilder(
-                animation: widget.controller,
-                builder: (context, _) {
-                  final status = widget.controller.status;
-                  final connected = status?.audioOpen == true;
-                  final hasInput = (status?.inputChannels ?? 0) > 0;
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxHeight < 540;
+            return Center(
+              child: Padding(
+                padding: EdgeInsets.all(compact ? 12 : 20),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: SizedBox(
+                    width: compact ? 660 : 460,
+                    child: AnimatedBuilder(
+                      animation: widget.controller,
+                      builder: (context, _) {
+                        final status = widget.controller.status;
+                        final connected = status?.audioOpen == true;
+                        final hasInput = (status?.inputChannels ?? 0) > 0;
+                        final statusText = status == null
+                            ? 'Checking audio connection'
+                            : !status.available
+                                ? 'Audio engine unavailable'
+                                : connected && hasInput
+                                    ? '${status.deviceName} · guitar input ready'
+                                    : connected
+                                        ? '${status.deviceName} · no guitar input found'
+                                        : 'Waiting for an audio interface';
 
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 74,
-                        height: 74,
-                        decoration: BoxDecoration(
-                          color: _cyan.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(color: _cyan.withValues(alpha: 0.22)),
-                        ),
-                        child: const Icon(Icons.graphic_eq_rounded, color: _cyan, size: 36),
-                      ),
-                      const SizedBox(height: 18),
-                      Container(
-                        width: 132,
-                        height: 132,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _cyan.withValues(alpha: 0.06),
-                          border: Border.all(color: _cyan.withValues(alpha: 0.2), width: 1.5),
-                          boxShadow: [
-                            BoxShadow(
-                              color: _cyan.withValues(alpha: 0.08),
-                              blurRadius: 46,
-                              spreadRadius: 8,
+                        final badge = Container(
+                          width: compact ? 76 : 92,
+                          height: compact ? 76 : 92,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _cyan.withValues(alpha: 0.07),
+                            border: Border.all(color: _cyan.withValues(alpha: 0.24), width: 1.4),
+                          ),
+                          child: Center(
+                            child: Container(
+                              width: compact ? 56 : 66,
+                              height: compact ? 56 : 66,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: _slate1,
+                                border: Border.all(color: _cyan.withValues(alpha: 0.28)),
+                              ),
+                              child: Icon(
+                                connected && hasInput
+                                    ? Icons.cable_rounded
+                                    : Icons.settings_input_component_rounded,
+                                color: connected && hasInput ? _teal : _cyan,
+                                size: compact ? 29 : 34,
+                              ),
+                            ),
+                          ),
+                        );
+
+                        final title = Text(
+                          'Connect your guitar',
+                          textAlign: compact ? TextAlign.start : TextAlign.center,
+                          style: TextStyle(
+                            color: _white,
+                            fontSize: compact ? 24 : 27,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.6,
+                          ),
+                        );
+
+                        final statusRow = Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: compact
+                              ? MainAxisAlignment.start
+                              : MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: connected ? _teal : _slate2,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                statusText,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: compact ? TextAlign.start : TextAlign.center,
+                                style: const TextStyle(color: _slate2, fontSize: 12.5),
+                              ),
                             ),
                           ],
-                        ),
-                        child: Center(
-                          child: Container(
-                            width: 88,
-                            height: 88,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: _slate1,
-                              border: Border.all(color: _cyan.withValues(alpha: 0.28)),
-                            ),
-                            child: Icon(
-                              connected && hasInput
-                                  ? Icons.cable_rounded
-                                  : Icons.settings_input_component_rounded,
-                              color: connected && hasInput ? _teal : _cyan,
-                              size: 48,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Connect your guitar',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: _white,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.6,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: connected ? _teal : _slate2,
-                            ),
-                          ),
-                          const SizedBox(width: 9),
-                          Flexible(
-                            child: Text(
-                              status == null
-                                  ? 'Checking audio connection'
-                                  : !status.available
-                                      ? 'Audio engine unavailable'
-                                      : connected && hasInput
-                                          ? '${status.deviceName} · guitar input ready'
-                                          : connected
-                                              ? '${status.deviceName} · no guitar input found'
-                                              : 'Waiting for an audio interface',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: _slate2, fontSize: 13),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: 250,
-                        child: FilledButton.icon(
+                        );
+
+                        final connectButton = FilledButton.icon(
                           onPressed: widget.controller.busy
                               ? null
                               : connected
@@ -247,14 +235,14 @@ class _StartupScreenState extends State<StartupScreen> {
                                   : _connect,
                           icon: widget.controller.busy
                               ? const SizedBox(
-                                  width: 17,
-                                  height: 17,
+                                  width: 16,
+                                  height: 16,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
                                     color: _slate0,
                                   ),
                                 )
-                              : Icon(connected ? Icons.arrow_forward_rounded : Icons.cable_rounded),
+                              : Icon(connected ? Icons.arrow_forward_rounded : Icons.cable_rounded, size: 18),
                           label: Text(
                             widget.controller.busy
                                 ? 'Connecting…'
@@ -265,22 +253,80 @@ class _StartupScreenState extends State<StartupScreen> {
                           style: FilledButton.styleFrom(
                             backgroundColor: _cyan,
                             foregroundColor: _slate0,
-                            padding: const EdgeInsets.symmetric(vertical: 15),
-                            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                            textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: _openRig,
-                        child: const Text('Open Rig without connecting'),
-                      ),
-                    ],
-                  );
-                },
+                        );
+
+                        final openIconButton = IconButton(
+                          key: const ValueKey('startup-open-rig'),
+                          tooltip: 'Open rig without connecting',
+                          onPressed: _openRig,
+                          style: IconButton.styleFrom(
+                            backgroundColor: _slate1,
+                            foregroundColor: _white,
+                            side: BorderSide(color: _white.withValues(alpha: 0.1)),
+                            minimumSize: const Size(44, 44),
+                          ),
+                          icon: const Icon(Icons.arrow_forward_rounded, size: 20),
+                        );
+
+                        if (compact) {
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              badge,
+                              const SizedBox(width: 22),
+                              Expanded(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    title,
+                                    const SizedBox(height: 7),
+                                    statusRow,
+                                    const SizedBox(height: 12),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        connectButton,
+                                        const SizedBox(width: 8),
+                                        openIconButton,
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                        }
+
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            badge,
+                            const SizedBox(height: 14),
+                            title,
+                            const SizedBox(height: 9),
+                            statusRow,
+                            const SizedBox(height: 14),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                connectButton,
+                                const SizedBox(width: 8),
+                                openIconButton,
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
@@ -452,9 +498,9 @@ class _RigModeSwitch extends StatelessWidget {
   final ValueChanged<rig.RigMode> onChanged;
 
   static const _modes = [
-    (rig.RigMode.preset, 'PRESET', 'rig-mode-preset'),
-    (rig.RigMode.scene, 'SCENE', 'rig-mode-scene'),
-    (rig.RigMode.stomp, 'STOMP', 'rig-mode-stomp'),
+    (rig.RigMode.preset, 'Preset mode', Icons.tune_rounded, 'rig-mode-preset'),
+    (rig.RigMode.scene, 'Scene mode', Icons.layers_rounded, 'rig-mode-scene'),
+    (rig.RigMode.stomp, 'Stomp mode', Icons.touch_app_rounded, 'rig-mode-stomp'),
   ];
 
   @override
@@ -471,29 +517,24 @@ class _RigModeSwitch extends StatelessWidget {
         children: [
           for (final entry in _modes)
             Tooltip(
-              message: '${entry.$2} mode',
+              message: entry.$2,
               child: Material(
                 color: mode == entry.$1
                     ? _cyan.withValues(alpha: 0.2)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(6),
                 child: InkWell(
-                  key: ValueKey(entry.$3),
+                  key: ValueKey(entry.$4),
                   onTap: () => onChanged(entry.$1),
                   borderRadius: BorderRadius.circular(6),
                   child: SizedBox(
-                    width: 58,
+                    width: 40,
                     height: 36,
                     child: Center(
-                      child: Text(
-                        entry.$2,
-                        maxLines: 1,
-                        style: TextStyle(
-                          color: mode == entry.$1 ? _white : _slate2,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.3,
-                        ),
+                      child: Icon(
+                        entry.$3,
+                        size: 18,
+                        color: mode == entry.$1 ? _cyan : _slate2,
                       ),
                     ),
                   ),
@@ -687,19 +728,18 @@ class CommunityScreen extends StatelessWidget {
                         style: TextStyle(color: _slate2, fontSize: 13),
                       ),
                       const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
+                      Row(
                         children: [
-                          FilledButton.icon(
+                          IconButton.filled(
+                            tooltip: 'Import preset',
                             onPressed: () => _import(context),
                             icon: const Icon(Icons.file_upload_outlined),
-                            label: const Text('Import preset'),
                           ),
-                          OutlinedButton.icon(
+                          const SizedBox(width: 8),
+                          IconButton.outlined(
+                            tooltip: 'Refresh',
                             onPressed: () => controller.loadPresets(),
                             icon: const Icon(Icons.refresh_rounded),
-                            label: const Text('Refresh'),
                           ),
                         ],
                       ),
@@ -863,10 +903,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   const Expanded(
                     child: _SectionHeading(eyebrow: 'YOUR SOUNDS', title: 'Library'),
                   ),
-                  FilledButton.icon(
+                  IconButton.filled(
+                    tooltip: 'Save tone',
                     onPressed: _saveCurrent,
-                    icon: const Icon(Icons.save_outlined, size: 18),
-                    label: const Text('Save tone'),
+                    icon: const Icon(Icons.save_outlined, size: 20),
                   ),
                 ],
               ),
@@ -1100,27 +1140,27 @@ class SettingsScreen extends StatelessWidget {
                             : null,
                       ),
                       const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 8,
+                      Row(
                         children: [
-                          OutlinedButton.icon(
+                          IconButton.outlined(
+                            tooltip: 'Refresh audio status',
                             onPressed: () => _refresh(context),
-                            icon: const Icon(Icons.refresh_rounded, size: 17),
-                            label: const Text('Refresh'),
+                            icon: const Icon(Icons.refresh_rounded, size: 19),
                           ),
+                          const SizedBox(width: 8),
                           if (status?.running == true)
-                            OutlinedButton.icon(
+                            IconButton.outlined(
+                              tooltip: 'Stop engine',
                               onPressed: () => _runPresetAction(
                                 context,
                                 controller.disconnect,
                                 'Audio engine stopped.',
                               ),
-                              icon: const Icon(Icons.stop_circle_outlined, size: 17),
-                              label: const Text('Stop engine'),
+                              icon: const Icon(Icons.stop_circle_outlined, size: 19),
                             )
                           else
-                            FilledButton.icon(
+                            IconButton.filled(
+                              tooltip: 'Start engine',
                               onPressed: () async {
                                 final connected = await controller.connect();
                                 if (context.mounted) {
@@ -1130,8 +1170,7 @@ class SettingsScreen extends StatelessWidget {
                                   );
                                 }
                               },
-                              icon: const Icon(Icons.play_arrow_rounded, size: 17),
-                              label: const Text('Start engine'),
+                              icon: const Icon(Icons.play_arrow_rounded, size: 19),
                             ),
                         ],
                       ),
