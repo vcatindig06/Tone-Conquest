@@ -1795,6 +1795,45 @@ void main() {
     expect(find.byKey(const ValueKey('rig-mixer-pan-3')), findsOneWidget);
   });
 
+  testWidgets('mixer dialog fits a compact landscape screen',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
+    await tester.pump();
+    tester.view.physicalSize = const Size(915, 412);
+    await tester.pumpAndSettle();
+    // In compact landscape the toolbar is hidden; long-press the M token.
+    await tester.longPress(find.byKey(const ValueKey('rig-remove-branch-0')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Mixer · Rows 1–2'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-level-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-pan-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-level-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-pan-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-separate-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-close')), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('rig-mixer-separate-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-mixer-separate-0')));
+    await tester.pumpAndSettle();
+    expect(controller.mixerSeparateB[0], isTrue);
+    expect(tester.takeException(), isNull);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('rig-mixer-close')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-mixer-close')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rig-mixer-close')), findsNothing);
+  });
+
   testWidgets('native parameter controls retain editable state locally',
       (WidgetTester tester) async {
     final controller = ToneController();

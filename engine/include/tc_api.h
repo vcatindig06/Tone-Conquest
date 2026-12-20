@@ -94,9 +94,10 @@ int tc_engine_set_grid_routing(const int* slots, const int* outputs,
 
 /* Set the mixer controls for the two row pairs: rows 0/1 and rows 2/3.
  * levels and pans hold TC_GRID_ROWS normalized values (0..100, 50 is neutral).
- * separateB holds TC_GRID_ROWS / 2 flags: 1 sends Path B to its own output
- * route instead of merging it into Path A. Call from the UI thread. Returns 0
- * on success. */
+ * The row's output route picks its side at pan 50; panning toward the other
+ * side blends the row there with an equal-power curve. separateB holds
+ * TC_GRID_ROWS / 2 flags: 1 sends Path B to its own output route instead of
+ * merging it into Path A. Call from the UI thread. Returns 0 on success. */
 int tc_engine_set_grid_mixer(const float* levels, const float* pans,
                              const int* separateB, int pairs);
 

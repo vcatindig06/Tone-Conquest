@@ -92,13 +92,38 @@ int main()
                                    { 100.0f, 50.0f, 0.0f, 50.0f });
     assert (std::fabs (boostedA.left - boosted) < 1.0e-4f);
 
-    // Pan hard right on Path A keeps its output route but moves energy
-    // toward the right channel of the stereo fold.
-    const Peaks panned = render (slots, splitRoutes,
-                                 { 50.0f, 50.0f, 0.0f, 50.0f },
-                                 { 100.0f, 50.0f, 50.0f, 50.0f });
-    assert (panned.left < 0.6f * unit);
-    assert (std::fabs (panned.right) < 1.0e-4f);
+    // Pan moves a row across the left and right outputs. Pair 1 is muted so
+    // only row 0 is measured.
+    const std::array<float, rows> mutePair1 { 50.0f, 50.0f, 0.0f, 50.0f };
+    // Row 0 routes to Out 1 (left). Pan hard right moves it to the right.
+    const Peaks panRight = render (slots, splitRoutes, mutePair1,
+                                   { 100.0f, 50.0f, 50.0f, 50.0f });
+    assert (panRight.left < 1.0e-4f);
+    assert (std::fabs (panRight.right - unit) < 1.0e-4f);
+    // Row 0 routes to Out 2 (right). Pan hard left moves it to the left.
+    const Peaks panLeft = render (slots, rightRoutes, mutePair1,
+                                  { 0.0f, 50.0f, 50.0f, 50.0f });
+    assert (std::fabs (panLeft.left - unit) < 1.0e-4f);
+    assert (panLeft.right < 1.0e-4f);
+    // Halfway pan sends equal power to both outputs (-3 dB each).
+    const float half = unit * 0.70710678f;
+    const Peaks panMid = render (slots, splitRoutes, mutePair1,
+                                 { 75.0f, 50.0f, 50.0f, 50.0f });
+    assert (std::fabs (panMid.left - half) < 1.0e-4f);
+    assert (std::fabs (panMid.right - half) < 1.0e-4f);
+    // Pan toward the routed side keeps full level there.
+    const Peaks panHome = render (slots, splitRoutes, mutePair1,
+                                  { 0.0f, 50.0f, 50.0f, 50.0f });
+    assert (std::fabs (panHome.left - unit) < 1.0e-4f);
+    assert (panHome.right < 1.0e-4f);
+    // With separate output on, Path A hard right and Path B hard left give
+    // one unit on each side.
+    const Peaks balanced = render (branchSlots, splitRoutes,
+                                   { 50.0f, 50.0f, 0.0f, 50.0f },
+                                   { 100.0f, 0.0f, 50.0f, 50.0f },
+                                   splitBranch);
+    assert (std::fabs (balanced.left - unit) < 1.0e-4f);
+    assert (std::fabs (balanced.right - unit) < 1.0e-4f);
 
     std::printf ("GRID ROUTING PASS\n");
     return 0;

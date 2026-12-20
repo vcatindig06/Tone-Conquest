@@ -4212,12 +4212,26 @@ namespace tc
                 : ((value - 50.0f) * 0.12f);
             return std::pow (10.0f, db / 20.0f);
         };
-        auto panBalance = [] (float normalized, bool rightSide)
+        auto panGains = [] (float normalized, int route, float& leftGain, float& rightGain)
         {
             const float pan = std::clamp ((normalized - 50.0f) / 50.0f, -1.0f, 1.0f);
-            if (rightSide)
-                return pan < 0.0f ? 1.0f + pan : 1.0f;
-            return pan > 0.0f ? 1.0f - pan : 1.0f;
+            // Pan 50 keeps the row on its output route. Panning toward the
+            // other side blends the row there with an equal-power curve.
+            const float amount = route == 0 ? std::max (pan, 0.0f)
+                                            : std::max (-pan, 0.0f);
+            const float angle = amount * 1.57079632679f;
+            const float home = std::cos (angle);
+            const float other = std::sin (angle);
+            if (route == 0)
+            {
+                leftGain = home;
+                rightGain = other;
+            }
+            else
+            {
+                leftGain = other;
+                rightGain = home;
+            }
         };
 
         std::array<float, (size_t) ToneChain::maxBlockSize> aLeft {};
@@ -4242,46 +4256,31 @@ namespace tc
                     source, bLeft.data(), bRight.data(), numSamples);
 
             const float aGain = levelGain (impl->levels[(size_t) rowA].load (std::memory_order_relaxed));
-            const float aPanL = panBalance (impl->pans[(size_t) rowA].load (std::memory_order_relaxed), false);
-            const float aPanR = panBalance (impl->pans[(size_t) rowA].load (std::memory_order_relaxed), true);
             const float bGain = levelGain (impl->levels[(size_t) rowB].load (std::memory_order_relaxed));
-            const float bPanL = panBalance (impl->pans[(size_t) rowB].load (std::memory_order_relaxed), false);
-            const float bPanR = panBalance (impl->pans[(size_t) rowB].load (std::memory_order_relaxed), true);
 
             const int routeA = std::clamp (
                 impl->routes[(size_t) rowA].load (std::memory_order_relaxed), 0, 1);
             const int routeB = std::clamp (
                 impl->routes[(size_t) rowB].load (std::memory_order_relaxed), 0, 1);
             const bool separate = impl->separateB[(size_t) pair].load (std::memory_order_relaxed) != 0;
+            const int homeA = routeA;
+            const int homeB = separate ? routeB : routeA;
+
+            float aPanL = 1.0f;
+            float aPanR = 0.0f;
+            float bPanL = 1.0f;
+            float bPanR = 0.0f;
+            panGains (impl->pans[(size_t) rowA].load (std::memory_order_relaxed), homeA, aPanL, aPanR);
+            panGains (impl->pans[(size_t) rowB].load (std::memory_order_relaxed), homeB, bPanL, bPanR);
 
             for (int i = 0; i < numSamples; ++i)
             {
-                const float monoA = 0.5f * (
-                    aLeft[(size_t) i] * aGain * aPanL
-                    + aRight[(size_t) i] * aGain * aPanR);
-                const float monoB = 0.5f * (
-                    bLeft[(size_t) i] * bGain * bPanL
-                    + bRight[(size_t) i] * bGain * bPanR);
-
-                if (separate)
-                {
-                    if (routeA == 0)
-                        left[i] += monoA;
-                    else
-                        right[i] += monoA;
-                    if (routeB == 0)
-                        left[i] += monoB;
-                    else
-                        right[i] += monoB;
-                }
-                else
-                {
-                    const float mixed = monoA + monoB;
-                    if (routeA == 0)
-                        left[i] += mixed;
-                    else
-                        right[i] += mixed;
-                }
+                const float monoA = 0.5f * aGain
+                    * (aLeft[(size_t) i] + aRight[(size_t) i]);
+                const float monoB = 0.5f * bGain
+                    * (bLeft[(size_t) i] + bRight[(size_t) i]);
+                left[i] += monoA * aPanL + monoB * bPanL;
+                right[i] += monoA * aPanR + monoB * bPanR;
             }
         }
 
