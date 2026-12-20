@@ -4075,6 +4075,9 @@ namespace tc
         std::array<std::atomic<bool>, (size_t) ToneChain::blockCount> bypassed {};
         std::array<std::atomic<int>, (size_t) GridRouter::rowCount> routes {};
         std::array<std::atomic<bool>, (size_t) GridRouter::rowCount> active {};
+        std::array<std::atomic<float>, (size_t) GridRouter::rowCount> levels {};
+        std::array<std::atomic<float>, (size_t) GridRouter::rowCount> pans {};
+        std::array<std::atomic<int>, (size_t) GridRouter::rowCount / 2> separateB {};
         std::atomic<float> peak { 0.0f };
 
         Impl()
@@ -4085,7 +4088,11 @@ namespace tc
             {
                 routes[(size_t) row].store (row < 2 ? 0 : 1, std::memory_order_relaxed);
                 active[(size_t) row].store (row % 2 == 0, std::memory_order_relaxed);
+                levels[(size_t) row].store (50.0f, std::memory_order_relaxed);
+                pans[(size_t) row].store (50.0f, std::memory_order_relaxed);
             }
+            for (auto& value : separateB)
+                value.store (0, std::memory_order_relaxed);
         }
 
         void applyBypass()
@@ -4168,6 +4175,25 @@ namespace tc
         impl->applyBypass();
     }
 
+    void GridRouter::setMixer (const float* levels, const float* pans,
+                               const int* separateB, int pairs)
+    {
+        if (levels == nullptr || pans == nullptr || separateB == nullptr
+            || pairs != GridRouter::rowCount / 2)
+            return;
+
+        for (int row = 0; row < GridRouter::rowCount; ++row)
+        {
+            const float level = std::clamp (levels[row], 0.0f, 100.0f);
+            const float pan = std::clamp (pans[row], 0.0f, 100.0f);
+            impl->levels[(size_t) row].store (level, std::memory_order_relaxed);
+            impl->pans[(size_t) row].store (pan, std::memory_order_relaxed);
+        }
+        for (int pair = 0; pair < pairs; ++pair)
+            impl->separateB[(size_t) pair].store (
+                separateB[pair] != 0 ? 1 : 0, std::memory_order_relaxed);
+    }
+
     void GridRouter::process (const float* source, float* left, float* right, int numSamples)
     {
         if (left == nullptr || right == nullptr || numSamples <= 0)
@@ -4176,18 +4202,87 @@ namespace tc
         std::fill (left, left + numSamples, 0.0f);
         std::fill (right, right + numSamples, 0.0f);
 
-        std::array<float, (size_t) ToneChain::maxBlockSize> rowLeft {};
-        std::array<float, (size_t) ToneChain::maxBlockSize> rowRight {};
-        for (int row = 0; row < GridRouter::rowCount; ++row)
+        auto levelGain = [] (float normalized)
         {
-            if (! impl->active[(size_t) row].load (std::memory_order_relaxed))
-                continue;
-            impl->chains[(size_t) row].process (
-                source, rowLeft.data(), rowRight.data(), numSamples);
-            const int route = impl->routes[(size_t) row].load (std::memory_order_relaxed);
-            float* destination = route == 0 ? left : right;
+            const float value = std::clamp (normalized, 0.0f, 100.0f);
+            if (value <= 0.01f)
+                return 0.0f;
+            const float db = value <= 50.0f
+                ? (-60.0f + value * 1.2f)
+                : ((value - 50.0f) * 0.12f);
+            return std::pow (10.0f, db / 20.0f);
+        };
+        auto panBalance = [] (float normalized, bool rightSide)
+        {
+            const float pan = std::clamp ((normalized - 50.0f) / 50.0f, -1.0f, 1.0f);
+            if (rightSide)
+                return pan < 0.0f ? 1.0f + pan : 1.0f;
+            return pan > 0.0f ? 1.0f - pan : 1.0f;
+        };
+
+        std::array<float, (size_t) ToneChain::maxBlockSize> aLeft {};
+        std::array<float, (size_t) ToneChain::maxBlockSize> aRight {};
+        std::array<float, (size_t) ToneChain::maxBlockSize> bLeft {};
+        std::array<float, (size_t) ToneChain::maxBlockSize> bRight {};
+
+        for (int pair = 0; pair < GridRouter::rowCount / 2; ++pair)
+        {
+            const int rowA = pair * 2;
+            const int rowB = rowA + 1;
+            std::fill_n (aLeft.data(), numSamples, 0.0f);
+            std::fill_n (aRight.data(), numSamples, 0.0f);
+            std::fill_n (bLeft.data(), numSamples, 0.0f);
+            std::fill_n (bRight.data(), numSamples, 0.0f);
+
+            if (impl->active[(size_t) rowA].load (std::memory_order_relaxed))
+                impl->chains[(size_t) rowA].process (
+                    source, aLeft.data(), aRight.data(), numSamples);
+            if (impl->active[(size_t) rowB].load (std::memory_order_relaxed))
+                impl->chains[(size_t) rowB].process (
+                    source, bLeft.data(), bRight.data(), numSamples);
+
+            const float aGain = levelGain (impl->levels[(size_t) rowA].load (std::memory_order_relaxed));
+            const float aPanL = panBalance (impl->pans[(size_t) rowA].load (std::memory_order_relaxed), false);
+            const float aPanR = panBalance (impl->pans[(size_t) rowA].load (std::memory_order_relaxed), true);
+            const float bGain = levelGain (impl->levels[(size_t) rowB].load (std::memory_order_relaxed));
+            const float bPanL = panBalance (impl->pans[(size_t) rowB].load (std::memory_order_relaxed), false);
+            const float bPanR = panBalance (impl->pans[(size_t) rowB].load (std::memory_order_relaxed), true);
+
+            const int routeA = std::clamp (
+                impl->routes[(size_t) rowA].load (std::memory_order_relaxed), 0, 1);
+            const int routeB = std::clamp (
+                impl->routes[(size_t) rowB].load (std::memory_order_relaxed), 0, 1);
+            const bool separate = impl->separateB[(size_t) pair].load (std::memory_order_relaxed) != 0;
+
             for (int i = 0; i < numSamples; ++i)
-                destination[i] += 0.5f * (rowLeft[(size_t) i] + rowRight[(size_t) i]);
+            {
+                const float monoA = 0.5f * (
+                    aLeft[(size_t) i] * aGain * aPanL
+                    + aRight[(size_t) i] * aGain * aPanR);
+                const float monoB = 0.5f * (
+                    bLeft[(size_t) i] * bGain * bPanL
+                    + bRight[(size_t) i] * bGain * bPanR);
+
+                if (separate)
+                {
+                    if (routeA == 0)
+                        left[i] += monoA;
+                    else
+                        right[i] += monoA;
+                    if (routeB == 0)
+                        left[i] += monoB;
+                    else
+                        right[i] += monoB;
+                }
+                else
+                {
+                    const float mixed = monoA + monoB;
+                    if (routeA == 0)
+                        left[i] += mixed;
+                    else
+                        right[i] += mixed;
+                }
+            }
         }
 
         const float blockPeak = std::max (peakOf (left, numSamples), peakOf (right, numSamples));

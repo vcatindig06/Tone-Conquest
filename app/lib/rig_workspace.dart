@@ -1031,6 +1031,16 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         bypassable.every((block) => !controller.enabled(block.id));
   }
 
+  Future<void> _openMixerDialog(int pair) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _MixerControlsDialog(
+        controller: widget.controller,
+        pair: pair.clamp(0, 1).toInt(),
+      ),
+    );
+  }
+
   void _toggleBranch(int group) {
     final slots = _branchSlots(group);
     final blocks = slots
@@ -1556,8 +1566,10 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               ],
               splitColumns: _splitColumns,
               mixerColumns: _mixColumns,
+              separateB: controller.mixerSeparateB,
               onSplitChanged: _moveSplit,
               onMixerChanged: _moveMixer,
+              onMixerLongPress: _openMixerDialog,
               onSlotTap: _selectSlot,
               onEmptySlotTap: (slot) => _openFxChooser(preferredSlot: slot),
               onOutputTap: (row) => setState(() {
@@ -1644,6 +1656,24 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                                 icon: const Icon(Icons.redo_rounded, size: 15),
                                 onPressed: _redo,
                                 color: _rigMuted,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints.tightFor(width: 28, height: 24),
+                              ),
+                              IconButton(
+                                key: const ValueKey('rig-mixer-0'),
+                                tooltip: 'Mixer rows 1-2',
+                                icon: const Icon(Icons.tune_rounded, size: 15),
+                                onPressed: () => _openMixerDialog(0),
+                                color: _rigCyan,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints.tightFor(width: 28, height: 24),
+                              ),
+                              IconButton(
+                                key: const ValueKey('rig-mixer-1'),
+                                tooltip: 'Mixer rows 3-4',
+                                icon: const Icon(Icons.tune_rounded, size: 15),
+                                onPressed: () => _openMixerDialog(1),
+                                color: _rigCyan,
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints.tightFor(width: 28, height: 24),
                               ),
@@ -3476,6 +3506,321 @@ class _CabSpeakerPainter extends CustomPainter {
   }
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+String _mixerLevelLabel(double value) {
+  final db = value <= 50 ? -60 + value * 1.2 : (value - 50) * 0.12;
+  if (value <= 0.01) return '-inf dB';
+  final sign = db > 0 ? '+' : '';
+  return '$sign${db.toStringAsFixed(1)} dB';
+}
+
+String _mixerPanLabel(double value) {
+  final pan = ((value - 50) * 2).round();
+  if (pan == 0) return 'Center';
+  return pan < 0 ? 'L ${-pan}' : 'R $pan';
+}
+
+class _MixerControlsDialog extends StatelessWidget {
+  const _MixerControlsDialog({required this.controller, required this.pair});
+
+  final ToneController controller;
+  final int pair;
+
+  @override
+  Widget build(BuildContext context) {
+    final rowA = pair * 2;
+    final rowB = rowA + 1;
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: AnimatedBuilder(
+        animation: controller,
+        builder: (context, _) {
+          final separate = controller.mixerSeparateB[pair];
+          return ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 12, 14),
+              decoration: BoxDecoration(
+                color: _rigDock,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0x24FFFFFF)),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x99000000),
+                    blurRadius: 24,
+                    offset: Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.tune_rounded, color: _rigCyan, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Mixer · Rows ${rowA + 1}–${rowB + 1}',
+                            style: const TextStyle(
+                              color: _rigText,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          key: const ValueKey('rig-mixer-close'),
+                          tooltip: 'Close mixer',
+                          onPressed: () => Navigator.of(context).pop(),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 34,
+                            height: 34,
+                          ),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: _rigMuted,
+                            size: 19,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    _MixerPathControls(
+                      title: 'Path A · Row ${rowA + 1}',
+                      color: _rigCyan,
+                      row: rowA,
+                      level: controller.mixerLevels[rowA],
+                      pan: controller.mixerPans[rowA],
+                      onLevelChanged: (value) =>
+                          controller.setMixerLevel(rowA, value),
+                      onPanChanged: (value) =>
+                          controller.setMixerPan(rowA, value),
+                    ),
+                    const SizedBox(height: 8),
+                    _MixerPathControls(
+                      title: 'Path B · Row ${rowB + 1}',
+                      color: const Color(0xFFF59E0B),
+                      row: rowB,
+                      level: controller.mixerLevels[rowB],
+                      pan: controller.mixerPans[rowB],
+                      onLevelChanged: (value) =>
+                          controller.setMixerLevel(rowB, value),
+                      onPanChanged: (value) =>
+                          controller.setMixerPan(rowB, value),
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+                      decoration: BoxDecoration(
+                        color: _rigCard,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(
+                          color: separate
+                              ? _rigTeal.withValues(alpha: 0.55)
+                              : const Color(0x1AFFFFFF),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            separate
+                                ? Icons.call_split_rounded
+                                : Icons.call_merge_rounded,
+                            color: separate ? _rigTeal : _rigMuted,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text(
+                                  'Separate output for Path B',
+                                  style: TextStyle(
+                                    color: _rigText,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  separate
+                                      ? 'Path B uses its own output route.'
+                                      : 'Path B merges into Path A before output.',
+                                  style: const TextStyle(
+                                    color: _rigMuted,
+                                    fontSize: 9.5,
+                                    height: 1.2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          _PowerChoiceToggle(
+                            key: ValueKey('rig-mixer-separate-$pair'),
+                            active: separate,
+                            accentColor: _rigTeal,
+                            tooltip: separate
+                                ? 'Merge Path B into Path A'
+                                : 'Send Path B to separate output',
+                            onChanged: (value) =>
+                                controller.setMixerSeparateB(pair, value),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _MixerPathControls extends StatelessWidget {
+  const _MixerPathControls({
+    required this.title,
+    required this.color,
+    required this.row,
+    required this.level,
+    required this.pan,
+    required this.onLevelChanged,
+    required this.onPanChanged,
+  });
+
+  final String title;
+  final Color color;
+  final int row;
+  final double level;
+  final double pan;
+  final ValueChanged<double> onLevelChanged;
+  final ValueChanged<double> onPanChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: _rigCard,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: const Color(0x1AFFFFFF)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 7),
+              Text(
+                title,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 10,
+                  letterSpacing: 0.4,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          _MixerLabeledBar(
+            barKey: ValueKey('rig-mixer-level-$row'),
+            label: 'Level',
+            valueLabel: _mixerLevelLabel(level),
+            value: level,
+            color: color,
+            onChanged: onLevelChanged,
+          ),
+          const SizedBox(height: 3),
+          _MixerLabeledBar(
+            barKey: ValueKey('rig-mixer-pan-$row'),
+            label: 'Pan',
+            valueLabel: _mixerPanLabel(pan),
+            value: pan,
+            color: color,
+            onChanged: onPanChanged,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MixerLabeledBar extends StatelessWidget {
+  const _MixerLabeledBar({
+    required this.barKey,
+    required this.label,
+    required this.valueLabel,
+    required this.value,
+    required this.color,
+    required this.onChanged,
+  });
+
+  final Key barKey;
+  final String label;
+  final String valueLabel;
+  final double value;
+  final Color color;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            SizedBox(
+              width: 34,
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: _rigMuted,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                valueLabel,
+                textAlign: TextAlign.right,
+                style: const TextStyle(
+                  color: _rigText,
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        SizedBox(
+          height: 28,
+          child: _BarParameter(
+            key: barKey,
+            value: value,
+            color: color,
+            onChanged: onChanged,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _PowerChoiceToggle extends StatelessWidget {

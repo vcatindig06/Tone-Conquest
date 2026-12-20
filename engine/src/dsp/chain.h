@@ -181,6 +181,13 @@ namespace tc
          * outputs holds rowCount route IDs: 0 for Out 1, 1 for Out 2. */
         void setGrid (const int* slots, const int* outputs, int rows, int columns);
 
+        /* Mixer controls for the two row pairs: rows 0/1 and rows 2/3.
+         * levels and pans hold rowCount normalized values (0..100, 50 is
+         * neutral). separateB holds rowCount / 2 flags: 1 sends Path B to its
+         * own output route instead of merging it into Path A. */
+        void setMixer (const float* levels, const float* pans,
+                       const int* separateB, int pairs);
+
         void process (const float* source, float* left, float* right, int numSamples);
 
         float takePeakLevel();

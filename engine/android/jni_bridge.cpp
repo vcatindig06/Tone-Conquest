@@ -155,6 +155,29 @@ extern "C"
             slotValues, outputValues, (int) rows, (int) columns);
     }
 
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetGridMixer (
+        JNIEnv* env, jobject, jfloatArray levels, jfloatArray pans,
+        jintArray separateB, jint pairs)
+    {
+        if (levels == nullptr || pans == nullptr || separateB == nullptr
+            || pairs != TC_GRID_ROWS / 2)
+            return 1;
+        if (env->GetArrayLength (levels) != TC_GRID_ROWS
+            || env->GetArrayLength (pans) != TC_GRID_ROWS
+            || env->GetArrayLength (separateB) != TC_GRID_ROWS / 2)
+            return 1;
+
+        jfloat levelValues[TC_GRID_ROWS] {};
+        jfloat panValues[TC_GRID_ROWS] {};
+        jint separateValues[TC_GRID_ROWS / 2] {};
+        env->GetFloatArrayRegion (levels, 0, TC_GRID_ROWS, levelValues);
+        env->GetFloatArrayRegion (pans, 0, TC_GRID_ROWS, panValues);
+        env->GetIntArrayRegion (separateB, 0, TC_GRID_ROWS / 2, separateValues);
+        return (jint) tc_engine_set_grid_mixer (
+            levelValues, panValues, separateValues, (int) pairs);
+    }
+
     JNIEXPORT jfloat JNICALL
     Java_app_toneconquest_EngineNative_nativeTakePeakLevel (JNIEnv*, jobject)
     {

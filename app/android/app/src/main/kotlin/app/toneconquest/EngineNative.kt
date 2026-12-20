@@ -35,6 +35,12 @@ object EngineNative {
         rows: Int,
         columns: Int,
     ): Int
+    external fun nativeSetGridMixer(
+        levels: FloatArray,
+        pans: FloatArray,
+        separateB: IntArray,
+        pairs: Int,
+    ): Int
     external fun nativeTakePeakLevel(): Float
     external fun nativeTakeStudioGainReductionDb(): Float
     external fun nativeTakeOpticalGainReductionDb(): Float

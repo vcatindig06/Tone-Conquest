@@ -182,6 +182,12 @@ namespace
             useGrid.store (true, std::memory_order_release);
         }
 
+        void setGridMixer (const float* levels, const float* pans, const int* separateB)
+        {
+            grid.setMixer (levels, pans, separateB, TC_GRID_ROWS / 2);
+            useGrid.store (true, std::memory_order_release);
+        }
+
         float takePeakLevel()
         {
             return useGrid.load (std::memory_order_acquire)
@@ -503,6 +509,29 @@ extern "C"
         }
 
         outputCallback.setGridRouting (slots, outputs);
+        return 0;
+    }
+
+    int tc_engine_set_grid_mixer (const float* levels, const float* pans,
+                                  const int* separateB, int pairs)
+    {
+        if (levels == nullptr || pans == nullptr || separateB == nullptr
+            || pairs != TC_GRID_ROWS / 2)
+            return 1;
+        for (int row = 0; row < TC_GRID_ROWS; ++row)
+        {
+            if (! std::isfinite (levels[row]) || levels[row] < 0.0f || levels[row] > 100.0f)
+                return 1;
+            if (! std::isfinite (pans[row]) || pans[row] < 0.0f || pans[row] > 100.0f)
+                return 1;
+        }
+        for (int pair = 0; pair < pairs; ++pair)
+        {
+            if (separateB[pair] != 0 && separateB[pair] != 1)
+                return 1;
+        }
+
+        outputCallback.setGridMixer (levels, pans, separateB);
         return 0;
     }
 

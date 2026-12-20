@@ -81,6 +81,23 @@ class MainActivity : FlutterActivity() {
                                 ) == 0
                             )
                         }
+                        "setGridMixer" -> {
+                            val levels = (call.argument<List<Double>>("levels") ?: emptyList())
+                                .map { it.toFloat() }.toFloatArray()
+                            val pans = (call.argument<List<Double>>("pans") ?: emptyList())
+                                .map { it.toFloat() }.toFloatArray()
+                            val separateB = (call.argument<List<Boolean>>("separateB") ?: emptyList())
+                                .map { if (it) 1 else 0 }.toIntArray()
+                            val pairs = call.argument<Int>("pairs") ?: 0
+                            result.success(
+                                EngineNative.nativeSetGridMixer(
+                                    levels,
+                                    pans,
+                                    separateB,
+                                    pairs,
+                                ) == 0
+                            )
+                        }
                         "takePeakLevel" -> result.success(EngineNative.nativeTakePeakLevel().toDouble())
                         "takeStudioGainReductionDb" -> result.success(EngineNative.nativeTakeStudioGainReductionDb().toDouble())
                         "takeOpticalGainReductionDb" -> result.success(EngineNative.nativeTakeOpticalGainReductionDb().toDouble())

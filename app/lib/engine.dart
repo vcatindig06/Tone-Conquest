@@ -179,6 +179,27 @@ class EngineChannel {
     }
   }
 
+  /// Sets the mixer controls for the two row pairs: rows 1/2 and rows 3/4.
+  /// [levels] and [pans] hold four values (0..100, 50 is neutral).
+  /// [separateB] holds two flags: true sends Path B to its own output route.
+  static Future<bool> setGridMixer({
+    required List<double> levels,
+    required List<double> pans,
+    required List<bool> separateB,
+  }) async {
+    try {
+      return await _channel.invokeMethod<bool>('setGridMixer', {
+            'levels': levels,
+            'pans': pans,
+            'separateB': separateB,
+            'pairs': levels.length ~/ 2,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<double> takePeakLevel() async {
     try {
       return await _channel.invokeMethod<double>('takePeakLevel') ?? 0.0;

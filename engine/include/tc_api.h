@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 15
+#define TC_API_VERSION 16
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -91,6 +91,14 @@ int tc_engine_set_chain_order(const int* blocks, int count);
  * thread. Returns 0 on success. */
 int tc_engine_set_grid_routing(const int* slots, const int* outputs,
                                int rows, int columns);
+
+/* Set the mixer controls for the two row pairs: rows 0/1 and rows 2/3.
+ * levels and pans hold TC_GRID_ROWS normalized values (0..100, 50 is neutral).
+ * separateB holds TC_GRID_ROWS / 2 flags: 1 sends Path B to its own output
+ * route instead of merging it into Path A. Call from the UI thread. Returns 0
+ * on success. */
+int tc_engine_set_grid_mixer(const float* levels, const float* pans,
+                             const int* separateB, int pairs);
 
 /* Parameter identifiers are stable across the C/JNI/Dart boundary.
  * Slider values are normalized 0..100; 50 is neutral for tone controls.

@@ -6,6 +6,10 @@ import 'package:flutter/services.dart';
 
 import 'engine.dart';
 
+const List<double> _defaultMixerLevels = [50, 50, 50, 50];
+const List<double> _defaultMixerPans = [50, 50, 50, 50];
+const List<bool> _defaultMixerSeparateB = [false, false];
+
 class PresetSummary {
   const PresetSummary({
     required this.id,
@@ -84,6 +88,9 @@ class TonePreset {
     this.scenes,
     this.stompAssignments,
     this.activeScene,
+    this.mixerLevels,
+    this.mixerPans,
+    this.mixerSeparateB,
   });
 
   final String name;
@@ -95,6 +102,9 @@ class TonePreset {
   final List<PresetScene?>? scenes;
   final List<List<String>>? stompAssignments;
   final int? activeScene;
+  final List<double>? mixerLevels;
+  final List<double>? mixerPans;
+  final List<bool>? mixerSeparateB;
 
   static const Map<int, int> _legacyV1ParameterMap = {
     0: 0,
@@ -184,6 +194,16 @@ class TonePreset {
 
     final created = DateTime.tryParse(decoded['createdAt']?.toString() ?? '');
     final updated = DateTime.tryParse(decoded['updatedAt']?.toString() ?? '');
+    final mixerJson = decoded['mixer'];
+    final mixerLevels = mixerJson is Map
+        ? _parseMixerValues(mixerJson['levels'])
+        : null;
+    final mixerPans = mixerJson is Map
+        ? _parseMixerValues(mixerJson['pans'])
+        : null;
+    final mixerSeparateB = mixerJson is Map
+        ? _parseMixerSeparate(mixerJson['separateB'])
+        : null;
 
     return TonePreset(
       name: (decoded['name'] as String?)?.trim().isNotEmpty == true
@@ -197,7 +217,30 @@ class TonePreset {
       scenes: _parseScenes(decoded['scenes']),
       stompAssignments: _parseStompAssignments(decoded['stompAssignments']),
       activeScene: _parseActiveScene(decoded['activeScene']),
+      mixerLevels: mixerLevels,
+      mixerPans: mixerPans,
+      mixerSeparateB: mixerSeparateB,
     );
+  }
+
+  static List<double>? _parseMixerValues(Object? raw) {
+    if (raw is! List) return null;
+    final result = List<double>.filled(4, 50);
+    for (var i = 0; i < result.length; i++) {
+      final value = i < raw.length ? raw[i] : null;
+      if (value is num) result[i] = value.toDouble().clamp(0, 100).toDouble();
+    }
+    return result;
+  }
+
+  static List<bool>? _parseMixerSeparate(Object? raw) {
+    if (raw is! List) return null;
+    final result = List<bool>.filled(2, false);
+    for (var i = 0; i < result.length; i++) {
+      final value = i < raw.length ? raw[i] : null;
+      if (value is bool) result[i] = value;
+    }
+    return result;
   }
 
   static List<String?>? _parseChainLayout(Object? raw) {
@@ -266,6 +309,12 @@ class TonePreset {
           for (final ids in stompAssignments!) List<String>.from(ids),
         ],
       if (activeScene != null) 'activeScene': activeScene,
+      if (mixerLevels != null || mixerPans != null || mixerSeparateB != null)
+        'mixer': {
+          if (mixerLevels != null) 'levels': mixerLevels,
+          if (mixerPans != null) 'pans': mixerPans,
+          if (mixerSeparateB != null) 'separateB': mixerSeparateB,
+        },
     });
   }
 
@@ -284,6 +333,11 @@ class TonePreset {
               for (final ids in stompAssignments!) List<String>.from(ids),
             ],
       activeScene: activeScene,
+      mixerLevels: mixerLevels == null ? null : List<double>.from(mixerLevels!),
+      mixerPans: mixerPans == null ? null : List<double>.from(mixerPans!),
+      mixerSeparateB: mixerSeparateB == null
+          ? null
+          : List<bool>.from(mixerSeparateB!),
     );
   }
 }
@@ -692,6 +746,9 @@ class ToneController extends ChangeNotifier {
     for (final ids in defaultStompAssignments) List<String>.from(ids),
   ];
   int _activeScene = 0;
+  List<double> _mixerLevels = List<double>.from(_defaultMixerLevels);
+  List<double> _mixerPans = List<double>.from(_defaultMixerPans);
+  List<bool> _mixerSeparateB = List<bool>.from(_defaultMixerSeparateB);
   int _presetRigRevision = 0;
   double _peak = 0;
   double _studioGainReductionDb = 0;
@@ -725,6 +782,9 @@ class ToneController extends ChangeNotifier {
         for (final ids in _stompAssignments) List<String>.unmodifiable(ids),
       ];
   int get activeScene => _activeScene;
+  List<double> get mixerLevels => List.unmodifiable(_mixerLevels);
+  List<double> get mixerPans => List.unmodifiable(_mixerPans);
+  List<bool> get mixerSeparateB => List.unmodifiable(_mixerSeparateB);
   int get presetRigRevision => _presetRigRevision;
 
   void updateRigState({
@@ -742,6 +802,11 @@ class ToneController extends ChangeNotifier {
         EngineChannel.setGridRouting(
           slots: engineGridSlots(),
           outputs: engineOutputRouting(),
+        );
+        EngineChannel.setGridMixer(
+          levels: _mixerLevels,
+          pans: _mixerPans,
+          separateB: _mixerSeparateB,
         );
         _pushBypassStates();
       }
@@ -808,6 +873,39 @@ class ToneController extends ChangeNotifier {
     if (nativeIndex != null) {
       await EngineChannel.setBypass(nativeIndex, !_engineEnabled(block));
     }
+  }
+
+  Future<void> setMixerLevel(int row, double value) async {
+    if (row < 0 || row > 3) return;
+    _mixerLevels[row] = value.clamp(0, 100).toDouble();
+    notifyListeners();
+    await EngineChannel.setGridMixer(
+      levels: _mixerLevels,
+      pans: _mixerPans,
+      separateB: _mixerSeparateB,
+    );
+  }
+
+  Future<void> setMixerPan(int row, double value) async {
+    if (row < 0 || row > 3) return;
+    _mixerPans[row] = value.clamp(0, 100).toDouble();
+    notifyListeners();
+    await EngineChannel.setGridMixer(
+      levels: _mixerLevels,
+      pans: _mixerPans,
+      separateB: _mixerSeparateB,
+    );
+  }
+
+  Future<void> setMixerSeparateB(int pair, bool value) async {
+    if (pair < 0 || pair > 1) return;
+    _mixerSeparateB[pair] = value;
+    notifyListeners();
+    await EngineChannel.setGridMixer(
+      levels: _mixerLevels,
+      pans: _mixerPans,
+      separateB: _mixerSeparateB,
+    );
   }
 
   static const List<String> nativeBlockOrder = [
@@ -950,6 +1048,11 @@ class ToneController extends ChangeNotifier {
       slots: engineGridSlots(),
       outputs: engineOutputRouting(),
     );
+    await EngineChannel.setGridMixer(
+      levels: _mixerLevels,
+      pans: _mixerPans,
+      separateB: _mixerSeparateB,
+    );
     for (final entry in _parameters.entries) {
       await EngineChannel.setParameter(entry.key, entry.value);
     }
@@ -988,6 +1091,9 @@ class ToneController extends ChangeNotifier {
         for (final ids in _stompAssignments) List<String>.from(ids),
       ],
       activeScene: _activeScene,
+      mixerLevels: List<double>.from(_mixerLevels),
+      mixerPans: List<double>.from(_mixerPans),
+      mixerSeparateB: List<bool>.from(_mixerSeparateB),
     );
   }
 
@@ -1088,6 +1194,11 @@ class ToneController extends ChangeNotifier {
         List<String>.from(ids),
     ];
     _activeScene = preset.activeScene ?? 0;
+    _mixerLevels = List<double>.from(preset.mixerLevels ?? _defaultMixerLevels);
+    _mixerPans = List<double>.from(preset.mixerPans ?? _defaultMixerPans);
+    _mixerSeparateB = List<bool>.from(
+      preset.mixerSeparateB ?? _defaultMixerSeparateB,
+    );
     _presetRigRevision++;
     _currentPresetId = id;
     _currentPresetName = preset.name;
@@ -1114,6 +1225,9 @@ class ToneController extends ChangeNotifier {
       for (final ids in defaultStompAssignments) List<String>.from(ids),
     ];
     _activeScene = 0;
+    _mixerLevels = List<double>.from(_defaultMixerLevels);
+    _mixerPans = List<double>.from(_defaultMixerPans);
+    _mixerSeparateB = List<bool>.from(_defaultMixerSeparateB);
     _presetRigRevision++;
     _currentPresetId = null;
     _currentPresetName = null;
@@ -1165,6 +1279,9 @@ class ToneController extends ChangeNotifier {
             for (final ids in defaultStompAssignments) List<String>.from(ids),
           ],
       activeScene: imported.activeScene ?? 0,
+      mixerLevels: imported.mixerLevels,
+      mixerPans: imported.mixerPans,
+      mixerSeparateB: imported.mixerSeparateB,
     );
     await _repository.save(id, imported.name, normalized.toJson());
     await loadPresets();

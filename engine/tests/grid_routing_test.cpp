@@ -20,11 +20,15 @@ namespace
     };
 
     Peaks render (const std::array<int, rows * columns>& slots,
-                  const std::array<int, rows>& outputs)
+                  const std::array<int, rows>& outputs,
+                  const std::array<float, rows>& levels = { 50.0f, 50.0f, 50.0f, 50.0f },
+                  const std::array<float, rows>& pans = { 50.0f, 50.0f, 50.0f, 50.0f },
+                  const std::array<int, rows / 2>& separateB = { 0, 0 })
     {
         tc::GridRouter router;
         router.prepare (48000.0, tc::ToneChain::maxBlockSize);
         router.setGrid (slots.data(), outputs.data(), rows, columns);
+        router.setMixer (levels.data(), pans.data(), separateB.data(), rows / 2);
         router.reset();
 
         std::vector<float> source ((size_t) blockSize, 0.25f);
@@ -66,8 +70,35 @@ int main()
     std::array<int, rows * columns> branchSlots = slots;
     branchSlots[columns] = static_cast<int> (tc::ToneChain::Block::phaseDoctor);
     const Peaks withBranch = render (branchSlots, splitRoutes);
-    assert (std::fabs (withBranch.left - unit) < 1.0e-4f);
-    assert (std::fabs (withBranch.right - 2.0f * unit) < 1.0e-4f);
+    assert (std::fabs (withBranch.left - 2.0f * unit) < 1.0e-4f);
+    assert (std::fabs (withBranch.right - unit) < 1.0e-4f);
+
+    // Path B uses its own output route when separate output is on.
+    const std::array<int, rows / 2> splitBranch { 1, 0 };
+    const Peaks separated = render (branchSlots, splitRoutes,
+                                   { 50.0f, 50.0f, 50.0f, 50.0f },
+                                   { 50.0f, 50.0f, 50.0f, 50.0f },
+                                   splitBranch);
+    assert (std::fabs (separated.left - unit) < 1.0e-4f);
+    assert (std::fabs (separated.right - 2.0f * unit) < 1.0e-4f);
+
+    // Level 0 mutes a row and level 100 adds 6 dB.
+    const Peaks mutedA = render (slots, leftRoutes,
+                                 { 0.0f, 50.0f, 50.0f, 50.0f });
+    assert (std::fabs (mutedA.left - unit) < 1.0e-4f);
+    assert (mutedA.right < 1.0e-4f);
+    const float boosted = unit * std::pow (10.0f, 6.0f / 20.0f);
+    const Peaks boostedA = render (slots, leftRoutes,
+                                   { 100.0f, 50.0f, 0.0f, 50.0f });
+    assert (std::fabs (boostedA.left - boosted) < 1.0e-4f);
+
+    // Pan hard right on Path A keeps its output route but moves energy
+    // toward the right channel of the stereo fold.
+    const Peaks panned = render (slots, splitRoutes,
+                                 { 50.0f, 50.0f, 0.0f, 50.0f },
+                                 { 100.0f, 50.0f, 50.0f, 50.0f });
+    assert (panned.left < 0.6f * unit);
+    assert (std::fabs (panned.right) < 1.0e-4f);
 
     std::printf ("GRID ROUTING PASS\n");
     return 0;

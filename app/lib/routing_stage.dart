@@ -168,6 +168,7 @@ class RoutingStage extends StatelessWidget {
     required this.branchClosed,
     required this.splitColumns,
     required this.mixerColumns,
+    this.separateB = const [false, false],
     required this.onSlotTap,
     required this.onEmptySlotTap,
     required this.onOutputTap,
@@ -175,6 +176,7 @@ class RoutingStage extends StatelessWidget {
     required this.onToggleBranch,
     required this.onSplitChanged,
     required this.onMixerChanged,
+    this.onMixerLongPress,
     required this.onPresetTap,
     required this.onSave,
     required this.onPrevious,
@@ -201,6 +203,7 @@ class RoutingStage extends StatelessWidget {
   /// Splitter and mixer gap positions for each row pair (rows 1-2 and 3-4).
   final List<int> splitColumns;
   final List<int> mixerColumns;
+  final List<bool> separateB;
 
   final ValueChanged<int> onSlotTap;
   final ValueChanged<int> onEmptySlotTap;
@@ -209,6 +212,7 @@ class RoutingStage extends StatelessWidget {
   final ValueChanged<int> onToggleBranch;
   final void Function(int group, int column) onSplitChanged;
   final void Function(int group, int column) onMixerChanged;
+  final ValueChanged<int>? onMixerLongPress;
   final VoidCallback onPresetTap;
   final VoidCallback onSave;
   final VoidCallback onPrevious;
@@ -250,6 +254,7 @@ class RoutingStage extends StatelessWidget {
                             branchClosed: branchClosed,
                             splitColumns: splitColumns,
                             mixerColumns: mixerColumns,
+                            separateB: separateB,
                           ),
                         ),
                       ),
@@ -379,6 +384,9 @@ class RoutingStage extends StatelessWidget {
           maxColumn: 8,
           step: layout.gapStep(branchCenters),
           onTap: () => onToggleBranch(group),
+          onLongPress: onMixerLongPress == null
+              ? null
+              : () => onMixerLongPress!(group),
           onColumnChanged: (column) => onMixerChanged(group, column),
         ),
       ),
@@ -589,6 +597,7 @@ class _PathToken extends StatefulWidget {
     required this.onColumnChanged,
     this.icon,
     this.onTap,
+    this.onLongPress,
   });
 
   final String? label;
@@ -602,6 +611,7 @@ class _PathToken extends StatefulWidget {
   final double step;
   final ValueChanged<int> onColumnChanged;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   @override
   State<_PathToken> createState() => _PathTokenState();
@@ -642,6 +652,7 @@ class _PathTokenState extends State<_PathToken> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: widget.onTap,
+            onLongPress: widget.onLongPress,
             onHorizontalDragStart: _startDrag,
             onHorizontalDragUpdate: _updateDrag,
             child: Container(
@@ -1130,12 +1141,14 @@ class _RoutingWirePainter extends CustomPainter {
     required this.branchClosed,
     required this.splitColumns,
     required this.mixerColumns,
+    required this.separateB,
   });
 
   final _StageLayout layout;
   final List<bool> branchClosed;
   final List<int> splitColumns;
   final List<int> mixerColumns;
+  final List<bool> separateB;
 
   bool _isClosed(int index) =>
       index < branchClosed.length && branchClosed[index];
@@ -1177,10 +1190,21 @@ class _RoutingWirePainter extends CustomPainter {
         line,
       );
 
-      // Splitter drops from Path A into Path B. Mixer brings Path B back to
-      // Path A with rounded corners, matching Quad Cortex split/mix lines.
+      // Splitter drops from Path A into Path B. When Path B has its own
+      // output, the branch line runs straight to the branch output. Otherwise
+      // the mixer brings Path B back to Path A with rounded corners.
+      final separate = group < separateB.length && separateB[group];
       final branchPath = Path()..moveTo(splitX, mainY);
-      if (mixX > splitX + 6) {
+      if (separate) {
+        final radius = math.min(18.0, math.max(0.0, (mixX - splitX) / 2));
+        branchPath.lineTo(splitX, branchY - radius);
+        if (radius > 0) {
+          branchPath.quadraticBezierTo(splitX, branchY, splitX + radius, branchY);
+        } else {
+          branchPath.lineTo(splitX, branchY);
+        }
+        branchPath.lineTo(layout.outputX, branchY);
+      } else if (mixX > splitX + 6) {
         final radius = math.min(18.0, (mixX - splitX) / 2);
         branchPath.lineTo(splitX, branchY - radius);
         branchPath.quadraticBezierTo(splitX, branchY, splitX + radius, branchY);
@@ -1214,6 +1238,10 @@ class _RoutingWirePainter extends CustomPainter {
     if (oldDelegate.mixerColumns.length != mixerColumns.length) return true;
     for (var i = 0; i < mixerColumns.length; i++) {
       if (oldDelegate.mixerColumns[i] != mixerColumns[i]) return true;
+    }
+    if (oldDelegate.separateB.length != separateB.length) return true;
+    for (var i = 0; i < separateB.length; i++) {
+      if (oldDelegate.separateB[i] != separateB[i]) return true;
     }
     return false;
   }

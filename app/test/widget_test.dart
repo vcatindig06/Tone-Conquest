@@ -1690,6 +1690,111 @@ void main() {
     expect(sentSlots![17], -1);
   });
 
+  test('controller sends mixer controls to the engine and persists them in presets', () async {
+    List<double>? sentLevels;
+    List<double>? sentPans;
+    List<bool>? sentSeparate;
+    var savedJson = '';
+    const mixerPreset = '{"schemaVersion":9,"name":"Mix","parameters":{},"bypass":{},"mixer":{"levels":[60,70,80,90],"pans":[40,45,55,60],"separateB":[true,false]}}';
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_engineChannel, (call) async {
+      switch (call.method) {
+        case 'listPresets':
+          return <Map<String, Object?>>[
+            {'id': 'mix', 'name': 'Mix', 'updatedAt': 0},
+          ];
+        case 'savePreset':
+          final arguments = call.arguments as Map<Object?, Object?>;
+          savedJson = arguments['json'] as String;
+          return true;
+        case 'loadPreset':
+          return mixerPreset;
+        case 'setGridMixer':
+          final arguments = call.arguments as Map<Object?, Object?>;
+          sentLevels = (arguments['levels'] as List).cast<double>();
+          sentPans = (arguments['pans'] as List).cast<double>();
+          sentSeparate = (arguments['separateB'] as List).cast<bool>();
+          return true;
+        default:
+          return true;
+      }
+    });
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await controller.setMixerLevel(1, 72);
+    await controller.setMixerPan(2, 25);
+    await controller.setMixerSeparateB(0, true);
+    expect(sentLevels, [50, 72, 50, 50]);
+    expect(sentPans, [50, 50, 25, 50]);
+    expect(sentSeparate, [true, false]);
+
+    await controller.saveCurrentPreset('Mix');
+    final saved = TonePreset.fromJson(savedJson);
+    expect(saved.mixerLevels, [50, 72, 50, 50]);
+    expect(saved.mixerPans, [50, 50, 25, 50]);
+    expect(saved.mixerSeparateB, [true, false]);
+
+    await controller.loadPreset('mix');
+    expect(controller.mixerLevels, [60, 70, 80, 90]);
+    expect(controller.mixerPans, [40, 45, 55, 60]);
+    expect(controller.mixerSeparateB, [true, false]);
+
+    await controller.loadEmptyPreset();
+    expect(controller.mixerLevels, [50, 50, 50, 50]);
+    expect(controller.mixerPans, [50, 50, 50, 50]);
+    expect(controller.mixerSeparateB, [false, false]);
+  });
+
+  testWidgets('mixer dialog edits level, pan, and separate output per row pair',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('rig-mixer-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('Mixer · Rows 1–2'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-level-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-pan-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-level-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-pan-1')), findsOneWidget);
+
+    Future<void> stepUp(String key) async {
+      await tester.tap(find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.byKey(const ValueKey('rig-step-up')),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    await stepUp('rig-mixer-level-1');
+    expect(controller.mixerLevels[1], 51);
+    await stepUp('rig-mixer-level-1');
+    expect(controller.mixerLevels[1], 52);
+    await stepUp('rig-mixer-pan-0');
+    await stepUp('rig-mixer-pan-0');
+    await tester.tap(find.byKey(const ValueKey('rig-mixer-separate-0')));
+    await tester.pumpAndSettle();
+    expect(controller.mixerLevels[1], 52);
+    expect(controller.mixerPans[0], 52);
+    expect(controller.mixerSeparateB[0], isTrue);
+    expect(controller.mixerSeparateB[1], isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('rig-mixer-close')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-mixer-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Mixer · Rows 3–4'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-level-3')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-pan-3')), findsOneWidget);
+  });
+
   testWidgets('native parameter controls retain editable state locally',
       (WidgetTester tester) async {
     final controller = ToneController();
