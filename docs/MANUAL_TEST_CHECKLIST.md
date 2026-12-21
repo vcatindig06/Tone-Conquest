@@ -10,6 +10,8 @@
 - [ ] Confirm the target slot highlights before dropping and the dragged block remains legible.
 - [ ] Confirm the main and parallel signal lanes are visibly connected; close and reopen a branch and check its wire state.
 - [ ] Use Undo and Redo after moving or removing an effect.
+- [ ] Close and reopen a parallel split path, then Undo/Redo and confirm both branch visibility and every affected FX bypass state are restored.
+- [ ] After Undo, make a different edit and confirm the old Redo path is discarded.
 - [ ] Resize the parameter dock with its handle and close it without changing the selected block's parameters.
 
 ## Preset, scene, and stomp workflow
