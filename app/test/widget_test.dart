@@ -17,6 +17,7 @@ bool _mockNamModelLoaded = false;
 int _mockEngineSampleRate = 0;
 final List<Map<Object?, Object?>> _metronomeWrites = [];
 final List<Map<Object?, Object?>> _parameterWrites = [];
+final List<Map<Object?, Object?>> _bypassWrites = [];
 
 
 class _SeededRigShell extends StatelessWidget {
@@ -73,6 +74,7 @@ void main() {
     _mockEngineSampleRate = 0;
     _metronomeWrites.clear();
     _parameterWrites.clear();
+    _bypassWrites.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_engineChannel, (call) async {
       switch (call.method) {
@@ -179,6 +181,10 @@ void main() {
           );
           return true;
         case 'setBypass':
+          _bypassWrites.add(
+            Map<Object?, Object?>.from(call.arguments as Map),
+          );
+          return true;
         case 'setChainOrder':
           return true;
         case 'takePeakLevel':
@@ -1662,23 +1668,64 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     expect(controller.enabled('amp'), isTrue);
     expect(controller.enabled('cab_chime'), isTrue);
 
+    final ampNative = nativeBlockOrder.indexOf('amp');
+    final cabNative = nativeBlockOrder.indexOf('cab_chime');
+    _bypassWrites.clear();
     await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-0')));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Create parallel split path'), findsNWidgets(2));
     expect(controller.enabled('amp'), isFalse);
     expect(controller.enabled('cab_chime'), isFalse);
+    expect(
+      _bypassWrites.any((write) =>
+          write['block'] == ampNative && write['bypassed'] == true),
+      isTrue,
+      reason: 'Closing the branch must bypass the native amp stage.',
+    );
+    expect(
+      _bypassWrites.any((write) =>
+          write['block'] == cabNative && write['bypassed'] == true),
+      isTrue,
+      reason: 'Closing the branch must bypass the native cab stage.',
+    );
 
+    _bypassWrites.clear();
     await tester.tap(find.byKey(const ValueKey('rig-undo')));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Close parallel split path'), findsOneWidget);
     expect(controller.enabled('amp'), isTrue);
     expect(controller.enabled('cab_chime'), isTrue);
+    expect(
+      _bypassWrites.any((write) =>
+          write['block'] == ampNative && write['bypassed'] == false),
+      isTrue,
+      reason: 'Undo must re-enable the native amp stage.',
+    );
+    expect(
+      _bypassWrites.any((write) =>
+          write['block'] == cabNative && write['bypassed'] == false),
+      isTrue,
+      reason: 'Undo must re-enable the native cab stage.',
+    );
 
+    _bypassWrites.clear();
     await tester.tap(find.byKey(const ValueKey('rig-redo')));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Create parallel split path'), findsNWidgets(2));
     expect(controller.enabled('amp'), isFalse);
     expect(controller.enabled('cab_chime'), isFalse);
+    expect(
+      _bypassWrites.any((write) =>
+          write['block'] == ampNative && write['bypassed'] == true),
+      isTrue,
+      reason: 'Redo must restore the native amp bypass state.',
+    );
+    expect(
+      _bypassWrites.any((write) =>
+          write['block'] == cabNative && write['bypassed'] == true),
+      isTrue,
+      reason: 'Redo must restore the native cab bypass state.',
+    );
   });
 
   testWidgets('occupied FX slots swap and undo without moving fixed input',
