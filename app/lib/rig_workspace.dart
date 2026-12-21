@@ -715,9 +715,11 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         unawaited(widget.controller.setEnabled(enabled.key, enabled.value));
       }
     }
+    // I/O endpoints use negative sentinel slots (-1 and -2); only clear
+    // a selection when it referred to an FX slot removed by the restore.
     if (_selectedSlot != null &&
-        (_selectedSlot! < 0 ||
-            _selectedSlot! >= _chain.length ||
+        _selectedSlot! >= 0 &&
+        (_selectedSlot! >= _chain.length ||
             _chain[_selectedSlot!] == null)) {
       _selectedSlot = null;
     }
