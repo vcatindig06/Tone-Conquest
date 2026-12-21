@@ -34,3 +34,10 @@
 - Use `ToneRadii` tokens for repeated control, tile, panel, and card corners.
 - Use `ToneControlMetrics` for reusable control dimensions. Interactive hit areas must be at least 44 px, including compact mode controls, branch toggles, and parameter paging.
 - Avoid adding new raw numeric spacing or radius values to reusable widgets. Add a semantic token first when a new size is genuinely required.
+
+
+## Stomp family assignments
+- A family assignment (Cab or EQ) targets every matching bypass-capable block currently in the active rig, not only the first match.
+- A switch enables all assigned blocks when all are bypassed; otherwise it bypasses all assigned blocks.
+- Unassigned blocks are never changed by a family switch.
+- Persist switch assignments and active scene selection with the current preset/session.
