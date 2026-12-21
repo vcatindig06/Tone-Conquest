@@ -220,8 +220,9 @@ int main()
         const float mainExpected = 0.25f * std::pow (10.0f, 12.0f / 20.0f)
                                    * std::pow (10.0f, 9.0f / 20.0f);
         const float branchExpected = 0.25f * std::pow (10.0f, 9.0f / 20.0f);
-        assert (std::fabs (left[blockSize - 1] - mainExpected * half) < 1.0e-3f);
-        assert (std::fabs (right[blockSize - 1] - (mainExpected + branchExpected) * half) < 1.0e-3f);
+        const float combinedExpected = (mainExpected + branchExpected) * half;
+        assert (std::fabs (left[blockSize - 1] - combinedExpected) < 1.0e-3f);
+        assert (std::fabs (right[blockSize - 1] - combinedExpected) < 1.0e-3f);
     }
 
     // A main-path effect placed after the split must not feed backwards into
@@ -255,8 +256,9 @@ int main()
         const float unit = 0.25f * std::pow (10.0f, 9.0f / 20.0f);
         const float mainExpected = unit * std::pow (10.0f, 12.0f / 20.0f);
         const float branchExpected = unit * std::pow (10.0f, -12.0f / 20.0f);
-        assert (std::fabs (left[blockSize - 1] - mainExpected * half) < 1.0e-3f);
-        assert (std::fabs (right[blockSize - 1] - (mainExpected + branchExpected) * half) < 1.0e-3f);
+        const float combinedExpected = (mainExpected + branchExpected) * half;
+        assert (std::fabs (left[blockSize - 1] - combinedExpected) < 1.0e-3f);
+        assert (std::fabs (right[blockSize - 1] - combinedExpected) < 1.0e-3f);
     }
 
     // A stereo effect on a row must keep a different left and right image, and

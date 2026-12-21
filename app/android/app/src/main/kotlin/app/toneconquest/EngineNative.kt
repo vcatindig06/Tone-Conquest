@@ -50,6 +50,8 @@ object EngineNative {
         pairs: Int,
     ): Int
     external fun nativeTakePeakLevel(): Float
+    external fun nativeReadOutputMetrics(): FloatArray
+    external fun nativeOutputChannelCount(): Int
     external fun nativeTakeStudioGainReductionDb(): Float
     external fun nativeTakeOpticalGainReductionDb(): Float
     external fun nativeTakeVintageGainReductionDb(): Float
