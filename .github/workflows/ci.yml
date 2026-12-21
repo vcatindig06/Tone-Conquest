@@ -117,3 +117,17 @@ jobs:
           name: app-debug-apk
           path: app/build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 14
+
+      # Verify real Android audio callback buffers on a two-channel emulator.
+      # Audio remains enabled so the engine can open the emulator output.
+      - name: Verify stereo pan on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot -camera-back none -camera-front none
+          script: |
+            cd app/android
+            ./gradlew --no-daemon connectedDebugAndroidTest

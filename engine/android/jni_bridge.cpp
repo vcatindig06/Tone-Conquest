@@ -273,6 +273,23 @@ extern "C"
         return (jfloat) tc_engine_take_peak_level();
     }
 
+    JNIEXPORT jfloatArray JNICALL
+    Java_app_toneconquest_EngineNative_nativeReadOutputMetrics (JNIEnv* env, jobject)
+    {
+        jfloat values[3] { 0.0f, 0.0f, 0.0f };
+        tc_engine_read_output_metrics (values, 3);
+        jfloatArray result = env->NewFloatArray (3);
+        if (result != nullptr)
+            env->SetFloatArrayRegion (result, 0, 3, values);
+        return result;
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeOutputChannelCount (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_output_channel_count();
+    }
+
     JNIEXPORT jfloat JNICALL
     Java_app_toneconquest_EngineNative_nativeTakeStudioGainReductionDb (JNIEnv*, jobject)
     {

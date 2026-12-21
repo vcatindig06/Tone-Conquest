@@ -185,6 +185,15 @@ int tc_engine_nam_model_loaded(void);
 /* Peak output level since the previous read, normalized 0..1. */
 float tc_engine_take_peak_level(void);
 
+/* Read RMS measurements from the most recent audio-device callback:
+ * metrics[0] = left RMS, metrics[1] = right RMS, metrics[2] = RMS(L - R).
+ * count must be at least 3. Mono output reports right RMS as zero. */
+int tc_engine_read_output_metrics(float* metrics, int count);
+
+/* Number of live output channels observed by the audio callback:
+ * 0 when stopped, 1 for mono, 2 for stereo. */
+int tc_engine_output_channel_count(void);
+
 /* Current Gate FX gain reduction in dB, from 0 to 80. */
 float tc_engine_gate_gain_reduction_db(void);
 
