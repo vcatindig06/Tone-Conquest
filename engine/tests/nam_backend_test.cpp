@@ -315,6 +315,13 @@ int main()
         const std::array<int, tc::GridRouter::rowCount> routes { 0, 1, 1, 1 };
         grid.setGrid(slots.data(), routes.data(),
                      tc::GridRouter::rowCount, tc::GridRouter::columnCount);
+        // The second main row is a live input lane by default. Mute that
+        // unused pair so this integration check measures only the NAM row.
+        const std::array<float, tc::GridRouter::rowCount> gridLevels { 50.0f, 0.0f, 0.0f, 0.0f };
+        const std::array<float, tc::GridRouter::rowCount> gridPans { 50.0f, 50.0f, 50.0f, 50.0f };
+        const std::array<int, tc::GridRouter::rowCount / 2> mergedPaths { 0, 0 };
+        grid.setMixer(gridLevels.data(), gridPans.data(), mergedPaths.data(),
+                      tc::GridRouter::rowCount / 2);
         for (int block = 0; block < tc::ToneChain::blockCount; ++block)
             grid.setBypass(static_cast<tc::ToneChain::Block>(block), true);
         grid.setBypass(tc::ToneChain::Block::namAmp, false);
