@@ -334,8 +334,13 @@ int main()
             return 1;
 
         const auto gridTone = renderSteadyTone(grid, 1000.0f);
-        if (!require(closeRatio(gridTone.left / gridTone.input, outputTrim, 0.02),
-                     "NAM grid route applies the default capture controls"))
+        // The grid's default center pan is equal-power, so each output channel
+        // carries the captured signal at -3 dB relative to the mono chain.
+        const double centeredGridGain = outputTrim * 0.7071067811865476;
+        if (!require(closeRatio(gridTone.left / gridTone.input, centeredGridGain, 0.02),
+                     "NAM grid route applies default capture controls and center pan")
+            || !require(closeRatio(gridTone.right / gridTone.input, centeredGridGain, 0.02),
+                        "NAM grid route preserves the centered stereo capture output"))
             return 1;
 
         if (!require(grid.unloadNamModel() == 0, "grid NAM unload was accepted"))
