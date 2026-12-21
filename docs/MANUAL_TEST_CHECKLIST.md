@@ -59,3 +59,12 @@ Host tests verify the tuner against a synthetic 440 Hz tone and verify metronome
 - [ ] Change audio device/sample rate and confirm an incompatible capture falls back safely without crashing.
 - [ ] Confirm the Library distinguishes a saved/selected capture from a capture actually loaded in the engine; retry loading after a device-rate fallback.
 - [ ] Replace a capture while audio is running; confirm a clean block-boundary model handoff.
+
+## Android stereo pan regression
+
+- [ ] Run `StereoPanDeviceTest` on an Android emulator or a stereo-capable Android output device.
+- [ ] Confirm the test detects at least two output channels before measuring the stereo chorus.
+- [ ] At full-left pan, confirm left-channel output remains above the noise floor and right-channel output is effectively silent.
+- [ ] At center pan, confirm both channels remain active and retain distinct stereo content rather than collapsing to mono.
+- [ ] At full-right pan, confirm right-channel output remains above the noise floor and left-channel output is effectively silent.
+- [ ] Repeat on a physical stereo audio interface when available; emulator output-channel validation does not replace end-to-end hardware listening.
