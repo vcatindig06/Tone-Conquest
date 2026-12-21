@@ -2391,6 +2391,37 @@ test('controller sends grid layout and output routes to the engine', () async {
     expect(find.byKey(const ValueKey('rig-mixer-pan-1')), findsOneWidget);
   });
 
+  test('recalled scene state is persisted and restored for the next session', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final first = ToneController();
+    await first.setParameter(8, 12);
+
+    await first.applyState(
+      parameters: {
+        8: 84,
+        9: 140,
+        ToneController.parameterCount: 42,
+      },
+      enabledStates: {
+        'drive': false,
+        'gate': false,
+        'gate_adaptive': true,
+      },
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    first.dispose();
+
+    final restored = ToneController();
+    addTearDown(restored.dispose);
+    expect(await restored.restoreLastSession(), isTrue);
+    expect(restored.parameter(8), 84);
+    expect(restored.parameter(9), 100);
+    expect(restored.enabled('drive'), isFalse);
+    expect(restored.enabled('gate'), isFalse);
+    expect(restored.enabled('gate_adaptive'), isTrue);
+    expect(restored.enabled('gate_sidechain'), isFalse);
+  });
+
   test('last edited rig is restored across controller instances', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final first = ToneController();
