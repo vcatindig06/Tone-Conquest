@@ -44,6 +44,61 @@ namespace
         }
         return peaks;
     }
+
+    struct StereoBlock
+    {
+        std::array<float, blockSize> left {};
+        std::array<float, blockSize> right {};
+    };
+
+    StereoBlock renderStereoChorus (float pan)
+    {
+        tc::GridRouter router;
+        router.prepare (48000.0, tc::ToneChain::maxBlockSize);
+
+        std::array<int, rows * columns> slots {};
+        slots.fill (-1);
+        slots[0] = static_cast<int> (tc::ToneChain::Block::stereoChorus);
+
+        const std::array<int, rows> routes { 0, 1, 0, 1 };
+        const std::array<float, rows> levels { 50.0f, 0.0f, 0.0f, 0.0f };
+        const std::array<float, rows> pans { pan, 50.0f, 50.0f, 50.0f };
+        const std::array<int, rows / 2> separateB { 0, 0 };
+        router.setGrid (slots.data(), routes.data(), rows, columns);
+        router.setMixer (levels.data(), pans.data(), separateB.data(), rows / 2);
+
+        // Full-wet stereo chorus with different left and right delay motion.
+        router.setParameter (328, 50.0f);  // Rate
+        router.setParameter (329, 100.0f); // Depth
+        router.setParameter (330, 50.0f);  // Delay
+        router.setParameter (331, 0.0f);   // Feedback
+        router.setParameter (332, 50.0f);  // Width
+        router.setParameter (333, 100.0f); // Tone
+        router.setParameter (334, 100.0f); // Mix
+        router.setParameter (335, 0.0f);   // Sync
+        router.reset();
+
+        std::array<float, blockSize> source {};
+        std::array<float, blockSize> left {};
+        std::array<float, blockSize> right {};
+        constexpr double twoPi = 6.28318530717958647692;
+        constexpr int settleBlocks = 80;
+        for (int block = 0; block < settleBlocks; ++block)
+        {
+            for (int i = 0; i < blockSize; ++i)
+            {
+                const double time = (double) (block * blockSize + i) / 48000.0;
+                source[(size_t) i] = 0.25f * (float) std::sin (twoPi * 440.0 * time)
+                                     + 0.12f * (float) std::sin (twoPi * 660.0 * time);
+            }
+            router.process (source.data(), left.data(), right.data(), blockSize);
+        }
+
+        StereoBlock out;
+        out.left = left;
+        out.right = right;
+        return out;
+    }
 }
 
 int main()
@@ -202,6 +257,53 @@ int main()
         const float branchExpected = unit * std::pow (10.0f, -12.0f / 20.0f);
         assert (std::fabs (left[blockSize - 1] - mainExpected * half) < 1.0e-3f);
         assert (std::fabs (right[blockSize - 1] - (mainExpected + branchExpected) * half) < 1.0e-3f);
+    }
+
+    // A stereo effect on a row must keep a different left and right image, and
+    // panning must scale those two channels independently instead of folding
+    // the row to mono first.
+    {
+        const StereoBlock center = renderStereoChorus (50.0f);
+        const StereoBlock quarterRight = renderStereoChorus (75.0f);
+        const StereoBlock hardLeft = renderStereoChorus (0.0f);
+        const StereoBlock hardRight = renderStereoChorus (100.0f);
+
+        float energy = 0.0f;
+        float difference = 0.0f;
+        float leftPeak = 0.0f;
+        float rightPeak = 0.0f;
+        for (int i = 0; i < blockSize; ++i)
+        {
+            const float left = center.left[(size_t) i];
+            const float right = center.right[(size_t) i];
+            energy += left * left + right * right;
+            const float delta = left - right;
+            difference += delta * delta;
+            leftPeak = std::max (leftPeak, std::fabs (left));
+            rightPeak = std::max (rightPeak, std::fabs (right));
+        }
+        assert (leftPeak > 0.01f);
+        assert (rightPeak > 0.01f);
+        assert (difference > energy * 0.05f);
+
+        const float centerGain = 0.70710678f;
+        const float quarterLeftScale = 0.38268343f / centerGain;
+        const float quarterRightScale = 0.92387953f / centerGain;
+        for (int i = 0; i < blockSize; ++i)
+        {
+            const float left = center.left[(size_t) i];
+            const float right = center.right[(size_t) i];
+            assert (std::fabs (quarterRight.left[(size_t) i]
+                               - left * quarterLeftScale) < 1.0e-4f);
+            assert (std::fabs (quarterRight.right[(size_t) i]
+                               - right * quarterRightScale) < 1.0e-4f);
+            assert (std::fabs (hardLeft.left[(size_t) i]
+                               - left / centerGain) < 1.0e-4f);
+            assert (std::fabs (hardLeft.right[(size_t) i]) < 1.0e-4f);
+            assert (std::fabs (hardRight.left[(size_t) i]) < 1.0e-4f);
+            assert (std::fabs (hardRight.right[(size_t) i]
+                               - right / centerGain) < 1.0e-4f);
+        }
     }
 
     std::printf ("GRID ROUTING PASS\n");
