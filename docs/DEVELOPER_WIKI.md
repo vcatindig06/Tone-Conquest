@@ -28,7 +28,8 @@ quickstart.
 - `nativeBlockOrder` maps app block identifiers to native stage identifiers.
   Keep it consistent with the effect catalog and engine stage definitions.
 - The grid contains 32 app slots. Empty slots are sent as `-1`; native routing
-  expects four rows and eight columns, with each row routed to Out 1 or Out 2.
+  expects four rows and eight columns, with each row assigned to Out 1 or Out 2.
+  Output routes select endpoints; mixer pan controls true left/right placement.
 - Main-lane splits feed a parallel branch from the post-column-4 signal and
   rejoin at the output mixer. Keep the visual split/merge in `routing_stage.dart`
   consistent with the DSP routing in `chain.*`.

@@ -1276,9 +1276,11 @@ class ToneController extends ChangeNotifier {
   }
 
   /// Output route for each grid row: 0 for Out 1, 1 for Out 2.
+  /// Defaults alternate by lane so pair-left/right channel wiring is not
+  /// implied; stereo placement is controlled by the mixer pan.
   List<int> engineOutputRouting([List<String?>? layout]) {
     final source = layout ?? _chainLayout;
-    final routes = <int>[0, 0, 1, 1];
+    final routes = <int>[0, 1, 0, 1];
     for (var row = 0; row < 4; row++) {
       for (var column = 0; column < 8; column++) {
         final index = row * 8 + column;

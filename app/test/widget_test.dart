@@ -2081,7 +2081,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     expect(lastGridSlots![7], -1);
     expect(lastGridSlots![8], 5);
     expect(lastGridSlots![14], 4);
-    expect(lastGridOutputs, [0, 0, 1, 1]);
+    expect(lastGridOutputs, [0, 1, 0, 1]);
   });
 
   testWidgets('preset dropdown loads empty slots and arrows cycle through all ten presets',
@@ -2271,7 +2271,7 @@ test('controller sends grid layout and output routes to the engine', () async {
     controller.updateRigState(chainLayout: layout);
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    expect(sentRoutes, [1, 0, 0, 1]);
+    expect(sentRoutes, [1, 1, 0, 1]);
     expect(sentSlots, isNotNull);
     expect(sentSlots!.length, 32);
     expect(sentSlots![1], 50);

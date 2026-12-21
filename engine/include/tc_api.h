@@ -96,18 +96,20 @@ int tc_engine_set_chain_order(const int* blocks, int count);
 
 /* Set the four-row grid routing. slots holds TC_GRID_ROWS * TC_GRID_COLUMNS
  * native block IDs, one per slot, or -1 for an empty slot. outputs holds
- * TC_GRID_ROWS route IDs: 0 sends the row to Out 1 (left), 1 sends it to
- * Out 2 (right). Rows are processed as parallel lanes. Call from the UI
- * thread. Returns 0 on success. */
+ * TC_GRID_ROWS route IDs: 0 selects Out 1, 1 selects Out 2. Output routes
+ * choose the routing endpoint; they do not force a left/right channel.
+ * Rows are processed as stereo lanes and mixed by the mixer pan. Call from
+ * the UI thread. Returns 0 on success. */
 int tc_engine_set_grid_routing(const int* slots, const int* outputs,
                                int rows, int columns);
 
 /* Set the mixer controls for the two row pairs: rows 0/1 and rows 2/3.
- * levels and pans hold TC_GRID_ROWS normalized values (0..100, 50 is neutral).
- * The row's output route picks its side at pan 50; panning toward the other
- * side blends the row there with an equal-power curve. separateB holds
- * TC_GRID_ROWS / 2 flags: 1 sends Path B to its own output route instead of
- * merging it into Path A. Call from the UI thread. Returns 0 on success. */
+ * levels and pans hold TC_GRID_ROWS normalized values (0..100). Pan is a true
+ * stereo pan: 0 is hard left, 50 is center (equal power on both channels), and
+ * 100 is hard right. It is independent of the row's Out 1/Out 2 route.
+ * separateB holds TC_GRID_ROWS / 2 flags: 1 sends Path B to its own output
+ * route instead of merging it into Path A. Call from the UI thread. Returns 0
+ * on success. */
 int tc_engine_set_grid_mixer(const float* levels, const float* pans,
                              const int* separateB, int pairs);
 

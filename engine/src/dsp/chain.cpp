@@ -4422,26 +4422,14 @@ namespace tc
                 : ((value - 50.0f) * 0.12f);
             return std::pow (10.0f, db / 20.0f);
         };
-        auto panGains = [] (float normalized, int route, float& leftGain, float& rightGain)
+        auto panGains = [] (float normalized, float& leftGain, float& rightGain)
         {
+            // True stereo pan: 0 is hard left, 50 is centered, 100 is hard
+            // right. The equal-power curve is independent of output route.
             const float pan = std::clamp ((normalized - 50.0f) / 50.0f, -1.0f, 1.0f);
-            // Pan 50 keeps the row on its output route. Panning toward the
-            // other side blends the row there with an equal-power curve.
-            const float amount = route == 0 ? std::max (pan, 0.0f)
-                                            : std::max (-pan, 0.0f);
-            const float angle = amount * 1.57079632679f;
-            const float home = std::cos (angle);
-            const float other = std::sin (angle);
-            if (route == 0)
-            {
-                leftGain = home;
-                rightGain = other;
-            }
-            else
-            {
-                leftGain = other;
-                rightGain = home;
-            }
+            const float angle = (pan + 1.0f) * 0.78539816339f;
+            leftGain = std::cos (angle);
+            rightGain = std::sin (angle);
         };
 
         std::array<float, (size_t) ToneChain::maxBlockSize> mainLeft {};
@@ -4485,35 +4473,31 @@ namespace tc
                 impl->levels[(size_t) mainRow].load (std::memory_order_relaxed));
             const float branchGain = levelGain (
                 impl->levels[(size_t) branchRow].load (std::memory_order_relaxed));
-            const int routeA = std::clamp (
-                impl->routes[(size_t) mainRow].load (std::memory_order_relaxed), 0, 1);
-            const int routeB = std::clamp (
-                impl->routes[(size_t) branchRow].load (std::memory_order_relaxed), 0, 1);
-            const bool separate = impl->separateB[(size_t) group].load (
-                std::memory_order_relaxed) != 0;
-            const int homeA = routeA;
-            const int homeB = separate ? routeB : routeA;
-
             float aPanL = 1.0f;
             float aPanR = 0.0f;
             float bPanL = 1.0f;
             float bPanR = 0.0f;
-            panGains (impl->pans[(size_t) mainRow].load (std::memory_order_relaxed), homeA, aPanL, aPanR);
-            panGains (impl->pans[(size_t) branchRow].load (std::memory_order_relaxed), homeB, bPanL, bPanR);
+            panGains (impl->pans[(size_t) mainRow].load (std::memory_order_relaxed), aPanL, aPanR);
+            panGains (impl->pans[(size_t) branchRow].load (std::memory_order_relaxed), bPanL, bPanR);
+
+            const float aLeftGain = mainGain * aPanL;
+            const float aRightGain = mainGain * aPanR;
+            const float bLeftGain = branchGain * bPanL;
+            const float bRightGain = branchGain * bPanR;
 
             for (int i = 0; i < numSamples; ++i)
             {
-                const float monoA = 0.5f * mainGain
-                    * (mainLeft[(size_t) i] + mainRight[(size_t) i]);
-                left[i] += monoA * aPanL;
-                right[i] += monoA * aPanR;
+                // Keep the row's own stereo image; pan only scales the left
+                // and right channels instead of folding the row to mono.
+                float outLeft = mainLeft[(size_t) i] * aLeftGain;
+                float outRight = mainRight[(size_t) i] * aRightGain;
                 if (branchActive)
                 {
-                    const float monoB = 0.5f * branchGain
-                        * (branchLeft[(size_t) i] + branchRight[(size_t) i]);
-                    left[i] += monoB * bPanL;
-                    right[i] += monoB * bPanR;
+                    outLeft += branchLeft[(size_t) i] * bLeftGain;
+                    outRight += branchRight[(size_t) i] * bRightGain;
                 }
+                left[i] += outLeft;
+                right[i] += outRight;
             }
         }
 

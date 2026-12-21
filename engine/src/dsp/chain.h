@@ -207,11 +207,11 @@ namespace tc
         void setGrid (const int* slots, const int* outputs, int rows, int columns);
 
         /* Mixer controls for the two row pairs: rows 0/1 and rows 2/3.
-         * levels and pans hold rowCount normalized values (0..100, 50 is
-         * neutral). The row's output route picks its side at pan 50; panning
-         * toward the other side blends the row there with an equal-power
-         * curve. separateB holds rowCount / 2 flags: 1 sends Path B to its
-         * own output route instead of merging it into Path A. */
+         * levels and pans hold rowCount normalized values (0..100). Pan is a
+         * true stereo control: 0 is hard left, 50 is centered (equal power on
+         * both channels), and 100 is hard right. It scales the row's stereo
+         * signal and is independent of the row's output route. separateB
+         * holds rowCount / 2 flags for Path B's own output route. */
         void setMixer (const float* levels, const float* pans,
                        const int* separateB, int pairs);
 
