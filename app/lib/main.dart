@@ -1,5 +1,10 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import 'brand.dart';
 
 import 'rig_workspace.dart' as rig;
 
@@ -9,7 +14,7 @@ import 'presets.dart';
 const Color _slate0 = Color(0xFF0B1320);
 const Color _slate1 = Color(0xFF1E293B);
 const Color _slate2 = Color(0xFF94A3B8);
-const Color _cyan = Color(0xFF38BDF8);
+const Color _cyan = toneConquestOrange;
 const Color _teal = Color(0xFF50ACB8);
 const Color _white = Color(0xFFE2E8F0);
 const String _legalNote =
@@ -49,12 +54,49 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
+        fontFamily: toneConquestFontFamily,
         scaffoldBackgroundColor: _slate0,
         colorScheme: const ColorScheme.dark(
           surface: _slate0,
           primary: _cyan,
           secondary: _teal,
           onSurface: _white,
+        ),
+        textTheme: const TextTheme(
+          titleLarge: TextStyle(fontSize: ToneTypeScale.headline, fontWeight: FontWeight.w800),
+          titleMedium: TextStyle(fontSize: ToneTypeScale.title, fontWeight: FontWeight.w700),
+          titleSmall: TextStyle(fontSize: ToneTypeScale.label, fontWeight: FontWeight.w700),
+          bodyLarge: TextStyle(fontSize: ToneTypeScale.label),
+          bodyMedium: TextStyle(fontSize: ToneTypeScale.body),
+          bodySmall: TextStyle(fontSize: ToneTypeScale.bodySmall),
+          labelLarge: TextStyle(fontSize: ToneTypeScale.label, fontWeight: FontWeight.w700),
+          labelMedium: TextStyle(fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w600),
+          labelSmall: TextStyle(fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w600),
+        ),
+        visualDensity: VisualDensity.standard,
+        filledButtonTheme: FilledButtonThemeData(
+          style: ButtonStyle(
+            minimumSize: const WidgetStatePropertyAll(Size(0, ToneControlMetrics.minTapTarget)),
+            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: ToneSpacing.md)),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: ButtonStyle(
+            minimumSize: const WidgetStatePropertyAll(Size(0, ToneControlMetrics.minTapTarget)),
+            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: ToneSpacing.md)),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: ButtonStyle(
+            minimumSize: const WidgetStatePropertyAll(Size(0, ToneControlMetrics.minTapTarget)),
+            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: ToneSpacing.sm)),
+          ),
+        ),
+        iconButtonTheme: IconButtonThemeData(
+          style: ButtonStyle(
+            minimumSize: const WidgetStatePropertyAll(Size.square(ToneControlMetrics.iconButton)),
+            tapTargetSize: MaterialTapTargetSize.padded,
+          ),
         ),
         appBarTheme: const AppBarTheme(
           backgroundColor: _slate0,
@@ -67,7 +109,7 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
           elevation: 0,
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(ToneRadii.card),
             side: BorderSide(color: _white.withValues(alpha: 0.06)),
           ),
         ),
@@ -77,15 +119,15 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
           labelStyle: const TextStyle(color: _slate2),
           prefixIconColor: _slate2,
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(ToneRadii.panel),
             borderSide: BorderSide(color: _white.withValues(alpha: 0.09)),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(ToneRadii.panel),
             borderSide: BorderSide(color: _white.withValues(alpha: 0.09)),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(ToneRadii.panel),
             borderSide: const BorderSide(color: _cyan, width: 1.4),
           ),
         ),
@@ -135,99 +177,71 @@ class _StartupScreenState extends State<StartupScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final compact = constraints.maxHeight < 540;
-            return Center(
-              child: Padding(
-                padding: EdgeInsets.all(compact ? 12 : 20),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: SizedBox(
-                    width: compact ? 660 : 460,
-                    child: AnimatedBuilder(
-                      animation: widget.controller,
-                      builder: (context, _) {
-                        final status = widget.controller.status;
-                        final connected = status?.audioOpen == true;
-                        final hasInput = (status?.inputChannels ?? 0) > 0;
-                        final statusText = status == null
-                            ? 'Checking audio connection'
-                            : !status.available
-                                ? 'Audio engine unavailable'
-                                : connected && hasInput
-                                    ? '${status.deviceName} · guitar input ready'
-                                    : connected
-                                        ? '${status.deviceName} · no guitar input found'
-                                        : 'Waiting for an audio interface';
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(ToneSpacing.md),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 540),
+              child: AnimatedBuilder(
+                animation: widget.controller,
+                builder: (context, _) {
+                  final status = widget.controller.status;
+                  final connected = status?.audioOpen == true;
+                  final hasInput = (status?.inputChannels ?? 0) > 0;
 
-                        final badge = Container(
-                          width: compact ? 76 : 92,
-                          height: compact ? 76 : 92,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: _cyan.withValues(alpha: 0.07),
-                            border: Border.all(color: _cyan.withValues(alpha: 0.24), width: 1.4),
-                          ),
-                          child: Center(
-                            child: Container(
-                              width: compact ? 56 : 66,
-                              height: compact ? 56 : 66,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: _slate1,
-                                border: Border.all(color: _cyan.withValues(alpha: 0.28)),
-                              ),
-                              child: Icon(
-                                connected && hasInput
-                                    ? Icons.cable_rounded
-                                    : Icons.settings_input_component_rounded,
-                                color: connected && hasInput ? _teal : _cyan,
-                                size: compact ? 29 : 34,
-                              ),
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const ToneConquestBrandLockup(
+                        markSize: 116,
+                        vertical: true,
+                        showTagline: true,
+                      ),
+                      const SizedBox(height: ToneSpacing.wide),
+                      const Text(
+                        'Connect your guitar',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: _white,
+                          fontSize: ToneTypeScale.display,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.6,
+                        ),
+                      ),
+                      const SizedBox(height: ToneSpacing.sm),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: connected ? _teal : _slate2,
                             ),
                           ),
-                        );
-
-                        final title = Text(
-                          'Connect your guitar',
-                          textAlign: compact ? TextAlign.start : TextAlign.center,
-                          style: TextStyle(
-                            color: _white,
-                            fontSize: compact ? 24 : 27,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.6,
+                          const SizedBox(width: ToneSpacing.inline),
+                          Flexible(
+                            child: Text(
+                              status == null
+                                  ? 'Checking audio connection'
+                                  : !status.available
+                                      ? 'Audio engine unavailable'
+                                      : connected && hasInput
+                                          ? '${status.deviceName} · guitar input ready'
+                                          : connected
+                                              ? '${status.deviceName} · no guitar input found'
+                                              : 'Waiting for an audio interface',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.body),
+                            ),
                           ),
-                        );
-
-                        final statusRow = Row(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: compact
-                              ? MainAxisAlignment.start
-                              : MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: connected ? _teal : _slate2,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                statusText,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: compact ? TextAlign.start : TextAlign.center,
-                                style: const TextStyle(color: _slate2, fontSize: 12.5),
-                              ),
-                            ),
-                          ],
-                        );
-
-                        final connectButton = FilledButton.icon(
+                        ],
+                      ),
+                      const SizedBox(height: ToneSpacing.sm),
+                      SizedBox(
+                        width: 250,
+                        child: FilledButton.icon(
                           onPressed: widget.controller.busy
                               ? null
                               : connected
@@ -235,14 +249,14 @@ class _StartupScreenState extends State<StartupScreen> {
                                   : _connect,
                           icon: widget.controller.busy
                               ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
+                                  width: ToneControlMetrics.compactProgressIndicator,
+                                  height: ToneControlMetrics.compactProgressIndicator,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
                                     color: _slate0,
                                   ),
                                 )
-                              : Icon(connected ? Icons.arrow_forward_rounded : Icons.cable_rounded, size: 18),
+                              : Icon(connected ? Icons.arrow_forward_rounded : Icons.cable_rounded),
                           label: Text(
                             widget.controller.busy
                                 ? 'Connecting…'
@@ -253,80 +267,22 @@ class _StartupScreenState extends State<StartupScreen> {
                           style: FilledButton.styleFrom(
                             backgroundColor: _cyan,
                             foregroundColor: _slate0,
-                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-                            textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                            padding: const EdgeInsets.symmetric(vertical: ToneSpacing.mediumPlus),
+                            textStyle: const TextStyle(fontWeight: FontWeight.w700),
                           ),
-                        );
-
-                        final openIconButton = IconButton(
-                          key: const ValueKey('startup-open-rig'),
-                          tooltip: 'Open rig without connecting',
-                          onPressed: _openRig,
-                          style: IconButton.styleFrom(
-                            backgroundColor: _slate1,
-                            foregroundColor: _white,
-                            side: BorderSide(color: _white.withValues(alpha: 0.1)),
-                            minimumSize: const Size(44, 44),
-                          ),
-                          icon: const Icon(Icons.arrow_forward_rounded, size: 20),
-                        );
-
-                        if (compact) {
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              badge,
-                              const SizedBox(width: 22),
-                              Expanded(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    title,
-                                    const SizedBox(height: 7),
-                                    statusRow,
-                                    const SizedBox(height: 12),
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        connectButton,
-                                        const SizedBox(width: 8),
-                                        openIconButton,
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-                        }
-
-                        return Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            badge,
-                            const SizedBox(height: 14),
-                            title,
-                            const SizedBox(height: 9),
-                            statusRow,
-                            const SizedBox(height: 14),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                connectButton,
-                                const SizedBox(width: 8),
-                                openIconButton,
-                              ],
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ),
+                        ),
+                      ),
+                      const SizedBox(height: ToneSpacing.xs),
+                      TextButton(
+                        onPressed: _openRig,
+                        child: const Text('Open Rig without connecting'),
+                      ),
+                    ],
+                  );
+                },
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
@@ -348,7 +304,7 @@ class ToneConquestShell extends StatefulWidget {
 }
 
 class _ToneConquestShellState extends State<ToneConquestShell> {
-  static const _labels = ['Rig', 'Community', 'Library', 'Settings'];
+  static const _labels = ['Rig', 'Community', 'Library', 'Settings', 'Tools'];
   int _selectedIndex = 0;
   rig.RigMode _rigMode = rig.RigMode.preset;
 
@@ -359,7 +315,12 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
       widget.controller.updateRigState(chainLayout: widget.initialChain);
     }
     widget.controller.refreshStatus();
-    widget.controller.loadPresets();
+    _restoreSession();
+  }
+
+  Future<void> _restoreSession() async {
+    await widget.controller.loadPresets();
+    await widget.controller.restoreLastSession();
   }
 
   void _selectDestination(int index, bool isWide) {
@@ -400,6 +361,7 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
       CommunityScreen(controller: widget.controller),
       LibraryScreen(controller: widget.controller),
       SettingsScreen(controller: widget.controller),
+      ToolsScreen(controller: widget.controller, active: _selectedIndex == 4),
     ];
 
     return AnimatedBuilder(
@@ -409,12 +371,19 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
         return Scaffold(
           appBar: AppBar(
             toolbarHeight: shortLandscape ? 48 : kToolbarHeight,
-            title: Text(
-              _labels[_selectedIndex],
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: shortLandscape ? 15 : null,
-              ),
+            title: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ToneConquestMark(size: shortLandscape ? 21 : 25),
+                const SizedBox(width: ToneSpacing.inline),
+                Text(
+                  _labels[_selectedIndex],
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: shortLandscape ? 15 : null,
+                  ),
+                ),
+              ],
             ),
             actions: [
               if (_selectedIndex == 0) ...[
@@ -425,15 +394,15 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
                 SizedBox(width: shortLandscape ? 6 : 10),
               ],
               Padding(
-                padding: EdgeInsets.only(right: shortLandscape ? 10 : 18),
+                padding: EdgeInsets.only(right: shortLandscape ? ToneSpacing.dense : ToneSpacing.cardInset),
                 child: Container(
                   padding: EdgeInsets.symmetric(
-                    horizontal: shortLandscape ? 9 : 11,
-                    vertical: shortLandscape ? 4 : 7,
+                    horizontal: shortLandscape ? ToneSpacing.inline : ToneSpacing.densePlus,
+                    vertical: shortLandscape ? ToneSpacing.xxs : ToneSpacing.tightPlus,
                   ),
                   decoration: BoxDecoration(
                     color: _slate1,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(ToneRadii.pill),
                   ),
                   child: Row(
                     children: [
@@ -498,18 +467,18 @@ class _RigModeSwitch extends StatelessWidget {
   final ValueChanged<rig.RigMode> onChanged;
 
   static const _modes = [
-    (rig.RigMode.preset, 'Preset mode', Icons.tune_rounded, 'rig-mode-preset'),
-    (rig.RigMode.scene, 'Scene mode', Icons.layers_rounded, 'rig-mode-scene'),
-    (rig.RigMode.stomp, 'Stomp mode', Icons.touch_app_rounded, 'rig-mode-stomp'),
+    (rig.RigMode.preset, 'PRESET', 'rig-mode-preset', Icons.layers_rounded),
+    (rig.RigMode.scene, 'SCENE', 'rig-mode-scene', Icons.photo_library_outlined),
+    (rig.RigMode.stomp, 'STOMP', 'rig-mode-stomp', Icons.grid_view_rounded),
   ];
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(2),
+      padding: const EdgeInsets.all(ToneSpacing.nano),
       decoration: BoxDecoration(
         color: _slate1.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(ToneRadii.control),
         border: Border.all(color: _white.withValues(alpha: 0.08)),
       ),
       child: Row(
@@ -517,24 +486,52 @@ class _RigModeSwitch extends StatelessWidget {
         children: [
           for (final entry in _modes)
             Tooltip(
-              message: entry.$2,
-              child: Material(
-                color: mode == entry.$1
-                    ? _cyan.withValues(alpha: 0.2)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(6),
-                child: InkWell(
-                  key: ValueKey(entry.$4),
-                  onTap: () => onChanged(entry.$1),
-                  borderRadius: BorderRadius.circular(6),
-                  child: SizedBox(
-                    width: 40,
-                    height: 36,
-                    child: Center(
-                      child: Icon(
-                        entry.$3,
-                        size: 18,
-                        color: mode == entry.$1 ? _cyan : _slate2,
+              message: '${entry.$2} mode',
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                curve: Curves.easeOutCubic,
+                decoration: BoxDecoration(
+                  color: mode == entry.$1
+                      ? _cyan.withValues(alpha: 0.18)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(ToneRadii.compact),
+                  border: mode == entry.$1
+                      ? Border.all(color: _cyan.withValues(alpha: 0.28))
+                      : null,
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(ToneRadii.compact),
+                  child: InkWell(
+                    key: ValueKey(entry.$3),
+                    onTap: () => onChanged(entry.$1),
+                    borderRadius: BorderRadius.circular(ToneRadii.compact),
+                    child: SizedBox(
+                      width: ToneControlMetrics.modeSegmentWidth,
+                      height: ToneControlMetrics.modeSegmentHeight,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            entry.$4,
+                            size: 11,
+                            color: mode == entry.$1 ? _cyan : _slate2,
+                          ),
+                          const SizedBox(width: ToneSpacing.xxs),
+                          Flexible(
+                            child: Text(
+                              entry.$2,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: mode == entry.$1 ? _white : _slate2,
+                                fontSize: ToneTypeScale.caption,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -561,6 +558,7 @@ class _Sidebar extends StatelessWidget {
     ('Community', Icons.people_alt_outlined),
     ('Library', Icons.library_music_outlined),
     ('Settings', Icons.settings_outlined),
+    ('Tools', Icons.tune_rounded),
   ];
 
   @override
@@ -573,106 +571,90 @@ class _Sidebar extends StatelessWidget {
         child: Column(
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(compact ? 8 : 16, 12, compact ? 8 : 16, 18),
+              padding: EdgeInsets.fromLTRB(compact ? ToneSpacing.xs : ToneSpacing.md, ToneSpacing.sm, compact ? ToneSpacing.xs : ToneSpacing.md, ToneSpacing.cardInset),
               child: compact
-                  ? Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: _cyan.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: _cyan.withValues(alpha: 0.3)),
-                      ),
-                      child: const Icon(Icons.graphic_eq_rounded, color: _cyan),
-                    )
-                  : const Row(
-                      children: [
-                        Icon(Icons.graphic_eq_rounded, color: _cyan, size: 24),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'TONE CONQUEST',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: _white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.5,
+                  ? const ToneConquestMark(size: 40)
+                  : const ToneConquestBrandLockup(
+                      markSize: 34,
+                      showTagline: true,
+                    ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                  for (var i = 0; i < _items.length; i++)
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: compact ? ToneSpacing.xs : ToneSpacing.dense, vertical: ToneSpacing.micro),
+                      child: Tooltip(
+                        message: _items[i].$1,
+                        child: Material(
+                          color: selectedIndex == i
+                              ? _cyan.withValues(alpha: 0.13)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(ToneRadii.surface),
+                          child: InkWell(
+                            onTap: () => onSelected(i),
+                            borderRadius: BorderRadius.circular(ToneRadii.surface),
+                            child: SizedBox(
+                              height: ToneControlMetrics.navigationItemHeight,
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(horizontal: compact ? ToneSpacing.xs : ToneSpacing.sm),
+                                child: compact
+                                    ? Center(
+                                        child: Icon(
+                                          _items[i].$2,
+                                          color: selectedIndex == i ? _cyan : _slate2,
+                                          size: 22,
+                                        ),
+                                      )
+                                    : Row(
+                                        children: [
+                                          Icon(
+                                            _items[i].$2,
+                                            color: selectedIndex == i ? _cyan : _slate2,
+                                            size: 20,
+                                          ),
+                                          const SizedBox(width: ToneSpacing.densePlus),
+                                          Text(
+                                            _items[i].$1,
+                                            style: TextStyle(
+                                              color: selectedIndex == i ? _white : _slate2,
+                                              fontSize: ToneTypeScale.bodySmall,
+                                              fontWeight: selectedIndex == i
+                                                  ? FontWeight.w800
+                                                  : FontWeight.w600,
+                                            ),
+                                          ),
+                                          const Spacer(),
+                                          if (selectedIndex == i)
+                                            Container(
+                                              width: 5,
+                                              height: 5,
+                                              decoration: const BoxDecoration(
+                                                color: _cyan,
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                              ),
                             ),
                           ),
                         ),
-                      ],
-                    ),
-            ),
-            for (var i = 0; i < _items.length; i++)
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10, vertical: 3),
-                child: Tooltip(
-                  message: _items[i].$1,
-                  child: Material(
-                    color: selectedIndex == i
-                        ? _cyan.withValues(alpha: 0.13)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(11),
-                    child: InkWell(
-                      onTap: () => onSelected(i),
-                      borderRadius: BorderRadius.circular(11),
-                      child: SizedBox(
-                        height: 46,
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
-                          child: compact
-                              ? Center(
-                                  child: Icon(
-                                    _items[i].$2,
-                                    color: selectedIndex == i ? _cyan : _slate2,
-                                    size: 22,
-                                  ),
-                                )
-                              : Row(
-                                  children: [
-                                    Icon(
-                                      _items[i].$2,
-                                      color: selectedIndex == i ? _cyan : _slate2,
-                                      size: 20,
-                                    ),
-                                    const SizedBox(width: 11),
-                                    Text(
-                                      _items[i].$1,
-                                      style: TextStyle(
-                                        color: selectedIndex == i ? _white : _slate2,
-                                        fontSize: 12,
-                                        fontWeight: selectedIndex == i
-                                            ? FontWeight.w800
-                                            : FontWeight.w600,
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    if (selectedIndex == i)
-                                      Container(
-                                        width: 5,
-                                        height: 5,
-                                        decoration: const BoxDecoration(
-                                          color: _cyan,
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                        ),
                       ),
                     ),
-                  ),
+      
+                  ],
                 ),
               ),
-            const Spacer(),
+            ),
             if (!compact)
               const Padding(
-                padding: EdgeInsets.only(bottom: 16),
+                padding: EdgeInsets.only(bottom: ToneSpacing.md),
                 child: Text(
                   'ANDROID · LANDSCAPE',
-                  style: TextStyle(color: _slate2, fontSize: 8, letterSpacing: 0.8),
+                  style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption, letterSpacing: 0.8),
                 ),
               ),
           ],
@@ -702,15 +684,15 @@ class CommunityScreen extends StatelessWidget {
       animation: controller,
       builder: (context, _) {
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.all(ToneSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const _SectionHeading(eyebrow: 'PRESET EXCHANGE', title: 'Community'),
-              const SizedBox(height: 18),
+              const SizedBox(height: ToneSpacing.cardInset),
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(ToneSpacing.cardInset),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -718,28 +700,29 @@ class CommunityScreen extends StatelessWidget {
                         'Preset exchange',
                         style: TextStyle(
                           color: _white,
-                          fontSize: 17,
+                          fontSize: ToneTypeScale.titleEmphasis,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: ToneSpacing.tight),
                       const Text(
                         'Import a Tone Conquest preset file, export your own, or share a preset with another player.',
-                        style: TextStyle(color: _slate2, fontSize: 13),
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.body),
                       ),
-                      const SizedBox(height: 16),
-                      Row(
+                      const SizedBox(height: ToneSpacing.md),
+                      Wrap(
+                        spacing: ToneSpacing.dense,
+                        runSpacing: ToneSpacing.dense,
                         children: [
-                          IconButton.filled(
-                            tooltip: 'Import preset',
+                          FilledButton.icon(
                             onPressed: () => _import(context),
                             icon: const Icon(Icons.file_upload_outlined),
+                            label: const Text('Import preset'),
                           ),
-                          const SizedBox(width: 8),
-                          IconButton.outlined(
-                            tooltip: 'Refresh',
+                          OutlinedButton.icon(
                             onPressed: () => controller.loadPresets(),
                             icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('Refresh'),
                           ),
                         ],
                       ),
@@ -747,7 +730,7 @@ class CommunityScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: ToneSpacing.cardInset),
               Row(
                 children: [
                   const Expanded(
@@ -755,18 +738,18 @@ class CommunityScreen extends StatelessWidget {
                       'Your shareable presets',
                       style: TextStyle(
                         color: _white,
-                        fontSize: 16,
+                        fontSize: ToneTypeScale.title,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                   Text(
                     '${controller.presets.length}',
-                    style: const TextStyle(color: _slate2, fontSize: 12),
+                    style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: ToneSpacing.dense),
               if (controller.presets.isEmpty)
                 const _EmptyState(
                   icon: Icons.people_outline_rounded,
@@ -776,17 +759,17 @@ class CommunityScreen extends StatelessWidget {
               else
                 for (final preset in controller.presets)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 9),
+                    padding: const EdgeInsets.only(bottom: ToneSpacing.inline),
                     child: Card(
                       child: ListTile(
                         leading: const Icon(Icons.graphic_eq_rounded, color: _cyan),
                         title: Text(preset.name, style: const TextStyle(color: _white)),
                         subtitle: const Text(
                           'Local preset · ready to share',
-                          style: TextStyle(color: _slate2, fontSize: 11),
+                          style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                         ),
                         trailing: Wrap(
-                          spacing: 2,
+                          spacing: ToneSpacing.nano,
                           children: [
                             IconButton(
                               tooltip: 'Export JSON',
@@ -832,9 +815,128 @@ class _LibraryScreenState extends State<LibraryScreen> {
   final TextEditingController _search = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    widget.controller.refreshNamModels();
+  }
+
+  @override
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  Future<void> _runNamLibraryAction(
+    Future<bool> Function() action,
+    String successMessage,
+  ) async {
+    final succeeded = await action();
+    if (!mounted) return;
+    if (succeeded) {
+      _showNotice(context, successMessage);
+    } else {
+      final error = widget.controller.namModelError;
+      if (error != null && error.isNotEmpty) _showNotice(context, error);
+    }
+  }
+
+  Future<void> _importNamModel() async {
+    await _runNamLibraryAction(
+      widget.controller.selectNamModel,
+      'NAM capture imported and selected.',
+    );
+  }
+
+  Future<void> _loadNamModel(NamModelSummary model) async {
+    await _runNamLibraryAction(
+      () => widget.controller.loadNamModel(model.id),
+      'Loaded ${model.name}.',
+    );
+  }
+
+  Future<void> _showNamModelDetails(NamModelSummary model) async {
+    final compatibility = await widget.controller.probeNamModel(model.id);
+    if (!mounted || compatibility == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('NAM model details'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _InfoRow(label: 'Capture', value: model.name),
+            const SizedBox(height: ToneSpacing.smPlus),
+            _InfoRow(label: 'Model sample rate', value: compatibility.sampleRateLabel),
+            const SizedBox(height: ToneSpacing.smPlus),
+            _InfoRow(label: 'Channels', value: compatibility.channelLabel),
+            const SizedBox(height: ToneSpacing.smPlus),
+            _InfoRow(
+              label: 'Arbitrary rates',
+              value: compatibility.supportsArbitrarySampleRate ? 'Supported' : 'No',
+            ),
+            const SizedBox(height: ToneSpacing.md),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  compatibility.compatible ? Icons.check_circle_rounded : Icons.error_rounded,
+                  color: compatibility.compatible ? _cyan : const Color(0xFFFF8B80),
+                ),
+                const SizedBox(width: ToneSpacing.sm),
+                Expanded(
+                  child: Text(
+                    compatibility.compatibilityLabel,
+                    style: TextStyle(
+                      color: compatibility.compatible ? _white : const Color(0xFFFF8B80),
+                      fontSize: ToneTypeScale.bodySmall,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _deleteNamModel(NamModelSummary model) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete NAM capture?'),
+        content: Text(
+          model.loaded
+              ? 'Delete "${model.name}"? The loaded capture will be unloaded first.'
+              : model.selected
+                  ? 'Delete "${model.name}"? This removes the selected capture from this device.'
+                  : 'Delete "${model.name}" from this device?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('delete-nam-model-confirm'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _runNamLibraryAction(
+      () => widget.controller.deleteNamModel(model.id),
+      'NAM capture deleted.',
+    );
   }
 
   Future<void> _saveCurrent() async {
@@ -844,6 +946,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       context,
       () => widget.controller.saveCurrentPreset(name),
       'Preset saved to Library.',
+      silentSuccess: true,
     );
   }
 
@@ -854,6 +957,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       context,
       () => widget.controller.renamePreset(preset.id, name),
       'Preset renamed.',
+      silentSuccess: true,
     );
   }
 
@@ -880,6 +984,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       context,
       () => widget.controller.deletePreset(preset.id),
       'Preset deleted.',
+      silentSuccess: true,
     );
   }
 
@@ -894,7 +999,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             .toList();
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.all(ToneSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -903,14 +1008,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   const Expanded(
                     child: _SectionHeading(eyebrow: 'YOUR SOUNDS', title: 'Library'),
                   ),
-                  IconButton.filled(
-                    tooltip: 'Save tone',
+                  FilledButton.icon(
                     onPressed: _saveCurrent,
-                    icon: const Icon(Icons.save_outlined, size: 20),
+                    icon: const Icon(Icons.save_outlined, size: 18),
+                    label: const Text('Save tone'),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: ToneSpacing.md),
               TextField(
                 controller: _search,
                 onChanged: (_) => setState(() {}),
@@ -919,7 +1024,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   prefixIcon: Icon(Icons.search_rounded),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: ToneSpacing.medium),
               Row(
                 children: [
                   const Expanded(
@@ -930,7 +1035,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ),
                   Text(
                     '${presets.length} presets',
-                    style: const TextStyle(color: _slate2, fontSize: 12),
+                    style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall),
                   ),
                   IconButton(
                     tooltip: 'Refresh',
@@ -939,7 +1044,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: ToneSpacing.fine),
               if (presets.isEmpty)
                 const _EmptyState(
                   icon: Icons.library_music_outlined,
@@ -949,13 +1054,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
               else
                 for (final preset in presets)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 9),
+                    padding: const EdgeInsets.only(bottom: ToneSpacing.inline),
                     child: Card(
                       child: ListTile(
                         onTap: () => _runPresetAction(
                           context,
                           () => widget.controller.loadPreset(preset.id),
                           'Loaded ${preset.name}.',
+                          silentSuccess: true,
                         ),
                         leading: const Icon(Icons.graphic_eq_rounded, color: _cyan),
                         title: Text(
@@ -964,7 +1070,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         ),
                         subtitle: Text(
                           'Updated ${_formatDate(preset.updatedAt)}',
-                          style: const TextStyle(color: _slate2, fontSize: 11),
+                          style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                         ),
                         trailing: PopupMenuButton<String>(
                           tooltip: 'Preset actions',
@@ -998,25 +1104,148 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       ),
                     ),
                   ),
-              const SizedBox(height: 15),
+              const SizedBox(height: ToneSpacing.mediumPlus),
               Card(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const ListTile(
-                      leading: Icon(Icons.graphic_eq_rounded, color: _cyan),
-                      title: Text('NAM models'),
+                    ListTile(
+                      leading: const Icon(Icons.graphic_eq_rounded, color: _cyan),
+                      title: const Text('NAM captures'),
                       subtitle: Text(
-                        'Model file management is not part of the current native engine API.',
-                        style: TextStyle(color: _slate2, fontSize: 11),
+                        '${widget.controller.namModels.length} installed · .nam format',
+                        style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                      ),
+                      trailing: Wrap(
+                        spacing: ToneSpacing.tight,
+                        children: [
+                          IconButton(
+                            key: const ValueKey('nam-model-refresh'),
+                            tooltip: 'Refresh NAM library',
+                            onPressed: widget.controller.namModelBusy
+                                ? null
+                                : widget.controller.refreshNamModels,
+                            icon: const Icon(Icons.refresh_rounded, color: _slate2),
+                          ),
+                          FilledButton.tonalIcon(
+                            key: const ValueKey('nam-model-import'),
+                            onPressed: widget.controller.namModelBusy
+                                ? null
+                                : _importNamModel,
+                            icon: const Icon(Icons.file_upload_outlined, size: 17),
+                            label: const Text('Import'),
+                          ),
+                        ],
                       ),
                     ),
+                    if (widget.controller.namModelBusy)
+                      const LinearProgressIndicator(minHeight: 2),
+                    if (widget.controller.namModelError != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          ToneSpacing.cardInset,
+                          ToneSpacing.tight,
+                          ToneSpacing.cardInset,
+                          ToneSpacing.tight,
+                        ),
+                        child: Text(
+                          widget.controller.namModelError!,
+                          key: const ValueKey('nam-model-error'),
+                          style: const TextStyle(
+                            color: Color(0xFFFF8B80),
+                            fontSize: ToneTypeScale.caption,
+                          ),
+                        ),
+                      ),
+                    const Divider(height: 1, color: Color(0x1AFFFFFF)),
+                    if (widget.controller.namModels.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(ToneSpacing.cardInset),
+                        child: _EmptyState(
+                          icon: Icons.graphic_eq_rounded,
+                          title: 'No NAM captures yet',
+                          description: 'Import a .nam file to keep it on this device and load it into the NAM block.',
+                        ),
+                      )
+                    else
+                      for (final model in widget.controller.namModels)
+                        ListTile(
+                          key: ValueKey('nam-model-row-${model.id}'),
+                          leading: Icon(
+                            model.loaded
+                                ? Icons.check_circle_rounded
+                                : model.selected
+                                    ? Icons.pending_outlined
+                                    : Icons.memory_rounded,
+                            color: model.loaded
+                                ? _cyan
+                                : model.selected
+                                    ? const Color(0xFFFFC36B)
+                                    : _slate2,
+                          ),
+                          title: Text(
+                            model.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: _white, fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(
+                            '${_formatBytes(model.sizeBytes)} · Added ${_formatDate(model.updatedAt)}'
+                            '${model.loaded ? ' · Active' : model.selected ? ' · Selected, not loaded' : ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                          ),
+                          trailing: Wrap(
+                            spacing: ToneSpacing.nano,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              IconButton(
+                                key: ValueKey('nam-model-info-${model.id}'),
+                                tooltip: 'NAM model details',
+                                onPressed: widget.controller.namModelBusy
+                                    ? null
+                                    : () => _showNamModelDetails(model),
+                                icon: const Icon(
+                                  Icons.info_outline_rounded,
+                                  color: _slate2,
+                                ),
+                              ),
+                              if (!model.loaded)
+                                TextButton(
+                                  key: ValueKey('nam-model-load-${model.id}'),
+                                  onPressed: widget.controller.namModelBusy
+                                      ? null
+                                      : () => _loadNamModel(model),
+                                  child: const Text('Load'),
+                                )
+                              else
+                                const Text(
+                                  'LOADED',
+                                  style: TextStyle(
+                                    color: _cyan,
+                                    fontSize: ToneTypeScale.micro,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              IconButton(
+                                key: ValueKey('nam-model-delete-${model.id}'),
+                                tooltip: 'Delete NAM capture',
+                                onPressed: widget.controller.namModelBusy
+                                    ? null
+                                    : () => _deleteNamModel(model),
+                                icon: const Icon(Icons.delete_outline_rounded, color: _slate2),
+                              ),
+                            ],
+                          ),
+                        ),
                     const Divider(height: 1, color: Color(0x1AFFFFFF)),
                     const ListTile(
                       leading: Icon(Icons.waves_rounded, color: _cyan),
                       title: Text('Impulse responses'),
                       subtitle: Text(
                         'The current engine uses its built-in cabinet impulse response.',
-                        style: TextStyle(color: _slate2, fontSize: 11),
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                       ),
                     ),
                   ],
@@ -1024,6 +1253,464 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             ],
           ),
+        );
+      },
+    );
+  }
+}
+
+
+class ToolsScreen extends StatefulWidget {
+  const ToolsScreen({
+    super.key,
+    required this.controller,
+    required this.active,
+  });
+
+  final ToneController controller;
+  final bool active;
+
+  @override
+  State<ToolsScreen> createState() => _ToolsScreenState();
+}
+
+class _ToolsScreenState extends State<ToolsScreen> {
+  Timer? _pollTimer;
+  bool _pollPending = false;
+  bool _metronomeBusy = false;
+  bool _metronomeEnabled = false;
+  double _bpm = 120;
+  double _level = 25;
+  double _frequencyHz = 0;
+  int _beatCount = 0;
+  DateTime? _lastTap;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTuner(widget.active);
+  }
+
+  @override
+  void didUpdateWidget(covariant ToolsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active != widget.active) {
+      _syncTuner(widget.active);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    EngineChannel.setTunerEnabled(false);
+    EngineChannel.setMetronome(
+      bpm: _bpm,
+      level: _level / 100,
+      enabled: false,
+    );
+    super.dispose();
+  }
+
+  Future<void> _syncTuner(bool active) async {
+    _pollTimer?.cancel();
+    _pollTimer = null;
+    await EngineChannel.setTunerEnabled(active);
+    if (!mounted || !active) {
+      if (mounted) setState(() => _frequencyHz = 0);
+      return;
+    }
+    _pollTimer = Timer.periodic(
+      const Duration(milliseconds: 33),
+      (_) => _pollTools(),
+    );
+  }
+
+  Future<void> _pollTools() async {
+    if (_pollPending || !widget.active) return;
+    _pollPending = true;
+    try {
+      final frequency = await EngineChannel.tunerFrequencyHz();
+      final beat = _metronomeEnabled
+          ? await EngineChannel.metronomeBeatCount()
+          : _beatCount;
+      if (!mounted) return;
+      if ((frequency - _frequencyHz).abs() > 0.1 || beat != _beatCount) {
+        setState(() {
+          _frequencyHz = frequency;
+          _beatCount = beat;
+        });
+      }
+    } finally {
+      _pollPending = false;
+    }
+  }
+
+  Future<bool> _ensureAudio() async {
+    if (widget.controller.isRunning) return true;
+    final started = await widget.controller.connect();
+    if (!mounted) return false;
+    if (!started) {
+      _showNotice(context, 'Connect an audio interface or enable an input before using Tools.');
+    }
+    return started;
+  }
+
+  Future<void> _publishMetronome({bool? enabled}) async {
+    await EngineChannel.setMetronome(
+      bpm: _bpm,
+      level: _level / 100,
+      enabled: enabled ?? _metronomeEnabled,
+    );
+  }
+
+  Future<void> _toggleMetronome() async {
+    if (_metronomeBusy) return;
+    setState(() => _metronomeBusy = true);
+    try {
+      final nextEnabled = !_metronomeEnabled;
+      if (nextEnabled) {
+        final connected = await _ensureAudio();
+        if (!connected) return;
+      }
+      final success = await EngineChannel.setMetronome(
+        bpm: _bpm,
+        level: _level / 100,
+        enabled: nextEnabled,
+      );
+      if (!mounted) return;
+      if (success) {
+        setState(() {
+          _metronomeEnabled = nextEnabled;
+          if (nextEnabled) _beatCount = 0;
+        });
+      } else {
+        _showNotice(context, 'The metronome could not be updated.');
+      }
+    } finally {
+      if (mounted) setState(() => _metronomeBusy = false);
+    }
+  }
+
+  void _changeBpm(double value) {
+    setState(() => _bpm = value.round().clamp(40, 240).toDouble());
+    if (_metronomeEnabled) _publishMetronome();
+  }
+
+  void _changeLevel(double value) {
+    setState(() => _level = value.clamp(0, 100).toDouble());
+    if (_metronomeEnabled) _publishMetronome();
+  }
+
+  void _tapTempo() {
+    final now = DateTime.now();
+    final previous = _lastTap;
+    if (previous == null || now.difference(previous).inMilliseconds > 2000) {
+      _lastTap = now;
+      HapticFeedback.selectionClick();
+      return;
+    }
+    final elapsed = now.difference(previous).inMilliseconds;
+    _lastTap = now;
+    if (elapsed >= 250 && elapsed <= 1500) {
+      _changeBpm((60000 / elapsed).clamp(40.0, 240.0));
+    }
+    HapticFeedback.selectionClick();
+  }
+
+  ({String note, double cents})? get _pitch {
+    if (!_frequencyHz.isFinite || _frequencyHz < 40 || _frequencyHz > 1200) {
+      return null;
+    }
+    const notes = [
+      'C', 'C♯', 'D', 'D♯', 'E', 'F',
+      'F♯', 'G', 'G♯', 'A', 'A♯', 'B',
+    ];
+    final midi = (69 + 12 * math.log(_frequencyHz / 440) / math.ln2).round();
+    if (midi < 28 || midi > 96) return null;
+    final reference = 440 * math.pow(2, (midi - 69) / 12);
+    final cents = 1200 * math.log(_frequencyHz / reference) / math.ln2;
+    return (note: notes[midi % 12] + (midi ~/ 12 - 1).toString(), cents: cents);
+  }
+
+  Widget _buildTunerCard() {
+    final pitch = _pitch;
+    final cents = pitch?.cents ?? 0.0;
+    final inTune = pitch != null && cents.abs() < 5;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(ToneSpacing.cardInset),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.graphic_eq_rounded, color: _cyan),
+                SizedBox(width: ToneSpacing.inline),
+                Text('TUNER', style: TextStyle(
+                  color: _white, fontSize: ToneTypeScale.body, fontWeight: FontWeight.w900,
+                  letterSpacing: 1.1,
+                )),
+              ],
+            ),
+            const SizedBox(height: ToneSpacing.cardInset),
+            Text(
+              pitch?.note ?? '—',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: _white, fontSize: ToneTypeScale.meterLarge, height: 1.05,
+                fontWeight: FontWeight.w800, letterSpacing: -1.5,
+              ),
+            ),
+            const SizedBox(height: ToneSpacing.tight),
+            Text(
+              pitch == null
+                  ? 'Play a note to tune'
+                  : _frequencyHz.toStringAsFixed(1) + ' Hz  ·  ' +
+                      (cents >= 0 ? '+' : '') + cents.toStringAsFixed(1) + ' cents',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall),
+            ),
+            const SizedBox(height: ToneSpacing.smPlus),
+            SizedBox(
+              height: ToneSpacing.xxl,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final dotLeft = ((cents.clamp(-50.0, 50.0) + 50) / 100 *
+                          (constraints.maxWidth - 12))
+                      .clamp(0.0, constraints.maxWidth - 12);
+                  return Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        child: Container(
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: _slate0,
+                            borderRadius: BorderRadius.circular(ToneRadii.small),
+                          ),
+                        ),
+                      ),
+                      Container(width: 2, height: 19, color: _slate2),
+                      if (pitch != null)
+                        Positioned(
+                          left: dotLeft,
+                          child: Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: inTune ? _teal : _cyan,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: _white, width: 1.5),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('FLAT', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+                Text('IN TUNE', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+                Text('SHARP', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+              ],
+            ),
+            const SizedBox(height: ToneSpacing.medium),
+            if (!widget.controller.isRunning)
+              OutlinedButton.icon(
+                onPressed: () => _ensureAudio(),
+                icon: const Icon(Icons.cable_rounded, size: 17),
+                label: const Text('Connect audio'),
+              )
+            else
+              Text(
+                pitch == null
+                    ? 'Listening to the selected guitar input'
+                    : inTune
+                        ? 'IN TUNE'
+                        : cents < 0
+                            ? 'Tune up'
+                            : 'Tune down',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: inTune ? _teal : _slate2,
+                  fontWeight: FontWeight.w800,
+                  fontSize: ToneTypeScale.caption,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            const SizedBox(height: ToneSpacing.xxs),
+            const Text(
+              'Pitch is measured from the selected input before gate, amp, and effects.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption, height: 1.4),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMetronomeCard() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(ToneSpacing.cardInset),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.timer_outlined, color: _cyan),
+                SizedBox(width: ToneSpacing.inline),
+                Text('METRONOME', style: TextStyle(
+                  color: _white, fontSize: ToneTypeScale.body, fontWeight: FontWeight.w900,
+                  letterSpacing: 1.1,
+                )),
+              ],
+            ),
+            const SizedBox(height: ToneSpacing.md),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  _bpm.round().toString(),
+                  style: const TextStyle(
+                    color: _white, fontSize: ToneTypeScale.meter, height: 1,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(left: ToneSpacing.tightPlus, bottom: ToneSpacing.fine),
+                  child: Text('BPM', style: TextStyle(
+                    color: _slate2, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w700,
+                  )),
+                ),
+                const Spacer(),
+                OutlinedButton.icon(
+                  onPressed: _tapTempo,
+                  icon: const Icon(Icons.touch_app_rounded, size: 16),
+                  label: const Text('Tap tempo'),
+                ),
+              ],
+            ),
+            Slider(
+              value: _bpm,
+              min: 40,
+              max: 240,
+              divisions: 200,
+              label: _bpm.round().toString() + ' BPM',
+              onChanged: _changeBpm,
+            ),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('40', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+                Text('240 BPM', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+              ],
+            ),
+            const SizedBox(height: ToneSpacing.mediumPlus),
+            Row(
+              children: [
+                const Text('CLICK LEVEL', style: TextStyle(
+                  color: _slate2, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                )),
+                const Spacer(),
+                Text(_level.round().toString() + '%', style: const TextStyle(
+                  color: _cyan, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800,
+                )),
+              ],
+            ),
+            Slider(
+              value: _level,
+              min: 0,
+              max: 100,
+              onChanged: _changeLevel,
+            ),
+            const SizedBox(height: ToneSpacing.inline),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var beat = 0; beat < 4; beat++)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 90),
+                    width: beat == 0 ? 13 : 10,
+                    height: beat == 0 ? 13 : 10,
+                    margin: const EdgeInsets.symmetric(horizontal: ToneSpacing.xs),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _metronomeEnabled && _beatCount % 4 == beat
+                          ? _cyan
+                          : _slate0,
+                      border: Border.all(
+                        color: beat == 0 ? _teal : _slate2.withValues(alpha: 0.4),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: ToneSpacing.mdPlus),
+            FilledButton.icon(
+              key: const ValueKey('metronome-toggle'),
+              onPressed: _metronomeBusy ? null : _toggleMetronome,
+              icon: Icon(_metronomeEnabled
+                  ? Icons.stop_rounded
+                  : Icons.play_arrow_rounded),
+              label: Text(_metronomeBusy
+                  ? 'Please wait'
+                  : _metronomeEnabled
+                      ? 'Stop'
+                      : 'Start'),
+            ),
+            const SizedBox(height: ToneSpacing.tightPlus),
+            const Text(
+              'The click is mixed after the rig, so it does not pass through your guitar effects.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption, height: 1.4),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.controller,
+      builder: (context, _) {
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 760;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(ToneSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _SectionHeading(eyebrow: 'PERFORMANCE', title: 'Tools'),
+                  const SizedBox(height: ToneSpacing.cardInset),
+                  if (wide)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _buildTunerCard()),
+                        const SizedBox(width: ToneSpacing.md),
+                        Expanded(child: _buildMetronomeCard()),
+                      ],
+                    )
+                  else ...[
+                    _buildTunerCard(),
+                    const SizedBox(height: ToneSpacing.medium),
+                    _buildMetronomeCard(),
+                  ],
+                ],
+              ),
+            );
+          },
         );
       },
     );
@@ -1065,33 +1752,33 @@ class SettingsScreen extends StatelessWidget {
             : 'Not connected';
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.all(ToneSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const _SectionHeading(eyebrow: 'PREFERENCES', title: 'Settings'),
-              const SizedBox(height: 18),
+              const SizedBox(height: ToneSpacing.cardInset),
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(ToneSpacing.cardInset),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Row(
                         children: [
                           Icon(Icons.usb_rounded, color: _cyan),
-                          SizedBox(width: 10),
+                          SizedBox(width: ToneSpacing.dense),
                           Text(
                             'Audio connection',
                             style: TextStyle(
                               color: _white,
-                              fontSize: 16,
+                              fontSize: ToneTypeScale.title,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: ToneSpacing.cardInset),
                       _InfoRow(
                         label: 'Engine',
                         value: status == null
@@ -1102,23 +1789,23 @@ class SettingsScreen extends StatelessWidget {
                                     ? 'Running'
                                     : 'Stopped',
                       ),
-                      const SizedBox(height: 13),
+                      const SizedBox(height: ToneSpacing.smPlus),
                       _InfoRow(label: 'Device', value: deviceName),
-                      const SizedBox(height: 13),
+                      const SizedBox(height: ToneSpacing.smPlus),
                       _InfoRow(
                         label: 'Sample rate',
                         value: status != null && status.sampleRate > 0
                             ? '${status.sampleRate} Hz'
                             : '—',
                       ),
-                      const SizedBox(height: 13),
+                      const SizedBox(height: ToneSpacing.smPlus),
                       _InfoRow(label: 'Input channels', value: inputChannels.toString()),
-                      const SizedBox(height: 17),
+                      const SizedBox(height: ToneSpacing.mdPlus),
                       const Text(
                         'Guitar input',
-                        style: TextStyle(color: _slate2, fontSize: 12, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w600),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: ToneSpacing.micro),
                       DropdownButton<int>(
                         value: selectedChannel,
                         isExpanded: true,
@@ -1139,28 +1826,28 @@ class SettingsScreen extends StatelessWidget {
                             ? (channel) => _changeInput(context, channel)
                             : null,
                       ),
-                      const SizedBox(height: 8),
-                      Row(
+                      const SizedBox(height: ToneSpacing.xs),
+                      Wrap(
+                        spacing: ToneSpacing.dense,
+                        runSpacing: ToneSpacing.xs,
                         children: [
-                          IconButton.outlined(
-                            tooltip: 'Refresh audio status',
+                          OutlinedButton.icon(
                             onPressed: () => _refresh(context),
-                            icon: const Icon(Icons.refresh_rounded, size: 19),
+                            icon: const Icon(Icons.refresh_rounded, size: 17),
+                            label: const Text('Refresh'),
                           ),
-                          const SizedBox(width: 8),
                           if (status?.running == true)
-                            IconButton.outlined(
-                              tooltip: 'Stop engine',
+                            OutlinedButton.icon(
                               onPressed: () => _runPresetAction(
                                 context,
                                 controller.disconnect,
                                 'Audio engine stopped.',
                               ),
-                              icon: const Icon(Icons.stop_circle_outlined, size: 19),
+                              icon: const Icon(Icons.stop_circle_outlined, size: 17),
+                              label: const Text('Stop engine'),
                             )
                           else
-                            IconButton.filled(
-                              tooltip: 'Start engine',
+                            FilledButton.icon(
                               onPressed: () async {
                                 final connected = await controller.connect();
                                 if (context.mounted) {
@@ -1170,7 +1857,8 @@ class SettingsScreen extends StatelessWidget {
                                   );
                                 }
                               },
-                              icon: const Icon(Icons.play_arrow_rounded, size: 19),
+                              icon: const Icon(Icons.play_arrow_rounded, size: 17),
+                              label: const Text('Start engine'),
                             ),
                         ],
                       ),
@@ -1178,7 +1866,7 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: ToneSpacing.md),
               Card(
                 child: Column(
                   children: [
@@ -1187,7 +1875,7 @@ class SettingsScreen extends StatelessWidget {
                       title: const Text('Local preset storage'),
                       subtitle: const Text(
                         'Saved in the app-private device storage. No account or cloud connection required.',
-                        style: TextStyle(color: _slate2, fontSize: 11),
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                       ),
                       trailing: Text(
                         controller.presets.length.toString(),
@@ -1196,15 +1884,16 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     const Divider(height: 1, color: Color(0x1AFFFFFF)),
                     ListTile(
-                      leading: const Icon(Icons.info_outline_rounded, color: _cyan),
+                      leading: const ToneConquestMark(size: 38),
                       title: const Text('About Tone Conquest'),
                       subtitle: const Text(
                         'Version 1.0.0',
-                        style: TextStyle(color: _slate2, fontSize: 11),
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                       ),
                       trailing: const Icon(Icons.chevron_right_rounded, color: _slate2),
                       onTap: () => showAboutDialog(
                         context: context,
+                        applicationIcon: const ToneConquestMark(size: 64),
                         applicationName: 'Tone Conquest',
                         applicationVersion: '1.0.0',
                         applicationLegalese: _legalNote,
@@ -1213,10 +1902,10 @@ class SettingsScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: ToneSpacing.medium),
               const Text(
                 _legalNote,
-                style: TextStyle(color: _slate2, fontSize: 11),
+                style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
               ),
             ],
           ),
@@ -1241,17 +1930,17 @@ class _SectionHeading extends StatelessWidget {
           eyebrow,
           style: const TextStyle(
             color: _slate2,
-            fontSize: 10,
+            fontSize: ToneTypeScale.caption,
             letterSpacing: 1.5,
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: ToneSpacing.tight),
         Text(
           title,
           style: const TextStyle(
             color: _white,
-            fontSize: 24,
+            fontSize: ToneTypeScale.displaySmall,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -1275,24 +1964,24 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 34),
+        padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.wide, vertical: ToneSpacing.pageInset),
         child: Column(
           children: [
             Icon(icon, color: _slate2, size: 34),
-            const SizedBox(height: 13),
+            const SizedBox(height: ToneSpacing.smPlus),
             Text(
               title,
               style: const TextStyle(
                 color: _white,
                 fontWeight: FontWeight.w700,
-                fontSize: 15,
+                fontSize: ToneTypeScale.titleSmall,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: ToneSpacing.tight),
             Text(
               description,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: _slate2, fontSize: 12),
+              style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall),
             ),
           ],
         ),
@@ -1360,16 +2049,28 @@ Future<String?> _promptForText(
 Future<void> _runPresetAction(
   BuildContext context,
   Future<void> Function() action,
-  String successMessage,
-) async {
+  String successMessage, {
+  bool silentSuccess = true,
+}) async {
   try {
     await action();
-    if (!context.mounted) return;
+    if (!context.mounted || silentSuccess) return;
     _showNotice(context, successMessage);
   } catch (error) {
     if (!context.mounted) return;
     _showNotice(context, 'Operation failed: $error');
   }
+}
+
+String _formatBytes(int bytes) {
+  if (bytes < 1024) return '${bytes} B';
+  if (bytes < 1024 * 1024) {
+    return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  }
+  if (bytes < 1024 * 1024 * 1024) {
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+  return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
 }
 
 String _formatDate(DateTime date) {

@@ -21,6 +21,8 @@
 #include "dsp/chain.h"
 #include "dsp/input_select.h"
 #include "dsp/test_tone.h"
+#include "nam/nam_model.h"
+#include "tools/audio_tools.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_dsp/juce_dsp.h>
@@ -28,6 +30,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <filesystem>
 #include <cstdio>
 #include <memory>
 #include <mutex>
@@ -114,6 +117,7 @@ namespace
             selectedInputChannel().store (chosen, std::memory_order_relaxed);
 
             const float* source = chosen >= 0 ? inputChannelData[chosen] : nullptr;
+            tuner.process(source, numSamples);
 
             const bool hasRightChannel = numOutputChannels > 1 && outputChannelData[1] != nullptr;
 
@@ -128,19 +132,63 @@ namespace
                     grid.process (source != nullptr ? source + done : nullptr, left, right, chunk);
                 else
                     chain.process (source != nullptr ? source + done : nullptr, left, right, chunk);
+                metronome.process(left, right, chunk, hasRightChannel);
                 done += chunk;
             }
         }
 
-        void audioDeviceAboutToStart (juce::AudioIODevice*) override {}
+        void audioDeviceAboutToStart (juce::AudioIODevice*) override
+        {
+            const std::lock_guard<std::mutex> lock (namControlMutex);
+            callbackRunning = true;
+        }
 
-        void audioDeviceStopped() override {}
+        void audioDeviceStopped() override
+        {
+            const std::lock_guard<std::mutex> lock (namControlMutex);
+            callbackRunning = false;
+        }
 
         void prepare (double sampleRate)
         {
             chain.prepare (sampleRate, tc::ToneChain::maxBlockSize);
             grid.prepare (sampleRate, tc::ToneChain::maxBlockSize);
             testTone.prepare (sampleRate);
+            tuner.prepare(sampleRate);
+            metronome.prepare(sampleRate);
+
+            const std::lock_guard<std::mutex> lock (namControlMutex);
+            namSampleRate = sampleRate > 0.0 ? sampleRate : TC_SAMPLE_RATE;
+            /* No callback is attached while prepare() runs. Adopt any queued
+             * swaps, then build the selected route for the actual device rate. */
+            chain.activatePendingNamModel();
+            grid.activatePendingNamModel();
+            if (! namModelPath.empty())
+            {
+                if (useGrid.load (std::memory_order_acquire))
+                {
+                    if (grid.loadNamModel (namModelPath, namSampleRate) == 0)
+                        grid.activatePendingNamModel();
+                    else
+                    {
+                        /* Never run a model prepared for a different device
+                         * rate. Keep the model file reference for the next
+                         * supported device, but return to the built-in amp. */
+                        grid.unloadNamModel();
+                        grid.activatePendingNamModel();
+                    }
+                }
+                else
+                {
+                    if (chain.loadNamModel (namModelPath, namSampleRate) == 0)
+                        chain.activatePendingNamModel();
+                    else
+                    {
+                        chain.unloadNamModel();
+                        chain.activatePendingNamModel();
+                    }
+                }
+            }
         }
 
         void reset()
@@ -167,18 +215,76 @@ namespace
             grid.setParameter (parameter, value);
         }
 
+        void setTunerEnabled(bool enabled)
+        {
+            tuner.setEnabled(enabled);
+        }
+
+        float tunerFrequencyHz() const noexcept
+        {
+            return tuner.frequencyHz();
+        }
+
+        void setMetronome(float bpm, float level, bool enabled)
+        {
+            metronome.set(bpm, level, enabled);
+        }
+
+        int metronomeBeatCount() const noexcept
+        {
+            return metronome.beatCount();
+        }
+
         void setChainOrder (const int* blocks, int count)
         {
+            const std::lock_guard<std::mutex> lock (namControlMutex);
+            const bool switchingFromGrid = useGrid.load (std::memory_order_acquire);
+
             std::array<tc::ToneChain::Block, tc::ToneChain::blockCount> order {};
             for (int i = 0; i < count && i < tc::ToneChain::blockCount; ++i)
                 order[(size_t) i] = static_cast<tc::ToneChain::Block> (blocks[i]);
             chain.setBlockOrder (order.data(), count);
+
+            /* The chain is inactive when switching from the grid, so it is
+             * safe to complete its model handoff before selecting it. */
+            if (namModelPath.empty() && chain.isNamModelLoaded())
+            {
+                if (switchingFromGrid || ! callbackRunning)
+                    chain.activatePendingNamModel();
+                chain.unloadNamModel();
+            }
+            else
+            {
+                chain.loadNamModel (namModelPath, namSampleRate);
+            }
+
+            if (switchingFromGrid || ! callbackRunning)
+                chain.activatePendingNamModel();
             useGrid.store (false, std::memory_order_release);
         }
 
         void setGridRouting (const int* slots, const int* outputs)
         {
+            const std::lock_guard<std::mutex> lock (namControlMutex);
+            const bool switchingFromChain = ! useGrid.load (std::memory_order_acquire);
             grid.setGrid (slots, outputs, TC_GRID_ROWS, TC_GRID_COLUMNS);
+
+            if (namModelPath.empty() && grid.isNamModelLoaded())
+            {
+                if (switchingFromChain || ! callbackRunning)
+                    grid.activatePendingNamModel();
+                grid.unloadNamModel();
+            }
+            else
+            {
+                grid.loadNamModel (namModelPath, namSampleRate);
+            }
+
+            /* While switching from the chain, the grid is not being processed
+             * yet, so its pending model can be made active before the route
+             * switch. During in-place grid edits, the callback adopts it. */
+            if (switchingFromChain || ! callbackRunning)
+                grid.activatePendingNamModel();
             useGrid.store (true, std::memory_order_release);
         }
 
@@ -186,6 +292,64 @@ namespace
         {
             grid.setMixer (levels, pans, separateB, TC_GRID_ROWS / 2);
             useGrid.store (true, std::memory_order_release);
+        }
+
+        int loadNamModel (const std::filesystem::path& path, double sampleRate)
+        {
+            const std::lock_guard<std::mutex> lock (namControlMutex);
+            const double rate = sampleRate > 0.0 ? sampleRate : TC_SAMPLE_RATE;
+            const bool gridActive = useGrid.load (std::memory_order_acquire);
+            const int status = gridActive
+                ? grid.loadNamModel (path, rate)
+                : chain.loadNamModel (path, rate);
+            if (status != 0)
+                return status;
+
+            namModelPath = path;
+            namSampleRate = rate;
+            if (! callbackRunning)
+            {
+                if (gridActive)
+                    grid.activatePendingNamModel();
+                else
+                    chain.activatePendingNamModel();
+            }
+            return 0;
+        }
+
+        int unloadNamModel()
+        {
+            const std::lock_guard<std::mutex> lock (namControlMutex);
+            const bool gridActive = useGrid.load (std::memory_order_acquire);
+            if (! callbackRunning)
+            {
+                if (gridActive)
+                    grid.activatePendingNamModel();
+                else
+                    chain.activatePendingNamModel();
+            }
+            const int status = gridActive
+                ? grid.unloadNamModel()
+                : chain.unloadNamModel();
+            if (status != 0)
+                return status;
+
+            namModelPath.clear();
+            if (! callbackRunning)
+            {
+                if (gridActive)
+                    grid.activatePendingNamModel();
+                else
+                    chain.activatePendingNamModel();
+            }
+            return 0;
+        }
+
+        bool namModelLoaded()
+        {
+            return useGrid.load (std::memory_order_acquire)
+                ? grid.isNamModelLoaded()
+                : chain.isNamModelLoaded();
         }
 
         float takePeakLevel()
@@ -240,8 +404,14 @@ namespace
         tc::ToneChain chain;
         tc::GridRouter grid;
         std::atomic<bool> useGrid { false };
+        std::mutex namControlMutex;
+        bool callbackRunning = false; // guarded by namControlMutex
+        std::filesystem::path namModelPath;
+        double namSampleRate = TC_SAMPLE_RATE;
         tc::InputSelector inputSelector;
         tc::TestTone testTone;
+        tc::GuitarTuner tuner;
+        tc::Metronome metronome;
         float rightScratch[tc::ToneChain::maxBlockSize] {};
     };
 
@@ -470,6 +640,98 @@ extern "C"
 
         outputCallback.setParameter (parameter, value);
         return 0;
+    }
+
+    int tc_engine_probe_nam_model(const char* path, TcNamModelInfo* info)
+    {
+        if (info == nullptr)
+            return 1;
+
+        *info = TcNamModelInfo {};
+        if (path == nullptr || path[0] == '\0')
+            return 1;
+
+#if defined(TC_USE_NAM)
+        const std::filesystem::path modelPath (path);
+        double sampleRate = (double) TC_SAMPLE_RATE;
+        {
+            const std::lock_guard<std::mutex> lock (stateLock());
+            if (deviceSampleRate() > 0)
+                sampleRate = (double) deviceSampleRate();
+        }
+
+        try
+        {
+            const auto modelInfo = tc::NamModel::probe(modelPath, sampleRate);
+            info->input_channels = modelInfo.inputChannels;
+            info->output_channels = modelInfo.outputChannels;
+            info->expected_sample_rate = (int) std::lround(modelInfo.expectedSampleRate);
+            info->supports_arbitrary_sample_rate =
+                modelInfo.supportsArbitrarySampleRate ? 1 : 0;
+            info->compatible = modelInfo.compatible ? 1 : 0;
+            return 0;
+        }
+        catch (...)
+        {
+            return 2;
+        }
+#else
+        (void) path;
+        return 4;
+#endif
+    }
+
+    int tc_engine_load_nam_model(const char* path)
+    {
+        if (path == nullptr || path[0] == '\0')
+            return 1;
+        const std::filesystem::path modelPath (path);
+
+        int sampleRate = TC_SAMPLE_RATE;
+        {
+            const std::lock_guard<std::mutex> lock (stateLock());
+            if (deviceSampleRate() > 0)
+                sampleRate = deviceSampleRate();
+        }
+        return outputCallback.loadNamModel (modelPath, (double) sampleRate);
+    }
+
+    int tc_engine_unload_nam_model(void)
+    {
+        return outputCallback.unloadNamModel();
+    }
+
+    int tc_engine_nam_model_loaded(void)
+    {
+        return outputCallback.namModelLoaded() ? 1 : 0;
+    }
+
+    int tc_engine_set_tuner_enabled(int enabled)
+    {
+        if (enabled != 0 && enabled != 1)
+            return 1;
+        outputCallback.setTunerEnabled(enabled == 1);
+        return 0;
+    }
+
+    float tc_engine_tuner_frequency_hz(void)
+    {
+        return outputCallback.tunerFrequencyHz();
+    }
+
+    int tc_engine_set_metronome(float bpm, float level, int enabled)
+    {
+        if (!std::isfinite(bpm) || bpm < 40.0f || bpm > 240.0f ||
+            !std::isfinite(level) || level < 0.0f || level > 1.0f ||
+            (enabled != 0 && enabled != 1))
+            return 1;
+        outputCallback.setMetronome(bpm, level, enabled == 1);
+        return 0;
+    }
+
+    int tc_engine_metronome_beat_count(void)
+    {
+        return outputCallback.metronomeBeatCount();
     }
 
     int tc_engine_set_chain_order(const int* blocks, int count)

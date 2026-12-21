@@ -615,26 +615,32 @@ int main()
 
     const Render tubeOnly = render (tubeEnabled);
     const Render tubeDry = render (tubeBypassed);
-    const Render tubeReference = renderWithParameter (53, 30.0f, false, false, false, true);
-    const Render tubeHighRatio = renderWithParameter (53, 95.0f, false, false, false, true);
-    const Render tubeLowThreshold = renderWithParameter (52, 15.0f, false, false, false, true);
-    const Render tubeSlowAttack = renderWithParameter (54, 95.0f, false, false, false, true);
-    const Render tubeHighMakeup = renderWithParameter (56, 85.0f, false, false, false, true);
-    const Render tubeParallel = renderWithParameter (57, 45.0f, false, false, false, true);
+    // Parameter 52 at 25 is the configured neutral Input Drive value.
+    // Use it as the baseline, then move one labelled control at a time.
+    const Render tubeReference = renderWithParameter (52, 25.0f, false, false, false, true);
+    const Render tubeHighInputDrive = renderWithParameter (52, 85.0f, false, false, false, true);
+    const Render tubeHighBias = renderWithParameter (53, 85.0f, false, false, false, true);
+    const Render tubeHighDensity = renderWithParameter (54, 85.0f, false, false, false, true);
+    const Render tubeHighBloom = renderWithParameter (55, 85.0f, false, false, false, true);
+    // Harmonics is an independent saturation blend; moving it must alter
+    // the waveform without changing input drive, bias, compression, or output.
+    const Render tubeHighHarmonics = renderWithParameter (56, 85.0f, false, false, false, true);
+    const Render tubeHighOutput = renderWithParameter (57, 85.0f, false, false, false, true);
 
     const double tubeDifference = differenceRms (tubeOnly, tubeDry);
     const double tubeNoteLevel = windowRms (tubeOnly, noteFrom, noteTo);
     const double tubeDryNoteLevel = windowRms (tubeDry, noteFrom, noteTo);
-    const double tubeRatioDifference = differenceRms (tubeReference, tubeHighRatio);
-    const double tubeThresholdDifference = differenceRms (tubeReference, tubeLowThreshold);
-    const double tubeAttackDifference = differenceRms (tubeReference, tubeSlowAttack);
-    const double tubeMakeupDifference = differenceRms (tubeReference, tubeHighMakeup);
-    const double tubeMixDifference = differenceRms (tubeReference, tubeParallel);
+    const double tubeInputDriveDifference = differenceRms (tubeReference, tubeHighInputDrive);
+    const double tubeBiasDifference = differenceRms (tubeReference, tubeHighBias);
+    const double tubeDensityDifference = differenceRms (tubeReference, tubeHighDensity);
+    const double tubeBloomDifference = differenceRms (tubeReference, tubeHighBloom);
+    const double tubeHarmonicsDifference = differenceRms (tubeReference, tubeHighHarmonics);
+    const double tubeOutputDifference = differenceRms (tubeReference, tubeHighOutput);
 
-    std::printf ("Tube compressor: change %.4f, note RMS %.4f vs %.4f; ratio %.4f, threshold %.4f, attack %.4f, makeup %.4f, mix %.4f\n",
+    std::printf ("Tube compressor: change %.4f, note RMS %.4f vs %.4f; input drive %.4f, bias %.4f, density %.4f, bloom %.4f, harmonics %.4f, output %.4f\n",
                  tubeDifference, tubeNoteLevel, tubeDryNoteLevel,
-                 tubeRatioDifference, tubeThresholdDifference, tubeAttackDifference,
-                 tubeMakeupDifference, tubeMixDifference);
+                 tubeInputDriveDifference, tubeBiasDifference, tubeDensityDifference,
+                 tubeBloomDifference, tubeHarmonicsDifference, tubeOutputDifference);
 
     if (tubeDifference < smallestChange)
     {
@@ -648,33 +654,14 @@ int main()
         ++failures;
     }
 
-    if (tubeRatioDifference < smallestChange)
+    if (tubeInputDriveDifference < smallestChange
+        || tubeBiasDifference < smallestChange
+        || tubeDensityDifference < smallestChange
+        || tubeBloomDifference < smallestChange
+        || tubeHarmonicsDifference < smallestChange
+        || tubeOutputDifference < smallestChange)
     {
-        std::printf ("FAIL: Tube ratio does not change the sound\n");
-        ++failures;
-    }
-
-    if (tubeThresholdDifference < smallestChange)
-    {
-        std::printf ("FAIL: Tube threshold does not change the sound\n");
-        ++failures;
-    }
-
-    if (tubeAttackDifference < smallestChange)
-    {
-        std::printf ("FAIL: Tube attack does not change the sound\n");
-        ++failures;
-    }
-
-    if (tubeMakeupDifference < smallestChange)
-    {
-        std::printf ("FAIL: Tube makeup does not change the sound\n");
-        ++failures;
-    }
-
-    if (tubeMixDifference < smallestChange)
-    {
-        std::printf ("FAIL: Tube parallel mix does not change the sound\n");
+        std::printf ("FAIL: one or more Tube Compressor controls do not change the render\n");
         ++failures;
     }
 
@@ -1057,6 +1044,66 @@ int main()
         if (outputPeak > 1.0f)
         {
             std::printf ("FAIL: the guitar output clips, peak %.2f\n", (double) outputPeak);
+            ++failures;
+        }
+    }
+
+    //==========================================================================
+    /* Doubler delay memory belongs to one chain only. Two grid rows (or two
+     * independently managed rigs) must never hear one another's delayed audio. */
+    {
+        tc::ToneChain sourceChain;
+        tc::ToneChain silentChain;
+        sourceChain.prepare (sampleRate, blockSize);
+        silentChain.prepare (sampleRate, blockSize);
+
+        const auto isolateDoubler = [] (tc::ToneChain& chain)
+        {
+            chain.setBypass (tc::ToneChain::Block::inputGain, true);
+            chain.setBypass (tc::ToneChain::Block::gate, true);
+            chain.setBypass (tc::ToneChain::Block::compressor, true);
+            chain.setBypass (tc::ToneChain::Block::vintageCompressor, true);
+            chain.setBypass (tc::ToneChain::Block::drive, true);
+            chain.setBypass (tc::ToneChain::Block::amp, true);
+            chain.setBypass (tc::ToneChain::Block::cab, true);
+            chain.setBypass (tc::ToneChain::Block::studioCompressor, true);
+            chain.setBypass (tc::ToneChain::Block::eq, true);
+            chain.setBypass (tc::ToneChain::Block::delay, true);
+            chain.setBypass (tc::ToneChain::Block::reverb, true);
+            chain.setBypass (tc::ToneChain::Block::doubler, false);
+        };
+        isolateDoubler (sourceChain);
+        isolateDoubler (silentChain);
+
+        std::vector<float> signal ((size_t) blockSize, 0.0f);
+        std::vector<float> silence ((size_t) blockSize, 0.0f);
+        std::vector<float> left ((size_t) blockSize, 0.0f);
+        std::vector<float> right ((size_t) blockSize, 0.0f);
+        double phase = 0.0;
+        const double phaseStep = 2.0 * 3.14159265358979323846 * 220.0 / sampleRate;
+
+        for (int block = 0; block < 48; ++block)
+        {
+            for (int i = 0; i < blockSize; ++i)
+            {
+                signal[(size_t) i] = 0.15f * (float) std::sin (phase);
+                phase += phaseStep;
+            }
+            sourceChain.process (signal.data(), left.data(), right.data(), blockSize);
+        }
+
+        float crossChainPeak = 0.0f;
+        silentChain.process (silence.data(), left.data(), right.data(), blockSize);
+        for (int i = 0; i < blockSize; ++i)
+        {
+            crossChainPeak = std::max (crossChainPeak, std::abs (left[(size_t) i]));
+            crossChainPeak = std::max (crossChainPeak, std::abs (right[(size_t) i]));
+        }
+
+        std::printf ("doubler isolation: silent chain peak %.6f\n", (double) crossChainPeak);
+        if (crossChainPeak > 1.0e-6f)
+        {
+            std::printf ("FAIL: a separate chain receives delayed audio from another chain\n");
             ++failures;
         }
     }

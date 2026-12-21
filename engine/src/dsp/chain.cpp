@@ -12,6 +12,10 @@
 #include "dsp/chain.h"
 #include "dsp/test_tone.h"
 
+#if TC_USE_NAM
+ #include "nam/nam_amp.h"
+#endif
+
 #include <algorithm>
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -868,22 +872,26 @@ namespace
         }
 
         void process (float* data, int numSamples,
-                      float thresholdValue, float ratioValue,
-                      float attackValue, float releaseValue,
-                      float makeupValue, float mixValue)
+                      float inputDriveValue, float biasValue,
+                      float densityValue, float bloomValue,
+                      float harmonicsValue, float outputValue)
         {
-            const float thresholdDb = -42.0f + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
-            const float bias = (std::clamp (ratioValue, 0.0f, 100.0f) - 50.0f) * 0.009f;
-            const float baseRatio = 1.25f
-                + std::clamp (attackValue, 0.0f, 100.0f) * 0.035f;
-            const float attackMs = 2.0f
-                + std::clamp (attackValue, 0.0f, 100.0f) * 0.48f;
+            // Input Drive is a real pre-compression gain stage, not a threshold
+            // control. The detector follows the driven signal just like the
+            // audio path, while the fixed knee keeps the six-control UI honest.
+            const float inputDriveDb = -6.0f
+                + std::clamp (inputDriveValue, 0.0f, 100.0f) * 0.24f;
+            const float inputDriveGain = decibelsToGain (inputDriveDb);
+            constexpr float thresholdDb = -27.0f;
+            const float tubeBias = (std::clamp (biasValue, 0.0f, 100.0f) - 50.0f) * 0.015f;
+            const float density = std::clamp (densityValue, 0.0f, 100.0f);
+            const float baseRatio = 1.25f + density * 0.035f;
+            const float attackMs = 2.0f + density * 0.48f;
             const float releaseMs = 50.0f
-                + std::clamp (releaseValue, 0.0f, 100.0f) * 14.5f;
-            const float harmonicsAmount = std::clamp (makeupValue, 0.0f, 100.0f) * 0.05f;
-            const float makeupGain = decibelsToGain (
-                -18.0f + std::clamp (mixValue, 0.0f, 100.0f) * 0.30f);
-            const float mix = 1.0f;
+                + std::clamp (bloomValue, 0.0f, 100.0f) * 14.5f;
+            const float harmonicsMix = std::clamp (harmonicsValue, 0.0f, 100.0f) * 0.01f;
+            const float outputGain = decibelsToGain (
+                -18.0f + std::clamp (outputValue, 0.0f, 100.0f) * 0.30f);
 
             const float detectorAttack = onePoleCoefficient (sampleRate, attackMs * 0.001);
             const float fastRelease = onePoleCoefficient (sampleRate, releaseMs * 0.00055);
@@ -892,12 +900,12 @@ namespace
             const float gainAttack = onePoleCoefficient (sampleRate, attackMs * 0.0008);
             constexpr float kneeWidthDb = 8.0f;
             constexpr float halfKneeDb = kneeWidthDb * 0.5f;
-            const float tubeBias = bias;
 
             for (int i = 0; i < numSamples; ++i)
             {
                 const float input = data[i];
-                const float inputPower = input * input;
+                const float drivenInput = input * inputDriveGain;
+                const float inputPower = drivenInput * drivenInput;
 
                 const float fastCoefficient = inputPower > fastPower
                     ? detectorAttack
@@ -950,18 +958,20 @@ namespace
                 appliedGainDb += gainCoefficient * (targetGainDb - appliedGainDb);
 
                 const float reduction = std::clamp (-appliedGainDb / 18.0f, 0.0f, 1.0f);
-                const float saturationDrive = 1.05f + reduction * 0.65f + harmonicsAmount * 0.5f;
+                // Bias shifts the transfer curve; Harmonics controls how much of
+                // the stronger even/odd saturation is blended into the dry path.
+                const float saturationDrive = 1.4f + reduction * 0.65f + harmonicsMix * 8.0f;
                 const float biasOutput = std::tanh (tubeBias * saturationDrive);
                 const float smallSignalSlope = std::max (
                     saturationDrive * (1.0f - biasOutput * biasOutput), 1.0e-4f);
 
-                const float compressed = input
-                    * decibelsToGain (appliedGainDb) * makeupGain;
+                const float compressed = drivenInput
+                    * decibelsToGain (appliedGainDb) * outputGain;
                 const float saturated = (std::tanh (
                     (compressed + tubeBias) * saturationDrive) - biasOutput)
                     / smallSignalSlope;
 
-                data[i] = input + (saturated - input) * mix;
+                data[i] = compressed + (saturated - compressed) * harmonicsMix;
             }
 
             blockGainReductionDb = maximumReductionDb;
@@ -3272,27 +3282,15 @@ struct tc::ToneChain::Impl
         parameterVersion.store (0, std::memory_order_relaxed);
         lastParameterVersion = 0;
         smoothingParameters = false;
-        // Optional compressors start bypassed so existing tones remain unchanged.
+        // The original eleven stages preserve the legacy default chain. Newer
+        // optional processors, routing utilities, and NAM stay bypassed until
+        // the user explicitly inserts/enables them in a rig.
         bypassed[(size_t) ToneChain::Block::vintageCompressor].store (true, std::memory_order_relaxed);
         bypassed[(size_t) ToneChain::Block::studioCompressor].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::vcaCompressor].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::tubeCompressor].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::digitalCompressor].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::utilityGate].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::adaptiveGate].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::sidechainGate].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::gritAmp].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::odAmp].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::leadAmp].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::goldDrive].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::timmyDrive].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::ratDrive].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::vintageFuzzDrive].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::sustainFuzzDrive].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::cleanBoosterDrive].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::chimeCab].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::americanCab].store (true, std::memory_order_relaxed);
-        bypassed[(size_t) ToneChain::Block::britishCab].store (true, std::memory_order_relaxed);
+        for (int block = static_cast<int> (ToneChain::Block::vcaCompressor);
+             block < ToneChain::blockCount;
+             ++block)
+            bypassed[(size_t) block].store (true, std::memory_order_relaxed);
         studioGainReductionDb.store (0.0f, std::memory_order_relaxed);
         gateGainReductionDb.store (0.0f, std::memory_order_relaxed);
         opticalGainReductionDb.store (0.0f, std::memory_order_relaxed);
@@ -3352,6 +3350,9 @@ struct tc::ToneChain::Impl
         modulationFx.reset();
         pitchFx.reset();
         reverb.reset();
+        doublerBufferLeft.fill (0.0f);
+        doublerBufferRight.fill (0.0f);
+        doublerWritePosition = 0;
         peak.store (0.0f, std::memory_order_relaxed);
     }
 
@@ -3388,52 +3389,88 @@ struct tc::ToneChain::Impl
         orderVersion.fetch_add (1, std::memory_order_release);
     }
 
-    void process (const float* source, float* left, float* right, int numSamples)
+    void setGridOrder (const int* slots, int columns)
+    {
+        if (slots == nullptr || columns <= 0)
+            return;
+
+        std::array<int, ToneChain::blockCount> next {};
+        next.fill (-1);
+        std::array<bool, ToneChain::blockCount> seen {};
+        const int count = std::min (columns, ToneChain::blockCount);
+        for (int column = 0; column < count; ++column)
+        {
+            const int value = slots[column];
+            if (value >= 0 && value < ToneChain::blockCount && ! seen[(size_t) value])
+            {
+                next[(size_t) column] = value;
+                seen[(size_t) value] = true;
+            }
+        }
+
+        orderVersion.fetch_add (1, std::memory_order_acq_rel);
+        for (int i = 0; i < ToneChain::blockCount; ++i)
+            orderedBlocks[(size_t) i].store (next[(size_t) i], std::memory_order_relaxed);
+        orderVersion.fetch_add (1, std::memory_order_release);
+    }
+
+    void process (const float* source, float* left, float* right, int numSamples,
+                  int startColumn = 0, int endColumn = ToneChain::blockCount,
+                  bool initializeInput = true, bool updateParameters = true,
+                  bool publishTelemetry = true)
     {
         if (numSamples > maxBlock)
             numSamples = maxBlock;
+        startColumn = std::clamp (startColumn, 0, ToneChain::blockCount);
+        endColumn = std::clamp (endColumn, startColumn, ToneChain::blockCount);
 
         const auto skipped = [this] (ToneChain::Block block)
         {
             return bypassed[(size_t) block].load (std::memory_order_relaxed);
         };
 
-        const auto version = parameterVersion.load (std::memory_order_acquire);
-        if (version != lastParameterVersion || smoothingParameters)
+        if (updateParameters)
         {
-            float remaining = 0.0f;
-            for (int i = 0; i < ToneChain::parameterCount; ++i)
+            const auto version = parameterVersion.load (std::memory_order_acquire);
+            if (version != lastParameterVersion || smoothingParameters)
             {
-                const float target = parameterValues[(size_t) i].load (std::memory_order_relaxed);
-                float& current = currentValues[(size_t) i];
-                const float difference = target - current;
-                if (difference != 0.0f)
+                float remaining = 0.0f;
+                for (int i = 0; i < ToneChain::parameterCount; ++i)
                 {
-                    if (std::fabs (difference) <= 1.0e-5f)
-                        current = target;
-                    else
+                    const float target = parameterValues[(size_t) i].load (std::memory_order_relaxed);
+                    float& current = currentValues[(size_t) i];
+                    const float difference = target - current;
+                    if (difference != 0.0f)
                     {
-                        current += 0.18f * difference;
-                        remaining = std::max (remaining, std::fabs (target - current));
+                        if (std::fabs (difference) <= 1.0e-5f)
+                            current = target;
+                        else
+                        {
+                            current += 0.18f * difference;
+                            remaining = std::max (remaining, std::fabs (target - current));
+                        }
                     }
                 }
+                lastParameterVersion = version;
+                smoothingParameters = remaining > 1.0e-5f;
             }
-            lastParameterVersion = version;
-            smoothingParameters = remaining > 1.0e-5f;
         }
         const float* values = currentValues.data();
 
-        /* The guitar fills the chain when the device has an input. Without one
-         * the test tone stands in, so the app still makes sound. */
-        if (source != nullptr)
+        /* Only the first segment in a signal path seeds the buffer. Subsequent
+         * main/branch segments continue from the preceding DSP output. */
+        if (initializeInput)
         {
-            juce::FloatVectorOperations::copy (left, source, numSamples);
-            juce::FloatVectorOperations::copy (right, source, numSamples);
-        }
-        else
-        {
-            tone.render (left, numSamples);
-            juce::FloatVectorOperations::copy (right, left, numSamples);
+            if (source != nullptr)
+            {
+                juce::FloatVectorOperations::copy (left, source, numSamples);
+                juce::FloatVectorOperations::copy (right, source, numSamples);
+            }
+            else
+            {
+                tone.render (left, numSamples);
+                juce::FloatVectorOperations::copy (right, left, numSamples);
+            }
         }
 
         /* Read a stable snapshot of the block order. The UI thread publishes
@@ -3459,8 +3496,22 @@ struct tc::ToneChain::Impl
         float tubeReductionDb = 0.0f;
         float digitalReductionDb = 0.0f;
 
-        for (const int blockIndex : order)
+        if (startColumn == 0)
         {
+            pendingGateReductionDb = 0.0f;
+            pendingStudioReductionDb = 0.0f;
+            pendingOpticalReductionDb = 0.0f;
+            pendingVintageReductionDb = 0.0f;
+            pendingVcaReductionDb = 0.0f;
+            pendingTubeReductionDb = 0.0f;
+            pendingDigitalReductionDb = 0.0f;
+        }
+
+        for (int orderIndex = startColumn; orderIndex < endColumn; ++orderIndex)
+        {
+            const int blockIndex = order[(size_t) orderIndex];
+            if (blockIndex < 0 || blockIndex >= ToneChain::blockCount)
+                continue;
             const auto block = static_cast<ToneChain::Block> (blockIndex);
             if (skipped (block))
                 continue;
@@ -3587,6 +3638,19 @@ struct tc::ToneChain::Impl
                                     values[14], values[15], values[89], values[16]);
                     amp[1].process (right, numSamples, values[11], values[12], values[13],
                                     values[14], values[15], values[89], values[16]);
+                    break;
+                case ToneChain::Block::namAmp:
+#if TC_USE_NAM
+                    (void) namAmp.process (
+                        left, right, numSamples,
+                        (std::clamp (values[394], 0.0f, 100.0f) - 50.0f) * 0.24f,
+                        (std::clamp (values[395], 0.0f, 100.0f) - 50.0f) * 0.24f,
+                        (std::clamp (values[396], 0.0f, 100.0f) - 50.0f) * 0.24f,
+                        (std::clamp (values[397], 0.0f, 100.0f) - 50.0f) * 0.24f,
+                        20.0f * std::pow (25.0f, std::clamp (values[398], 0.0f, 100.0f) / 100.0f),
+                        2000.0f * std::pow (10.0f, std::clamp (values[399], 0.0f, 100.0f) / 100.0f),
+                        -18.0f + std::clamp (values[400], 0.0f, 100.0f) * 0.30f);
+#endif
                     break;
                 case ToneChain::Block::gritAmp:
                     gritAmp[0].process (left, numSamples, values[11], values[12], values[13],
@@ -3772,9 +3836,6 @@ struct tc::ToneChain::Impl
                 }
                 case ToneChain::Block::doubler:
                 {
-                    static float bufL[8192] = {};
-                    static float bufR[8192] = {};
-                    static int wp = 0;
                     const float levelDb = (values[393] - 50.0f) * 0.24f;
                     const float level = std::pow (10.0f, levelDb / 20.0f);
                     const float spreadMs = values[392];
@@ -3786,16 +3847,16 @@ struct tc::ToneChain::Impl
                         float inR = right[i];
                         if (inputSel < 33.0f) { inR = inL; }
                         else if (inputSel > 66.0f) { inL = inR; }
-                        bufL[wp] = inL;
-                        bufR[wp] = inR;
-                        int rp = wp - delaySamples;
-                        if (rp < 0) rp += 8192;
-                        float dL = bufL[rp];
-                        float dR = bufR[rp];
-                        left[i] = left[i] + dL * level;
-                        right[i] = right[i] + dR * level;
-                        wp++;
-                        if (wp >= 8192) wp = 0;
+                        doublerBufferLeft[(size_t) doublerWritePosition] = inL;
+                        doublerBufferRight[(size_t) doublerWritePosition] = inR;
+                        int readPosition = doublerWritePosition - delaySamples;
+                        if (readPosition < 0) readPosition += (int) doublerBufferLeft.size();
+                        const float delayedLeft = doublerBufferLeft[(size_t) readPosition];
+                        const float delayedRight = doublerBufferRight[(size_t) readPosition];
+                        left[i] = left[i] + delayedLeft * level;
+                        right[i] = right[i] + delayedRight * level;
+                        if (++doublerWritePosition >= (int) doublerBufferLeft.size())
+                            doublerWritePosition = 0;
                     }
                     break;
                 }
@@ -3823,31 +3884,41 @@ struct tc::ToneChain::Impl
             }
         }
 
-        gateGainReductionDb.store (std::clamp (gateReductionDb, 0.0f, 80.0f),
-                                   std::memory_order_relaxed);
-        studioGainReductionDb.store (studioReductionDb, std::memory_order_relaxed);
-        opticalGainReductionDb.store (std::clamp (opticalReductionDb, 0.0f, 24.0f),
-                                     std::memory_order_relaxed);
-        vintageGainReductionDb.store (std::clamp (vintageReductionDb, 0.0f, 24.0f),
-                                      std::memory_order_relaxed);
-        vcaGainReductionDb.store (std::clamp (vcaReductionDb, 0.0f, 24.0f),
-                                  std::memory_order_relaxed);
-        tubeGainReductionDb.store (std::clamp (tubeReductionDb, 0.0f, 24.0f),
-                                   std::memory_order_relaxed);
-        digitalGainReductionDb.store (std::clamp (digitalReductionDb, 0.0f, 24.0f),
-                                      std::memory_order_relaxed);
+        pendingGateReductionDb = std::max (pendingGateReductionDb, gateReductionDb);
+        pendingStudioReductionDb = std::max (pendingStudioReductionDb, studioReductionDb);
+        pendingOpticalReductionDb = std::max (pendingOpticalReductionDb, opticalReductionDb);
+        pendingVintageReductionDb = std::max (pendingVintageReductionDb, vintageReductionDb);
+        pendingVcaReductionDb = std::max (pendingVcaReductionDb, vcaReductionDb);
+        pendingTubeReductionDb = std::max (pendingTubeReductionDb, tubeReductionDb);
+        pendingDigitalReductionDb = std::max (pendingDigitalReductionDb, digitalReductionDb);
 
-        /* Make-up gain. The cab normalises its impulse, which costs most of the
-         * level the amp puts in, so the chain brings it back here. Kept below
-         * the point where the default tone clips. */
-        const float outputGain = decibelsToGain (outputTrimDecibels)
-                                 * (values[33] / 100.0f);
-        juce::FloatVectorOperations::multiply (left, outputGain, numSamples);
-        juce::FloatVectorOperations::multiply (right, outputGain, numSamples);
+        if (publishTelemetry)
+        {
+            gateGainReductionDb.store (std::clamp (pendingGateReductionDb, 0.0f, 80.0f),
+                                       std::memory_order_relaxed);
+            studioGainReductionDb.store (pendingStudioReductionDb, std::memory_order_relaxed);
+            opticalGainReductionDb.store (std::clamp (pendingOpticalReductionDb, 0.0f, 24.0f),
+                                          std::memory_order_relaxed);
+            vintageGainReductionDb.store (std::clamp (pendingVintageReductionDb, 0.0f, 24.0f),
+                                          std::memory_order_relaxed);
+            vcaGainReductionDb.store (std::clamp (pendingVcaReductionDb, 0.0f, 24.0f),
+                                      std::memory_order_relaxed);
+            tubeGainReductionDb.store (std::clamp (pendingTubeReductionDb, 0.0f, 24.0f),
+                                       std::memory_order_relaxed);
+            digitalGainReductionDb.store (std::clamp (pendingDigitalReductionDb, 0.0f, 24.0f),
+                                          std::memory_order_relaxed);
 
-        const float blockPeak = std::max (peakOf (left, numSamples), peakOf (right, numSamples));
-        peak.store (std::max (peak.load (std::memory_order_relaxed), blockPeak),
-                    std::memory_order_relaxed);
+            /* The fixed output trim is applied after the final main/branch DSP
+             * segment, never to the signal at an intermediate split point. */
+            const float outputGain = decibelsToGain (outputTrimDecibels)
+                                     * (values[33] / 100.0f);
+            juce::FloatVectorOperations::multiply (left, outputGain, numSamples);
+            juce::FloatVectorOperations::multiply (right, outputGain, numSamples);
+
+            const float blockPeak = std::max (peakOf (left, numSamples), peakOf (right, numSamples));
+            peak.store (std::max (peak.load (std::memory_order_relaxed), blockPeak),
+                        std::memory_order_relaxed);
+        }
     }
 
     tc::TestTone tone;
@@ -3870,6 +3941,9 @@ struct tc::ToneChain::Impl
     SustainFuzzDrive sustainFuzzDrive[2];
     CleanBoosterDrive cleanBoosterDrive[2];
     CleanAmp amp[2];
+#if TC_USE_NAM
+    NamAmp namAmp;
+#endif
     GritAmp gritAmp[2];
     ODAmp odAmp[2];
     LeadAmp leadAmp[2];
@@ -3886,37 +3960,79 @@ struct tc::ToneChain::Impl
     ModulationFx modulationFx;
     PitchFx pitchFx;
     juce::Reverb reverb;
+    // Per-chain delay memory prevents cross-talk between the four grid lanes.
+    std::array<float, 8192> doublerBufferLeft {};
+    std::array<float, 8192> doublerBufferRight {};
+    int doublerWritePosition = 0;
 
     static constexpr std::array<ToneChain::Block, ToneChain::blockCount> defaultOrder {
         ToneChain::Block::inputGain,
         ToneChain::Block::gate,
-        ToneChain::Block::utilityGate,
-        ToneChain::Block::adaptiveGate,
-        ToneChain::Block::sidechainGate,
         ToneChain::Block::compressor,
         ToneChain::Block::vintageCompressor,
+        ToneChain::Block::drive,
+        ToneChain::Block::amp,
+        ToneChain::Block::cab,
+        ToneChain::Block::studioCompressor,
+        ToneChain::Block::eq,
+        ToneChain::Block::delay,
+        ToneChain::Block::reverb,
         ToneChain::Block::vcaCompressor,
         ToneChain::Block::tubeCompressor,
         ToneChain::Block::digitalCompressor,
-        ToneChain::Block::drive,
-        ToneChain::Block::goldDrive,
-        ToneChain::Block::timmyDrive,
-        ToneChain::Block::ratDrive,
-        ToneChain::Block::vintageFuzzDrive,
-        ToneChain::Block::sustainFuzzDrive,
-        ToneChain::Block::cleanBoosterDrive,
-        ToneChain::Block::amp,
+        ToneChain::Block::utilityGate,
+        ToneChain::Block::adaptiveGate,
+        ToneChain::Block::sidechainGate,
         ToneChain::Block::gritAmp,
         ToneChain::Block::odAmp,
         ToneChain::Block::leadAmp,
         ToneChain::Block::chimeCab,
         ToneChain::Block::americanCab,
         ToneChain::Block::britishCab,
-        ToneChain::Block::cab,
-        ToneChain::Block::studioCompressor,
-        ToneChain::Block::eq,
-        ToneChain::Block::delay,
-        ToneChain::Block::reverb
+        ToneChain::Block::goldDrive,
+        ToneChain::Block::timmyDrive,
+        ToneChain::Block::ratDrive,
+        ToneChain::Block::vintageFuzzDrive,
+        ToneChain::Block::sustainFuzzDrive,
+        ToneChain::Block::cleanBoosterDrive,
+        ToneChain::Block::dynamicEq,
+        ToneChain::Block::toneStackEq,
+        ToneChain::Block::vintageEq,
+        ToneChain::Block::reverbHall,
+        ToneChain::Block::reverbPlate,
+        ToneChain::Block::reverbSpring,
+        ToneChain::Block::reverbShimmer,
+        ToneChain::Block::reverbCloud,
+        ToneChain::Block::reverbBloom,
+        ToneChain::Block::analogDelay,
+        ToneChain::Block::tapeDelay,
+        ToneChain::Block::dualDelay,
+        ToneChain::Block::slapbackDelay,
+        ToneChain::Block::stereoChorus,
+        ToneChain::Block::flanger,
+        ToneChain::Block::phaser,
+        ToneChain::Block::tremolo,
+        ToneChain::Block::vibrato,
+        ToneChain::Block::octaver,
+        ToneChain::Block::pitchShifter,
+        ToneChain::Block::whammy,
+        ToneChain::Block::output,
+        ToneChain::Block::routeSplit,
+        ToneChain::Block::routeStereo,
+        ToneChain::Block::routeParallel,
+        ToneChain::Block::routeSingle,
+        ToneChain::Block::routeSend,
+        ToneChain::Block::routeMulti,
+        ToneChain::Block::fxLoop,
+        ToneChain::Block::send,
+        ToneChain::Block::returnIn,
+        ToneChain::Block::sidechain,
+        ToneChain::Block::volume,
+        ToneChain::Block::gain,
+        ToneChain::Block::phaseDoctor,
+        ToneChain::Block::blend,
+        ToneChain::Block::doubler,
+        ToneChain::Block::namAmp,
     };
     std::array<std::atomic<int>, ToneChain::blockCount> orderedBlocks {};
     std::atomic<std::uint32_t> orderVersion { 0 };
@@ -3935,6 +4051,14 @@ struct tc::ToneChain::Impl
     std::atomic<float> vcaGainReductionDb { 0.0f };
     std::atomic<float> tubeGainReductionDb { 0.0f };
     std::atomic<float> digitalGainReductionDb { 0.0f };
+    // Audio-thread-owned reduction aggregation across main-prefix and suffix segments.
+    float pendingGateReductionDb = 0.0f;
+    float pendingStudioReductionDb = 0.0f;
+    float pendingOpticalReductionDb = 0.0f;
+    float pendingVintageReductionDb = 0.0f;
+    float pendingVcaReductionDb = 0.0f;
+    float pendingTubeReductionDb = 0.0f;
+    float pendingDigitalReductionDb = 0.0f;
     // Audio-thread-owned smoothed values; keeps slider movement from zippering.
     std::array<float, ToneChain::parameterCount> currentValues {};
     std::uint32_t lastParameterVersion = 0;
@@ -3978,7 +4102,9 @@ struct tc::ToneChain::Impl
         100.0f, 45.0f, 30.0f, 0.0f, 46.67f,
         75.0f, 50.0f, 100.0f, 50.0f, 50.0f,
         50.0f, 75.0f, 0.0f, 100.0f, 50.0f, 0.0f,
-        100.0f, 100.0f, 0.0f, 0.0f, 50.0f, 50.0f, 50.0f, 100.0f, 50.0f, 50.0f, 50.0f, 50.0f
+        100.0f, 100.0f, 0.0f, 0.0f, 50.0f, 50.0f, 50.0f, 100.0f, 50.0f, 50.0f, 50.0f, 50.0f,
+        /* NAM capture controls: neutral EQ/gain, 80 Hz low cut, 10 kHz high cut, 0 dB volume. */
+        50.0f, 50.0f, 50.0f, 50.0f, 43.1f, 69.9f, 60.0f
     };
 
     std::atomic<float> peak { 0.0f };
@@ -4026,6 +4152,56 @@ namespace tc
     void ToneChain::setBlockOrder (const Block* order, int count)
     {
         impl->setBlockOrder (order, count);
+    }
+
+    void ToneChain::setGridOrder (const int* slots, int columns)
+    {
+        impl->setGridOrder (slots, columns);
+    }
+
+    void ToneChain::processGridSegment (const float* source, float* left, float* right,
+                                        int numSamples, int startColumn, int endColumn,
+                                        bool initializeInput, bool updateParameters,
+                                        bool publishTelemetry)
+    {
+        impl->process (source, left, right, numSamples, startColumn, endColumn,
+                       initializeInput, updateParameters, publishTelemetry);
+    }
+
+    int ToneChain::loadNamModel (const std::filesystem::path& path, double sampleRate)
+    {
+#if TC_USE_NAM
+        return impl->namAmp.load (path, sampleRate, maxBlockSize);
+#else
+        (void) path;
+        (void) sampleRate;
+        return 4;
+#endif
+    }
+
+    int ToneChain::unloadNamModel()
+    {
+#if TC_USE_NAM
+        return impl->namAmp.unload();
+#else
+        return 0;
+#endif
+    }
+
+    void ToneChain::activatePendingNamModel()
+    {
+#if TC_USE_NAM
+        impl->namAmp.activatePending();
+#endif
+    }
+
+    bool ToneChain::isNamModelLoaded() const
+    {
+#if TC_USE_NAM
+        return impl->namAmp.isLoaded();
+#else
+        return false;
+#endif
     }
 
     float ToneChain::takePeakLevel()
@@ -4155,20 +4331,14 @@ namespace tc
         for (int row = 0; row < GridRouter::rowCount; ++row)
         {
             impl->present[(size_t) row].fill (false);
-            std::array<ToneChain::Block, (size_t) ToneChain::blockCount> order {};
-            int count = 0;
             for (int column = 0; column < columns; ++column)
             {
                 const int block = slots[row * columns + column];
-                if (block >= 0 && block < ToneChain::blockCount
-                    && ! impl->present[(size_t) row][(size_t) block])
-                {
+                if (block >= 0 && block < ToneChain::blockCount)
                     impl->present[(size_t) row][(size_t) block] = true;
-                    order[(size_t) count++] = static_cast<ToneChain::Block> (block);
-                }
             }
-            if (count > 0)
-                impl->chains[(size_t) row].setBlockOrder (order.data(), count);
+            impl->chains[(size_t) row].setGridOrder (
+                slots + row * columns, columns);
             impl->routes[(size_t) row].store (
                 std::clamp (outputs[row], 0, 1), std::memory_order_relaxed);
         }
@@ -4192,6 +4362,46 @@ namespace tc
         for (int pair = 0; pair < pairs; ++pair)
             impl->separateB[(size_t) pair].store (
                 separateB[pair] != 0 ? 1 : 0, std::memory_order_relaxed);
+    }
+
+    int GridRouter::loadNamModel (const std::filesystem::path& path, double sampleRate)
+    {
+        int result = 0;
+        for (int row = 0; row < GridRouter::rowCount; ++row)
+        {
+            if (! impl->present[(size_t) row][(size_t) ToneChain::Block::namAmp])
+                continue;
+            const int rowResult = impl->chains[(size_t) row].loadNamModel (path, sampleRate);
+            if (rowResult != 0)
+                result = rowResult;
+        }
+        return result;
+    }
+
+    int GridRouter::unloadNamModel()
+    {
+        int result = 0;
+        for (auto& chain : impl->chains)
+        {
+            const int rowResult = chain.unloadNamModel();
+            if (rowResult != 0)
+                result = rowResult;
+        }
+        return result;
+    }
+
+    void GridRouter::activatePendingNamModel()
+    {
+        for (auto& chain : impl->chains)
+            chain.activatePendingNamModel();
+    }
+
+    bool GridRouter::isNamModelLoaded() const
+    {
+        for (const auto& chain : impl->chains)
+            if (chain.isNamModelLoaded())
+                return true;
+        return false;
     }
 
     void GridRouter::process (const float* source, float* left, float* right, int numSamples)
@@ -4234,35 +4444,53 @@ namespace tc
             }
         };
 
-        std::array<float, (size_t) ToneChain::maxBlockSize> aLeft {};
-        std::array<float, (size_t) ToneChain::maxBlockSize> aRight {};
-        std::array<float, (size_t) ToneChain::maxBlockSize> bLeft {};
-        std::array<float, (size_t) ToneChain::maxBlockSize> bRight {};
+        std::array<float, (size_t) ToneChain::maxBlockSize> mainLeft {};
+        std::array<float, (size_t) ToneChain::maxBlockSize> mainRight {};
+        std::array<float, (size_t) ToneChain::maxBlockSize> branchLeft {};
+        std::array<float, (size_t) ToneChain::maxBlockSize> branchRight {};
 
-        for (int pair = 0; pair < GridRouter::rowCount / 2; ++pair)
+        // Each visible path is a true parallel split: the main row runs through
+        // columns 0-3, its output is tapped into the branch row, then the main
+        // row resumes through columns 4-7. Mixer level, pan, and separate Path B
+        // routing are applied when both lanes sum to the outputs.
+        for (int group = 0; group < GridRouter::rowCount / 2; ++group)
         {
-            const int rowA = pair * 2;
-            const int rowB = rowA + 1;
-            std::fill_n (aLeft.data(), numSamples, 0.0f);
-            std::fill_n (aRight.data(), numSamples, 0.0f);
-            std::fill_n (bLeft.data(), numSamples, 0.0f);
-            std::fill_n (bRight.data(), numSamples, 0.0f);
+            const int mainRow = group * 2;
+            const int branchRow = mainRow + 1;
 
-            if (impl->active[(size_t) rowA].load (std::memory_order_relaxed))
-                impl->chains[(size_t) rowA].process (
-                    source, aLeft.data(), aRight.data(), numSamples);
-            if (impl->active[(size_t) rowB].load (std::memory_order_relaxed))
-                impl->chains[(size_t) rowB].process (
-                    source, bLeft.data(), bRight.data(), numSamples);
+            if (! impl->active[(size_t) mainRow].load (std::memory_order_relaxed))
+                continue;
 
-            const float aGain = levelGain (impl->levels[(size_t) rowA].load (std::memory_order_relaxed));
-            const float bGain = levelGain (impl->levels[(size_t) rowB].load (std::memory_order_relaxed));
+            auto& mainChain = impl->chains[(size_t) mainRow];
+            mainChain.processGridSegment (
+                source, mainLeft.data(), mainRight.data(), numSamples,
+                0, 4, true, true, false);
 
+            const bool branchActive = impl->active[(size_t) branchRow].load (
+                std::memory_order_relaxed);
+            if (branchActive)
+            {
+                std::copy_n (mainLeft.data(), numSamples, branchLeft.data());
+                std::copy_n (mainRight.data(), numSamples, branchRight.data());
+                impl->chains[(size_t) branchRow].processGridSegment (
+                    nullptr, branchLeft.data(), branchRight.data(), numSamples,
+                    0, GridRouter::columnCount, false, true, true);
+            }
+
+            mainChain.processGridSegment (
+                nullptr, mainLeft.data(), mainRight.data(), numSamples,
+                4, GridRouter::columnCount, false, false, true);
+
+            const float mainGain = levelGain (
+                impl->levels[(size_t) mainRow].load (std::memory_order_relaxed));
+            const float branchGain = levelGain (
+                impl->levels[(size_t) branchRow].load (std::memory_order_relaxed));
             const int routeA = std::clamp (
-                impl->routes[(size_t) rowA].load (std::memory_order_relaxed), 0, 1);
+                impl->routes[(size_t) mainRow].load (std::memory_order_relaxed), 0, 1);
             const int routeB = std::clamp (
-                impl->routes[(size_t) rowB].load (std::memory_order_relaxed), 0, 1);
-            const bool separate = impl->separateB[(size_t) pair].load (std::memory_order_relaxed) != 0;
+                impl->routes[(size_t) branchRow].load (std::memory_order_relaxed), 0, 1);
+            const bool separate = impl->separateB[(size_t) group].load (
+                std::memory_order_relaxed) != 0;
             const int homeA = routeA;
             const int homeB = separate ? routeB : routeA;
 
@@ -4270,17 +4498,22 @@ namespace tc
             float aPanR = 0.0f;
             float bPanL = 1.0f;
             float bPanR = 0.0f;
-            panGains (impl->pans[(size_t) rowA].load (std::memory_order_relaxed), homeA, aPanL, aPanR);
-            panGains (impl->pans[(size_t) rowB].load (std::memory_order_relaxed), homeB, bPanL, bPanR);
+            panGains (impl->pans[(size_t) mainRow].load (std::memory_order_relaxed), homeA, aPanL, aPanR);
+            panGains (impl->pans[(size_t) branchRow].load (std::memory_order_relaxed), homeB, bPanL, bPanR);
 
             for (int i = 0; i < numSamples; ++i)
             {
-                const float monoA = 0.5f * aGain
-                    * (aLeft[(size_t) i] + aRight[(size_t) i]);
-                const float monoB = 0.5f * bGain
-                    * (bLeft[(size_t) i] + bRight[(size_t) i]);
-                left[i] += monoA * aPanL + monoB * bPanL;
-                right[i] += monoA * aPanR + monoB * bPanR;
+                const float monoA = 0.5f * mainGain
+                    * (mainLeft[(size_t) i] + mainRight[(size_t) i]);
+                left[i] += monoA * aPanL;
+                right[i] += monoA * aPanR;
+                if (branchActive)
+                {
+                    const float monoB = 0.5f * branchGain
+                        * (branchLeft[(size_t) i] + branchRight[(size_t) i]);
+                    left[i] += monoB * bPanL;
+                    right[i] += monoB * bPanR;
+                }
             }
         }
 

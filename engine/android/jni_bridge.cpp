@@ -122,6 +122,95 @@ extern "C"
     }
 
     JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeLoadNamModel (JNIEnv* env, jobject, jstring path)
+    {
+        if (path == nullptr)
+            return 1;
+        const char* utfPath = env->GetStringUTFChars (path, nullptr);
+        if (utfPath == nullptr)
+            return 2;
+        const jint result = (jint) tc_engine_load_nam_model (utfPath);
+        env->ReleaseStringUTFChars (path, utfPath);
+        return result;
+    }
+
+    JNIEXPORT jintArray JNICALL
+    Java_app_toneconquest_EngineNative_nativeProbeNamModel (JNIEnv* env, jobject, jstring path)
+    {
+        jint values[6] { 2, 0, 0, 0, 0, 0 };
+        if (path == nullptr)
+        {
+            jintArray result = env->NewIntArray(6);
+            env->SetIntArrayRegion(result, 0, 6, values);
+            return result;
+        }
+
+        const char* utfPath = env->GetStringUTFChars(path, nullptr);
+        if (utfPath == nullptr)
+        {
+            jintArray result = env->NewIntArray(6);
+            env->SetIntArrayRegion(result, 0, 6, values);
+            return result;
+        }
+
+        TcNamModelInfo info {};
+        const int status = tc_engine_probe_nam_model(utfPath, &info);
+        env->ReleaseStringUTFChars(path, utfPath);
+
+        values[0] = status;
+        if (status == 0)
+        {
+            values[1] = info.expected_sample_rate;
+            values[2] = info.input_channels;
+            values[3] = info.output_channels;
+            values[4] = info.supports_arbitrary_sample_rate;
+            values[5] = info.compatible;
+        }
+
+        jintArray result = env->NewIntArray(6);
+        env->SetIntArrayRegion(result, 0, 6, values);
+        return result;
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeUnloadNamModel (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_unload_nam_model();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeNamModelLoaded (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_nam_model_loaded();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetTunerEnabled (JNIEnv*, jobject, jboolean enabled)
+    {
+        return (jint) tc_engine_set_tuner_enabled(enabled == JNI_TRUE ? 1 : 0);
+    }
+
+    JNIEXPORT jfloat JNICALL
+    Java_app_toneconquest_EngineNative_nativeTunerFrequencyHz (JNIEnv*, jobject)
+    {
+        return (jfloat) tc_engine_tuner_frequency_hz();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetMetronome (
+        JNIEnv*, jobject, jfloat bpm, jfloat level, jboolean enabled)
+    {
+        return (jint) tc_engine_set_metronome(
+            (float) bpm, (float) level, enabled == JNI_TRUE ? 1 : 0);
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeMetronomeBeatCount (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_metronome_beat_count();
+    }
+
+    JNIEXPORT jint JNICALL
     Java_app_toneconquest_EngineNative_nativeSetChainOrder (JNIEnv* env, jobject, jintArray blocks)
     {
         if (blocks == nullptr)

@@ -4,8 +4,9 @@
 #
 #   bash tools/install_toolchain.sh
 #
-# It puts a JDK 17, the Flutter stable SDK and an Android SDK (platform 35,
-# build-tools 35.0.0) in $HOME/tc-toolchain. Use it like this afterwards:
+# It puts a JDK 17, the Flutter stable SDK and an Android SDK (platform 36,
+# build-tools 35.0.0, NDK 27.2.12479018, and CMake 3.22.1) in
+# $HOME/tc-toolchain. Use it like this afterwards:
 #
 #   source $HOME/tc-toolchain/env.sh
 #
@@ -60,7 +61,12 @@ export ANDROID_SDK_ROOT="$BASE/android-sdk"
 export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$BASE/flutter/bin:$PATH"
 
 yes | sdkmanager --licenses > "$BASE/licenses.log" 2>&1 || true
-sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" > "$BASE/sdk.log" 2>&1
+sdkmanager \
+  "platform-tools" \
+  "platforms;android-36" \
+  "build-tools;35.0.0" \
+  "ndk;27.2.12479018" \
+  "cmake;3.22.1" > "$BASE/sdk.log" 2>&1
 echo "sdk installed"
 git config --global --add safe.directory "$BASE/flutter" || true
 flutter --version > "$BASE/flutter-version.log" 2>&1 || true

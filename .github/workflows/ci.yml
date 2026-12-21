@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Configure the engine
-        run: cmake -S engine -B build/host -DCMAKE_BUILD_TYPE=Debug
+        run: cmake -S engine -B build/host -DCMAKE_BUILD_TYPE=Debug -DTC_USE_NAM=ON
 
       - name: Build the engine and the smoke test
         run: cmake --build build/host -j"$(nproc)"
@@ -34,6 +34,12 @@ jobs:
 
       - name: Run the grid output routing test
         run: build/host/tc_grid_routing_test
+
+      - name: Run the tuner and metronome tests
+        run: build/host/tc_tools_test
+
+      - name: Run the NeuralAmpModelerCore backend test
+        run: build/host/tc_nam_test
 
   android-apk:
     name: Android debug APK

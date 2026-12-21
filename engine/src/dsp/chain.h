@@ -19,6 +19,7 @@
 #ifndef TC_CHAIN_H
 #define TC_CHAIN_H
 
+#include <filesystem>
 #include <memory>
 
 namespace tc
@@ -31,7 +32,7 @@ namespace tc
         static constexpr int maxBlockSize = 256;
 
         /* Number of native processing blocks (one entry per Block value). */
-        static constexpr int blockCount = 66;
+        static constexpr int blockCount = 67;
 
         /* Every native processing stage has an independent bypass. The host
          * test compares renders with a stage active and bypassed. */
@@ -102,7 +103,8 @@ namespace tc
             gain,                  // Native gain utility.
             phaseDoctor,           // Native phase doctor.
             blend,                 // Native blend utility.
-            doubler                // Native doubler utility.
+            doubler,               // Native doubler utility.
+            namAmp                  // Independent Neural Amp Modeler stage.
         };
 
         ToneChain();
@@ -126,7 +128,29 @@ namespace tc
          * block at most once; any block not in order is appended in its default
          * position. Safe to call from the UI thread while process() runs. */
         void setBlockOrder (const Block* order, int count);
-        static constexpr int parameterCount = 394;
+
+        /* Grid order preserves all eight physical slots, including empty
+         * positions, so split taps can occur at the exact column boundary. */
+        void setGridOrder (const int* slots, int columns);
+
+        /* Processes a grid segment in-place. The first main segment initializes
+         * the audio buffer from source (or the test tone); later segments continue
+         * the same buffer. Parameter smoothing and telemetry are finalized only
+         * on the requested segment boundaries. */
+        void processGridSegment (const float* source, float* left, float* right,
+                                 int numSamples, int startColumn, int endColumn,
+                                 bool initializeInput, bool updateParameters,
+                                 bool publishTelemetry);
+
+        /* Load a Neural Amp Modeler model for the dedicated NAM stage. Loading and
+         * prewarming happen off the audio thread; the audio callback adopts the
+         * completed model at its next block boundary. 0 means success. */
+        int loadNamModel (const std::filesystem::path& path, double sampleRate);
+        int unloadNamModel();
+        void activatePendingNamModel();
+        bool isNamModelLoaded() const;
+
+        static constexpr int parameterCount = 401;
 
         /* Processes numSamples (at most maxBlockSize).
          *
@@ -158,8 +182,9 @@ namespace tc
         std::unique_ptr<Impl> impl;
     };
 
-    /* Processes the four-row grid as parallel lanes and sends each row to its
-     * selected output bus: route 0 is Out 1 (left), route 1 is Out 2 (right). */
+    /* Processes two split-capable signal paths. Rows 0 and 2 are main lanes;
+     * rows 1 and 3 branch from their main lane after column 4 and merge at the
+     * output. Every row can choose Out 1 (0) or Out 2 (1) independently. */
     class GridRouter
     {
     public:
@@ -189,6 +214,13 @@ namespace tc
          * own output route instead of merging it into Path A. */
         void setMixer (const float* levels, const float* pans,
                        const int* separateB, int pairs);
+
+        /* Applies one NAM model independently to every grid row that contains
+         * the dedicated native NAM Amp block. Rows keep independent recurrent state. */
+        int loadNamModel (const std::filesystem::path& path, double sampleRate);
+        int unloadNamModel();
+        void activatePendingNamModel();
+        bool isNamModelLoaded() const;
 
         void process (const float* source, float* left, float* right, int numSamples);
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'engine.dart';
 
@@ -271,7 +272,7 @@ class TonePreset {
       if (i < raw.length && raw[i] is List) {
         for (final item in raw[i] as List) {
           if (item is String &&
-              ToneController.allVisibleBlockIds.contains(item) &&
+              ToneController.stompAssignmentIds.contains(item) &&
               !ids.contains(item)) {
             ids.add(item);
           }
@@ -416,7 +417,7 @@ class ToneController extends ChangeNotifier {
     }
   }
 
-  static const int parameterCount = 394;
+  static const int parameterCount = 401;
   static final List<String?> defaultChainLayout = [
     for (var i = 0; i < 32; i++) null,
   ];
@@ -491,6 +492,8 @@ class ToneController extends ChangeNotifier {
 
   static const Set<String> nativeBlockIds = {
     'input',
+    'input_1',
+    'input_2',
     'gate',
     'compressor',
     'compressor_vintage',
@@ -509,6 +512,7 @@ class ToneController extends ChangeNotifier {
     'drive_sustain_fuzz',
     'drive_clean_booster',
     'amp',
+    'nam_amp',
     'amp_edge',
     'amp_overdrive',
     'amp_lead',
@@ -538,6 +542,19 @@ class ToneController extends ChangeNotifier {
     'pitch_octave',
     'pitch_chromatic',
     'pitch_expression',
+    'output',
+    'output_1',
+    'output_2',
+    'route_split',
+    'route_stereo',
+    'route_parallel',
+    'route_single',
+    'route_send',
+    'route_multi',
+    'fx_loop',
+    'send',
+    'return',
+    'sidechain',
     'volume',
     'gain',
     'phase_doctor',
@@ -546,9 +563,14 @@ class ToneController extends ChangeNotifier {
   };
   static const Set<String> allVisibleBlockIds = {
     ...nativeBlockIds,
-    'output',
-    'output_1',
-    'output_2',
+  };
+
+  /// Group aliases used by the eight stomp switches. They are not DSP block
+  /// IDs; the rig resolves them to the matching family at runtime.
+  static const Set<String> stompAssignmentIds = {
+    ...allVisibleBlockIds,
+    'cab',
+    'eq',
   };
 
   static const Map<int, double> _defaultParameters = {
@@ -731,6 +753,14 @@ class ToneController extends ChangeNotifier {
     384: 0, 385: 0,
     386: 0, 387: 50, 388: 50, 389: 100,
     390: 0, 391: 50, 392: 50, 393: 50,
+    // NAM capture: input trim, post-capture EQ/cuts, and final volume.
+    394: 50, // NAM Gain: 0 dB
+    395: 50, // NAM Bass: 0 dB
+    396: 50, // NAM Mid: 0 dB
+    397: 50, // NAM Treble: 0 dB
+    398: 43.1, // NAM Low Cut: 80 Hz
+    399: 69.9, // NAM High Cut: 10 kHz
+    400: 60, // NAM Volume: 0 dB
   };
 
   final PresetRepository _repository;
@@ -761,8 +791,39 @@ class ToneController extends ChangeNotifier {
   Timer? _meterTimer;
   bool _meterReadPending = false;
   bool _busy = false;
+  bool _namModelBusy = false;
+  bool _namModelLoaded = false;
+  String? _namModelName;
+  String? _namModelError;
+  List<NamModelSummary> _namModels = const [];
 
   EngineStatus? get status => _status;
+  bool get namModelBusy => _namModelBusy;
+  bool get namModelLoaded => _namModelLoaded;
+  String? get namModelName => _namModelName;
+  String? get namModelError => _namModelError;
+
+  bool get namModelNeedsAttention =>
+      isRunning && _namModelName != null && !_namModelLoaded;
+
+  String get namModelStatusLabel {
+    if (_namModelLoaded) return isRunning ? 'Capture loaded' : 'Loaded · audio stopped';
+    if (_namModelName == null) return 'No capture selected';
+    if (!isRunning) return 'Selected · loads when audio starts';
+    final rate = _status?.sampleRate ?? 0;
+    if (rate <= 0) return 'Selected · not active in current rig';
+    final khz = (rate / 1000).toStringAsFixed(rate % 1000 == 0 ? 0 : 1);
+    return 'Selected · not active at $khz kHz';
+  }
+
+  String get namModelInactiveHint {
+    final rate = _status?.sampleRate ?? 0;
+    final rateLabel = rate > 0
+        ? '${(rate / 1000).toStringAsFixed(rate % 1000 == 0 ? 0 : 1)} kHz'
+        : 'the current device rate';
+    return 'The selected capture is not active. Check that NAM Amp + Cab is in the rig and that the capture supports $rateLabel.';
+  }
+  List<NamModelSummary> get namModels => List.unmodifiable(_namModels);
   List<PresetSummary> get presets => List.unmodifiable(_presets);
   String? get currentPresetId => _currentPresetId;
   String? get currentPresetName => _currentPresetName;
@@ -820,6 +881,79 @@ class ToneController extends ChangeNotifier {
       ];
     }
     if (activeScene != null) _activeScene = activeScene.clamp(0, 7);
+    _persistSession();
+  }
+
+  static const String _sessionKey = 'rig_last_session_v1';
+
+  void _persistSession() {
+    final snapshot = _currentSnapshot(_currentPresetName ?? 'Last rig');
+    final presetJson = snapshot.toJson();
+    _writeSession(jsonEncode({
+      'presetId': _currentPresetId,
+      'presetName': _currentPresetName,
+      'preset': jsonDecode(presetJson),
+    }));
+  }
+
+  Future<void> _writeSession(String raw) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_sessionKey, raw);
+    } catch (_) {
+      // Tests and preview hosts have no preferences store.
+    }
+  }
+
+  /// Restores the preset or rig the user last edited, saved, or loaded.
+  Future<bool> restoreLastSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_sessionKey);
+      if (raw == null || raw.isEmpty) return false;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return false;
+      final presetRaw = decoded['preset'];
+      if (presetRaw is! Map) return false;
+      final preset = TonePreset.fromJson(jsonEncode(presetRaw));
+      _parameters
+        ..clear()
+        ..addAll(_defaultParameters)
+        ..addAll(preset.parameters);
+      for (final block in nativeBlockIds) {
+        _enabled[block] =
+            preset.enabled[block] ?? _defaultEnabledForPresetBlock(block);
+      }
+      _enabled.addAll(_normalizeGateSelection({
+        for (final id in _gateBlockIds) id: _enabled[id] ?? false,
+      }));
+      _chainLayout = List<String?>.from(preset.chainLayout ?? defaultChainLayout);
+      _scenes = List<PresetScene?>.from(
+        preset.scenes ?? List<PresetScene?>.filled(8, null),
+      );
+      _stompAssignments = [
+        for (final ids in preset.stompAssignments ?? defaultStompAssignments)
+          List<String>.from(ids),
+      ];
+      _activeScene = preset.activeScene ?? 0;
+      _mixerLevels = List<double>.from(preset.mixerLevels ?? _defaultMixerLevels);
+      _mixerPans = List<double>.from(preset.mixerPans ?? _defaultMixerPans);
+      _mixerSeparateB = List<bool>.from(
+        preset.mixerSeparateB ?? _defaultMixerSeparateB,
+      );
+      final storedId = decoded['presetId'];
+      _currentPresetId = storedId is String && storedId.isNotEmpty ? storedId : null;
+      final storedName = decoded['presetName'];
+      _currentPresetName = storedName is String && storedName.isNotEmpty
+          ? storedName
+          : (storedId is String && storedId.isNotEmpty ? preset.name : null);
+      _presetRigRevision++;
+      await syncControls();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   double parameter(int id) => _parameters[id] ?? 50;
@@ -827,7 +961,56 @@ class ToneController extends ChangeNotifier {
 
   Future<void> refreshStatus() async {
     _status = await EngineChannel.probe();
+    _namModelLoaded = await EngineChannel.namModelLoaded();
+    final restoredNamName = await EngineChannel.currentNamModelName();
+    if (restoredNamName != null && restoredNamName.isNotEmpty) {
+      _namModelName = restoredNamName;
+    } else if (!_namModelLoaded) {
+      _namModelName = null;
+    }
+    await _reloadNamModels();
+    final selectedModels = _namModels.where((model) => model.selected);
+    if (selectedModels.isNotEmpty) {
+      _namModelName = selectedModels.first.name;
+      _namModelLoaded = selectedModels.first.loaded;
+    }
     notifyListeners();
+  }
+
+  Future<void> _reloadNamModels() async {
+    try {
+      _namModels = await EngineChannel.listNamModels();
+    } catch (_) {
+      // Keep the last known local inventory if the platform is unavailable.
+    }
+  }
+
+  Future<void> refreshNamModels() async {
+    await _reloadNamModels();
+    _namModelLoaded = _namModels.any((model) => model.loaded);
+    notifyListeners();
+  }
+
+  Future<T?> _runNamModelOperation<T>(Future<T> Function() action) async {
+    if (_namModelBusy) return null;
+    _namModelBusy = true;
+    _namModelError = null;
+    notifyListeners();
+    try {
+      final value = await action();
+      await _reloadNamModels();
+      _namModelLoaded = _namModels.any((model) => model.loaded);
+      return value;
+    } on PlatformException catch (error) {
+      _namModelError = error.message ?? 'NAM capture operation failed.';
+      return null;
+    } catch (error) {
+      _namModelError = error.toString();
+      return null;
+    } finally {
+      _namModelBusy = false;
+      notifyListeners();
+    }
   }
 
   Future<bool> connect() async {
@@ -857,11 +1040,79 @@ class ToneController extends ChangeNotifier {
     return stopped;
   }
 
+  Future<NamModelCompatibility?> probeNamModel(String id) async {
+    return _runNamModelOperation<NamModelCompatibility>(
+      () => EngineChannel.probeNamModel(id),
+    );
+  }
+
+  Future<bool> selectNamModel() async {
+    final name = await _runNamModelOperation<String?>(
+      EngineChannel.selectNamModel,
+    );
+    if (name == null || name.isEmpty) return false;
+    _namModelName = name;
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> loadNamModel(String id) async {
+    final name = await _runNamModelOperation<String?>(
+      () => EngineChannel.loadNamModel(id),
+    );
+    if (name == null || name.isEmpty) return false;
+    _namModelName = name;
+    _namModelLoaded = await EngineChannel.namModelLoaded();
+    notifyListeners();
+    return true;
+  }
+
+  /// Re-tries the persisted capture after a device-rate fallback or rig change.
+  Future<bool> reloadSelectedNamModel() async {
+    NamModelSummary? selected;
+    for (final model in _namModels) {
+      if (model.selected) {
+        selected = model;
+        break;
+      }
+    }
+    if (selected == null) return false;
+    return loadNamModel(selected.id);
+  }
+
+  Future<bool> deleteNamModel(String id) async {
+    final wasSelected = _namModels.any(
+      (model) => model.id == id && model.selected,
+    );
+    final deleted = await _runNamModelOperation<bool>(
+      () => EngineChannel.deleteNamModel(id),
+    );
+    if (deleted == true && wasSelected) {
+      _namModelName = null;
+      _namModelLoaded = false;
+      notifyListeners();
+    }
+    return deleted == true;
+  }
+
+  Future<bool> unloadNamModel() async {
+    final unloaded = await _runNamModelOperation<bool>(
+      EngineChannel.unloadNamModel,
+    );
+    if (unloaded == true) {
+      _namModelName = null;
+      _namModelLoaded = false;
+      notifyListeners();
+    }
+    return unloaded == true;
+  }
+
   Future<void> setParameter(int id, double value) async {
     if (id < 0 || id >= parameterCount) return;
     final normalized = value.clamp(0, 100).toDouble();
     _parameters[id] = normalized;
     notifyListeners();
+    _persistSession();
     await EngineChannel.setParameter(id, normalized);
   }
 
@@ -869,6 +1120,7 @@ class ToneController extends ChangeNotifier {
     if (!allVisibleBlockIds.contains(block)) return;
     _enabled[block] = value;
     notifyListeners();
+    _persistSession();
     final nativeIndex = _nativeBlockIndex(block);
     if (nativeIndex != null) {
       await EngineChannel.setBypass(nativeIndex, !_engineEnabled(block));
@@ -879,6 +1131,7 @@ class ToneController extends ChangeNotifier {
     if (row < 0 || row > 3) return;
     _mixerLevels[row] = value.clamp(0, 100).toDouble();
     notifyListeners();
+    _persistSession();
     await EngineChannel.setGridMixer(
       levels: _mixerLevels,
       pans: _mixerPans,
@@ -890,6 +1143,7 @@ class ToneController extends ChangeNotifier {
     if (row < 0 || row > 3) return;
     _mixerPans[row] = value.clamp(0, 100).toDouble();
     notifyListeners();
+    _persistSession();
     await EngineChannel.setGridMixer(
       levels: _mixerLevels,
       pans: _mixerPans,
@@ -901,6 +1155,7 @@ class ToneController extends ChangeNotifier {
     if (pair < 0 || pair > 1) return;
     _mixerSeparateB[pair] = value;
     notifyListeners();
+    _persistSession();
     await EngineChannel.setGridMixer(
       levels: _mixerLevels,
       pans: _mixerPans,
@@ -908,6 +1163,8 @@ class ToneController extends ChangeNotifier {
     );
   }
 
+  // Must match ToneChain::Block in engine/src/dsp/chain.h exactly.
+  // Routing stages are included so the later utility IDs stay aligned.
   static const List<String> nativeBlockOrder = [
     'input',
     'gate',
@@ -918,25 +1175,8 @@ class ToneController extends ChangeNotifier {
     'cab',
     'compressor_studio',
     'eq_parametric',
-    'eq_dynamic',
-    'eq_tonestack',
-    'eq_vintage',
     'delay',
-    'delay_warm',
-    'delay_tape',
-    'delay_dual',
-    'delay_slap',
-    'reverb_hall',
-    'reverb_plate',
-    'reverb_spring',
-    'reverb_shimmer',
-    'reverb_cloud',
-    'reverb_bloom',
-    'mod_chorus',
-    'mod_flanger',
-    'mod_phaser',
-    'mod_tremolo',
-    'mod_vibrato',
+    'reverb',
     'compressor_vca',
     'compressor_tube',
     'compressor_digital',
@@ -955,18 +1195,53 @@ class ToneController extends ChangeNotifier {
     'drive_vintage_fuzz',
     'drive_sustain_fuzz',
     'drive_clean_booster',
+    'eq_dynamic',
+    'eq_tonestack',
+    'eq_vintage',
+    'reverb_hall',
+    'reverb_plate',
+    'reverb_spring',
+    'reverb_shimmer',
+    'reverb_cloud',
+    'reverb_bloom',
+    'delay_warm',
+    'delay_tape',
+    'delay_dual',
+    'delay_slap',
+    'mod_chorus',
+    'mod_flanger',
+    'mod_phaser',
+    'mod_tremolo',
+    'mod_vibrato',
     'pitch_octave',
     'pitch_chromatic',
     'pitch_expression',
+    'output',
+    'route_split',
+    'route_stereo',
+    'route_parallel',
+    'route_single',
+    'route_send',
+    'route_multi',
+    'fx_loop',
+    'send',
+    'return',
+    'sidechain',
     'volume',
     'gain',
     'phase_doctor',
     'blend',
     'doubler',
+    'nam_amp',
   ];
 
   int? _nativeBlockIndex(String block) {
-    final index = nativeBlockOrder.indexOf(block);
+    final nativeId = switch (block) {
+      'input_1' || 'input_2' => 'input',
+      'output_1' || 'output_2' => 'output',
+      _ => block,
+    };
+    final index = nativeBlockOrder.indexOf(nativeId);
     return index < 0 ? null : index;
   }
 
@@ -1030,8 +1305,12 @@ class ToneController extends ChangeNotifier {
   /// Removed blocks that stay appended in the engine order remain bypassed.
   bool _engineEnabled(String block) {
     final index = _nativeBlockIndex(block);
-    if (index == null) return false;
-    return _nativeBlockInLayout(index) && enabled(block);
+    if (index == null || !_nativeBlockInLayout(index)) return false;
+    // Several UI endpoints can alias one native stage. Keep its bypass state
+    // active when any matching block ID is enabled in the current chain.
+    return nativeBlockIds.any(
+      (id) => _nativeBlockIndex(id) == index && enabled(id),
+    );
   }
 
   void _pushBypassStates() {
@@ -1120,6 +1399,7 @@ class ToneController extends ChangeNotifier {
     await _repository.save(id, trimmed, snapshot.toJson());
     _currentPresetId = id;
     _currentPresetName = trimmed;
+    _persistSession();
     await loadPresets();
   }
 
@@ -1145,6 +1425,7 @@ class ToneController extends ChangeNotifier {
     await _repository.save(id, trimmed, snapshot.toJson());
     _currentPresetId = id;
     _currentPresetName = trimmed;
+    _persistSession();
     await loadPresets();
   }
 
@@ -1202,6 +1483,7 @@ class ToneController extends ChangeNotifier {
     _presetRigRevision++;
     _currentPresetId = id;
     _currentPresetName = preset.name;
+    _persistSession();
     await syncControls();
     notifyListeners();
   }
@@ -1231,6 +1513,7 @@ class ToneController extends ChangeNotifier {
     _presetRigRevision++;
     _currentPresetId = null;
     _currentPresetName = null;
+    _persistSession();
     await syncControls();
     notifyListeners();
   }
@@ -1241,7 +1524,10 @@ class ToneController extends ChangeNotifier {
       throw ArgumentError('Preset name must be between 1 and 80 characters.');
     }
     await _repository.rename(id, trimmed);
-    if (_currentPresetId == id) _currentPresetName = trimmed;
+    if (_currentPresetId == id) {
+      _currentPresetName = trimmed;
+      _persistSession();
+    }
     await loadPresets();
   }
 
@@ -1250,6 +1536,7 @@ class ToneController extends ChangeNotifier {
     if (_currentPresetId == id) {
       _currentPresetId = null;
       _currentPresetName = null;
+      _persistSession();
     }
     await loadPresets();
   }

@@ -6,6 +6,10 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# NeuralAmpModelerCore is pinned to a reviewed upstream commit. Its loader
+# entry point is NAM/get_dsp.cpp (nam::get_dsp), and its DSP headers are in NAM/.
+option(TC_USE_NAM "Build the NeuralAmpModelerCore model backend" ON)
+
 # JUCE 9 is the audio framework. It is AGPLv3 or commercial; release 1 uses the
 # free Starter tier. The version tag is pinned so every machine builds the same code.
 #
@@ -27,6 +31,52 @@ FetchContent_Declare(JUCE
     GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
     GIT_TAG        9.0.7
     GIT_SHALLOW    TRUE)
+
+if(TC_USE_NAM)
+    # Fetch the core without adding its desktop tools as a subproject. This
+    # mirrors upstream's NAM source glob and initializes only the Eigen
+    # submodule; nlohmann/json.hpp is committed in Dependencies/nlohmann.
+    FetchContent_Declare(NAMCore
+        GIT_REPOSITORY https://github.com/sdatkinson/NeuralAmpModelerCore.git
+        GIT_TAG        98e6836298529c130241c3a54fc990a2c841f3ec
+        GIT_SUBMODULES "Dependencies/eigen"
+        GIT_SUBMODULES_RECURSE TRUE)
+
+    FetchContent_GetProperties(NAMCore)
+    if(NOT namcore_POPULATED)
+        FetchContent_Populate(NAMCore)
+    endif()
+
+    file(GLOB TC_NAM_SOURCES
+        "${namcore_SOURCE_DIR}/NAM/*.cpp"
+        "${namcore_SOURCE_DIR}/NAM/*.c"
+        "${namcore_SOURCE_DIR}/NAM/*/*.cpp"
+        "${namcore_SOURCE_DIR}/NAM/*/*/*.cpp")
+
+    list(FIND TC_NAM_SOURCES "${namcore_SOURCE_DIR}/NAM/get_dsp.cpp" TC_NAM_LOADER_SOURCE_INDEX)
+    if(TC_NAM_LOADER_SOURCE_INDEX EQUAL -1)
+        message(FATAL_ERROR
+            "TC_USE_NAM=ON but the pinned tree is missing NAM/get_dsp.cpp, the verified nam::get_dsp entry point")
+    endif()
+
+    if(NOT EXISTS "${namcore_SOURCE_DIR}/NAM/dsp.h"
+       OR NOT EXISTS "${namcore_SOURCE_DIR}/Dependencies/eigen/Eigen/Dense"
+       OR NOT EXISTS "${namcore_SOURCE_DIR}/Dependencies/nlohmann/json.hpp")
+        message(FATAL_ERROR "NeuralAmpModelerCore source or required Eigen/JSON dependency is incomplete")
+    endif()
+
+    if(NOT ANDROID)
+        # Keep NAM's static parser registrations alive for host tests. A shared
+        # core library ensures each architecture registration unit is loaded.
+        add_library(tc_nam_core SHARED ${TC_NAM_SOURCES})
+        target_include_directories(tc_nam_core SYSTEM PUBLIC
+            "${namcore_SOURCE_DIR}/NAM"
+            "${namcore_SOURCE_DIR}/Dependencies/eigen"
+            "${namcore_SOURCE_DIR}/Dependencies/nlohmann")
+        target_compile_definitions(tc_nam_core PRIVATE NAM_SAMPLE_FLOAT NAM_ENABLE_A2_FAST)
+        set_target_properties(tc_nam_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    endif()
+endif()
 
 # Fetch JUCE by hand so its module-source glob can be patched before it is
 # added. JUCE finds module sources with file(GLOB_RECURSE ... CONFIGURE_DEPENDS),
@@ -75,6 +125,27 @@ function(tc_configure_engine target)
     # leave libcurl out. This must be PRIVATE: the definition is only needed
     # where the JUCE sources are compiled.
     target_compile_definitions(${target} PRIVATE JUCE_USE_CURL=0)
+
+    if(TC_USE_NAM)
+        target_sources(${target} PRIVATE
+            src/nam/nam_model.cpp
+            src/nam/nam_amp.cpp)
+        target_include_directories(${target} SYSTEM PRIVATE
+            "${namcore_SOURCE_DIR}/NAM"
+            "${namcore_SOURCE_DIR}/Dependencies/eigen"
+            "${namcore_SOURCE_DIR}/Dependencies/nlohmann")
+        target_compile_definitions(${target} PRIVATE TC_USE_NAM=1 NAM_SAMPLE_FLOAT NAM_ENABLE_A2_FAST)
+
+        if(ANDROID)
+            # Android ships one JNI library, so include the verified NAM source
+            # set in that shared target instead of introducing another .so.
+            target_sources(${target} PRIVATE ${TC_NAM_SOURCES})
+        else()
+            target_link_libraries(${target} PRIVATE tc_nam_core)
+        endif()
+    else()
+        target_compile_definitions(${target} PRIVATE TC_USE_NAM=0)
+    endif()
 
     # Linux builds of juce_audio_devices include <alsa/asoundlib.h> and link
     # libasound. Neither is installed on the build machines, and no Linux
@@ -137,4 +208,15 @@ else()
     add_executable(tc_grid_routing_test tests/grid_routing_test.cpp)
     target_include_directories(tc_grid_routing_test PRIVATE src)
     target_link_libraries(tc_grid_routing_test PRIVATE tc_engine)
+
+    # Standalone signal-analysis and output-click checks for the Tools screen.
+    add_executable(tc_tools_test tests/tools_test.cpp)
+    target_include_directories(tc_tools_test PRIVATE src)
+    target_link_libraries(tc_tools_test PRIVATE tc_engine)
+
+    if(TC_USE_NAM)
+        add_executable(tc_nam_test tests/nam_backend_test.cpp)
+        target_include_directories(tc_nam_test PRIVATE src)
+        target_link_libraries(tc_nam_test PRIVATE tc_engine)
+    endif()
 endif()

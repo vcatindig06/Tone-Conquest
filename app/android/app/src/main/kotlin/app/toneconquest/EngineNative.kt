@@ -28,6 +28,14 @@ object EngineNative {
     external fun nativeSetInputChannel(channel: Int): Int
     external fun nativeSetBypass(block: Int, bypassed: Boolean): Int
     external fun nativeSetParameter(parameter: Int, value: Float): Int
+    external fun nativeSetTunerEnabled(enabled: Boolean): Int
+    external fun nativeTunerFrequencyHz(): Float
+    external fun nativeSetMetronome(bpm: Float, level: Float, enabled: Boolean): Int
+    external fun nativeMetronomeBeatCount(): Int
+    external fun nativeProbeNamModel(path: String): IntArray
+    external fun nativeLoadNamModel(path: String): Int
+    external fun nativeUnloadNamModel(): Int
+    external fun nativeNamModelLoaded(): Int
     external fun nativeSetChainOrder(blocks: IntArray): Int
     external fun nativeSetGridRouting(
         slots: IntArray,

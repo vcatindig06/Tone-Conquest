@@ -60,6 +60,80 @@ class EngineStatus {
   );
 }
 
+class NamModelCompatibility {
+  const NamModelCompatibility({
+    required this.expectedSampleRate,
+    required this.inputChannels,
+    required this.outputChannels,
+    required this.supportsArbitrarySampleRate,
+    required this.compatible,
+  });
+
+  final int expectedSampleRate;
+  final int inputChannels;
+  final int outputChannels;
+  final bool supportsArbitrarySampleRate;
+  final bool compatible;
+
+  String get sampleRateLabel => expectedSampleRate > 0
+      ? '${(expectedSampleRate / 1000).toStringAsFixed(expectedSampleRate % 1000 == 0 ? 0 : 1)} kHz'
+      : 'Unknown sample rate';
+
+  String get channelLabel => '${inputChannels} in → ${outputChannels} out';
+
+  String get compatibilityLabel =>
+      compatible
+          ? 'Compatible with the current engine rate'
+          : 'Not compatible with the current engine rate';
+
+  factory NamModelCompatibility.fromMap(Map<Object?, Object?> map) {
+    return NamModelCompatibility(
+      expectedSampleRate: (map['expectedSampleRate'] as num?)?.toInt() ?? 0,
+      inputChannels: (map['inputChannels'] as num?)?.toInt() ?? 0,
+      outputChannels: (map['outputChannels'] as num?)?.toInt() ?? 0,
+      supportsArbitrarySampleRate: map['supportsArbitrarySampleRate'] == true,
+      compatible: map['compatible'] == true,
+    );
+  }
+}
+
+class NamModelSummary {
+  const NamModelSummary({
+    required this.id,
+    required this.name,
+    required this.sizeBytes,
+    required this.updatedAt,
+    required this.selected,
+    this.loaded = false,
+  });
+
+  final String id;
+  final String name;
+  final int sizeBytes;
+  final DateTime updatedAt;
+
+  /// Persisted choice in Android preferences.
+  final bool selected;
+
+  /// True only when the native engine reports this capture loaded in its active route.
+  final bool loaded;
+
+  factory NamModelSummary.fromMap(Map<Object?, Object?> map) {
+    final rawSize = map['sizeBytes'];
+    final rawUpdatedAt = map['updatedAt'];
+    return NamModelSummary(
+      id: map['id'] as String,
+      name: map['name'] as String? ?? 'Unnamed NAM capture',
+      sizeBytes: rawSize is num ? rawSize.toInt() : 0,
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(
+        rawUpdatedAt is num ? rawUpdatedAt.toInt() : 0,
+      ),
+      selected: map['selected'] == true,
+      loaded: map['loaded'] == true,
+    );
+  }
+}
+
 /// The platform channel to the C++ engine.
 ///
 /// One method per tc_api.h function. MainActivity answers them from
@@ -106,6 +180,68 @@ class EngineChannel {
       return await _channel.invokeMethod<bool>('start') ?? false;
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Opens the Android document picker and imports a NAM capture.
+  /// Cancellation returns null; validation and load errors propagate.
+  static Future<String?> selectNamModel() {
+    return _channel.invokeMethod<String>('selectNamModel');
+  }
+
+  static Future<List<NamModelSummary>> listNamModels() async {
+    final raw = await _channel.invokeMethod<List<dynamic>>('listNamModels') ??
+        const <dynamic>[];
+    return raw
+        .whereType<Map>()
+        .map(
+          (item) => NamModelSummary.fromMap(
+            Map<Object?, Object?>.from(item),
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  static Future<NamModelCompatibility> probeNamModel(String id) async {
+    final raw = await _channel.invokeMethod<Object?>(
+      'probeNamModel',
+      {'id': id},
+    );
+    if (raw is! Map) {
+      throw const FormatException('NAM compatibility probe returned invalid data.');
+    }
+    return NamModelCompatibility.fromMap(Map<Object?, Object?>.from(raw));
+  }
+
+  static Future<String?> loadNamModel(String id) {
+    return _channel.invokeMethod<String>('loadNamModel', {'id': id});
+  }
+
+  static Future<bool> deleteNamModel(String id) async {
+    return await _channel.invokeMethod<bool>(
+          'deleteNamModel',
+          {'id': id},
+        ) ??
+        false;
+  }
+
+  static Future<bool> unloadNamModel() async {
+    return await _channel.invokeMethod<bool>('unloadNamModel') ?? false;
+  }
+
+  static Future<bool> namModelLoaded() async {
+    try {
+      return await _channel.invokeMethod<bool>('namModelLoaded') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<String?> currentNamModelName() async {
+    try {
+      return await _channel.invokeMethod<String>('namModelName');
+    } catch (_) {
+      return null;
     }
   }
 
@@ -261,6 +397,50 @@ class EngineChannel {
       return await _channel.invokeMethod<double>('gateGainReductionDb') ?? 0.0;
     } catch (_) {
       return 0.0;
+    }
+  }
+
+  static Future<bool> setTunerEnabled(bool enabled) async {
+    try {
+      return await _channel.invokeMethod<bool>('setTunerEnabled', {
+            'enabled': enabled,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<double> tunerFrequencyHz() async {
+    try {
+      return await _channel.invokeMethod<double>('tunerFrequencyHz') ?? 0.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
+  static Future<bool> setMetronome({
+    required double bpm,
+    required double level,
+    required bool enabled,
+  }) async {
+    try {
+      return await _channel.invokeMethod<bool>('setMetronome', {
+            'bpm': bpm,
+            'level': level,
+            'enabled': enabled,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<int> metronomeBeatCount() async {
+    try {
+      return await _channel.invokeMethod<int>('metronomeBeatCount') ?? 0;
+    } catch (_) {
+      return 0;
     }
   }
 
