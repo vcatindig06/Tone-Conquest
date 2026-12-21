@@ -122,11 +122,16 @@ jobs:
       # Audio remains enabled so the engine can open the emulator output.
       - name: Verify stereo pan on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub-hosted Linux runners do not expose KVM; explicitly allow
+          # Android Emulator's TCG software CPU backend.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           disable-animations: true
+          emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -no-snapshot -camera-back none -camera-front none
           script: |
             cd app/android
