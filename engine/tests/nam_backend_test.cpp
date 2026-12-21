@@ -315,6 +315,13 @@ int main()
         const std::array<int, tc::GridRouter::rowCount> routes { 0, 1, 1, 1 };
         grid.setGrid(slots.data(), routes.data(),
                      tc::GridRouter::rowCount, tc::GridRouter::columnCount);
+        // The second main row is a live input lane by default. Mute that
+        // unused pair so this integration check measures only the NAM row.
+        const std::array<float, tc::GridRouter::rowCount> gridLevels { 50.0f, 0.0f, 0.0f, 0.0f };
+        const std::array<float, tc::GridRouter::rowCount> gridPans { 50.0f, 50.0f, 50.0f, 50.0f };
+        const std::array<int, tc::GridRouter::rowCount / 2> mergedPaths { 0, 0 };
+        grid.setMixer(gridLevels.data(), gridPans.data(), mergedPaths.data(),
+                      tc::GridRouter::rowCount / 2);
         for (int block = 0; block < tc::ToneChain::blockCount; ++block)
             grid.setBypass(static_cast<tc::ToneChain::Block>(block), true);
         grid.setBypass(tc::ToneChain::Block::namAmp, false);
@@ -327,8 +334,13 @@ int main()
             return 1;
 
         const auto gridTone = renderSteadyTone(grid, 1000.0f);
-        if (!require(closeRatio(gridTone.left / gridTone.input, outputTrim, 0.02),
-                     "NAM grid route applies the default capture controls"))
+        // The grid's default center pan is equal-power, so each output channel
+        // carries the captured signal at -3 dB relative to the mono chain.
+        const double centeredGridGain = outputTrim * 0.7071067811865476;
+        if (!require(closeRatio(gridTone.left / gridTone.input, centeredGridGain, 0.02),
+                     "NAM grid route applies default capture controls and center pan")
+            || !require(closeRatio(gridTone.right / gridTone.input, centeredGridGain, 0.02),
+                        "NAM grid route preserves the centered stereo capture output"))
             return 1;
 
         if (!require(grid.unloadNamModel() == 0, "grid NAM unload was accepted"))

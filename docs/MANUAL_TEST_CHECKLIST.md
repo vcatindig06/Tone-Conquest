@@ -18,7 +18,7 @@
 - [ ] In Scene mode, select an empty bank to capture a snapshot, change parameters or bypass states, then load the saved scene.
 - [ ] Confirm saved scene banks have a distinct indicator and the active scene remains highlighted.
 - [ ] In Stomp mode, toggle switches A–H and confirm their assigned effects enable/bypass together.
-- [ ] Confirm the default Cab and EQ switches target all matching blocks in those families.
+- [ ] Confirm the default Cab and EQ switches target all matching blocks in those families, including rigs with multiple Cab or EQ blocks.
 - [ ] Assign and unassign an effect from the switch assignment dialog; save and reload the preset to verify assignments persist.
 
 ## Tools milestone — tuner and metronome

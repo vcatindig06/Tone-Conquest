@@ -20,30 +20,34 @@ final List<Map<Object?, Object?>> _parameterWrites = [];
 
 
 class _SeededRigShell extends StatelessWidget {
-  const _SeededRigShell({required this.controller});
+  const _SeededRigShell({
+    required this.controller,
+    this.initialChain = const [
+      'input',
+      'gate',
+      'compressor',
+      'compressor_vintage',
+      'compressor_vca',
+      'compressor_tube',
+      'compressor_digital',
+      'drive',
+      'amp',
+      'cab_chime',
+      'compressor_studio',
+      'eq_parametric',
+      'delay',
+      'reverb_hall',
+    ],
+  });
 
   final ToneController controller;
+  final List<String?> initialChain;
 
   @override
   Widget build(BuildContext context) {
     return ToneConquestShell(
       controller: controller,
-      initialChain: const [
-        'input',
-        'gate',
-        'compressor',
-        'compressor_vintage',
-        'compressor_vca',
-        'compressor_tube',
-        'compressor_digital',
-        'drive',
-        'amp',
-        'cab_chime',
-        'compressor_studio',
-        'eq_parametric',
-        'delay',
-        'reverb_hall',
-      ],
+      initialChain: initialChain,
     );
   }
 }
@@ -1744,6 +1748,59 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     await tester.tap(find.byKey(const ValueKey('preset-bank-E')));
     await tester.pumpAndSettle();
     expect(controller.enabled('cab_chime'), cabStateAfterUnassign);
+  });
+
+  testWidgets('Cab and EQ stomp family switches toggle every matching block',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    // Dynamic EQ is optional in legacy presets and intentionally defaults
+    // bypassed; this test needs every family member active before toggling.
+    await controller.setEnabled('eq_dynamic', true);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: _SeededRigShell(
+          controller: controller,
+          initialChain: const [
+            'input',
+            'gate',
+            'amp',
+            'cab_chime',
+            'cab_american',
+            'eq_parametric',
+            'eq_dynamic',
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('rig-mode-stomp')));
+    await tester.pumpAndSettle();
+
+    expect(controller.enabled('cab_chime'), isTrue);
+    expect(controller.enabled('cab_american'), isTrue);
+    await tester.tap(find.byKey(const ValueKey('preset-bank-E')));
+    await tester.pumpAndSettle();
+    expect(controller.enabled('cab_chime'), isFalse);
+    expect(controller.enabled('cab_american'), isFalse);
+
+    expect(controller.enabled('eq_parametric'), isTrue);
+    expect(controller.enabled('eq_dynamic'), isTrue);
+    await tester.tap(find.byKey(const ValueKey('preset-bank-F')));
+    await tester.pumpAndSettle();
+    expect(controller.enabled('eq_parametric'), isFalse);
+    expect(controller.enabled('eq_dynamic'), isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('preset-bank-E')));
+    await tester.pumpAndSettle();
+    expect(controller.enabled('cab_chime'), isTrue);
+    expect(controller.enabled('cab_american'), isTrue);
   });
 
   test('preset schema 9 stores layout, scenes, and stomp assignments and keeps old presets valid', () {
