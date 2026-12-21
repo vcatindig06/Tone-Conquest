@@ -17,6 +17,7 @@ bool _mockNamModelLoaded = false;
 int _mockEngineSampleRate = 0;
 final List<Map<Object?, Object?>> _metronomeWrites = [];
 final List<Map<Object?, Object?>> _parameterWrites = [];
+final List<Map<Object?, Object?>> _bypassWrites = [];
 
 
 class _SeededRigShell extends StatelessWidget {
@@ -73,6 +74,7 @@ void main() {
     _mockEngineSampleRate = 0;
     _metronomeWrites.clear();
     _parameterWrites.clear();
+    _bypassWrites.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_engineChannel, (call) async {
       switch (call.method) {
@@ -179,6 +181,10 @@ void main() {
           );
           return true;
         case 'setBypass':
+          _bypassWrites.add(
+            Map<Object?, Object?>.from(call.arguments as Map),
+          );
+          return true;
         case 'setChainOrder':
           return true;
         case 'takePeakLevel':
@@ -1642,6 +1648,181 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('rig-block-drive-8-6')), findsOneWidget);
     expect(find.byKey(const ValueKey('rig-block-empty-0-7')), findsOneWidget);
+  });
+
+  testWidgets('rig undo and redo restore parallel branch and bypass state',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: _SeededRigShell(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Close parallel split path'), findsOneWidget);
+    expect(controller.enabled('amp'), isTrue);
+    expect(controller.enabled('cab_chime'), isTrue);
+
+    final ampNative = ToneController.nativeBlockOrder.indexOf('amp');
+    final cabNative = ToneController.nativeBlockOrder.indexOf('cab_chime');
+    _bypassWrites.clear();
+    await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-0')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Create parallel split path'), findsNWidgets(2));
+    expect(controller.enabled('amp'), isFalse);
+    expect(controller.enabled('cab_chime'), isFalse);
+    expect(
+      _bypassWrites.any((write) =>
+          write['block'] == ampNative && write['bypassed'] == true),
+      isTrue,
+      reason: 'Closing the branch must bypass the native amp stage.',
+    );
+    expect(
+      _bypassWrites.any((write) =>
+          write['block'] == cabNative && write['bypassed'] == true),
+      isTrue,
+      reason: 'Closing the branch must bypass the native cab stage.',
+    );
+
+    _bypassWrites.clear();
+    await tester.tap(find.byKey(const ValueKey('rig-undo')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Close parallel split path'), findsOneWidget);
+    expect(controller.enabled('amp'), isTrue);
+    expect(controller.enabled('cab_chime'), isTrue);
+    expect(
+      _bypassWrites.any((write) =>
+          write['block'] == ampNative && write['bypassed'] == false),
+      isTrue,
+      reason: 'Undo must re-enable the native amp stage.',
+    );
+    expect(
+      _bypassWrites.any((write) =>
+          write['block'] == cabNative && write['bypassed'] == false),
+      isTrue,
+      reason: 'Undo must re-enable the native cab stage.',
+    );
+
+    _bypassWrites.clear();
+    await tester.tap(find.byKey(const ValueKey('rig-redo')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Create parallel split path'), findsNWidgets(2));
+    expect(controller.enabled('amp'), isFalse);
+    expect(controller.enabled('cab_chime'), isFalse);
+    expect(
+      _bypassWrites.any((write) =>
+          write['block'] == ampNative && write['bypassed'] == true),
+      isTrue,
+      reason: 'Redo must restore the native amp bypass state.',
+    );
+    expect(
+      _bypassWrites.any((write) =>
+          write['block'] == cabNative && write['bypassed'] == true),
+      isTrue,
+      reason: 'Redo must restore the native cab bypass state.',
+    );
+  });
+
+  testWidgets('occupied FX slots swap and undo without moving fixed input',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: _SeededRigShell(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    final driveStart = tester.getCenter(
+      find.byKey(const ValueKey('rig-block-drive-0-7')),
+    );
+    final gateTarget = tester.getCenter(
+      find.byKey(const ValueKey('rig-block-gate-0-1')),
+    );
+    await tester.dragFrom(driveStart, gateTarget - driveStart);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('rig-block-drive-0-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-gate-0-7')), findsOneWidget);
+    expect(controller.chainLayout[0], 'input');
+
+    await tester.tap(find.byKey(const ValueKey('rig-undo')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rig-block-gate-0-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-drive-0-7')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('rig-redo')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rig-block-drive-0-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-gate-0-7')), findsOneWidget);
+
+    final movedDrive = tester.getCenter(
+      find.byKey(const ValueKey('rig-block-drive-0-1')),
+    );
+    final fixedInput = tester.getCenter(
+      find.byKey(const ValueKey('rig-block-input-0-0')),
+    );
+    await tester.dragFrom(movedDrive, fixedInput - movedDrive);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('rig-block-input-0-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-drive-0-1')), findsOneWidget);
+    expect(controller.chainLayout[0], 'input');
+  });
+
+  testWidgets('new rig edits discard stale redo history after undo',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: _SeededRigShell(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-7')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-remove-selected')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rig-block-empty-0-7')), findsOneWidget);
+    expect(controller.enabled('drive'), isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('rig-undo')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rig-block-drive-0-7')), findsOneWidget);
+    expect(controller.enabled('drive'), isTrue);
+
+    final driveStart = tester.getCenter(
+      find.byKey(const ValueKey('rig-block-drive-0-7')),
+    );
+    final emptyTarget = tester.getCenter(
+      find.byKey(const ValueKey('rig-block-empty-8-6')),
+    );
+    await tester.dragFrom(driveStart, emptyTarget - driveStart);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('rig-block-drive-8-6')), findsOneWidget);
+    expect(
+      tester.widget<IconButton>(find.byKey(const ValueKey('rig-redo'))).onPressed,
+      isNull,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('rig-undo')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rig-block-drive-0-7')), findsOneWidget);
   });
 
   testWidgets('effect parameters use rotary knobs that change on drag',

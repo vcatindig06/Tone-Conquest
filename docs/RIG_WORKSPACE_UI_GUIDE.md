@@ -34,3 +34,10 @@
 - Use `ToneRadii` tokens for repeated control, tile, panel, and card corners.
 - Use `ToneControlMetrics` for reusable control dimensions. Interactive hit areas must be at least 44 px, including compact mode controls, branch toggles, and parameter paging.
 - Avoid adding new raw numeric spacing or radius values to reusable widgets. Add a semantic token first when a new size is genuinely required.
+
+
+## Undo and redo history
+- History snapshots include the 32-slot block layout, open/closed parallel split paths, and bypass/enabled state for native FX blocks.
+- Undo and Redo restore both the rendered routing graph and native engine bypass state; do not restore only the visual layout.
+- A new edit after Undo truncates the stale redo branch.
+- Keep no more than 50 history entries per editing session.
