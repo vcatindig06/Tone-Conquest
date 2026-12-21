@@ -1758,6 +1758,9 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final controller = ToneController();
+    // Dynamic EQ is optional in legacy presets and intentionally defaults
+    // bypassed; this test needs every family member active before toggling.
+    await controller.setEnabled('eq_dynamic', true);
     addTearDown(controller.dispose);
     await tester.pumpWidget(
       MaterialApp(

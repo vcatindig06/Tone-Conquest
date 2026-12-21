@@ -187,10 +187,10 @@ int main()
     assert (std::fabs (balanced.left - unit) < 1.0e-4f);
     assert (std::fabs (balanced.right - unit) < 1.0e-4f);
 
-    // A branch must receive the main-path signal after column 4. A +12 dB
-    // main-prefix gain is therefore present on both lanes before they diverge.
-    // The branch applies -12 dB volume, while the other main lane supplies the
-    // unchanged reference signal on Out 2.
+    // A branch receives the main-path signal after column 4. The +12 dB
+    // main-prefix gain is present on both lanes before they diverge; the
+    // branch's -12 dB volume cancels that gain. With Path B merged into Path A
+    // and both paths centered, both stereo channels contain the summed signal.
     {
         tc::GridRouter router;
         router.prepare (48000.0, tc::ToneChain::maxBlockSize);
@@ -199,11 +199,11 @@ int main()
         splitSlots[0] = static_cast<int> (tc::ToneChain::Block::gain);
         splitSlots[columns] = static_cast<int> (tc::ToneChain::Block::volume);
         const std::array<int, rows> routes { 0, 1, 1, 1 };
-        const std::array<int, rows / 2> separate { 1, 1 };
+        const std::array<int, rows / 2> mergePaths { 0, 0 };
         const std::array<float, rows> levels { 50.0f, 50.0f, 0.0f, 50.0f };
         const std::array<float, rows> pans { 50.0f, 50.0f, 50.0f, 50.0f };
         router.setGrid (splitSlots.data(), routes.data(), rows, columns);
-        router.setMixer (levels.data(), pans.data(), separate.data(), rows / 2);
+        router.setMixer (levels.data(), pans.data(), mergePaths.data(), rows / 2);
         router.setParameter (383, 100.0f); // Main-lane gain: +12 dB.
         router.setParameter (382, 0.0f);   // Branch volume: -12 dB.
         router.reset();
@@ -220,8 +220,9 @@ int main()
         const float mainExpected = 0.25f * std::pow (10.0f, 12.0f / 20.0f)
                                    * std::pow (10.0f, 9.0f / 20.0f);
         const float branchExpected = 0.25f * std::pow (10.0f, 9.0f / 20.0f);
-        assert (std::fabs (left[blockSize - 1] - mainExpected * half) < 1.0e-3f);
-        assert (std::fabs (right[blockSize - 1] - (mainExpected + branchExpected) * half) < 1.0e-3f);
+        const float mergedExpected = (mainExpected + branchExpected) * half;
+        assert (std::fabs (left[blockSize - 1] - mergedExpected) < 1.0e-3f);
+        assert (std::fabs (right[blockSize - 1] - mergedExpected) < 1.0e-3f);
     }
 
     // A main-path effect placed after the split must not feed backwards into
