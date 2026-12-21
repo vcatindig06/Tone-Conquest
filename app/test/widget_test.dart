@@ -1668,8 +1668,8 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     expect(controller.enabled('amp'), isTrue);
     expect(controller.enabled('cab_chime'), isTrue);
 
-    final ampNative = nativeBlockOrder.indexOf('amp');
-    final cabNative = nativeBlockOrder.indexOf('cab_chime');
+    final ampNative = ToneController.nativeBlockOrder.indexOf('amp');
+    final cabNative = ToneController.nativeBlockOrder.indexOf('cab_chime');
     _bypassWrites.clear();
     await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-0')));
     await tester.pumpAndSettle();
