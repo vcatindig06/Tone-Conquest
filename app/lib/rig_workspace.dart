@@ -455,7 +455,7 @@ class RigWorkspaceScreen extends StatefulWidget {
 class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   late final List<_RigBlock?> _chain = () {
     final layout = widget.initialChain;
-    final chain = List<_RigBlock?>.filled(32, null);
+    final chain = List<_RigBlock?>.filled(16, null);
     if (layout != null) {
       for (var i = 0; i < layout.length && i < chain.length; i++) {
         chain[i] = _blockById(layout[i]);
@@ -507,10 +507,8 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     // A supplied initial chain can skip _applyPresetRigState when the
     // controller has no persisted revision yet. Derive visible branch state
     // from populated secondary rows so existing parallel rigs reopen correctly.
-    for (var group = 0; group < 2; group++) {
-      if (_branchSlots(group).any((slot) => _chain[slot] != null)) {
-        _openSplitPaths.add(group);
-      }
+    if (_branchSlots(0).any((slot) => _chain[slot] != null)) {
+      _openSplitPaths.add(0);
     }
     if (widget.mode == RigMode.scene && _scenes[_activeScene] == null) {
       _scenes[_activeScene] = _captureSnapshot();
@@ -572,7 +570,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   void _applyPresetRigState() {
     final controller = widget.controller;
     final layout = controller.chainLayout;
-    final restored = List<_RigBlock?>.filled(32, null);
+    final restored = List<_RigBlock?>.filled(16, null);
     for (var i = 0; i < layout.length && i < restored.length; i++) {
       restored[i] = _blockById(layout[i]);
     }
@@ -603,8 +601,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     _openSplitPaths
       ..clear()
       ..addAll([
-        for (var group = 0; group < 2; group++)
-          if (_branchSlots(group).any((slot) => _chain[slot] != null)) group,
+        if (_branchSlots(0).any((slot) => _chain[slot] != null)) 0,
       ]);
     _appliedRigRevision = controller.presetRigRevision;
   }
@@ -823,7 +820,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       _selectedParameterPage = 0;
       _selectedIoBlock = null;
       if (index >= 8 && index < 16) _openSplitPaths.add(0);
-      if (index >= 24 && index < 32) _openSplitPaths.add(1);
     });
     _syncRigState();
   }
@@ -841,7 +837,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       _selectedSlot = null;
       _selectedParameterPage = 0;
       if (index >= 8 && index < 16 && _branchSlots(0).every((slot) => _chain[slot] == null)) _openSplitPaths.remove(0);
-      if (index >= 24 && index < 32 && _branchSlots(1).every((slot) => _chain[slot] == null)) _openSplitPaths.remove(1);
     });
     _syncRigState();
   }
@@ -1082,7 +1077,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 
   List<int> _branchSlots(int group) =>
-      group == 0 ? const [8, 9, 10, 11, 12, 13, 14, 15] : const [24, 25, 26, 27, 28, 29, 30, 31];
+      const [8, 9, 10, 11, 12, 13, 14, 15];
 
   bool _branchClosed(int group) => !_openSplitPaths.contains(group);
 
@@ -1596,13 +1591,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                   _output1Block,
                   controller,
                   output: true,
-                  selected: _selectedSlot == -1 && (_selectedOutputRow ?? 0) == 0,
-                ),
-                _stageBlock(
-                  _output2Block,
-                  controller,
-                  output: true,
-                  selected: _selectedSlot == -1 && (_selectedOutputRow ?? 0) == 1,
+                  selected: _selectedSlot == -1,
                 ),
               ],
               selectedSlot: _selectedSlot,
@@ -1619,7 +1608,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               triggerKey: _presetTriggerKey,
               branchClosed: [
                 _branchClosed(0),
-                _branchClosed(1),
               ],
               separateB: controller.mixerSeparateB,
               onMixerLongPress: _openMixerDialog,
@@ -3076,6 +3064,21 @@ class _BottomParameter extends StatelessWidget {
       final db = -18 + value * 0.30;
       return '${db > 0 ? '+' : ''}${db.toStringAsFixed(1)} dB';
     }
+    // Parametric EQ bands: frequency, gain, and Q use physical units.
+    if (id >= 165 && id <= 200 && (id - 165) % 5 <= 2) {
+      final offset = (id - 165) % 5;
+      if (offset == 0) {
+        final hz = 20 * math.pow(1000, value / 100);
+        return hz >= 1000
+            ? '${(hz / 1000).toStringAsFixed(hz >= 10000 ? 1 : 2)} kHz'
+            : '${hz.round()} Hz';
+      }
+      if (offset == 1) {
+        final db = (value - 50) * 0.24;
+        return '${db > 0 ? '+' : ''}${db.toStringAsFixed(1)} dB';
+      }
+      return (0.1 + value * 0.99).toStringAsFixed(2);
+    }
     if (id == 0) return ((value - 50) * 0.48).toStringAsFixed(1) + ' dB';
     if (id == 1) return (-80 + value * 0.8).toStringAsFixed(1) + ' dBFS';
     // Optical Compressor
@@ -3223,8 +3226,9 @@ class _BottomParameter extends StatelessWidget {
                             onChanged: onChanged,
                           ),
                         )
-                  : _SmartKnob(
+                  : _SmartBar(
                       key: ValueKey('rig-knob-$id'),
+                      id: id,
                       value: value,
                       color: accentColor,
                       onChanged: onChanged,
@@ -3371,14 +3375,13 @@ class _EqBandTypeSelector extends StatelessWidget {
     if (value < 20) return 0;
     if (value < 40) return 1;
     if (value < 60) return 2;
-    if (value < 80) return 3;
-    return 4;
+    return 3;
   }
 
   @override
   Widget build(BuildContext context) {
-    const labels = ['Peak', 'Low Shelf', 'High Shelf', 'HPF', 'LPF'];
-    const values = [12.5, 37.5, 62.5, 87.5, 100.0];
+    const labels = ['Peak', 'Low Shelf', 'High Shelf', 'LPF'];
+    const values = [12.5, 37.5, 62.5, 100.0];
     return Container(
       key: const ValueKey('rig-eq-band-type-dropdown'),
       height: 42,
@@ -4382,6 +4385,64 @@ class _KnobPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _KnobPainter oldDelegate) =>
       oldDelegate.value != value || oldDelegate.color != color;
+}
+
+class _SmartBar extends StatelessWidget {
+  const _SmartBar({
+    super.key,
+    required this.id,
+    required this.value,
+    required this.color,
+    required this.onChanged,
+  });
+
+  final int id;
+  final double value;
+  final Color color;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      key: ValueKey('rig-smart-bar-$id'),
+      children: [
+        IconButton(
+          key: const ValueKey('rig-step-down'),
+          onPressed: () => onChanged((value - 1).clamp(0.0, 100.0)),
+          icon: const Icon(Icons.remove_rounded, size: 16),
+          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+          padding: EdgeInsets.zero,
+        ),
+        Expanded(
+          child: Container(
+            height: 10,
+            margin: const EdgeInsets.symmetric(horizontal: ToneSpacing.xs),
+            decoration: BoxDecoration(
+              color: const Color(0xFF263345),
+              borderRadius: BorderRadius.circular(ToneRadii.pill),
+            ),
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: (value / 100).clamp(0.0, 1.0),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(ToneRadii.pill),
+                ),
+              ),
+            ),
+          ),
+        ),
+        IconButton(
+          key: const ValueKey('rig-step-up'),
+          onPressed: () => onChanged((value + 1).clamp(0.0, 100.0)),
+          icon: const Icon(Icons.add_rounded, size: 16),
+          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+          padding: EdgeInsets.zero,
+        ),
+      ],
+    );
+  }
 }
 
 void _showRigNotice(BuildContext context, String message) {

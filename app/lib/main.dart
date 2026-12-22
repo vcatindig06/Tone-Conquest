@@ -178,10 +178,10 @@ class _StartupScreenState extends State<StartupScreen> {
     return Scaffold(
       body: SafeArea(
         child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(ToneSpacing.md),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 540),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 540),
+            child: Padding(
+              padding: const EdgeInsets.all(ToneSpacing.md),
               child: AnimatedBuilder(
                 animation: widget.controller,
                 builder: (context, _) {
@@ -193,7 +193,7 @@ class _StartupScreenState extends State<StartupScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const ToneConquestBrandLockup(
-                        markSize: 116,
+                        markSize: 88,
                         vertical: true,
                         showTagline: true,
                       ),

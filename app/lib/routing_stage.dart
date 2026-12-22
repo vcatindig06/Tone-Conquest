@@ -271,14 +271,6 @@ class RoutingStage extends StatelessWidget {
                       selected: selectedInput == 0,
                       onTap: () => onInputTap(0),
                     ),
-                    _laneCard(
-                      'In',
-                      '2',
-                      layout.main1Y,
-                      inputIndex: 1,
-                      selected: selectedInput == 1,
-                      onTap: () => onInputTap(1),
-                    ),
                     for (var i = 0; i < 8; i++)
                       _blockAt(
                         slot: i,
@@ -296,29 +288,9 @@ class RoutingStage extends StatelessWidget {
                         index: i,
                         tileSize: ToneControlMetrics.minTapTarget,
                       ),
-                    for (var i = 0; i < 8; i++)
-                      _blockAt(
-                        slot: 16 + i,
-                        centerX: layout.main1Centers[i],
-                        centerY: layout.main1Y,
-                        rowOffset: 16,
-                        index: i,
-                      ),
-                    for (var i = 0; i < 8; i++)
-                      _blockAt(
-                        slot: 24 + i,
-                        centerX: layout.branch1Centers[i],
-                        centerY: layout.branch1Y,
-                        rowOffset: 24,
-                        index: i,
-                        tileSize: ToneControlMetrics.minTapTarget,
-                      ),
                     _outputLabel(0, layout.main0Y, layout),
-                    _outputLabel(1, layout.main1Y, layout),
                     _inlineAdd(0, layout.branch0Y, layout),
-                    _inlineAdd(1, layout.branch1Y, layout),
                     _removeBranchButton(0, layout.branch0Y, layout),
-                    _removeBranchButton(1, layout.branch1Y, layout),
                   ],
                 ),
               ),
@@ -1192,17 +1164,6 @@ class _RoutingWirePainter extends CustomPainter {
       splitX: layout.split0X,
       closed: _isClosed(0),
       separate: _isSeparate(0),
-    );
-    _drawPathGroup(
-      canvas,
-      wire,
-      closedWire,
-      node,
-      mainY: layout.main1Y,
-      branchY: layout.branch1Y,
-      splitX: layout.split1X,
-      closed: _isClosed(1),
-      separate: _isSeparate(1),
     );
   }
 

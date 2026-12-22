@@ -182,13 +182,13 @@ namespace tc
         std::unique_ptr<Impl> impl;
     };
 
-    /* Processes two split-capable signal paths. Rows 0 and 2 are main lanes;
-     * rows 1 and 3 branch from their main lane after column 4 and merge at the
-     * output. Every row can choose Out 1 (0) or Out 2 (1) independently. */
+    /* Processes one split-capable signal path. Row 0 is the main lane and
+     * row 1 branches from it after column 4 and merges at the output. Every
+     * row can choose Out 1 (0) or Out 2 (1) independently. */
     class GridRouter
     {
     public:
-        static constexpr int rowCount = 4;
+        static constexpr int rowCount = 2;
         static constexpr int columnCount = 8;
 
         GridRouter();

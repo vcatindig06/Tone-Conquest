@@ -91,10 +91,10 @@ int tc_engine_set_bypass(int block, int bypassed);
 int tc_engine_set_chain_order(const int* blocks, int count);
 
 /* Number of rows and columns in the rig grid. */
-#define TC_GRID_ROWS 4
+#define TC_GRID_ROWS 2
 #define TC_GRID_COLUMNS 8
 
-/* Set the four-row grid routing. slots holds TC_GRID_ROWS * TC_GRID_COLUMNS
+/* Set the two-row grid routing. slots holds TC_GRID_ROWS * TC_GRID_COLUMNS
  * native block IDs, one per slot, or -1 for an empty slot. outputs holds
  * TC_GRID_ROWS route IDs: 0 selects Out 1, 1 selects Out 2. Output routes
  * choose the routing endpoint; they do not force a left/right channel.

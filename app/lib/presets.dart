@@ -7,9 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'engine.dart';
 
-const List<double> _defaultMixerLevels = [50, 50, 50, 50];
-const List<double> _defaultMixerPans = [50, 50, 50, 50];
-const List<double> _defaultMixerOutputLevels = [50, 50];
+const List<double> _defaultMixerLevels = [50, 50];
+const List<double> _defaultMixerPans = [50, 50];
+const List<double> _defaultMixerOutputLevels = [50];
 const List<bool> _defaultMixerSeparateB = [false, false];
 const List<bool> _defaultMixerPhaseB = [false, false];
 const List<bool> _defaultMixerMute = [false, false];
@@ -287,8 +287,8 @@ class TonePreset {
 
   static List<String?>? _parseChainLayout(Object? raw) {
     if (raw is! List) return null;
-    final result = List<String?>.filled(32, null);
-    for (var i = 0; i < raw.length && i < 32; i++) {
+    final result = List<String?>.filled(16, null);
+    for (var i = 0; i < raw.length && i < 16; i++) {
       final value = raw[i];
       if (value is String && value.isNotEmpty) result[i] = value;
     }
@@ -469,7 +469,7 @@ class ToneController extends ChangeNotifier {
 
   static const int parameterCount = 401;
   static final List<String?> defaultChainLayout = [
-    for (var i = 0; i < 32; i++) null,
+    for (var i = 0; i < 16; i++) null,
   ];
   static const List<List<String>> defaultStompAssignments = [
     ['gate'],
@@ -1345,7 +1345,7 @@ class ToneController extends ChangeNotifier {
 
   /// Native block IDs for the 4x8 grid, -1 for an empty slot.
   List<int> engineGridSlots() {
-    final slots = List<int>.filled(32, -1);
+    final slots = List<int>.filled(16, -1);
     for (var i = 0; i < _chainLayout.length && i < slots.length; i++) {
       final id = _chainLayout[i];
       if (id == null) continue;
@@ -1360,8 +1360,8 @@ class ToneController extends ChangeNotifier {
   /// implied; stereo placement is controlled by the mixer pan.
   List<int> engineOutputRouting([List<String?>? layout]) {
     final source = layout ?? _chainLayout;
-    final routes = <int>[0, 1, 0, 1];
-    for (var row = 0; row < 4; row++) {
+    final routes = <int>[0, 0];
+    for (var row = 0; row < 2; row++) {
       for (var column = 0; column < 8; column++) {
         final index = row * 8 + column;
         if (index >= source.length) break;

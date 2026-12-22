@@ -306,7 +306,7 @@ class EngineChannel {
       return await _channel.invokeMethod<bool>('setGridRouting', {
             'slots': slots,
             'outputs': outputs,
-            'rows': 4,
+            'rows': 2,
             'columns': 8,
           }) ??
           false;
