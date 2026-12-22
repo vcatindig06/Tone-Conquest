@@ -387,10 +387,17 @@ class MainActivity : FlutterActivity() {
 
     private fun namModelDisplayName(fileName: String): String {
         // Imported file names are UUID-prefixed to avoid collisions.
-        return if (fileName.length > 37 && fileName[36] == '-') {
+        val base = if (fileName.length > 37 && fileName[36] == '-') {
             fileName.substring(37)
         } else {
             fileName
+        }
+        // Keep the Library display name normalized even when a capture was
+        // imported with an uppercase .NAM extension or copied onto the device.
+        return if (base.endsWith(".nam", ignoreCase = true) && base.length > 4) {
+            base.substring(0, base.length - 4) + ".nam"
+        } else {
+            base
         }
     }
 
@@ -604,7 +611,7 @@ class MainActivity : FlutterActivity() {
                 // or uses an uppercase .NAM suffix.
                 val safeStem = sanitizedName
                     .substringBeforeLast('.', "")
-                    .take(86)
+                    .take(90)
                     .ifBlank { "amp-model" }
                 val safeName = "$safeStem.nam"
 
