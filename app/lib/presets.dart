@@ -1520,15 +1520,33 @@ class ToneController extends ChangeNotifier {
     required Map<int, double> parameters,
     required Map<String, bool> enabledStates,
   }) async {
+    final normalizedParameters = <int, double>{};
+    for (final entry in parameters.entries) {
+      if (entry.key < 0 ||
+          entry.key >= parameterCount ||
+          !entry.value.isFinite) {
+        continue;
+      }
+      normalizedParameters[entry.key] =
+          entry.value.clamp(0, 100).toDouble();
+    }
     _parameters
       ..clear()
       ..addAll(_defaultParameters)
-      ..addAll(parameters);
-    for (final id in nativeBlockIds) {
-      _enabled[id] = enabledStates[id] ?? enabled(id);
-    }
+      ..addAll(normalizedParameters);
+
+    final nextEnabled = <String, bool>{
+      for (final id in nativeBlockIds) id: enabledStates[id] ?? enabled(id),
+    };
+    _enabled.addAll(_normalizeGateSelection(nextEnabled));
     notifyListeners();
-    await syncControls();
+    try {
+      await syncControls();
+    } finally {
+      // Scene recall is a state change just like preset loading. Persist after
+      // the recalled values have been applied so relaunch restores this scene.
+      _persistSession();
+    }
   }
 
   Future<void> loadPreset(String id) async {

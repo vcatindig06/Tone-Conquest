@@ -906,8 +906,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
           continue;
         }
         if (_assignmentMatchesBlock(id, block)) {
+          // Family assignments such as Cab and EQ are group switches:
+          // every matching block in the active rig must follow the switch.
           result.add(block);
-          break;
         }
       }
     }

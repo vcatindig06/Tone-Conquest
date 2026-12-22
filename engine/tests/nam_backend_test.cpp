@@ -315,15 +315,15 @@ int main()
         const std::array<int, tc::GridRouter::rowCount> routes { 0, 1, 1, 1 };
         grid.setGrid(slots.data(), routes.data(),
                      tc::GridRouter::rowCount, tc::GridRouter::columnCount);
-        // Keep the second (empty) main lane out of this single-row NAM check.
-        // True stereo center pan now sends both active main lanes to both buses.
+        // The second main row is a live input lane by default. Mute that
+        // unused pair so this integration check measures only the NAM row.
         const std::array<float, tc::GridRouter::rowCount> gridLevels { 50.0f, 0.0f, 0.0f, 0.0f };
         const std::array<float, tc::GridRouter::rowCount> gridPans { 50.0f, 50.0f, 50.0f, 50.0f };
-        const std::array<int, tc::GridRouter::rowCount / 2> separateBranches { 0, 0 };
+        const std::array<int, tc::GridRouter::rowCount / 2> mergedPaths { 0, 0 };
         const std::array<int, tc::GridRouter::rowCount / 2> phaseBranches { 0, 0 };
         const std::array<int, tc::GridRouter::rowCount / 2> mutedPairs { 0, 0 };
         const std::array<float, tc::GridRouter::rowCount / 2> outputLevels { 50.0f, 50.0f };
-        grid.setMixer(gridLevels.data(), gridPans.data(), separateBranches.data(),
+        grid.setMixer(gridLevels.data(), gridPans.data(), mergedPaths.data(),
                       phaseBranches.data(), mutedPairs.data(), outputLevels.data(),
                       tc::GridRouter::rowCount / 2);
         for (int block = 0; block < tc::ToneChain::blockCount; ++block)
@@ -338,9 +338,13 @@ int main()
             return 1;
 
         const auto gridTone = renderSteadyTone(grid, 1000.0f);
-        if (!require(closeRatio(gridTone.left / gridTone.input,
-                                outputTrim * 0.70710678118, 0.02),
-                     "NAM grid route applies default capture controls at center-pan gain"))
+        // The grid's default center pan is equal-power, so each output channel
+        // carries the captured signal at -3 dB relative to the mono chain.
+        const double centeredGridGain = outputTrim * 0.7071067811865476;
+        if (!require(closeRatio(gridTone.left / gridTone.input, centeredGridGain, 0.02),
+                     "NAM grid route applies default capture controls and center pan")
+            || !require(closeRatio(gridTone.right / gridTone.input, centeredGridGain, 0.02),
+                        "NAM grid route preserves the centered stereo capture output"))
             return 1;
 
         if (!require(grid.unloadNamModel() == 0, "grid NAM unload was accepted"))
