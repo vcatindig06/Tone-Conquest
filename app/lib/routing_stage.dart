@@ -308,7 +308,8 @@ class RoutingStage extends StatelessWidget {
                           dragColumn = splitColumn.toDouble();
                         },
                         onHorizontalDragUpdate: (details) {
-                          dragColumn += details.delta.dx / 90.0;
+                          dragColumn += details.delta.dx /
+                              (layout.main0Centers[1] - layout.main0Centers[0]);
                           final next = dragColumn.round().clamp(0, 6);
                           if (next != splitColumn) {
                             setState(() => splitColumn = next);
