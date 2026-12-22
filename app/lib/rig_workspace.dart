@@ -4446,13 +4446,13 @@ class _SmartBar extends StatelessWidget {
 IconData _distinctBlockIcon(String id) {
   switch (id) {
     case 'amp': return Icons.speaker_rounded;
-    case 'amp_edge': return Icons.speaker_group_rounded;
+    case 'amp_edge': return Icons.surround_sound_rounded;
     case 'amp_lead': return Icons.campaign_rounded;
     case 'amp_overdrive': return Icons.volume_up_rounded;
     case 'blend': return Icons.blender_rounded;
     case 'cab_american': return Icons.flag_rounded;
     case 'cab_british': return Icons.flag_circle_rounded;
-    case 'cab_chime': return Icons.speaker_group_rounded;
+    case 'cab_chime': return Icons.music_note_rounded;
     case 'compressor': return Icons.compress_rounded;
     case 'compressor_digital': return Icons.memory_rounded;
     case 'compressor_studio': return Icons.equalizer_rounded;
@@ -4460,10 +4460,10 @@ IconData _distinctBlockIcon(String id) {
     case 'compressor_vca': return Icons.view_in_ar_rounded;
     case 'compressor_vintage': return Icons.history_rounded;
     case 'delay': return Icons.av_timer_rounded;
-    case 'delay_dual': return Icons.call_split_rounded;
+    case 'delay_dual': return Icons.splitscreen_rounded;
     case 'delay_slap': return Icons.back_hand_rounded;
     case 'delay_tape': return Icons.fiber_smart_record_rounded;
-    case 'delay_warm': return Icons.thermostat_rounded;
+    case 'delay_warm': return Icons.wb_sunny_rounded;
     case 'doubler': return Icons.content_copy_rounded;
     case 'drive': return Icons.bolt_rounded;
     case 'drive_clean_booster': return Icons.cleaning_services_rounded;
@@ -4483,17 +4483,17 @@ IconData _distinctBlockIcon(String id) {
     case 'gate_sidechain': return Icons.link_rounded;
     case 'gate_utility': return Icons.shield_rounded;
     case 'input': return Icons.input_rounded;
-    case 'input_1': return Icons.input_rounded;
-    case 'input_2': return Icons.input_rounded;
+    case 'input_1': return Icons.login_rounded;
+    case 'input_2': return Icons.logout_rounded;
     case 'mod_chorus': return Icons.waves_rounded;
     case 'mod_flanger': return Icons.swap_vert_rounded;
     case 'mod_phaser': return Icons.sync_rounded;
     case 'mod_tremolo': return Icons.vibration_rounded;
-    case 'mod_vibrato': return Icons.graphic_eq_rounded;
+    case 'mod_vibrato': return Icons.waves_rounded;
     case 'nam_amp': return Icons.graphic_eq_rounded;
     case 'output_1': return Icons.call_made_rounded;
-    case 'output_2': return Icons.call_made_rounded;
-    case 'phase_doctor': return Icons.sync_rounded;
+    case 'output_2': return Icons.call_received_rounded;
+    case 'phase_doctor': return Icons.sync_alt_rounded;
     case 'pitch_chromatic': return Icons.piano_rounded;
     case 'pitch_expression': return Icons.pedal_bike_rounded;
     case 'pitch_octave': return Icons.swap_horiz_rounded;
@@ -4502,17 +4502,17 @@ IconData _distinctBlockIcon(String id) {
     case 'reverb_cloud': return Icons.cloud_rounded;
     case 'reverb_hall': return Icons.water_drop_outlined;
     case 'reverb_plate': return Icons.layers_rounded;
-    case 'reverb_shimmer': return Icons.auto_awesome_rounded;
+    case 'reverb_shimmer': return Icons.blur_on_rounded;
     case 'reverb_spring': return Icons.water_drop_rounded;
-    case 'route_multi': return Icons.call_split_rounded;
+    case 'route_multi': return Icons.alt_route_rounded;
     case 'route_parallel': return Icons.account_tree_outlined;
-    case 'route_send': return Icons.call_made_rounded;
+    case 'route_send': return Icons.send_rounded;
     case 'route_single': return Icons.linear_scale_rounded;
     case 'route_split': return Icons.call_split_rounded;
     case 'route_stereo': return Icons.call_merge_rounded;
-    case 'send': return Icons.call_made_rounded;
-    case 'sidechain': return Icons.link_rounded;
-    case 'volume': return Icons.volume_up_rounded;
+    case 'send': return Icons.upload_rounded;
+    case 'sidechain': return Icons.cable_rounded;
+    case 'volume': return Icons.volume_down_rounded;
     default: return Icons.tune_rounded;
   }
 }
