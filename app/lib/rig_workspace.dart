@@ -4260,7 +4260,6 @@ class _BarPainter extends CustomPainter {
 
 class _SmartKnob extends StatefulWidget {
   const _SmartKnob({
-    super.key,
     required this.value,
     required this.color,
     required this.onChanged,

@@ -312,17 +312,17 @@ int main()
         std::array<int, tc::GridRouter::rowCount * tc::GridRouter::columnCount> slots {};
         slots.fill(-1);
         slots[0] = static_cast<int>(tc::ToneChain::Block::namAmp);
-        const std::array<int, tc::GridRouter::rowCount> routes { 0, 1, 1, 1 };
+        const std::array<int, tc::GridRouter::rowCount> routes { 0, 1 };
         grid.setGrid(slots.data(), routes.data(),
                      tc::GridRouter::rowCount, tc::GridRouter::columnCount);
-        // The second main row is a live input lane by default. Mute that
-        // unused pair so this integration check measures only the NAM row.
-        const std::array<float, tc::GridRouter::rowCount> gridLevels { 50.0f, 0.0f, 0.0f, 0.0f };
-        const std::array<float, tc::GridRouter::rowCount> gridPans { 50.0f, 50.0f, 50.0f, 50.0f };
-        const std::array<int, tc::GridRouter::rowCount / 2> mergedPaths { 0, 0 };
-        const std::array<int, tc::GridRouter::rowCount / 2> phaseBranches { 0, 0 };
-        const std::array<int, tc::GridRouter::rowCount / 2> mutedPairs { 0, 0 };
-        const std::array<float, tc::GridRouter::rowCount / 2> outputLevels { 50.0f, 50.0f };
+        // With only two rows, row 0 is the NAM row and row 1 is the second
+        // main lane. Mute that unused row so this check measures only NAM.
+        const std::array<float, tc::GridRouter::rowCount> gridLevels { 50.0f, 0.0f };
+        const std::array<float, tc::GridRouter::rowCount> gridPans { 50.0f, 50.0f };
+        const std::array<int, tc::GridRouter::rowCount / 2> mergedPaths { 0 };
+        const std::array<int, tc::GridRouter::rowCount / 2> phaseBranches { 0 };
+        const std::array<int, tc::GridRouter::rowCount / 2> mutedPairs { 0 };
+        const std::array<float, tc::GridRouter::rowCount / 2> outputLevels { 50.0f };
         grid.setMixer(gridLevels.data(), gridPans.data(), mergedPaths.data(),
                       phaseBranches.data(), mutedPairs.data(), outputLevels.data(),
                       tc::GridRouter::rowCount / 2);

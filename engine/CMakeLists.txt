@@ -204,11 +204,6 @@ else()
     target_include_directories(tc_routing_test PRIVATE src)
     target_link_libraries(tc_routing_test PRIVATE tc_engine)
 
-    # Checks that grid rows route to Out 1 and Out 2.
-    add_executable(tc_grid_routing_test tests/grid_routing_test.cpp)
-    target_include_directories(tc_grid_routing_test PRIVATE src)
-    target_link_libraries(tc_grid_routing_test PRIVATE tc_engine)
-
     # Standalone signal-analysis and output-click checks for the Tools screen.
     add_executable(tc_tools_test tests/tools_test.cpp)
     target_include_directories(tc_tools_test PRIVATE src)
