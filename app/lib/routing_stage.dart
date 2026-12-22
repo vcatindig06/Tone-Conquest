@@ -199,6 +199,7 @@ class RoutingStage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     var splitColumn = 3;
+    var dragColumn = 3.0;
     return StatefulBuilder(
       builder: (context, setState) {
         return DecoratedBox(
@@ -303,15 +304,15 @@ class RoutingStage extends StatelessWidget {
                       top: layout.main0Y - 10,
                       child: GestureDetector(
                         key: const ValueKey('rig-split-handle'),
-                        onHorizontalDragEnd: (details) {
-                          final velocity = details.primaryVelocity ?? 0;
-                          setState(() {
-                            if (velocity >= 0) {
-                              splitColumn = (splitColumn + 1).clamp(0, 6);
-                            } else {
-                              splitColumn = (splitColumn - 1).clamp(0, 6);
-                            }
-                          });
+                        onHorizontalDragStart: (_) {
+                          dragColumn = splitColumn.toDouble();
+                        },
+                        onHorizontalDragUpdate: (details) {
+                          dragColumn += details.delta.dx / 90.0;
+                          final next = dragColumn.round().clamp(0, 6);
+                          if (next != splitColumn) {
+                            setState(() => splitColumn = next);
+                          }
                         },
                         onTap: () => setState(
                           () => splitColumn = (splitColumn + 1).clamp(0, 6),

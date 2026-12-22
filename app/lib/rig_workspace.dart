@@ -2529,8 +2529,9 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                   color: _rigCyan.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(ToneRadii.tile),
                 ),
-                child: _BlockArt(
-                  id: block.id,
+                child: Icon(
+                  block.icon,
+                  color: _rigCyan,
                   size: widget.fullScreen ? 23 : 19,
                 ),
               ),
@@ -4440,63 +4441,6 @@ class _SmartBar extends StatelessWidget {
       ],
     );
   }
-}
-
-class _BlockArt extends StatelessWidget {
-  const _BlockArt({required this.id, required this.size});
-
-  final String id;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size.square(size),
-      painter: _BlockArtPainter(id),
-    );
-  }
-}
-
-class _BlockArtPainter extends CustomPainter {
-  _BlockArtPainter(this.id);
-
-  final String id;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final hash = id.codeUnits.fold<int>(0, (value, unit) => value * 31 + unit);
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.shortestSide / 2 - 1;
-    final paint = Paint()..color = const Color(0xFF4DD0E1);
-    canvas.drawCircle(center, radius * 0.28, paint);
-    for (var i = 0; i < 5; i++) {
-      final angle = (hash + i * 73) * 0.0174533;
-      final distance = radius * (0.45 + ((hash >> (i * 3)) & 3) * 0.12);
-      final point = center + Offset(math.cos(angle) * distance, math.sin(angle) * distance);
-      final dotPaint = Paint()
-        ..color = Color.lerp(
-          const Color(0xFF4DD0E1),
-          const Color(0xFFF59E0B),
-          ((hash >> (i * 2)) & 3) / 3,
-        )!;
-      canvas.drawCircle(point, 1.6 + ((hash >> i) & 1), dotPaint);
-    }
-    final arcPaint = Paint()
-      ..color = const Color(0xFFBDBDBD)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius * 0.72),
-      (hash % 360) * 0.0174533,
-      2.4 + (hash % 5) * 0.3,
-      false,
-      arcPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _BlockArtPainter oldDelegate) =>
-      oldDelegate.id != id;
 }
 
 void _showRigNotice(BuildContext context, String message) {
