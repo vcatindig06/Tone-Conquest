@@ -9,7 +9,10 @@ import 'engine.dart';
 
 const List<double> _defaultMixerLevels = [50, 50, 50, 50];
 const List<double> _defaultMixerPans = [50, 50, 50, 50];
+const List<double> _defaultMixerOutputLevels = [50, 50];
 const List<bool> _defaultMixerSeparateB = [false, false];
+const List<bool> _defaultMixerPhaseB = [false, false];
+const List<bool> _defaultMixerMute = [false, false];
 
 class PresetSummary {
   const PresetSummary({
@@ -92,6 +95,9 @@ class TonePreset {
     this.mixerLevels,
     this.mixerPans,
     this.mixerSeparateB,
+    this.mixerPhaseB,
+    this.mixerMute,
+    this.mixerOutputLevels,
   });
 
   final String name;
@@ -106,6 +112,9 @@ class TonePreset {
   final List<double>? mixerLevels;
   final List<double>? mixerPans;
   final List<bool>? mixerSeparateB;
+  final List<bool>? mixerPhaseB;
+  final List<bool>? mixerMute;
+  final List<double>? mixerOutputLevels;
 
   static const Map<int, int> _legacyV1ParameterMap = {
     0: 0,
@@ -205,6 +214,15 @@ class TonePreset {
     final mixerSeparateB = mixerJson is Map
         ? _parseMixerSeparate(mixerJson['separateB'])
         : null;
+    final mixerPhaseB = mixerJson is Map
+        ? _parseMixerPairFlags(mixerJson['phaseB'])
+        : null;
+    final mixerMute = mixerJson is Map
+        ? _parseMixerPairFlags(mixerJson['mute'])
+        : null;
+    final mixerOutputLevels = mixerJson is Map
+        ? _parseMixerPairValues(mixerJson['outputLevels'])
+        : null;
 
     return TonePreset(
       name: (decoded['name'] as String?)?.trim().isNotEmpty == true
@@ -221,6 +239,9 @@ class TonePreset {
       mixerLevels: mixerLevels,
       mixerPans: mixerPans,
       mixerSeparateB: mixerSeparateB,
+      mixerPhaseB: mixerPhaseB,
+      mixerMute: mixerMute,
+      mixerOutputLevels: mixerOutputLevels,
     );
   }
 
@@ -240,6 +261,26 @@ class TonePreset {
     for (var i = 0; i < result.length; i++) {
       final value = i < raw.length ? raw[i] : null;
       if (value is bool) result[i] = value;
+    }
+    return result;
+  }
+
+  static List<bool>? _parseMixerPairFlags(Object? raw) {
+    if (raw is! List) return null;
+    final result = List<bool>.filled(2, false);
+    for (var i = 0; i < result.length; i++) {
+      final value = i < raw.length ? raw[i] : null;
+      if (value is bool) result[i] = value;
+    }
+    return result;
+  }
+
+  static List<double>? _parseMixerPairValues(Object? raw) {
+    if (raw is! List) return null;
+    final result = List<double>.filled(2, 50);
+    for (var i = 0; i < result.length; i++) {
+      final value = i < raw.length ? raw[i] : null;
+      if (value is num) result[i] = value.toDouble().clamp(0, 100).toDouble();
     }
     return result;
   }
@@ -310,11 +351,15 @@ class TonePreset {
           for (final ids in stompAssignments!) List<String>.from(ids),
         ],
       if (activeScene != null) 'activeScene': activeScene,
-      if (mixerLevels != null || mixerPans != null || mixerSeparateB != null)
+      if (mixerLevels != null || mixerPans != null || mixerSeparateB != null ||
+          mixerPhaseB != null || mixerMute != null || mixerOutputLevels != null)
         'mixer': {
           if (mixerLevels != null) 'levels': mixerLevels,
           if (mixerPans != null) 'pans': mixerPans,
           if (mixerSeparateB != null) 'separateB': mixerSeparateB,
+          if (mixerPhaseB != null) 'phaseB': mixerPhaseB,
+          if (mixerMute != null) 'mute': mixerMute,
+          if (mixerOutputLevels != null) 'outputLevels': mixerOutputLevels,
         },
     });
   }
@@ -339,6 +384,11 @@ class TonePreset {
       mixerSeparateB: mixerSeparateB == null
           ? null
           : List<bool>.from(mixerSeparateB!),
+      mixerPhaseB: mixerPhaseB == null ? null : List<bool>.from(mixerPhaseB!),
+      mixerMute: mixerMute == null ? null : List<bool>.from(mixerMute!),
+      mixerOutputLevels: mixerOutputLevels == null
+          ? null
+          : List<double>.from(mixerOutputLevels!),
     );
   }
 }
@@ -779,6 +829,9 @@ class ToneController extends ChangeNotifier {
   List<double> _mixerLevels = List<double>.from(_defaultMixerLevels);
   List<double> _mixerPans = List<double>.from(_defaultMixerPans);
   List<bool> _mixerSeparateB = List<bool>.from(_defaultMixerSeparateB);
+  List<bool> _mixerPhaseB = List<bool>.from(_defaultMixerPhaseB);
+  List<bool> _mixerMute = List<bool>.from(_defaultMixerMute);
+  List<double> _mixerOutputLevels = List<double>.from(_defaultMixerOutputLevels);
   int _presetRigRevision = 0;
   double _peak = 0;
   double _studioGainReductionDb = 0;
@@ -846,6 +899,9 @@ class ToneController extends ChangeNotifier {
   List<double> get mixerLevels => List.unmodifiable(_mixerLevels);
   List<double> get mixerPans => List.unmodifiable(_mixerPans);
   List<bool> get mixerSeparateB => List.unmodifiable(_mixerSeparateB);
+  List<bool> get mixerPhaseB => List.unmodifiable(_mixerPhaseB);
+  List<bool> get mixerMute => List.unmodifiable(_mixerMute);
+  List<double> get mixerOutputLevels => List.unmodifiable(_mixerOutputLevels);
   int get presetRigRevision => _presetRigRevision;
 
   void updateRigState({
@@ -864,11 +920,7 @@ class ToneController extends ChangeNotifier {
           slots: engineGridSlots(),
           outputs: engineOutputRouting(),
         );
-        EngineChannel.setGridMixer(
-          levels: _mixerLevels,
-          pans: _mixerPans,
-          separateB: _mixerSeparateB,
-        );
+        _pushMixer();
         _pushBypassStates();
       }
     }
@@ -940,6 +992,13 @@ class ToneController extends ChangeNotifier {
       _mixerPans = List<double>.from(preset.mixerPans ?? _defaultMixerPans);
       _mixerSeparateB = List<bool>.from(
         preset.mixerSeparateB ?? _defaultMixerSeparateB,
+      );
+      _mixerPhaseB = List<bool>.from(
+        preset.mixerPhaseB ?? _defaultMixerPhaseB,
+      );
+      _mixerMute = List<bool>.from(preset.mixerMute ?? _defaultMixerMute);
+      _mixerOutputLevels = List<double>.from(
+        preset.mixerOutputLevels ?? _defaultMixerOutputLevels,
       );
       final storedId = decoded['presetId'];
       _currentPresetId = storedId is String && storedId.isNotEmpty ? storedId : null;
@@ -1127,16 +1186,21 @@ class ToneController extends ChangeNotifier {
     }
   }
 
+  Future<void> _pushMixer() => EngineChannel.setGridMixer(
+        levels: _mixerLevels,
+        pans: _mixerPans,
+        separateB: _mixerSeparateB,
+        phaseB: _mixerPhaseB,
+        mute: _mixerMute,
+        outputLevels: _mixerOutputLevels,
+      );
+
   Future<void> setMixerLevel(int row, double value) async {
     if (row < 0 || row > 3) return;
     _mixerLevels[row] = value.clamp(0, 100).toDouble();
     notifyListeners();
     _persistSession();
-    await EngineChannel.setGridMixer(
-      levels: _mixerLevels,
-      pans: _mixerPans,
-      separateB: _mixerSeparateB,
-    );
+    await _pushMixer();
   }
 
   Future<void> setMixerPan(int row, double value) async {
@@ -1144,11 +1208,7 @@ class ToneController extends ChangeNotifier {
     _mixerPans[row] = value.clamp(0, 100).toDouble();
     notifyListeners();
     _persistSession();
-    await EngineChannel.setGridMixer(
-      levels: _mixerLevels,
-      pans: _mixerPans,
-      separateB: _mixerSeparateB,
-    );
+    await _pushMixer();
   }
 
   Future<void> setMixerSeparateB(int pair, bool value) async {
@@ -1156,11 +1216,31 @@ class ToneController extends ChangeNotifier {
     _mixerSeparateB[pair] = value;
     notifyListeners();
     _persistSession();
-    await EngineChannel.setGridMixer(
-      levels: _mixerLevels,
-      pans: _mixerPans,
-      separateB: _mixerSeparateB,
-    );
+    await _pushMixer();
+  }
+
+  Future<void> setMixerPhaseB(int pair, bool value) async {
+    if (pair < 0 || pair > 1) return;
+    _mixerPhaseB[pair] = value;
+    notifyListeners();
+    _persistSession();
+    await _pushMixer();
+  }
+
+  Future<void> setMixerMute(int pair, bool value) async {
+    if (pair < 0 || pair > 1) return;
+    _mixerMute[pair] = value;
+    notifyListeners();
+    _persistSession();
+    await _pushMixer();
+  }
+
+  Future<void> setMixerOutputLevel(int pair, double value) async {
+    if (pair < 0 || pair > 1) return;
+    _mixerOutputLevels[pair] = value.clamp(0, 100).toDouble();
+    notifyListeners();
+    _persistSession();
+    await _pushMixer();
   }
 
   // Must match ToneChain::Block in engine/src/dsp/chain.h exactly.
@@ -1329,11 +1409,7 @@ class ToneController extends ChangeNotifier {
       slots: engineGridSlots(),
       outputs: engineOutputRouting(),
     );
-    await EngineChannel.setGridMixer(
-      levels: _mixerLevels,
-      pans: _mixerPans,
-      separateB: _mixerSeparateB,
-    );
+    await _pushMixer();
     for (final entry in _parameters.entries) {
       await EngineChannel.setParameter(entry.key, entry.value);
     }
@@ -1375,6 +1451,9 @@ class ToneController extends ChangeNotifier {
       mixerLevels: List<double>.from(_mixerLevels),
       mixerPans: List<double>.from(_mixerPans),
       mixerSeparateB: List<bool>.from(_mixerSeparateB),
+      mixerPhaseB: List<bool>.from(_mixerPhaseB),
+      mixerMute: List<bool>.from(_mixerMute),
+      mixerOutputLevels: List<double>.from(_mixerOutputLevels),
     );
   }
 
@@ -1482,6 +1561,13 @@ class ToneController extends ChangeNotifier {
     _mixerSeparateB = List<bool>.from(
       preset.mixerSeparateB ?? _defaultMixerSeparateB,
     );
+    _mixerPhaseB = List<bool>.from(
+      preset.mixerPhaseB ?? _defaultMixerPhaseB,
+    );
+    _mixerMute = List<bool>.from(preset.mixerMute ?? _defaultMixerMute);
+    _mixerOutputLevels = List<double>.from(
+      preset.mixerOutputLevels ?? _defaultMixerOutputLevels,
+    );
     _presetRigRevision++;
     _currentPresetId = id;
     _currentPresetName = preset.name;
@@ -1512,6 +1598,9 @@ class ToneController extends ChangeNotifier {
     _mixerLevels = List<double>.from(_defaultMixerLevels);
     _mixerPans = List<double>.from(_defaultMixerPans);
     _mixerSeparateB = List<bool>.from(_defaultMixerSeparateB);
+    _mixerPhaseB = List<bool>.from(_defaultMixerPhaseB);
+    _mixerMute = List<bool>.from(_defaultMixerMute);
+    _mixerOutputLevels = List<double>.from(_defaultMixerOutputLevels);
     _presetRigRevision++;
     _currentPresetId = null;
     _currentPresetName = null;
@@ -1571,6 +1660,9 @@ class ToneController extends ChangeNotifier {
       mixerLevels: imported.mixerLevels,
       mixerPans: imported.mixerPans,
       mixerSeparateB: imported.mixerSeparateB,
+      mixerPhaseB: imported.mixerPhaseB,
+      mixerMute: imported.mixerMute,
+      mixerOutputLevels: imported.mixerOutputLevels,
     );
     await _repository.save(id, imported.name, normalized.toJson());
     await loadPresets();

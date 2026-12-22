@@ -23,12 +23,16 @@ namespace
                   const std::array<int, rows>& outputs,
                   const std::array<float, rows>& levels = { 50.0f, 50.0f, 50.0f, 50.0f },
                   const std::array<float, rows>& pans = { 50.0f, 50.0f, 50.0f, 50.0f },
-                  const std::array<int, rows / 2>& separateB = { 0, 0 })
+                  const std::array<int, rows / 2>& separateB = { 0, 0 },
+                  const std::array<int, rows / 2>& phaseB = { 0, 0 },
+                  const std::array<int, rows / 2>& mute = { 0, 0 },
+                  const std::array<float, rows / 2>& outputLevels = { 50.0f, 50.0f })
     {
         tc::GridRouter router;
         router.prepare (48000.0, tc::ToneChain::maxBlockSize);
         router.setGrid (slots.data(), outputs.data(), rows, columns);
-        router.setMixer (levels.data(), pans.data(), separateB.data(), rows / 2);
+        router.setMixer (levels.data(), pans.data(), separateB.data(),
+                         phaseB.data(), mute.data(), outputLevels.data(), rows / 2);
         router.reset();
 
         std::vector<float> source ((size_t) blockSize, 0.25f);
@@ -64,8 +68,12 @@ namespace
         const std::array<float, rows> levels { 50.0f, 0.0f, 0.0f, 0.0f };
         const std::array<float, rows> pans { pan, 50.0f, 50.0f, 50.0f };
         const std::array<int, rows / 2> separateB { 0, 0 };
+        const std::array<int, rows / 2> phaseB { 0, 0 };
+        const std::array<int, rows / 2> mute { 0, 0 };
+        const std::array<float, rows / 2> outputLevels { 50.0f, 50.0f };
         router.setGrid (slots.data(), routes.data(), rows, columns);
-        router.setMixer (levels.data(), pans.data(), separateB.data(), rows / 2);
+        router.setMixer (levels.data(), pans.data(), separateB.data(),
+                         phaseB.data(), mute.data(), outputLevels.data(), rows / 2);
 
         // Full-wet stereo chorus with different left and right delay motion.
         router.setParameter (328, 50.0f);  // Rate
@@ -187,6 +195,39 @@ int main()
     assert (std::fabs (balanced.left - unit) < 1.0e-4f);
     assert (std::fabs (balanced.right - unit) < 1.0e-4f);
 
+    // Pair output level scales both paths of the pair. 50 is 0 dB and 100 is
+    // +6 dB; pair 1 is muted with level 0 so only pair 0 is measured.
+    const std::array<int, rows / 2> phaseNone { 0, 0 };
+    const std::array<int, rows / 2> muteNone { 0, 0 };
+    const Peaks pairBoosted = render (slots, splitRoutes, mutePair1,
+                                      { 50.0f, 50.0f, 50.0f, 50.0f },
+                                      { 0, 0 }, phaseNone, muteNone,
+                                      { 100.0f, 50.0f });
+    const float boostedPair = unit * center * std::pow (10.0f, 6.0f / 20.0f);
+    assert (std::fabs (pairBoosted.left - boostedPair) < 1.0e-4f);
+    assert (std::fabs (pairBoosted.right - boostedPair) < 1.0e-4f);
+
+    // Muting a pair silences both paths in that pair.
+    const std::array<int, rows / 2> mutePair0 { 1, 0 };
+    const Peaks pairMuted = render (slots, splitRoutes, mutePair1,
+                                    { 50.0f, 50.0f, 50.0f, 50.0f },
+                                    { 0, 0 }, phaseNone, mutePair0);
+    assert (pairMuted.left < 1.0e-4f);
+    assert (pairMuted.right < 1.0e-4f);
+
+    // Phase B inverts only the branch path, cancelling Path A when both carry
+    // the same centered signal at equal level.
+    const Peaks phaseCancelled = render (branchSlots, splitRoutes, mutePair1,
+                                         { 50.0f, 50.0f, 50.0f, 50.0f },
+                                         splitBranch, { 1, 0 });
+    assert (phaseCancelled.left < 1.0e-4f);
+    assert (phaseCancelled.right < 1.0e-4f);
+    const Peaks phaseNormal = render (branchSlots, splitRoutes, mutePair1,
+                                      { 50.0f, 50.0f, 50.0f, 50.0f },
+                                      splitBranch, phaseNone);
+    assert (std::fabs (phaseNormal.left - 2.0f * unit * center) < 1.0e-4f);
+    assert (std::fabs (phaseNormal.right - 2.0f * unit * center) < 1.0e-4f);
+
     // A branch must receive the main-path signal after column 4. A +12 dB
     // main-prefix gain is therefore present on both lanes before they diverge.
     // The branch applies -12 dB volume, while the other main lane supplies the
@@ -202,8 +243,12 @@ int main()
         const std::array<int, rows / 2> separate { 1, 1 };
         const std::array<float, rows> levels { 50.0f, 50.0f, 0.0f, 50.0f };
         const std::array<float, rows> pans { 50.0f, 50.0f, 50.0f, 50.0f };
+        const std::array<int, rows / 2> phaseB { 0, 0 };
+        const std::array<int, rows / 2> mute { 0, 0 };
+        const std::array<float, rows / 2> outputLevels { 50.0f, 50.0f };
         router.setGrid (splitSlots.data(), routes.data(), rows, columns);
-        router.setMixer (levels.data(), pans.data(), separate.data(), rows / 2);
+        router.setMixer (levels.data(), pans.data(), separate.data(),
+                         phaseB.data(), mute.data(), outputLevels.data(), rows / 2);
         router.setParameter (383, 100.0f); // Main-lane gain: +12 dB.
         router.setParameter (382, 0.0f);   // Branch volume: -12 dB.
         router.reset();
@@ -237,8 +282,12 @@ int main()
         const std::array<int, rows / 2> separate { 1, 1 };
         const std::array<float, rows> levels { 50.0f, 50.0f, 0.0f, 50.0f };
         const std::array<float, rows> pans { 50.0f, 50.0f, 50.0f, 50.0f };
+        const std::array<int, rows / 2> phaseB { 0, 0 };
+        const std::array<int, rows / 2> mute { 0, 0 };
+        const std::array<float, rows / 2> outputLevels { 50.0f, 50.0f };
         router.setGrid (splitSlots.data(), routes.data(), rows, columns);
-        router.setMixer (levels.data(), pans.data(), separate.data(), rows / 2);
+        router.setMixer (levels.data(), pans.data(), separate.data(),
+                         phaseB.data(), mute.data(), outputLevels.data(), rows / 2);
         router.setParameter (383, 100.0f); // Main-lane gain: +12 dB after the split.
         router.setParameter (382, 0.0f);   // Branch volume: -12 dB.
         router.reset();

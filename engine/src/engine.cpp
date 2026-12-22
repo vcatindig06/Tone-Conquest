@@ -288,9 +288,11 @@ namespace
             useGrid.store (true, std::memory_order_release);
         }
 
-        void setGridMixer (const float* levels, const float* pans, const int* separateB)
+        void setGridMixer (const float* levels, const float* pans, const int* separateB,
+                           const int* phaseB, const int* mute, const float* outputLevels)
         {
-            grid.setMixer (levels, pans, separateB, TC_GRID_ROWS / 2);
+            grid.setMixer (levels, pans, separateB, phaseB, mute, outputLevels,
+                           TC_GRID_ROWS / 2);
             useGrid.store (true, std::memory_order_release);
         }
 
@@ -775,9 +777,11 @@ extern "C"
     }
 
     int tc_engine_set_grid_mixer (const float* levels, const float* pans,
-                                  const int* separateB, int pairs)
+                                  const int* separateB, const int* phaseB,
+                                  const int* mute, const float* outputLevels, int pairs)
     {
         if (levels == nullptr || pans == nullptr || separateB == nullptr
+            || phaseB == nullptr || mute == nullptr || outputLevels == nullptr
             || pairs != TC_GRID_ROWS / 2)
             return 1;
         for (int row = 0; row < TC_GRID_ROWS; ++row)
@@ -791,9 +795,16 @@ extern "C"
         {
             if (separateB[pair] != 0 && separateB[pair] != 1)
                 return 1;
+            if (phaseB[pair] != 0 && phaseB[pair] != 1)
+                return 1;
+            if (mute[pair] != 0 && mute[pair] != 1)
+                return 1;
+            if (! std::isfinite (outputLevels[pair])
+                || outputLevels[pair] < 0.0f || outputLevels[pair] > 100.0f)
+                return 1;
         }
 
-        outputCallback.setGridMixer (levels, pans, separateB);
+        outputCallback.setGridMixer (levels, pans, separateB, phaseB, mute, outputLevels);
         return 0;
     }
 

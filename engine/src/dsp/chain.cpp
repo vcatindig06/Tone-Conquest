@@ -4254,6 +4254,9 @@ namespace tc
         std::array<std::atomic<float>, (size_t) GridRouter::rowCount> levels {};
         std::array<std::atomic<float>, (size_t) GridRouter::rowCount> pans {};
         std::array<std::atomic<int>, (size_t) GridRouter::rowCount / 2> separateB {};
+        std::array<std::atomic<int>, (size_t) GridRouter::rowCount / 2> phaseB {};
+        std::array<std::atomic<int>, (size_t) GridRouter::rowCount / 2> mute {};
+        std::array<std::atomic<float>, (size_t) GridRouter::rowCount / 2> outputLevels {};
         std::atomic<float> peak { 0.0f };
 
         Impl()
@@ -4267,8 +4270,13 @@ namespace tc
                 levels[(size_t) row].store (50.0f, std::memory_order_relaxed);
                 pans[(size_t) row].store (50.0f, std::memory_order_relaxed);
             }
-            for (auto& value : separateB)
-                value.store (0, std::memory_order_relaxed);
+            for (int pair = 0; pair < GridRouter::rowCount / 2; ++pair)
+            {
+                separateB[(size_t) pair].store (0, std::memory_order_relaxed);
+                phaseB[(size_t) pair].store (0, std::memory_order_relaxed);
+                mute[(size_t) pair].store (0, std::memory_order_relaxed);
+                outputLevels[(size_t) pair].store (50.0f, std::memory_order_relaxed);
+            }
         }
 
         void applyBypass()
@@ -4346,9 +4354,11 @@ namespace tc
     }
 
     void GridRouter::setMixer (const float* levels, const float* pans,
-                               const int* separateB, int pairs)
+                               const int* separateB, const int* phaseB,
+                               const int* mute, const float* outputLevels, int pairs)
     {
         if (levels == nullptr || pans == nullptr || separateB == nullptr
+            || phaseB == nullptr || mute == nullptr || outputLevels == nullptr
             || pairs != GridRouter::rowCount / 2)
             return;
 
@@ -4360,8 +4370,17 @@ namespace tc
             impl->pans[(size_t) row].store (pan, std::memory_order_relaxed);
         }
         for (int pair = 0; pair < pairs; ++pair)
+        {
             impl->separateB[(size_t) pair].store (
                 separateB[pair] != 0 ? 1 : 0, std::memory_order_relaxed);
+            impl->phaseB[(size_t) pair].store (
+                phaseB[pair] != 0 ? 1 : 0, std::memory_order_relaxed);
+            impl->mute[(size_t) pair].store (
+                mute[pair] != 0 ? 1 : 0, std::memory_order_relaxed);
+            impl->outputLevels[(size_t) pair].store (
+                std::clamp (outputLevels[pair], 0.0f, 100.0f),
+                std::memory_order_relaxed);
+        }
     }
 
     int GridRouter::loadNamModel (const std::filesystem::path& path, double sampleRate)
@@ -4480,10 +4499,19 @@ namespace tc
             panGains (impl->pans[(size_t) mainRow].load (std::memory_order_relaxed), aPanL, aPanR);
             panGains (impl->pans[(size_t) branchRow].load (std::memory_order_relaxed), bPanL, bPanR);
 
-            const float aLeftGain = mainGain * aPanL;
-            const float aRightGain = mainGain * aPanR;
-            const float bLeftGain = branchGain * bPanL;
-            const float bRightGain = branchGain * bPanR;
+            // Pair output level scales both paths together. Mute silences the
+            // pair; Phase B flips the polarity of the branch path only.
+            const bool pairMuted = impl->mute[(size_t) group].load (
+                std::memory_order_relaxed) != 0;
+            const float pairGain = pairMuted ? 0.0f : levelGain (
+                impl->outputLevels[(size_t) group].load (std::memory_order_relaxed));
+            const float branchPolarity = impl->phaseB[(size_t) group].load (
+                std::memory_order_relaxed) != 0 ? -1.0f : 1.0f;
+
+            const float aLeftGain = mainGain * aPanL * pairGain;
+            const float aRightGain = mainGain * aPanR * pairGain;
+            const float bLeftGain = branchGain * bPanL * branchPolarity * pairGain;
+            const float bRightGain = branchGain * bPanR * branchPolarity * pairGain;
 
             for (int i = 0; i < numSamples; ++i)
             {

@@ -247,24 +247,36 @@ extern "C"
     JNIEXPORT jint JNICALL
     Java_app_toneconquest_EngineNative_nativeSetGridMixer (
         JNIEnv* env, jobject, jfloatArray levels, jfloatArray pans,
-        jintArray separateB, jint pairs)
+        jintArray separateB, jintArray phaseB, jintArray mute,
+        jfloatArray outputLevels, jint pairs)
     {
         if (levels == nullptr || pans == nullptr || separateB == nullptr
+            || phaseB == nullptr || mute == nullptr || outputLevels == nullptr
             || pairs != TC_GRID_ROWS / 2)
             return 1;
         if (env->GetArrayLength (levels) != TC_GRID_ROWS
             || env->GetArrayLength (pans) != TC_GRID_ROWS
-            || env->GetArrayLength (separateB) != TC_GRID_ROWS / 2)
+            || env->GetArrayLength (separateB) != TC_GRID_ROWS / 2
+            || env->GetArrayLength (phaseB) != TC_GRID_ROWS / 2
+            || env->GetArrayLength (mute) != TC_GRID_ROWS / 2
+            || env->GetArrayLength (outputLevels) != TC_GRID_ROWS / 2)
             return 1;
 
         jfloat levelValues[TC_GRID_ROWS] {};
         jfloat panValues[TC_GRID_ROWS] {};
         jint separateValues[TC_GRID_ROWS / 2] {};
+        jint phaseValues[TC_GRID_ROWS / 2] {};
+        jint muteValues[TC_GRID_ROWS / 2] {};
+        jfloat outputLevelValues[TC_GRID_ROWS / 2] {};
         env->GetFloatArrayRegion (levels, 0, TC_GRID_ROWS, levelValues);
         env->GetFloatArrayRegion (pans, 0, TC_GRID_ROWS, panValues);
         env->GetIntArrayRegion (separateB, 0, TC_GRID_ROWS / 2, separateValues);
+        env->GetIntArrayRegion (phaseB, 0, TC_GRID_ROWS / 2, phaseValues);
+        env->GetIntArrayRegion (mute, 0, TC_GRID_ROWS / 2, muteValues);
+        env->GetFloatArrayRegion (outputLevels, 0, TC_GRID_ROWS / 2, outputLevelValues);
         return (jint) tc_engine_set_grid_mixer (
-            levelValues, panValues, separateValues, (int) pairs);
+            levelValues, panValues, separateValues, phaseValues, muteValues,
+            outputLevelValues, (int) pairs);
     }
 
     JNIEXPORT jfloat JNICALL

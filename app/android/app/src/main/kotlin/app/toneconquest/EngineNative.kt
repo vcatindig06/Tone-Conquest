@@ -47,6 +47,9 @@ object EngineNative {
         levels: FloatArray,
         pans: FloatArray,
         separateB: IntArray,
+        phaseB: IntArray,
+        mute: IntArray,
+        outputLevels: FloatArray,
         pairs: Int,
     ): Int
     external fun nativeTakePeakLevel(): Float

@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 19
+#define TC_API_VERSION 20
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -107,11 +107,15 @@ int tc_engine_set_grid_routing(const int* slots, const int* outputs,
  * levels and pans hold TC_GRID_ROWS normalized values (0..100). Pan is a true
  * stereo pan: 0 is hard left, 50 is center (equal power on both channels), and
  * 100 is hard right. It is independent of the row's Out 1/Out 2 route.
- * separateB holds TC_GRID_ROWS / 2 flags: 1 sends Path B to its own output
- * route instead of merging it into Path A. Call from the UI thread. Returns 0
- * on success. */
+ * outputLevels holds TC_GRID_ROWS / 2 normalized pair output levels (0..100):
+ * 50 is 0 dB, 100 is +6 dB, and 0 mutes the pair. separateB, phaseB and mute
+ * hold TC_GRID_ROWS / 2 flags: separateB = 1 sends Path B to its own output
+ * route instead of merging it into Path A; phaseB = 1 inverts the Path B
+ * signal; mute = 1 silences both paths in the pair. Call from the UI thread.
+ * Returns 0 on success. */
 int tc_engine_set_grid_mixer(const float* levels, const float* pans,
-                             const int* separateB, int pairs);
+                             const int* separateB, const int* phaseB,
+                             const int* mute, const float* outputLevels, int pairs);
 
 /* Parameter identifiers are stable across the C/JNI/Dart boundary.
  * Slider values are normalized 0..100; 50 is neutral for tone controls.

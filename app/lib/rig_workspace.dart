@@ -3706,6 +3706,9 @@ class _MixerControlsDialog extends StatelessWidget {
         animation: controller,
         builder: (context, _) {
           final separate = controller.mixerSeparateB[pair];
+          final phaseB = controller.mixerPhaseB[pair];
+          final mute = controller.mixerMute[pair];
+          final outputLevel = controller.mixerOutputLevels[pair];
           return ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
             child: Container(
@@ -3782,7 +3785,72 @@ class _MixerControlsDialog extends StatelessWidget {
                       onPanChanged: (value) =>
                           controller.setMixerPan(rowB, value),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(10, 6, 8, 8),
+                      decoration: BoxDecoration(
+                        color: _rigCard,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: const Color(0x1AFFFFFF)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _MixerLabeledBar(
+                            barKey: ValueKey('rig-mixer-output-$pair'),
+                            label: 'Output',
+                            valueLabel: _mixerLevelLabel(outputLevel),
+                            value: outputLevel,
+                            color: _rigTeal,
+                            onChanged: (value) =>
+                                controller.setMixerOutputLevel(pair, value),
+                          ),
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              const Text(
+                                'Phase B',
+                                style: TextStyle(
+                                  color: _rigMuted,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              _PowerChoiceToggle(
+                                key: ValueKey('rig-mixer-phase-$pair'),
+                                active: phaseB,
+                                accentColor: const Color(0xFFF59E0B),
+                                tooltip: phaseB
+                                    ? 'Path B is inverted'
+                                    : 'Invert Path B',
+                                onChanged: (value) =>
+                                    controller.setMixerPhaseB(pair, value),
+                              ),
+                              const Spacer(),
+                              const Text(
+                                'Mute',
+                                style: TextStyle(
+                                  color: _rigMuted,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              _PowerChoiceToggle(
+                                key: ValueKey('rig-mixer-mute-$pair'),
+                                active: mute,
+                                accentColor: const Color(0xFFEF4444),
+                                tooltip: mute ? 'Unmute pair' : 'Mute pair',
+                                onChanged: (value) =>
+                                    controller.setMixerMute(pair, value),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
                       decoration: BoxDecoration(

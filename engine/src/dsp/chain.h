@@ -210,10 +210,14 @@ namespace tc
          * levels and pans hold rowCount normalized values (0..100). Pan is a
          * true stereo control: 0 is hard left, 50 is centered (equal power on
          * both channels), and 100 is hard right. It scales the row's stereo
-         * signal and is independent of the row's output route. separateB
-         * holds rowCount / 2 flags for Path B's own output route. */
+         * signal and is independent of the row's output route. outputLevels
+         * holds rowCount / 2 normalized pair output levels (50 is unity, 100 is
+         * +6 dB, 0 mutes the pair). separateB, phaseB and mute hold rowCount / 2
+         * flags for Path B's own output route, Path B polarity inversion, and
+         * muting the whole pair. */
         void setMixer (const float* levels, const float* pans,
-                       const int* separateB, int pairs);
+                       const int* separateB, const int* phaseB,
+                       const int* mute, const float* outputLevels, int pairs);
 
         /* Applies one NAM model independently to every grid row that contains
          * the dedicated native NAM Amp block. Rows keep independent recurrent state. */

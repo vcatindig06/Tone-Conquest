@@ -47,6 +47,10 @@ Host tests verify the tuner against a synthetic 440 Hz tone and verify metronome
 - [ ] Move the main-lane gain to column 5; confirm the branch no longer inherits that post-split gain.
 - [ ] Bypass or remove every block in a branch; confirm the branch stops contributing at its merge node.
 - [ ] Route the main and branch outputs to different buses; confirm each lane reaches only its selected output.
+- [ ] Open a pair mixer and lower its Output level; confirm both rows in the pair get quieter. Set Output to 0 and confirm the pair is silent.
+- [ ] Enable Mute on one pair; confirm only that pair is silent and the other pair still plays.
+- [ ] On a split pair with equal centered levels, enable Phase B; confirm the branch and main path cancel at the mixer. Disable Phase B and confirm the sound returns.
+- [ ] Save and reload a preset with mixer output level, Phase B, and Mute set; confirm all three values return.
 
 ## NAM capture library and lifecycle
 - [ ] Import a valid mono `.nam` capture, including an uppercase `.NAM` extension or long source filename; confirm it appears in Library with a normalized name, file size, and selected state.

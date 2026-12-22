@@ -92,12 +92,21 @@ class MainActivity : FlutterActivity() {
                                 .map { it.toFloat() }.toFloatArray()
                             val separateB = (call.argument<List<Boolean>>("separateB") ?: emptyList())
                                 .map { if (it) 1 else 0 }.toIntArray()
+                            val phaseB = (call.argument<List<Boolean>>("phaseB") ?: emptyList())
+                                .map { if (it) 1 else 0 }.toIntArray()
+                            val mute = (call.argument<List<Boolean>>("mute") ?: emptyList())
+                                .map { if (it) 1 else 0 }.toIntArray()
+                            val outputLevels = (call.argument<List<Double>>("outputLevels") ?: emptyList())
+                                .map { it.toFloat() }.toFloatArray()
                             val pairs = call.argument<Int>("pairs") ?: 0
                             result.success(
                                 EngineNative.nativeSetGridMixer(
                                     levels,
                                     pans,
                                     separateB,
+                                    phaseB,
+                                    mute,
+                                    outputLevels,
                                     pairs,
                                 ) == 0
                             )

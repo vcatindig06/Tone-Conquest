@@ -2305,8 +2305,22 @@ test('controller sends grid layout and output routes to the engine', () async {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('rig-mixer-separate-0')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('rig-mixer-phase-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+      of: find.byKey(const ValueKey('rig-mixer-output-0')),
+      matching: find.byKey(const ValueKey('rig-step-up')),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-mixer-phase-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-mixer-mute-0')));
+    await tester.pumpAndSettle();
     expect(controller.mixerLevels[0], 51);
     expect(controller.mixerSeparateB[0], isTrue);
+    expect(controller.mixerOutputLevels[0], 51);
+    expect(controller.mixerPhaseB[0], isTrue);
+    expect(controller.mixerMute[0], isTrue);
     await tester.tap(find.byKey(const ValueKey('rig-mixer-close')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('rig-mixer-1')));
@@ -2332,6 +2346,9 @@ test('controller sends grid layout and output routes to the engine', () async {
     expect(find.text('Mixer · Rows 1–2'), findsOneWidget);
     expect(find.byKey(const ValueKey('rig-mixer-level-0')), findsOneWidget);
     expect(find.byKey(const ValueKey('rig-mixer-pan-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-output-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-phase-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-mute-0')), findsOneWidget);
   });
 
   test('last edited rig is restored across controller instances', () async {
@@ -2340,6 +2357,9 @@ test('controller sends grid layout and output routes to the engine', () async {
     await first.setParameter(8, 73);
     first.updateRigState(chainLayout: ['input', 'amp', null]);
     await first.setMixerLevel(1, 64);
+    await first.setMixerOutputLevel(0, 63);
+    await first.setMixerPhaseB(0, true);
+    await first.setMixerMute(1, true);
     await Future<void>.delayed(const Duration(milliseconds: 20));
     first.dispose();
 
@@ -2349,6 +2369,27 @@ test('controller sends grid layout and output routes to the engine', () async {
     expect(second.parameter(8), 73);
     expect(second.chainLayout[1], 'amp');
     expect(second.mixerLevels[1], 64);
+    expect(second.mixerOutputLevels[0], 63);
+    expect(second.mixerPhaseB[0], isTrue);
+    expect(second.mixerMute[1], isTrue);
+  });
+
+  test('mixer output, phase and mute round-trip through preset JSON', () {
+    final now = DateTime(2026, 12, 21);
+    final preset = TonePreset(
+      name: 'Mixer preset',
+      parameters: const {},
+      enabled: const {},
+      createdAt: now,
+      updatedAt: now,
+      mixerOutputLevels: const [64, 50],
+      mixerPhaseB: const [true, false],
+      mixerMute: const [false, true],
+    );
+    final restored = TonePreset.fromJson(preset.toJson());
+    expect(restored.mixerOutputLevels, [64, 50]);
+    expect(restored.mixerPhaseB, [true, false]);
+    expect(restored.mixerMute, [false, true]);
   });
 
   testWidgets('native parameter controls retain editable state locally',
