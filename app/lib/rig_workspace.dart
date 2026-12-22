@@ -1757,13 +1757,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                               onPressed: () => _openMixerDialog(0),
                               color: _rigCyan,
                             ),
-                            IconButton(
-                              key: const ValueKey('rig-mixer-1'),
-                              tooltip: 'Mixer rows 3-4',
-                              icon: const Icon(Icons.tune_rounded, size: 17),
-                              onPressed: () => _openMixerDialog(1),
-                              color: _rigCyan,
-                            ),
                             Expanded(
                               child: MouseRegion(
                                 cursor: SystemMouseCursors.resizeUpDown,
@@ -2536,7 +2529,15 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                   color: _rigCyan.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(ToneRadii.tile),
                 ),
-                child: Icon(block.icon, color: _rigCyan, size: widget.fullScreen ? 23 : 19),
+                child: Text(
+                  _blockInitials(block.name),
+                  style: TextStyle(
+                    color: _rigCyan,
+                    fontSize: widget.fullScreen ? 13 : 10,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.4,
+                  ),
+                ),
               ),
               const SizedBox(width: ToneSpacing.sm),
               Expanded(
@@ -4444,6 +4445,19 @@ class _SmartBar extends StatelessWidget {
       ],
     );
   }
+}
+
+String _blockInitials(String name) {
+  final parts = name.trim().split(RegExp(r'\s+'));
+  if (parts.length == 1) {
+    final word = parts.first;
+    return word.length <= 3 ? word.toUpperCase() : word.substring(0, 3).toUpperCase();
+  }
+  return parts
+      .where((part) => part.isNotEmpty)
+      .take(3)
+      .map((part) => part[0].toUpperCase())
+      .join();
 }
 
 void _showRigNotice(BuildContext context, String message) {
