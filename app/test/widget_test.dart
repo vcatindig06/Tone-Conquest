@@ -267,14 +267,14 @@ void main() {
 
     expect(find.text('1A'), findsNWidgets(2));
     expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
-    for (final row in [0, 8, 16, 24]) {
+    for (final row in [0, 8]) {
       for (var i = 0; i < 8; i++) {
         final key = 'rig-block-empty-$row-$i';
         expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
       }
     }
     expect(find.byKey(const ValueKey('rig-block-empty-0-7')), findsOneWidget);
-    expect(controller.chainLayout.length, 32);
+    expect(controller.chainLayout.length, 16);
     expect(controller.chainLayout.every((id) => id == null), isTrue);
 
     await tester.tap(find.byTooltip('Choose preset'));
@@ -1357,32 +1357,31 @@ test('version-5 presets retain VCA controls and default Tube bypassed', () {
     await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
-    for (final group in [0, 1]) {
-      final mainRow = group == 0 ? 0 : 16;
-      final branchRow = group == 0 ? 8 : 24;
-      final splitX = (
-        tester.getCenter(find.byKey(ValueKey('rig-slot-${mainRow + 3}'))).dx +
-        tester.getCenter(find.byKey(ValueKey('rig-slot-${mainRow + 4}'))).dx
-      ) / 2;
-      final addRect = tester.getRect(find.byKey(ValueKey('rig-add-branch-${group}')));
-      expect(addRect.left, closeTo(splitX, 1.0));
+    final mainRow = 0;
+    final branchRow = 8;
+    final group = 0;
+    final splitX = (
+      tester.getCenter(find.byKey(ValueKey('rig-slot-${mainRow + 3}'))).dx +
+      tester.getCenter(find.byKey(ValueKey('rig-slot-${mainRow + 4}'))).dx
+    ) / 2;
+    final addRect = tester.getRect(find.byKey(ValueKey('rig-add-branch-${group}')));
+    expect(addRect.left, closeTo(splitX, 1.0));
 
-      var previousCenter = double.negativeInfinity;
-      for (var slot = 0; slot < 8; slot++) {
-        final rect = tester.getRect(
-          find.byKey(ValueKey('rig-slot-${branchRow + slot}')),
-        );
-        expect(rect.left, greaterThanOrEqualTo(addRect.right));
-        final mainBlockWidth = tester.getRect(
-          find.byKey(ValueKey('rig-slot-${mainRow + 3}')),
-        ).width;
-        expect(rect.width, lessThan(mainBlockWidth));
-        expect(rect.right, lessThan(
-          tester.getRect(find.byKey(ValueKey('rig-output-${group}'))).left,
-        ));
-        expect(rect.center.dx, greaterThan(previousCenter));
-        previousCenter = rect.center.dx;
-      }
+    var previousCenter = double.negativeInfinity;
+    for (var slot = 0; slot < 8; slot++) {
+      final rect = tester.getRect(
+        find.byKey(ValueKey('rig-slot-${branchRow + slot}')),
+      );
+      expect(rect.left, greaterThanOrEqualTo(addRect.right));
+      final mainBlockWidth = tester.getRect(
+        find.byKey(ValueKey('rig-slot-${mainRow + 3}')),
+      ).width;
+      expect(rect.width, lessThan(mainBlockWidth));
+      expect(rect.right, lessThan(
+        tester.getRect(find.byKey(ValueKey('rig-output-${group}'))).left,
+      ));
+      expect(rect.center.dx, greaterThan(previousCenter));
+      previousCenter = rect.center.dx;
     }
   });
 
@@ -1398,7 +1397,7 @@ test('version-5 presets retain VCA controls and default Tube bypassed', () {
     await tester.pump();
 
     expect(find.byTooltip('Close parallel split path'), findsOneWidget);
-    expect(find.byTooltip('Create parallel split path'), findsOneWidget);
+    expect(find.byTooltip('Create parallel split path'), findsNothing);
     expect(controller.enabled('amp'), isTrue);
 
     await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-0')));
@@ -1406,7 +1405,7 @@ test('version-5 presets retain VCA controls and default Tube bypassed', () {
     expect(controller.enabled('amp'), isFalse);
     expect(controller.enabled('delay'), isFalse);
     expect(find.byKey(const ValueKey('rig-block-amp-8-0')), findsOneWidget);
-    expect(find.byTooltip('Create parallel split path'), findsNWidgets(2));
+    expect(find.byTooltip('Create parallel split path'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-0')));
     await tester.pump();
@@ -1414,23 +1413,6 @@ test('version-5 presets retain VCA controls and default Tube bypassed', () {
     expect(controller.enabled('delay'), isTrue);
     expect(find.byTooltip('Close parallel split path'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('rig-block-empty-24-0')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('fx-chooser-family-Modulation')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-mod_chorus')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('rig-block-mod_chorus-24-0')), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-1')));
-    await tester.pump();
-    expect(controller.enabled('mod_chorus'), isFalse);
-    expect(controller.enabled('delay'), isTrue);
-
-    await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-1')));
-    await tester.pump();
-    expect(controller.enabled('mod_chorus'), isTrue);
-    expect(controller.enabled('delay'), isTrue);
     controller.dispose();
   });
 
@@ -1666,7 +1648,10 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     expect(knob, findsOneWidget);
     expect(find.byType(Slider), findsNothing);
     final before = controller.parameter(8);
-    await tester.drag(knob, const Offset(0, -60));
+    await tester.tap(find.descendant(
+      of: knob,
+      matching: find.byKey(const ValueKey('rig-step-up')),
+    ));
     await tester.pumpAndSettle();
     expect(controller.parameter(8), greaterThan(before));
   });
@@ -2134,11 +2119,11 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     // The authoritative 4x8 payload must reflect the same move: slot 7 is
     // cleared, Drive occupies row 1 / column 6 (slot 14), and Amp stays at 8.
     expect(lastGridSlots, isNotNull);
-    expect(lastGridSlots, hasLength(32));
+    expect(lastGridSlots, hasLength(16));
     expect(lastGridSlots![7], -1);
     expect(lastGridSlots![8], 5);
     expect(lastGridSlots![14], 4);
-    expect(lastGridOutputs, [0, 1, 0, 1]);
+    expect(lastGridOutputs, [0, 0]);
   });
 
   testWidgets('preset dropdown loads empty slots and arrows cycle through all ten presets',
@@ -2231,14 +2216,10 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     await tester.pump();
 
     expect(find.byKey(const ValueKey('rig-input-0')), findsOneWidget);
-    expect(find.byKey(const ValueKey('rig-input-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('rig-output-0')), findsOneWidget);
-    expect(find.byKey(const ValueKey('rig-output-1')), findsOneWidget);
-    expect(find.byKey(const ValueKey('rig-output-2')), findsNothing);
-    expect(find.byKey(const ValueKey('rig-output-3')), findsNothing);
     expect(find.byKey(const ValueKey('rig-block-output_1-0-0')), findsNothing);
     expect(find.byKey(const ValueKey('rig-block-output_2-0-0')), findsNothing);
-    expect(find.byTooltip('Create parallel split path'), findsNWidgets(2));
+    expect(find.byTooltip('Create parallel split path'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('rig-input-0')));
     await tester.pump();
@@ -2253,7 +2234,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     expect(find.byTooltip('Close parallel split path'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-0')));
     await tester.pump();
-    expect(find.byTooltip('Create parallel split path'), findsNWidgets(2));
+    expect(find.byTooltip('Create parallel split path'), findsOneWidget);
   });
 
   testWidgets('Cab tone and mic placement are paged and do not overflow on compact landscape',
@@ -2321,19 +2302,19 @@ test('controller sends grid layout and output routes to the engine', () async {
 
     final controller = ToneController();
     addTearDown(controller.dispose);
-    final layout = List<String?>.filled(32, null);
+    final layout = List<String?>.filled(16, null);
     layout[1] = 'output_2';
     layout[2] = 'amp';
-    layout[17] = 'output_1';
+    layout[9] = 'output_1';
     controller.updateRigState(chainLayout: layout);
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
-    expect(sentRoutes, [1, 1, 0, 1]);
+    expect(sentRoutes, [1, 0]);
     expect(sentSlots, isNotNull);
-    expect(sentSlots!.length, 32);
+    expect(sentSlots!.length, 16);
     expect(sentSlots![1], 50);
     expect(sentSlots![2], 5);
-    expect(sentSlots![17], 50);
+    expect(sentSlots![9], 50);
   });
 
   testWidgets('off/on parameters use a power icon and mixer controls persist in presets',
@@ -2380,9 +2361,6 @@ test('controller sends grid layout and output routes to the engine', () async {
     expect(controller.mixerMute[0], isTrue);
     await tester.tap(find.byKey(const ValueKey('rig-mixer-close')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('rig-mixer-1')));
-    await tester.pumpAndSettle();
-    expect(find.text('Mixer · Rows 3–4'), findsOneWidget);
   });
 
   testWidgets('mixer dialog fits a compact landscape screen',
