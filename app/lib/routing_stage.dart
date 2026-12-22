@@ -198,7 +198,10 @@ class RoutingStage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
+    var splitColumn = 3;
+    return StatefulBuilder(
+      builder: (context, setState) {
+        return DecoratedBox(
       decoration: BoxDecoration(
         color: _stageBg,
         gradient: const LinearGradient(
@@ -216,6 +219,9 @@ class RoutingStage extends StatelessWidget {
           final layout = useCompact
               ? _StageLayout.compact
               : _StageLayout.regular;
+          final splitX = (layout.main0Centers[splitColumn.clamp(0, 6)] +
+                  layout.main0Centers[splitColumn.clamp(0, 6) + 1]) /
+              2;
           return Padding(
             padding: EdgeInsets.all(layout.isCompact ? ToneSpacing.xxs : ToneSpacing.xs),
             child: FittedBox(
@@ -259,6 +265,7 @@ class RoutingStage extends StatelessWidget {
                             layout: layout,
                             branchClosed: branchClosed,
                             separateB: separateB,
+                            splitX: splitX,
                           ),
                         ),
                       ),
@@ -291,6 +298,45 @@ class RoutingStage extends StatelessWidget {
                     _outputLabel(0, layout.main0Y, layout),
                     _inlineAdd(0, layout.branch0Y, layout),
                     _removeBranchButton(0, layout.branch0Y, layout),
+                    Positioned(
+                      left: splitX - 10,
+                      top: layout.main0Y - 10,
+                      child: GestureDetector(
+                        key: const ValueKey('rig-split-handle'),
+                        onHorizontalDragEnd: (details) {
+                          final velocity = details.primaryVelocity ?? 0;
+                          setState(() {
+                            if (velocity >= 0) {
+                              splitColumn = (splitColumn + 1).clamp(0, 6);
+                            } else {
+                              splitColumn = (splitColumn - 1).clamp(0, 6);
+                            }
+                          });
+                        },
+                        onTap: () => setState(
+                          () => splitColumn = (splitColumn + 1).clamp(0, 6),
+                        ),
+                        child: Container(
+                          width: 20,
+                          height: 20,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF4DD0E1).withValues(alpha: 0.85),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0xFF071018)),
+                          ),
+                          child: const Center(
+                            child: Text(
+                              'S',
+                              style: TextStyle(
+                                color: Color(0xFF071018),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -298,6 +344,8 @@ class RoutingStage extends StatelessWidget {
           );
         },
       ),
+    );
+      },
     );
   }
 
@@ -1126,11 +1174,13 @@ class _RoutingWirePainter extends CustomPainter {
     required this.layout,
     required this.branchClosed,
     required this.separateB,
+    required this.splitX,
   });
 
   final _StageLayout layout;
   final List<bool> branchClosed;
   final List<bool> separateB;
+  final double splitX;
 
   bool _isSeparate(int index) =>
       index < separateB.length && separateB[index];
@@ -1161,7 +1211,7 @@ class _RoutingWirePainter extends CustomPainter {
       node,
       mainY: layout.main0Y,
       branchY: layout.branch0Y,
-      splitX: layout.split0X,
+      splitX: splitX,
       closed: _isClosed(0),
       separate: _isSeparate(0),
     );
@@ -1233,6 +1283,7 @@ class _RoutingWirePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RoutingWirePainter oldDelegate) {
+    if (oldDelegate.splitX != splitX) return true;
     if (oldDelegate.layout != layout) return true;
     if (oldDelegate.branchClosed.length != branchClosed.length) return true;
     for (var i = 0; i < branchClosed.length; i++) {
