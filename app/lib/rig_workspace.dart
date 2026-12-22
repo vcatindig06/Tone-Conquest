@@ -1531,7 +1531,8 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
             final compactLandscape =
                 constraints.maxHeight < 620 && constraints.maxWidth > constraints.maxHeight;
             final needsRoomyParameters = selected?.id == 'eq_parametric' ||
-                (selected?.id.startsWith('cab_') ?? false);
+                (selected?.id.startsWith('cab_') ?? false) ||
+                selected?.id == 'nam_amp';
             final parameterHeight = needsRoomyParameters
                 ? (constraints.maxHeight * math.max(_paramsHeight, 0.46))
                     .clamp(190.0, 480.0)
@@ -3449,10 +3450,10 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxSize = math.min(
-          184.0,
-          math.min(constraints.maxHeight - 12, constraints.maxWidth * 0.42),
+          140.0,
+          math.min(constraints.maxHeight - 8, constraints.maxWidth * 0.38),
         );
-        final size = maxSize.clamp(84.0, 184.0).toDouble();
+        final size = maxSize.clamp(72.0, 140.0).toDouble();
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
