@@ -4444,108 +4444,79 @@ class _SmartBar extends StatelessWidget {
 }
 
 IconData _distinctBlockIcon(String id) {
-  const icons = <IconData>[
-    Icons.shield_outlined,
-    Icons.compress_rounded,
-    Icons.bolt_rounded,
-    Icons.speaker_rounded,
-    Icons.speaker_group_rounded,
-    Icons.graphic_eq_rounded,
-    Icons.av_timer_rounded,
-    Icons.water_drop_outlined,
-    Icons.waves_rounded,
-    Icons.swap_horiz_rounded,
-    Icons.alt_route_rounded,
-    Icons.tune_rounded,
-    Icons.volume_up_rounded,
-    Icons.call_split_rounded,
-    Icons.call_merge_rounded,
-    Icons.account_tree_outlined,
-    Icons.linear_scale_rounded,
-    Icons.call_made_rounded,
-    Icons.call_received_rounded,
-    Icons.sync_rounded,
-    Icons.blender_rounded,
-    Icons.content_copy_rounded,
-    Icons.memory_rounded,
-    Icons.timer_outlined,
-    Icons.touch_app_rounded,
-    Icons.usb_rounded,
-    Icons.storage_rounded,
-    Icons.graphic_eq_rounded,
-    Icons.equalizer_rounded,
-    Icons.multitrack_audio_rounded,
-    Icons.surround_sound_rounded,
-    Icons.hearing_rounded,
-    Icons.noise_control_off_rounded,
-    Icons.noise_aware_rounded,
-    Icons.filter_alt_rounded,
-    Icons.filter_list_rounded,
-    Icons.tune_rounded,
-    Icons.settings_input_component_rounded,
-    Icons.cable_rounded,
-    Icons.power_rounded,
-    Icons.flash_on_rounded,
-    Icons.auto_awesome_rounded,
-    Icons.blur_on_rounded,
-    Icons.grain_rounded,
-    Icons.scatter_plot_rounded,
-    Icons.show_chart_rounded,
-    Icons.stacked_line_chart_rounded,
-    Icons.bar_chart_rounded,
-    Icons.pie_chart_rounded,
-    Icons.donut_large_rounded,
-    Icons.bubble_chart_rounded,
-    Icons.radar_rounded,
-    Icons.track_changes_rounded,
-    Icons.adjust_rounded,
-    Icons.center_focus_strong_rounded,
-    Icons.center_focus_weak_rounded,
-    Icons.filter_center_focus_rounded,
-    Icons.lens_rounded,
-    Icons.radio_button_checked_rounded,
-    Icons.radio_button_unchecked_rounded,
-    Icons.check_circle_rounded,
-    Icons.cancel_rounded,
-    Icons.highlight_rounded,
-    Icons.highlight_off_rounded,
-    Icons.flare_rounded,
-    Icons.wb_sunny_rounded,
-    Icons.nights_stay_rounded,
-    Icons.brightness_6_rounded,
-    Icons.contrast_rounded,
-    Icons.invert_colors_rounded,
-    Icons.palette_rounded,
-    Icons.color_lens_rounded,
-    Icons.brush_rounded,
-    Icons.draw_rounded,
-    Icons.edit_rounded,
-    Icons.gesture_rounded,
-    Icons.timeline_rounded,
-    Icons.schema_rounded,
-    Icons.hub_rounded,
-    Icons.device_hub_rounded,
-    Icons.share_rounded,
-    Icons.fork_right_rounded,
-    Icons.merge_rounded,
-    Icons.join_inner_rounded,
-    Icons.join_left_rounded,
-    Icons.join_right_rounded,
-    Icons.call_split_rounded,
-    Icons.call_merge_rounded,
-    Icons.alt_route_rounded,
-    Icons.route_rounded,
-    Icons.signpost_rounded,
-    Icons.fork_left_rounded,
-    Icons.fork_right_rounded,
-    Icons.u_turn_left_rounded,
-    Icons.u_turn_right_rounded,
-    Icons.roundabout_left_rounded,
-    Icons.roundabout_right_rounded,
-  ];
-  final hash = id.codeUnits.fold<int>(0, (value, unit) => value * 31 + unit);
-  return icons[hash.abs() % icons.length];
+  switch (id) {
+    case 'amp': return Icons.speaker_rounded;
+    case 'amp_edge': return Icons.speaker_group_rounded;
+    case 'amp_lead': return Icons.campaign_rounded;
+    case 'amp_overdrive': return Icons.volume_up_rounded;
+    case 'blend': return Icons.blender_rounded;
+    case 'cab_american': return Icons.flag_rounded;
+    case 'cab_british': return Icons.flag_circle_rounded;
+    case 'cab_chime': return Icons.speaker_group_rounded;
+    case 'compressor': return Icons.compress_rounded;
+    case 'compressor_digital': return Icons.memory_rounded;
+    case 'compressor_studio': return Icons.equalizer_rounded;
+    case 'compressor_tube': return Icons.thermostat_rounded;
+    case 'compressor_vca': return Icons.view_in_ar_rounded;
+    case 'compressor_vintage': return Icons.history_rounded;
+    case 'delay': return Icons.av_timer_rounded;
+    case 'delay_dual': return Icons.call_split_rounded;
+    case 'delay_slap': return Icons.back_hand_rounded;
+    case 'delay_tape': return Icons.fiber_smart_record_rounded;
+    case 'delay_warm': return Icons.thermostat_rounded;
+    case 'doubler': return Icons.content_copy_rounded;
+    case 'drive': return Icons.bolt_rounded;
+    case 'drive_clean_booster': return Icons.cleaning_services_rounded;
+    case 'drive_gold': return Icons.star_rounded;
+    case 'drive_rat': return Icons.pest_control_rounded;
+    case 'drive_sustain_fuzz': return Icons.all_inclusive_rounded;
+    case 'drive_timmy': return Icons.timer_rounded;
+    case 'drive_vintage_fuzz': return Icons.grain_rounded;
+    case 'eq_dynamic': return Icons.auto_graph_rounded;
+    case 'eq_parametric': return Icons.graphic_eq_rounded;
+    case 'eq_tonestack': return Icons.stacked_bar_chart_rounded;
+    case 'eq_vintage': return Icons.history_toggle_off_rounded;
+    case 'fx_loop': return Icons.loop_rounded;
+    case 'gain': return Icons.tune_rounded;
+    case 'gate': return Icons.shield_outlined;
+    case 'gate_adaptive': return Icons.auto_awesome_rounded;
+    case 'gate_sidechain': return Icons.link_rounded;
+    case 'gate_utility': return Icons.shield_rounded;
+    case 'input': return Icons.input_rounded;
+    case 'input_1': return Icons.input_rounded;
+    case 'input_2': return Icons.input_rounded;
+    case 'mod_chorus': return Icons.waves_rounded;
+    case 'mod_flanger': return Icons.swap_vert_rounded;
+    case 'mod_phaser': return Icons.sync_rounded;
+    case 'mod_tremolo': return Icons.vibration_rounded;
+    case 'mod_vibrato': return Icons.graphic_eq_rounded;
+    case 'nam_amp': return Icons.graphic_eq_rounded;
+    case 'output_1': return Icons.call_made_rounded;
+    case 'output_2': return Icons.call_made_rounded;
+    case 'phase_doctor': return Icons.sync_rounded;
+    case 'pitch_chromatic': return Icons.piano_rounded;
+    case 'pitch_expression': return Icons.pedal_bike_rounded;
+    case 'pitch_octave': return Icons.swap_horiz_rounded;
+    case 'return': return Icons.call_received_rounded;
+    case 'reverb_bloom': return Icons.local_florist_rounded;
+    case 'reverb_cloud': return Icons.cloud_rounded;
+    case 'reverb_hall': return Icons.water_drop_outlined;
+    case 'reverb_plate': return Icons.layers_rounded;
+    case 'reverb_shimmer': return Icons.auto_awesome_rounded;
+    case 'reverb_spring': return Icons.water_drop_rounded;
+    case 'route_multi': return Icons.call_split_rounded;
+    case 'route_parallel': return Icons.account_tree_outlined;
+    case 'route_send': return Icons.call_made_rounded;
+    case 'route_single': return Icons.linear_scale_rounded;
+    case 'route_split': return Icons.call_split_rounded;
+    case 'route_stereo': return Icons.call_merge_rounded;
+    case 'send': return Icons.call_made_rounded;
+    case 'sidechain': return Icons.link_rounded;
+    case 'volume': return Icons.volume_up_rounded;
+    default: return Icons.tune_rounded;
+  }
 }
+
 
 void _showRigNotice(BuildContext context, String message) {
   // Errors and blocked operations remain visible; successful preset, scene,
