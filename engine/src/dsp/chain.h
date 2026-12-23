@@ -150,6 +150,15 @@ namespace tc
         void activatePendingNamModel();
         bool isNamModelLoaded() const;
 
+        /* Load a .wav impulse response for the native cab block. The file is
+         * mixed to mono, trimmed, resampled to sampleRate, length-limited and
+         * normalised on the caller thread; the callback adopts it at its next
+         * block boundary. 0 success, 1 invalid path, 2 load failure, 3 busy. */
+        int loadImpulseResponse (const std::filesystem::path& path, double sampleRate);
+        int unloadImpulseResponse();
+        void activatePendingImpulseResponse();
+        bool isImpulseResponseLoaded() const;
+
         static constexpr int parameterCount = 401;
 
         /* Processes numSamples (at most maxBlockSize).
@@ -225,6 +234,11 @@ namespace tc
         int unloadNamModel();
         void activatePendingNamModel();
         bool isNamModelLoaded() const;
+
+        int loadImpulseResponse (const std::filesystem::path& path, double sampleRate);
+        int unloadImpulseResponse();
+        void activatePendingImpulseResponse();
+        bool isImpulseResponseLoaded() const;
 
         void process (const float* source, float* left, float* right, int numSamples);
 

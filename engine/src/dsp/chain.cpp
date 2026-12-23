@@ -10,6 +10,7 @@
  */
 
 #include "dsp/chain.h"
+#include "dsp/ir_loader.h"
 #include "dsp/test_tone.h"
 
 #if TC_USE_NAM
@@ -1742,14 +1743,15 @@ namespace
     /* Cab: true stereo convolution of one mono impulse, so the delay and reverb
      * that follow can place a stereo image.
      *
-     * The impulse is built here, in code, from a fixed seed. It is a short,
-     * dark, decaying response, the shape a speaker and a close microphone give.
-     * A later phase loads the shipped .wav impulse instead; the sound and the
-     * level stay the same because the file is rendered from this formula. */
+     * The default impulse is built here in code from a fixed seed. A user .wav
+     * impulse response replaces it through loadImpulse(): the file is mixed to
+     * mono, trimmed, resampled, length-limited and normalised by ir_loader.h.
+     * Two convolution slots let the callback adopt a loaded impulse at a block
+     * boundary without allocating or locking on the audio thread. */
     class Cab
     {
     public:
-        void prepare (double sampleRate, int maxBlockSize)
+        static juce::AudioBuffer<float> makeDefaultImpulse (double sampleRate)
         {
             const int length = std::max (64, (int) std::lround (sampleRate * 0.035));
 
@@ -1780,28 +1782,134 @@ namespace
             /* The first arrival: the sound that reaches the microphone before
              * any of the speaker's own ring. */
             samples[0] += 0.9f;
+            return impulse;
+        }
 
-            convolution.loadImpulseResponse (std::move (impulse), sampleRate,
-                                             juce::dsp::Convolution::Stereo::no,
-                                             juce::dsp::Convolution::Trim::no,
-                                             juce::dsp::Convolution::Normalise::yes);
+        void prepare (double newSampleRate, int newMaxBlockSize)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            maxBlockSize = std::max (1, newMaxBlockSize);
 
+            for (int slot = 0; slot < 2; ++slot)
+            {
+                auto impulse = makeDefaultImpulse (sampleRate);
+                loadIntoSlot (slot, std::move (impulse), true);
+                slots[(size_t) slot].custom = false;
+            }
+
+            activeSlot.store (0, std::memory_order_relaxed);
+            pendingSlot.store (-1, std::memory_order_release);
+            loaded.store (false, std::memory_order_release);
+        }
+
+        /* Stage mono samples already resampled to the prepared sample rate.
+         * 0 success, 1 invalid input, 3 swap still pending. */
+        int loadImpulse (const std::vector<float>& samples)
+        {
+            if (samples.empty())
+                return 1;
+            if (pendingSlot.load (std::memory_order_acquire) >= 0)
+                return 3;
+
+            const int target = 1 - activeSlot.load (std::memory_order_acquire);
+            juce::AudioBuffer<float> impulse (1, (int) samples.size());
+            std::copy (samples.begin(), samples.end(), impulse.getWritePointer (0));
+            loadIntoSlot (target, std::move (impulse), false);
+            slots[(size_t) target].custom = true;
+            loaded.store (true, std::memory_order_release);
+            pendingSlot.store (target, std::memory_order_release);
+            return 0;
+        }
+
+        int unloadImpulse()
+        {
+            if (pendingSlot.load (std::memory_order_acquire) >= 0)
+                return 3;
+            if (! loaded.load (std::memory_order_acquire))
+                return 0;
+
+            const int target = 1 - activeSlot.load (std::memory_order_acquire);
+            /* If the inactive slot still holds the built-in impulse, switching
+             * back to it is enough; only a custom slot needs rebuilding. */
+            if (slots[(size_t) target].custom)
+            {
+                auto impulse = makeDefaultImpulse (sampleRate);
+                loadIntoSlot (target, std::move (impulse), true);
+                slots[(size_t) target].custom = false;
+            }
+            loaded.store (false, std::memory_order_release);
+            pendingSlot.store (target, std::memory_order_release);
+            return 0;
+        }
+
+        /* Audio-thread safe: adopts a staged impulse at a block boundary. */
+        void adoptPending() noexcept
+        {
+            const int pending = pendingSlot.load (std::memory_order_acquire);
+            if (pending >= 0)
+            {
+                activeSlot.store (pending, std::memory_order_release);
+                int expected = pending;
+                pendingSlot.compare_exchange_strong (
+                    expected, -1, std::memory_order_acq_rel, std::memory_order_acquire);
+            }
+        }
+
+        /* Control-thread helper, used while the callback is not processing. */
+        void activatePending() noexcept
+        {
+            const int pending = pendingSlot.exchange (-1, std::memory_order_acq_rel);
+            if (pending >= 0)
+                activeSlot.store (pending, std::memory_order_release);
+        }
+
+        void reset()
+        {
+            for (auto& slot : slots)
+                slot.convolution.reset();
+        }
+
+        bool isLoaded() const noexcept
+        {
+            return loaded.load (std::memory_order_acquire);
+        }
+
+        void process (float* left, float* right, int numSamples)
+        {
+            adoptPending();
+            const int active = activeSlot.load (std::memory_order_acquire);
+            float* channels[2] = { left, right };
+            juce::dsp::AudioBlock<float> block (channels, 2, (size_t) numSamples);
+            juce::dsp::ProcessContextReplacing<float> context (block);
+            slots[(size_t) active].convolution.process (context);
+        }
+
+    private:
+        struct Slot
+        {
+            juce::dsp::Convolution convolution;
+            bool custom = false;
+        };
+
+        void loadIntoSlot (int index, juce::AudioBuffer<float>&& impulse, bool normalise)
+        {
+            auto& convolution = slots[(size_t) index].convolution;
+            convolution.loadImpulseResponse (
+                std::move (impulse), sampleRate,
+                juce::dsp::Convolution::Stereo::no,
+                juce::dsp::Convolution::Trim::no,
+                normalise ? juce::dsp::Convolution::Normalise::yes
+                          : juce::dsp::Convolution::Normalise::no);
             juce::dsp::ProcessSpec spec { sampleRate, (juce::uint32) maxBlockSize, 2 };
             convolution.prepare (spec);
         }
 
-        void reset() { convolution.reset(); }
-
-        void process (float* left, float* right, int numSamples)
-        {
-            float* channels[2] = { left, right };
-            juce::dsp::AudioBlock<float> block (channels, 2, (size_t) numSamples);
-            juce::dsp::ProcessContextReplacing<float> context (block);
-            convolution.process (context);
-        }
-
-    private:
-        juce::dsp::Convolution convolution;
+        std::array<Slot, 2> slots;
+        std::atomic<int> activeSlot { 0 };
+        std::atomic<int> pendingSlot { -1 };
+        std::atomic<bool> loaded { false };
+        double sampleRate = 48000.0;
+        int maxBlockSize = tc::ToneChain::maxBlockSize;
     };
 
     //==============================================================================
@@ -3262,7 +3370,8 @@ struct tc::ToneChain::Impl
         modulationFx.prepare (sampleRate, maxBlock);
         pitchFx.prepare (sampleRate, maxBlock);
 
-        reverb.setSampleRate (sampleRate);
+        reverb = std::make_unique<juce::Reverb>();
+        reverb->setSampleRate (sampleRate);
 
         juce::Reverb::Parameters parameters;
         parameters.roomSize = 0.45f;
@@ -3272,7 +3381,7 @@ struct tc::ToneChain::Impl
         parameters.width = 1.0f;
         parameters.freezeMode = 0.0f;
         reverbParameters = parameters;
-        reverb.setParameters (reverbParameters);
+        reverb->setParameters (reverbParameters);
 
         for (int i = 0; i < ToneChain::parameterCount; ++i)
         {
@@ -3349,7 +3458,13 @@ struct tc::ToneChain::Impl
         delayFx.reset();
         modulationFx.reset();
         pitchFx.reset();
-        reverb.reset();
+        /* juce::Reverb::reset() clears its delay lines but keeps their read
+         * indexes, so a repeat render does not start from the same phase.
+         * Rebuild the reverb here, on the control thread, to get an exact
+         * match with a freshly prepared built-in cabinet impulse. */
+        reverb = std::make_unique<juce::Reverb>();
+        reverb->setSampleRate (sampleRate);
+        reverb->setParameters (reverbParameters);
         doublerBufferLeft.fill (0.0f);
         doublerBufferRight.fill (0.0f);
         doublerWritePosition = 0;
@@ -3423,6 +3538,10 @@ struct tc::ToneChain::Impl
             numSamples = maxBlock;
         startColumn = std::clamp (startColumn, 0, ToneChain::blockCount);
         endColumn = std::clamp (endColumn, startColumn, ToneChain::blockCount);
+
+        /* Adopt a staged impulse response even when the cab block is bypassed
+         * so a later bypass change never exposes an old impulse. */
+        cab.adoptPending();
 
         const auto skipped = [this] (ToneChain::Block block)
         {
@@ -3876,8 +3995,8 @@ struct tc::ToneChain::Impl
                     reverbParameters.roomSize = values[30] * 0.01f;
                     reverbParameters.damping = values[31] * 0.01f;
                     reverbParameters.wetLevel = values[32] * 0.006f;
-                    reverb.setParameters (reverbParameters);
-                    reverb.processStereo (left, right, numSamples);
+                    reverb->setParameters (reverbParameters);
+                    reverb->processStereo (left, right, numSamples);
                     break;
                 default:
                     break;
@@ -3959,7 +4078,7 @@ struct tc::ToneChain::Impl
     DelayFx delayFx;
     ModulationFx modulationFx;
     PitchFx pitchFx;
-    juce::Reverb reverb;
+    std::unique_ptr<juce::Reverb> reverb;
     // Per-chain delay memory prevents cross-talk between the four grid lanes.
     std::array<float, 8192> doublerBufferLeft {};
     std::array<float, 8192> doublerBufferRight {};
@@ -4204,6 +4323,32 @@ namespace tc
 #endif
     }
 
+    int ToneChain::loadImpulseResponse (const std::filesystem::path& path, double sampleRate)
+    {
+        tc::IrLoadOptions options;
+        options.targetSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
+        tc::IrData data;
+        const auto status = tc::loadWavImpulse (path, options, data);
+        if (status != tc::IrLoadStatus::ok)
+            return status == tc::IrLoadStatus::invalidPath ? 1 : 2;
+        return impl->cab.loadImpulse (data.samples);
+    }
+
+    int ToneChain::unloadImpulseResponse()
+    {
+        return impl->cab.unloadImpulse();
+    }
+
+    void ToneChain::activatePendingImpulseResponse()
+    {
+        impl->cab.activatePending();
+    }
+
+    bool ToneChain::isImpulseResponseLoaded() const
+    {
+        return impl->cab.isLoaded();
+    }
+
     float ToneChain::takePeakLevel()
     {
         return impl->peak.exchange (0.0f, std::memory_order_relaxed);
@@ -4419,6 +4564,46 @@ namespace tc
     {
         for (const auto& chain : impl->chains)
             if (chain.isNamModelLoaded())
+                return true;
+        return false;
+    }
+
+    int GridRouter::loadImpulseResponse (const std::filesystem::path& path, double sampleRate)
+    {
+        int result = 0;
+        for (int row = 0; row < GridRouter::rowCount; ++row)
+        {
+            if (! impl->present[(size_t) row][(size_t) ToneChain::Block::cab])
+                continue;
+            const int rowResult = impl->chains[(size_t) row].loadImpulseResponse (path, sampleRate);
+            if (rowResult != 0)
+                result = rowResult;
+        }
+        return result;
+    }
+
+    int GridRouter::unloadImpulseResponse()
+    {
+        int result = 0;
+        for (auto& chain : impl->chains)
+        {
+            const int rowResult = chain.unloadImpulseResponse();
+            if (rowResult != 0)
+                result = rowResult;
+        }
+        return result;
+    }
+
+    void GridRouter::activatePendingImpulseResponse()
+    {
+        for (auto& chain : impl->chains)
+            chain.activatePendingImpulseResponse();
+    }
+
+    bool GridRouter::isImpulseResponseLoaded() const
+    {
+        for (const auto& chain : impl->chains)
+            if (chain.isImpulseResponseLoaded())
                 return true;
         return false;
     }

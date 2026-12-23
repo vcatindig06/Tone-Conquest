@@ -21,6 +21,8 @@
 #include "audio/device_select.h"
 #include "dsp/chain.h"
 #include "dsp/input_select.h"
+#include "dsp/ir_loader.h"
+#include "dsp/ir_path_queue.h"
 #include "dsp/test_tone.h"
 #include "nam/nam_model.h"
 #include "tools/audio_tools.h"
@@ -91,6 +93,14 @@ namespace
     {
         static std::atomic<int> channel { -1 };
         return channel;
+    }
+
+    /* Paths queued by the UI thread for Impulse response loading. The queue is
+     * mutex-based and atom-free; the audio callback never touches it. */
+    tc::IrPathQueue& irPathQueue()
+    {
+        static tc::IrPathQueue queue;
+        return queue;
     }
 
     /* User device choices: -1 means automatic (prefer USB). */
@@ -206,10 +216,13 @@ namespace
 
             const std::lock_guard<std::mutex> lock (namControlMutex);
             namSampleRate = sampleRate > 0.0 ? sampleRate : TC_SAMPLE_RATE;
+            irSampleRate = sampleRate > 0.0 ? sampleRate : TC_SAMPLE_RATE;
             /* No callback is attached while prepare() runs. Adopt any queued
              * swaps, then build the selected route for the actual device rate. */
             chain.activatePendingNamModel();
             grid.activatePendingNamModel();
+            chain.activatePendingImpulseResponse();
+            grid.activatePendingImpulseResponse();
             if (! namModelPath.empty())
             {
                 if (useGrid.load (std::memory_order_acquire))
@@ -234,6 +247,19 @@ namespace
                         chain.unloadNamModel();
                         chain.activatePendingNamModel();
                     }
+                }
+            }
+            if (! irPath.empty())
+            {
+                const int status = useGrid.load (std::memory_order_acquire)
+                    ? grid.loadImpulseResponse (irPath, irSampleRate)
+                    : chain.loadImpulseResponse (irPath, irSampleRate);
+                if (status == 0)
+                {
+                    if (useGrid.load (std::memory_order_acquire))
+                        grid.activatePendingImpulseResponse();
+                    else
+                        chain.activatePendingImpulseResponse();
                 }
             }
         }
@@ -307,6 +333,19 @@ namespace
 
             if (switchingFromGrid || ! callbackRunning)
                 chain.activatePendingNamModel();
+
+            if (irPath.empty() && chain.isImpulseResponseLoaded())
+            {
+                if (switchingFromGrid || ! callbackRunning)
+                    chain.activatePendingImpulseResponse();
+                chain.unloadImpulseResponse();
+            }
+            else if (! irPath.empty())
+            {
+                chain.loadImpulseResponse (irPath, irSampleRate);
+            }
+            if (switchingFromGrid || ! callbackRunning)
+                chain.activatePendingImpulseResponse();
             useGrid.store (false, std::memory_order_release);
         }
 
@@ -332,6 +371,19 @@ namespace
              * switch. During in-place grid edits, the callback adopts it. */
             if (switchingFromChain || ! callbackRunning)
                 grid.activatePendingNamModel();
+
+            if (irPath.empty() && grid.isImpulseResponseLoaded())
+            {
+                if (switchingFromChain || ! callbackRunning)
+                    grid.activatePendingImpulseResponse();
+                grid.unloadImpulseResponse();
+            }
+            else if (! irPath.empty())
+            {
+                grid.loadImpulseResponse (irPath, irSampleRate);
+            }
+            if (switchingFromChain || ! callbackRunning)
+                grid.activatePendingImpulseResponse();
             useGrid.store (true, std::memory_order_release);
         }
 
@@ -401,6 +453,64 @@ namespace
                 : chain.isNamModelLoaded();
         }
 
+        int loadImpulseResponse (const std::filesystem::path& path, double sampleRate)
+        {
+            const std::lock_guard<std::mutex> lock (namControlMutex);
+            const double rate = sampleRate > 0.0 ? sampleRate : TC_SAMPLE_RATE;
+            const bool gridActive = useGrid.load (std::memory_order_acquire);
+            const int status = gridActive
+                ? grid.loadImpulseResponse (path, rate)
+                : chain.loadImpulseResponse (path, rate);
+            if (status != 0)
+                return status;
+
+            irPath = path;
+            irSampleRate = rate;
+            if (! callbackRunning)
+            {
+                if (gridActive)
+                    grid.activatePendingImpulseResponse();
+                else
+                    chain.activatePendingImpulseResponse();
+            }
+            return 0;
+        }
+
+        int unloadImpulseResponse()
+        {
+            const std::lock_guard<std::mutex> lock (namControlMutex);
+            const bool gridActive = useGrid.load (std::memory_order_acquire);
+            if (! callbackRunning)
+            {
+                if (gridActive)
+                    grid.activatePendingImpulseResponse();
+                else
+                    chain.activatePendingImpulseResponse();
+            }
+            const int status = gridActive
+                ? grid.unloadImpulseResponse()
+                : chain.unloadImpulseResponse();
+            if (status != 0)
+                return status;
+
+            irPath.clear();
+            if (! callbackRunning)
+            {
+                if (gridActive)
+                    grid.activatePendingImpulseResponse();
+                else
+                    chain.activatePendingImpulseResponse();
+            }
+            return 0;
+        }
+
+        bool impulseResponseLoaded() const
+        {
+            return useGrid.load (std::memory_order_acquire)
+                ? grid.isImpulseResponseLoaded()
+                : chain.isImpulseResponseLoaded();
+        }
+
         float takePeakLevel()
         {
             return useGrid.load (std::memory_order_acquire)
@@ -457,6 +567,8 @@ namespace
         bool callbackRunning = false; // guarded by namControlMutex
         std::filesystem::path namModelPath;
         double namSampleRate = TC_SAMPLE_RATE;
+        std::filesystem::path irPath; // guarded by namControlMutex
+        double irSampleRate = TC_SAMPLE_RATE;
         tc::InputSelector inputSelector;
         tc::TestTone testTone;
         tc::GuitarTuner tuner;
@@ -465,6 +577,48 @@ namespace
     };
 
     ToneChainOutput outputCallback;
+
+    /* Drain the atom-free file path queue on the caller thread and stage the
+     * last valid impulse response for the active route. Never runs on the
+     * audio thread. */
+    int processQueuedIrPaths()
+    {
+        int rate = TC_SAMPLE_RATE;
+        {
+            const std::lock_guard<std::mutex> lock (stateLock());
+            if (deviceSampleRate() > 0)
+                rate = deviceSampleRate();
+        }
+
+        tc::IrLoadOptions options;
+        options.targetSampleRate = (double) rate;
+        std::filesystem::path queued;
+        std::filesystem::path lastValidPath;
+        int lastError = 0;
+        bool processed = false;
+
+        while (irPathQueue().pop (queued))
+        {
+            processed = true;
+            tc::IrData data;
+            const auto status = tc::loadWavImpulse (queued, options, data);
+            if (status == tc::IrLoadStatus::ok)
+            {
+                lastValidPath = queued;
+                lastError = 0;
+            }
+            else
+            {
+                lastError = status == tc::IrLoadStatus::invalidPath ? 1 : 2;
+            }
+        }
+
+        if (! processed)
+            return 0;
+        if (lastValidPath.empty())
+            return lastError != 0 ? lastError : 2;
+        return outputCallback.loadImpulseResponse (lastValidPath, (double) rate);
+    }
 
     struct AudioDeviceCatalog
     {
@@ -988,6 +1142,38 @@ extern "C"
     int tc_engine_nam_model_loaded(void)
     {
         return outputCallback.namModelLoaded() ? 1 : 0;
+    }
+
+    int tc_engine_load_ir(const char* path)
+    {
+        if (path == nullptr || path[0] == '\0')
+            return 1;
+        if (! irPathQueue().push (std::filesystem::path (path)))
+            return 1;
+        return processQueuedIrPaths();
+    }
+
+    int tc_engine_unload_ir(void)
+    {
+        irPathQueue().clear();
+        return outputCallback.unloadImpulseResponse();
+    }
+
+    int tc_engine_ir_loaded(void)
+    {
+        return outputCallback.impulseResponseLoaded() ? 1 : 0;
+    }
+
+    int tc_engine_queue_ir_path(const char* path)
+    {
+        if (path == nullptr || path[0] == '\0')
+            return 1;
+        return irPathQueue().push (std::filesystem::path (path)) ? 0 : 1;
+    }
+
+    int tc_engine_process_ir_queue(void)
+    {
+        return processQueuedIrPaths();
     }
 
     int tc_engine_set_tuner_enabled(int enabled)

@@ -41,6 +41,9 @@ object EngineNative {
     external fun nativeLoadNamModel(path: String): Int
     external fun nativeUnloadNamModel(): Int
     external fun nativeNamModelLoaded(): Int
+    external fun nativeLoadIr(path: String): Int
+    external fun nativeUnloadIr(): Int
+    external fun nativeIrLoaded(): Int
     external fun nativeSetChainOrder(blocks: IntArray): Int
     external fun nativeSetGridRouting(
         slots: IntArray,

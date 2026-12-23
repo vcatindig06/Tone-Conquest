@@ -1252,12 +1252,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           ),
                         ),
                     const Divider(height: 1, color: Color(0x1AFFFFFF)),
-                    const ListTile(
-                      leading: Icon(Icons.waves_rounded, color: _cyan),
-                      title: Text('Impulse responses'),
+                    ListTile(
+                      leading: const Icon(Icons.waves_rounded, color: _cyan),
+                      title: const Text('Impulse responses'),
                       subtitle: Text(
-                        'The current engine uses its built-in cabinet impulse response.',
-                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                        '${widget.controller.irStatusLabel} · manage in Settings',
+                        style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                       ),
                     ),
                   ],
@@ -1753,6 +1753,34 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _loadIr(BuildContext context) async {
+    final loaded = await controller.selectIr();
+    if (!context.mounted) return;
+    if (loaded) {
+      final name = controller.irName;
+      _showNotice(
+        context,
+        name == null || name.isEmpty
+            ? 'Impulse response loaded.'
+            : 'Loaded impulse response $name.',
+      );
+    } else {
+      final error = controller.irError;
+      if (error != null && error.isNotEmpty) _showNotice(context, error);
+    }
+  }
+
+  Future<void> _unloadIr(BuildContext context) async {
+    final unloaded = await controller.unloadIr();
+    if (!context.mounted) return;
+    if (unloaded) {
+      _showNotice(context, 'Built-in cabinet impulse restored.');
+    } else {
+      final error = controller.irError;
+      if (error != null && error.isNotEmpty) _showNotice(context, error);
+    }
+  }
+
   Future<void> _changeDevices(
     BuildContext context, {
     int? inputId,
@@ -1953,6 +1981,82 @@ class SettingsScreen extends StatelessWidget {
                               label: const Text('Start engine'),
                             ),
                         ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: ToneSpacing.md),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(ToneSpacing.cardInset),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.waves_rounded, color: _cyan),
+                          SizedBox(width: ToneSpacing.dense),
+                          Text(
+                            'Cab impulse response',
+                            style: TextStyle(
+                              color: _white,
+                              fontSize: ToneTypeScale.title,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: ToneSpacing.cardInset),
+                      _InfoRow(
+                        label: 'Current',
+                        value: controller.irStatusLabel,
+                      ),
+                      if (controller.irBusy) ...[
+                        const SizedBox(height: ToneSpacing.smPlus),
+                        const LinearProgressIndicator(minHeight: 2),
+                      ],
+                      if (controller.irError != null) ...[
+                        const SizedBox(height: ToneSpacing.smPlus),
+                        Text(
+                          controller.irError!,
+                          key: const ValueKey('ir-error'),
+                          style: const TextStyle(
+                            color: Color(0xFFFF8B80),
+                            fontSize: ToneTypeScale.caption,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: ToneSpacing.mdPlus),
+                      Wrap(
+                        spacing: ToneSpacing.dense,
+                        runSpacing: ToneSpacing.xs,
+                        children: [
+                          FilledButton.tonalIcon(
+                            key: const ValueKey('ir-load-button'),
+                            onPressed: controller.irBusy
+                                ? null
+                                : () => _loadIr(context),
+                            icon: const Icon(Icons.file_upload_outlined, size: 17),
+                            label: Text(
+                              controller.irName == null ? 'Load .wav' : 'Change .wav',
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            key: const ValueKey('ir-unload-button'),
+                            onPressed: (!controller.irBusy &&
+                                    (controller.irLoaded || controller.irName != null))
+                                ? () => _unloadIr(context)
+                                : null,
+                            icon: const Icon(Icons.restart_alt_rounded, size: 17),
+                            label: const Text('Use built-in'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: ToneSpacing.smPlus),
+                      const Text(
+                        'Load a mono or stereo .wav impulse response. The engine trims silence, resamples to the device rate and limits it to 2 seconds.',
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                       ),
                     ],
                   ),

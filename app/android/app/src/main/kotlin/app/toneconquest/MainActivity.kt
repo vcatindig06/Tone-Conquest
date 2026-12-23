@@ -35,6 +35,7 @@ class MainActivity : FlutterActivity() {
     private var pendingExportJson: String? = null
     private var pendingDocumentImport = false
     private var pendingNamResult: MethodChannel.Result? = null
+    private var pendingIrResult: MethodChannel.Result? = null
     private val namModelExecutor = Executors.newSingleThreadExecutor()
 
     private val audioDeviceCallback = object : AudioDeviceCallback() {
@@ -187,6 +188,25 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                         "namModelLoaded" -> result.success(EngineNative.nativeNamModelLoaded() == 1)
+                        "selectIr" -> launchIrImport(result)
+                        "unloadIr" -> {
+                            val status = EngineNative.nativeUnloadIr()
+                            if (status == 0) {
+                                getSharedPreferences(IR_PREFERENCES, MODE_PRIVATE)
+                                    .edit()
+                                    .remove(PREF_ACTIVE_IR_PATH)
+                                    .remove(PREF_ACTIVE_IR_NAME)
+                                    .apply()
+                                result.success(true)
+                            } else {
+                                result.error("ir_unload_pending", "Impulse response swap is still pending.", status)
+                            }
+                        }
+                        "irLoaded" -> result.success(EngineNative.nativeIrLoaded() == 1)
+                        "irName" -> result.success(
+                            getSharedPreferences(IR_PREFERENCES, MODE_PRIVATE)
+                                .getString(PREF_ACTIVE_IR_NAME, null)
+                        )
                         "setTunerEnabled" -> {
                             val enabled = call.argument<Boolean>("enabled") ?: false
                             result.success(EngineNative.nativeSetTunerEnabled(enabled) == 0)
@@ -310,17 +330,32 @@ class MainActivity : FlutterActivity() {
         val modelPath = getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
             .getString(PREF_ACTIVE_NAM_MODEL, null)
         val modelFile = modelPath?.let(::File)
+        val modelMissing = modelFile != null && !modelFile.isFile
+        if (modelMissing) {
+            getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
+                .edit()
+                .remove(PREF_ACTIVE_NAM_MODEL)
+                .remove(PREF_ACTIVE_NAM_MODEL_NAME)
+                .apply()
+        }
+        val modelNeedsLoad = EngineNative.nativeNamModelLoaded() != 1 &&
+            modelFile != null && modelFile.isFile
 
-        if (EngineNative.nativeNamModelLoaded() == 1 ||
-            modelFile == null || !modelFile.isFile
-        ) {
-            if (modelFile != null && !modelFile.isFile) {
-                getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
-                    .edit()
-                    .remove(PREF_ACTIVE_NAM_MODEL)
-                    .remove(PREF_ACTIVE_NAM_MODEL_NAME)
-                    .apply()
-            }
+        val irPath = getSharedPreferences(IR_PREFERENCES, MODE_PRIVATE)
+            .getString(PREF_ACTIVE_IR_PATH, null)
+        val irFile = irPath?.let(::File)
+        val irMissing = irFile != null && !irFile.isFile
+        if (irMissing) {
+            getSharedPreferences(IR_PREFERENCES, MODE_PRIVATE)
+                .edit()
+                .remove(PREF_ACTIVE_IR_PATH)
+                .remove(PREF_ACTIVE_IR_NAME)
+                .apply()
+        }
+        val irNeedsLoad = EngineNative.nativeIrLoaded() != 1 &&
+            irFile != null && irFile.isFile
+
+        if (!modelNeedsLoad && !irNeedsLoad) {
             val started = if (outputOnly) {
                 EngineNative.nativeStartOutputOnly()
             } else {
@@ -330,17 +365,30 @@ class MainActivity : FlutterActivity() {
             return
         }
 
-        /* The NAM loader parses weights and prewarms the network. Keep that
-         * work off the UI thread, then open JUCE's audio device on the UI
-         * thread where JUCE expects device-manager calls. */
+        /* The NAM loader parses weights and prewarms the network, and the IR
+         * loader decodes and resamples a .wav file. Keep that work off the UI
+         * thread, then open JUCE's audio device on the UI thread where JUCE
+         * expects device-manager calls. */
         namModelExecutor.execute {
-            val loadStatus = EngineNative.nativeLoadNamModel(modelFile.absolutePath)
-            if (loadStatus != 0) {
-                getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
-                    .edit()
-                    .remove(PREF_ACTIVE_NAM_MODEL)
-                    .remove(PREF_ACTIVE_NAM_MODEL_NAME)
-                    .apply()
+            if (modelNeedsLoad) {
+                val loadStatus = EngineNative.nativeLoadNamModel(modelFile.absolutePath)
+                if (loadStatus != 0) {
+                    getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
+                        .edit()
+                        .remove(PREF_ACTIVE_NAM_MODEL)
+                        .remove(PREF_ACTIVE_NAM_MODEL_NAME)
+                        .apply()
+                }
+            }
+            if (irNeedsLoad) {
+                val loadStatus = EngineNative.nativeLoadIr(irFile.absolutePath)
+                if (loadStatus != 0) {
+                    getSharedPreferences(IR_PREFERENCES, MODE_PRIVATE)
+                        .edit()
+                        .remove(PREF_ACTIVE_IR_PATH)
+                        .remove(PREF_ACTIVE_IR_NAME)
+                        .apply()
+                }
             }
             runOnUiThread {
                 val started = if (outputOnly) {
@@ -678,6 +726,128 @@ class MainActivity : FlutterActivity() {
         startActivityForResult(intent, REQUEST_IMPORT_NAM)
     }
 
+    private fun irFilesDirectory(): File {
+        return File(filesDir, "ir-files").apply { if (!exists()) mkdirs() }
+    }
+
+    private fun irLoadError(status: Int): String {
+        return when (status) {
+            1 -> "Invalid impulse response path."
+            2 -> "The impulse response could not be loaded. Select a PCM or float .wav file."
+            3 -> "The previous impulse response swap is still being applied. Try again after audio processing resumes."
+            else -> "Impulse response could not be loaded."
+        }
+    }
+
+    private fun launchIrImport(result: MethodChannel.Result) {
+        require(pendingIrResult == null) { "An impulse response selection is already open" }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        pendingIrResult = result
+        startActivityForResult(intent, REQUEST_IMPORT_IR)
+    }
+
+    private fun importIr(uri: Uri, result: MethodChannel.Result) {
+        namModelExecutor.execute {
+            var installedFile: File? = null
+            var temporaryFile: File? = null
+            try {
+                val displayName = contentResolver.query(
+                    uri,
+                    arrayOf(OpenableColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "cab-impulse.wav"
+
+                require(displayName.endsWith(".wav", ignoreCase = true)) {
+                    "Select a .wav impulse response file."
+                }
+
+                val sanitizedName = displayName.replace(
+                    Regex("[^A-Za-z0-9._ -]"),
+                    "_",
+                )
+                val safeStem = sanitizedName
+                    .substringBeforeLast('.', "")
+                    .take(90)
+                    .ifBlank { "cab-impulse" }
+                val safeName = "$safeStem.wav"
+
+                val directory = irFilesDirectory()
+                val target = File(directory, "${UUID.randomUUID()}-$safeName")
+                val temporary = File(directory, target.name + ".tmp")
+                temporaryFile = temporary
+                val input = contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Could not read the selected impulse response.")
+
+                input.use { source ->
+                    temporary.outputStream().buffered().use { destination ->
+                        val buffer = ByteArray(64 * 1024)
+                        var totalBytes = 0L
+                        while (true) {
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            totalBytes += count
+                            require(totalBytes <= MAX_IR_BYTES) {
+                                "Impulse response exceeds the 64 MB import limit."
+                            }
+                            destination.write(buffer, 0, count)
+                        }
+                    }
+                }
+
+                if (!temporary.renameTo(target)) {
+                    temporary.copyTo(target, overwrite = true)
+                    if (!temporary.delete()) {
+                        throw IllegalStateException("Temporary impulse import file could not be removed.")
+                    }
+                }
+                temporaryFile = null
+                installedFile = target
+
+                val status = EngineNative.nativeLoadIr(target.absolutePath)
+                if (status != 0) {
+                    target.delete()
+                    installedFile = null
+                    runOnUiThread {
+                        result.error("ir_load_failed", irLoadError(status), status)
+                    }
+                    return@execute
+                }
+
+                val preferences = getSharedPreferences(IR_PREFERENCES, MODE_PRIVATE)
+                val previousPath = preferences.getString(PREF_ACTIVE_IR_PATH, null)
+                preferences.edit()
+                    .putString(PREF_ACTIVE_IR_PATH, target.absolutePath)
+                    .putString(PREF_ACTIVE_IR_NAME, safeName)
+                    .apply()
+                if (previousPath != null && previousPath != target.absolutePath) {
+                    val previous = File(previousPath)
+                    if (runCatching { previous.canonicalFile.parentFile }.getOrNull() ==
+                        directory.canonicalFile
+                    ) {
+                        previous.delete()
+                    }
+                }
+                runOnUiThread {
+                    result.success(safeName)
+                }
+            } catch (error: Throwable) {
+                temporaryFile?.delete()
+                installedFile?.delete()
+                runOnUiThread {
+                    result.error("ir_import_failed", error.message ?: "Impulse response import failed.", null)
+                }
+            }
+        }
+    }
+
     private fun importNamModel(uri: Uri, result: MethodChannel.Result) {
         namModelExecutor.execute {
             var installedFile: File? = null
@@ -784,6 +954,17 @@ class MainActivity : FlutterActivity() {
             importNamModel(uri, result)
             return
         }
+        if (requestCode == REQUEST_IMPORT_IR) {
+            val result = pendingIrResult ?: return
+            pendingIrResult = null
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                result.success(null)
+                return
+            }
+            importIr(uri, result)
+            return
+        }
         if (requestCode != REQUEST_IMPORT_PRESET && requestCode != REQUEST_EXPORT_PRESET) return
 
         val result = pendingDocumentResult ?: return
@@ -845,10 +1026,15 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_IMPORT_PRESET = 4002
         const val REQUEST_EXPORT_PRESET = 4003
         const val REQUEST_IMPORT_NAM = 4004
+        const val REQUEST_IMPORT_IR = 4005
         const val MAX_NAM_MODEL_BYTES = 512L * 1024L * 1024L
+        const val MAX_IR_BYTES = 64L * 1024L * 1024L
         const val NAM_PREFERENCES = "tone_conquest_nam"
         const val PREF_ACTIVE_NAM_MODEL = "active_model_path"
         const val PREF_ACTIVE_NAM_MODEL_NAME = "active_model_name"
+        const val IR_PREFERENCES = "tone_conquest_ir"
+        const val PREF_ACTIVE_IR_PATH = "active_ir_path"
+        const val PREF_ACTIVE_IR_NAME = "active_ir_name"
         const val AUDIO_PREFERENCES = "tone_conquest_audio"
         const val PREF_AUDIO_INPUT_DEVICE = "input_device_id"
         const val PREF_AUDIO_OUTPUT_DEVICE = "output_device_id"

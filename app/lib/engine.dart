@@ -373,6 +373,32 @@ class EngineChannel {
     }
   }
 
+  /// Opens the Android document picker and imports a .wav impulse response.
+  /// Cancellation returns null; validation and load errors propagate.
+  static Future<String?> selectIr() {
+    return _channel.invokeMethod<String>('selectIr');
+  }
+
+  static Future<bool> unloadIr() async {
+    return await _channel.invokeMethod<bool>('unloadIr') ?? false;
+  }
+
+  static Future<bool> irLoaded() async {
+    try {
+      return await _channel.invokeMethod<bool>('irLoaded') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<String?> currentIrName() async {
+    try {
+      return await _channel.invokeMethod<String>('irName');
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Pins the input channel, 0 and up, or -1 to follow the loudest input.
   static Future<bool> setInputChannel(int channel) async {
     try {

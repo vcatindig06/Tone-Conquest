@@ -849,6 +849,10 @@ class ToneController extends ChangeNotifier {
   String? _namModelName;
   String? _namModelError;
   List<NamModelSummary> _namModels = const [];
+  bool _irBusy = false;
+  bool _irLoaded = false;
+  String? _irName;
+  String? _irError;
   List<AudioDevice> _audioInputs = const [];
   List<AudioDevice> _audioOutputs = const [];
 
@@ -881,6 +885,15 @@ class ToneController extends ChangeNotifier {
     return 'The selected capture is not active. Check that NAM Amp + Cab is in the rig and that the capture supports $rateLabel.';
   }
   List<NamModelSummary> get namModels => List.unmodifiable(_namModels);
+  bool get irBusy => _irBusy;
+  bool get irLoaded => _irLoaded;
+  String? get irName => _irName;
+  String? get irError => _irError;
+  String get irStatusLabel {
+    if (_irLoaded) return _irName ?? 'Custom impulse';
+    if (_irName != null) return '$_irName · loads when audio starts';
+    return 'Built-in cabinet impulse';
+  }
   List<PresetSummary> get presets => List.unmodifiable(_presets);
   String? get currentPresetId => _currentPresetId;
   String? get currentPresetName => _currentPresetName;
@@ -1038,6 +1051,13 @@ class ToneController extends ChangeNotifier {
       _namModelName = selectedModels.first.name;
       _namModelLoaded = selectedModels.first.loaded;
     }
+    _irLoaded = await EngineChannel.irLoaded();
+    final restoredIrName = await EngineChannel.currentIrName();
+    if (restoredIrName != null && restoredIrName.isNotEmpty) {
+      _irName = restoredIrName;
+    } else if (!_irLoaded) {
+      _irName = null;
+    }
     notifyListeners();
   }
 
@@ -1124,6 +1144,44 @@ class ToneController extends ChangeNotifier {
     return _runNamModelOperation<NamModelCompatibility>(
       () => EngineChannel.probeNamModel(id),
     );
+  }
+
+  Future<T?> _runIrOperation<T>(Future<T> Function() action) async {
+    if (_irBusy) return null;
+    _irBusy = true;
+    _irError = null;
+    notifyListeners();
+    try {
+      return await action();
+    } on PlatformException catch (error) {
+      _irError = error.message ?? 'Impulse response operation failed.';
+      return null;
+    } catch (error) {
+      _irError = error.toString();
+      return null;
+    } finally {
+      _irBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> selectIr() async {
+    final name = await _runIrOperation<String?>(EngineChannel.selectIr);
+    if (name == null || name.isEmpty) return false;
+    _irName = name;
+    _irLoaded = await EngineChannel.irLoaded();
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> unloadIr() async {
+    final unloaded = await _runIrOperation<bool>(EngineChannel.unloadIr);
+    if (unloaded == true) {
+      _irName = null;
+      _irLoaded = false;
+      notifyListeners();
+    }
+    return unloaded == true;
   }
 
   Future<bool> selectNamModel() async {

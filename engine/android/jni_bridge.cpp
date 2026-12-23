@@ -236,6 +236,31 @@ extern "C"
     }
 
     JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeLoadIr (JNIEnv* env, jobject, jstring path)
+    {
+        if (path == nullptr)
+            return 1;
+        const char* utfPath = env->GetStringUTFChars (path, nullptr);
+        if (utfPath == nullptr)
+            return 2;
+        const jint result = (jint) tc_engine_load_ir (utfPath);
+        env->ReleaseStringUTFChars (path, utfPath);
+        return result;
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeUnloadIr (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_unload_ir();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeIrLoaded (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_ir_loaded();
+    }
+
+    JNIEXPORT jint JNICALL
     Java_app_toneconquest_EngineNative_nativeSetTunerEnabled (JNIEnv*, jobject, jboolean enabled)
     {
         return (jint) tc_engine_set_tuner_enabled(enabled == JNI_TRUE ? 1 : 0);

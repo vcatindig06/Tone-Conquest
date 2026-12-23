@@ -14,6 +14,8 @@ bool _testEngineRunning = false;
 final List<Map<Object?, Object?>> _mockNamModels = [];
 String? _mockActiveNamModelId;
 bool _mockNamModelLoaded = false;
+String? _mockIrName;
+bool _mockIrLoaded = false;
 int _mockEngineSampleRate = 0;
 int _mockAudioInputDeviceId = -1;
 int _mockAudioOutputDeviceId = -1;
@@ -79,6 +81,8 @@ void main() {
     _mockNamModels.clear();
     _mockActiveNamModelId = null;
     _mockNamModelLoaded = false;
+    _mockIrName = null;
+    _mockIrLoaded = false;
     _mockEngineSampleRate = 0;
     _mockAudioInputDeviceId = -1;
     _mockAudioOutputDeviceId = -1;
@@ -187,6 +191,18 @@ void main() {
           _mockActiveNamModelId = null;
           _mockNamModelLoaded = false;
           return true;
+        case 'selectIr':
+          _mockIrName = 'Test Impulse.wav';
+          _mockIrLoaded = true;
+          return _mockIrName;
+        case 'unloadIr':
+          _mockIrName = null;
+          _mockIrLoaded = false;
+          return true;
+        case 'irLoaded':
+          return _mockIrLoaded;
+        case 'irName':
+          return _mockIrName;
         case 'start':
           _testEngineRunning = true;
           return true;
@@ -319,6 +335,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(_mockAudioDeviceWrites.last['inputId'], 202);
     expect(_mockAudioDeviceWrites.last['outputId'], 404);
+  });
+
+  testWidgets('settings can load and unload a wav cab impulse',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cab impulse response'), findsOneWidget);
+    expect(find.text('Built-in cabinet impulse'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('ir-load-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ir-load-button')));
+    await tester.pumpAndSettle();
+    expect(controller.irName, 'Test Impulse.wav');
+    expect(controller.irLoaded, isTrue);
+    expect(find.text('Test Impulse.wav'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('ir-unload-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ir-unload-button')));
+    await tester.pumpAndSettle();
+    expect(controller.irName, isNull);
+    expect(controller.irLoaded, isFalse);
+    expect(find.text('Built-in cabinet impulse'), findsOneWidget);
   });
 
   testWidgets('wide rig exposes an empty 4x8 routing grid',

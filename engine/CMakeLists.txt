@@ -213,6 +213,11 @@ else()
     add_executable(tc_audio_device_test tests/audio_device_select_test.cpp)
     target_include_directories(tc_audio_device_test PRIVATE src)
 
+    # WAV impulse response loader, cab block swap and atom-free path queue.
+    add_executable(tc_ir_test tests/ir_loader_test.cpp)
+    target_include_directories(tc_ir_test PRIVATE src include)
+    target_link_libraries(tc_ir_test PRIVATE tc_engine)
+
     if(TC_USE_NAM)
         add_executable(tc_nam_test tests/nam_backend_test.cpp)
         target_include_directories(tc_nam_test PRIVATE src)

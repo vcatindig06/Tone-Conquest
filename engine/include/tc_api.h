@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 21
+#define TC_API_VERSION 22
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -218,6 +218,29 @@ int tc_engine_probe_nam_model(const char* path, TcNamModelInfo* info);
 int tc_engine_load_nam_model(const char* path);
 int tc_engine_unload_nam_model(void);
 int tc_engine_nam_model_loaded(void);
+
+/* Load a .wav impulse response for the native cab block. The file is mixed to
+ * mono, trimmed of leading/trailing silence, resampled to the engine rate,
+ * limited to 2 s and peak-normalised on the caller thread. The audio callback
+ * adopts it at the next block boundary. Status: 0 success, 1 invalid path or
+ * queue full, 2 load failed, 3 swap still pending. */
+int tc_engine_load_ir(const char* path);
+
+/* Return the cab to its built-in generated impulse response. Status: 0
+ * success, 3 swap still pending. */
+int tc_engine_unload_ir(void);
+
+/* 1 when a user .wav impulse response is loaded, 0 for the built-in impulse. */
+int tc_engine_ir_loaded(void);
+
+/* Atom-free fixed-capacity file path queue for impulse response loads. Push a
+ * path from the UI thread, then call tc_engine_process_ir_queue to decode and
+ * stage every queued path on the calling thread; the last valid path wins.
+ * Queue depth is 16. Push returns 0 on success, 1 for an invalid path or a
+ * full queue. Process returns 0 for success or an empty queue, or the load
+ * status of the last valid request (1 invalid, 2 failed, 3 pending). */
+int tc_engine_queue_ir_path(const char* path);
+int tc_engine_process_ir_queue(void);
 
 /* Peak output level since the previous read, normalized 0..1. */
 float tc_engine_take_peak_level(void);

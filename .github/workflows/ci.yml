@@ -38,6 +38,9 @@ jobs:
       - name: Run the audio device selection test
         run: build/host/tc_audio_device_test
 
+      - name: Run the impulse response loader test
+        run: build/host/tc_ir_test
+
       - name: Run the NeuralAmpModelerCore backend test
         run: build/host/tc_nam_test
 
