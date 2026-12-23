@@ -209,6 +209,10 @@ else()
     target_include_directories(tc_tools_test PRIVATE src)
     target_link_libraries(tc_tools_test PRIVATE tc_engine)
 
+    # USB audio device selection rules. No audio device or JUCE needed.
+    add_executable(tc_audio_device_test tests/audio_device_select_test.cpp)
+    target_include_directories(tc_audio_device_test PRIVATE src)
+
     if(TC_USE_NAM)
         add_executable(tc_nam_test tests/nam_backend_test.cpp)
         target_include_directories(tc_nam_test PRIVATE src)

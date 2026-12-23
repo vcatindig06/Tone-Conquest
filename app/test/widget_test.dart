@@ -15,6 +15,11 @@ final List<Map<Object?, Object?>> _mockNamModels = [];
 String? _mockActiveNamModelId;
 bool _mockNamModelLoaded = false;
 int _mockEngineSampleRate = 0;
+int _mockAudioInputDeviceId = -1;
+int _mockAudioOutputDeviceId = -1;
+final List<Map<String, Object?>> _mockAudioInputs = [];
+final List<Map<String, Object?>> _mockAudioOutputs = [];
+final List<Map<Object?, Object?>> _mockAudioDeviceWrites = [];
 final List<Map<Object?, Object?>> _metronomeWrites = [];
 final List<Map<Object?, Object?>> _parameterWrites = [];
 
@@ -75,6 +80,11 @@ void main() {
     _mockActiveNamModelId = null;
     _mockNamModelLoaded = false;
     _mockEngineSampleRate = 0;
+    _mockAudioInputDeviceId = -1;
+    _mockAudioOutputDeviceId = -1;
+    _mockAudioInputs.clear();
+    _mockAudioOutputs.clear();
+    _mockAudioDeviceWrites.clear();
     _metronomeWrites.clear();
     _parameterWrites.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -96,6 +106,23 @@ void main() {
           return 0;
         case 'inputChannel':
           return -1;
+        case 'audioInputDeviceId':
+          return _mockAudioInputDeviceId;
+        case 'audioOutputDeviceId':
+          return _mockAudioOutputDeviceId;
+        case 'listAudioDevices':
+          return <String, Object?>{
+            'inputs': _mockAudioInputs,
+            'outputs': _mockAudioOutputs,
+          };
+        case 'setAudioDevices':
+          final args = Map<Object?, Object?>.from(call.arguments as Map);
+          _mockAudioInputDeviceId = args['inputId'] as int? ?? -1;
+          _mockAudioOutputDeviceId = args['outputId'] as int? ?? -1;
+          _mockAudioDeviceWrites.add(args);
+          return true;
+        case 'refreshAudioDevices':
+          return false;
         case 'listPresets':
           return <Map<String, Object?>>[];
         case 'selectNamModel':
@@ -250,6 +277,48 @@ void main() {
     expect(find.byTooltip('Community'), findsOneWidget);
     expect(find.byTooltip('Library'), findsOneWidget);
     expect(find.byTooltip('Settings'), findsOneWidget);
+  });
+
+  testWidgets('settings lists audio devices and sends chosen ids to the engine',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    _mockAudioInputs.addAll([
+      {'id': 101, 'name': 'Built-in Microphone', 'isUsb': false},
+      {'id': 202, 'name': 'Scarlett Input USB', 'isUsb': true},
+    ]);
+    _mockAudioOutputs.addAll([
+      {'id': 303, 'name': 'Built-in Speaker', 'isUsb': false},
+      {'id': 404, 'name': 'Scarlett Output USB', 'isUsb': true},
+    ]);
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Automatic (prefer USB)'), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const ValueKey('audio-input-device')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scarlett Input USB (USB)').last);
+    await tester.pumpAndSettle();
+    expect(_mockAudioDeviceWrites.last['inputId'], 202);
+    expect(_mockAudioDeviceWrites.last['outputId'], -1);
+
+    await tester.tap(find.byKey(const ValueKey('audio-output-device')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scarlett Output USB (USB)').last);
+    await tester.pumpAndSettle();
+    expect(_mockAudioDeviceWrites.last['inputId'], 202);
+    expect(_mockAudioDeviceWrites.last['outputId'], 404);
   });
 
   testWidgets('wide rig exposes an empty 4x8 routing grid',

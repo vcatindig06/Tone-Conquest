@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 20
+#define TC_API_VERSION 21
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -47,6 +47,39 @@ int tc_engine_is_running(void);
 /* Name of the open audio device, or "" when the engine is stopped.
  * Static string, do not free. It stays valid until the next start or stop. */
 const char* tc_engine_audio_device_name(void);
+
+/* One audio device in the list. id is positive and stable while the device
+ * is present. name is the device name for display and for opening. */
+typedef struct TcAudioDeviceInfo
+{
+    int id;
+    int is_usb;
+    char name[128];
+} TcAudioDeviceInfo;
+
+/* List audio devices for one direction: is_input 1 for inputs, 0 for outputs.
+ * Writes at most max_count entries and returns how many were written. If
+ * devices is null, returns the total count without writing. Returns -1 for an
+ * invalid is_input. The catalog is read fresh from the platform each call, so
+ * a USB device that was just plugged in appears here. */
+int tc_engine_list_audio_devices(int is_input, TcAudioDeviceInfo* devices, int max_count);
+
+/* Pin the input and output devices by id, or pass -1 for automatic selection.
+ * Automatic selection prefers a USB interface, then the system default. If the
+ * engine is running, it reopens the audio device when the active selection
+ * changes. Returns 0 on success. Returns 1 for an unknown device id or when
+ * reopening the audio device fails. */
+int tc_engine_set_audio_device_ids(int input_id, int output_id);
+
+/* The pinned device ids, or -1 when selection is automatic. */
+int tc_engine_audio_input_device_id(void);
+int tc_engine_audio_output_device_id(void);
+
+/* Re-scan the device list after a plug or unplug. If the engine is running and
+ * the chosen devices changed, it reopens the audio device with the new choice.
+ * Returns 1 when the device was reopened, 0 when nothing changed or the engine
+ * is stopped, and -1 when reopening failed. */
+int tc_engine_refresh_audio_devices(void);
 
 /* Sample rate of the open device in Hz, or 0 when the engine is stopped. */
 int tc_engine_audio_sample_rate(void);

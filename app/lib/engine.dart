@@ -12,6 +12,8 @@ class EngineStatus {
     required this.sampleRate,
     required this.inputChannels,
     required this.inputChannel,
+    required this.inputDeviceId,
+    required this.outputDeviceId,
   });
 
   /// False when the native library could not be reached (for example in a
@@ -44,6 +46,12 @@ class EngineStatus {
   /// input. The engine follows the loudest input until a channel is pinned.
   final int inputChannel;
 
+  /// Pinned input device id, or -1 when the engine selects automatically.
+  final int inputDeviceId;
+
+  /// Pinned output device id, or -1 when the engine selects automatically.
+  final int outputDeviceId;
+
   /// True when the device is open and its audio callback runs.
   bool get audioOpen => running && sampleRate > 0;
 
@@ -57,7 +65,62 @@ class EngineStatus {
     sampleRate: 0,
     inputChannels: 0,
     inputChannel: -1,
+    inputDeviceId: -1,
+    outputDeviceId: -1,
   );
+}
+
+/// One audio input or output device reported by the native engine.
+class AudioDevice {
+  const AudioDevice({
+    required this.id,
+    required this.name,
+    required this.isUsb,
+  });
+
+  final int id;
+  final String name;
+  final bool isUsb;
+
+  String get label => isUsb ? '$name (USB)' : name;
+
+  factory AudioDevice.fromMap(Map<Object?, Object?> map) {
+    return AudioDevice(
+      id: (map['id'] as num?)?.toInt() ?? -1,
+      name: map['name'] as String? ?? 'Unknown device',
+      isUsb: map['isUsb'] == true,
+    );
+  }
+}
+
+class AudioDeviceSnapshot {
+  const AudioDeviceSnapshot({
+    required this.inputs,
+    required this.outputs,
+  });
+
+  final List<AudioDevice> inputs;
+  final List<AudioDevice> outputs;
+
+  static const AudioDeviceSnapshot empty = AudioDeviceSnapshot(
+    inputs: <AudioDevice>[],
+    outputs: <AudioDevice>[],
+  );
+
+  factory AudioDeviceSnapshot.fromMap(Map<Object?, Object?> map) {
+    List<AudioDevice> parse(Object? value) {
+      if (value is! List) return const <AudioDevice>[];
+      return value
+          .whereType<Map>()
+          .map((item) => AudioDevice.fromMap(Map<Object?, Object?>.from(item)))
+          .toList(growable: false);
+    }
+
+    return AudioDeviceSnapshot(
+      inputs: parse(map['inputs']),
+      outputs: parse(map['outputs']),
+    );
+  }
 }
 
 class NamModelCompatibility {
@@ -142,6 +205,28 @@ class NamModelSummary {
 /// draw.
 class EngineChannel {
   static const MethodChannel _channel = MethodChannel('app.toneconquest/engine');
+  static Future<void> Function()? onAudioDevicesChanged;
+  static bool _deviceListenerInstalled = false;
+
+  /// Listen for native hot-plug events. MainActivity calls this method on the
+  /// same channel when a USB audio device is added or removed.
+  static void installAudioDeviceListener(Future<void> Function() listener) {
+    onAudioDevicesChanged = listener;
+    if (_deviceListenerInstalled) return;
+    _deviceListenerInstalled = true;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'audioDevicesChanged') {
+        await onAudioDevicesChanged?.call();
+      }
+      return null;
+    });
+  }
+
+  static void removeAudioDeviceListener(Future<void> Function() listener) {
+    if (onAudioDevicesChanged == listener) {
+      onAudioDevicesChanged = null;
+    }
+  }
 
   static Future<EngineStatus> probe() async {
     try {
@@ -157,6 +242,10 @@ class EngineChannel {
           await _channel.invokeMethod<int>('inputChannels') ?? 0;
       final inputChannel =
           await _channel.invokeMethod<int>('inputChannel') ?? -1;
+      final inputDeviceId =
+          await _channel.invokeMethod<int>('audioInputDeviceId') ?? -1;
+      final outputDeviceId =
+          await _channel.invokeMethod<int>('audioOutputDeviceId') ?? -1;
 
       return EngineStatus(
         available: true,
@@ -168,9 +257,48 @@ class EngineChannel {
         sampleRate: sampleRate,
         inputChannels: inputChannels,
         inputChannel: inputChannel,
+        inputDeviceId: inputDeviceId,
+        outputDeviceId: outputDeviceId,
       );
     } catch (_) {
       return EngineStatus.unreachable;
+    }
+  }
+
+  /// Lists input and output audio devices. Returns empty lists when the
+  /// platform channel is not available.
+  static Future<AudioDeviceSnapshot> listAudioDevices() async {
+    try {
+      final raw = await _channel.invokeMethod<Object?>('listAudioDevices');
+      if (raw is! Map) return AudioDeviceSnapshot.empty;
+      return AudioDeviceSnapshot.fromMap(Map<Object?, Object?>.from(raw));
+    } catch (_) {
+      return AudioDeviceSnapshot.empty;
+    }
+  }
+
+  /// Pins the input and output device ids. Pass -1 for automatic selection;
+  /// automatic selection prefers a connected USB interface.
+  static Future<bool> setAudioDevices({
+    required int inputId,
+    required int outputId,
+  }) async {
+    try {
+      return await _channel.invokeMethod<bool>('setAudioDevices', {
+            'inputId': inputId,
+            'outputId': outputId,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> refreshAudioDevices() async {
+    try {
+      return await _channel.invokeMethod<bool>('refreshAudioDevices') ?? false;
+    } catch (_) {
+      return false;
     }
   }
 

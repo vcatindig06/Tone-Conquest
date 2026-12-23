@@ -11,6 +11,7 @@
 #include "tc_api.h"
 
 #include <jni.h>
+#include <string>
 
 #if defined (__ANDROID__)
  #include <android/log.h>
@@ -83,6 +84,56 @@ extern "C"
     Java_app_toneconquest_EngineNative_nativeAudioDeviceName (JNIEnv* env, jobject)
     {
         return toJavaString (env, tc_engine_audio_device_name());
+    }
+
+    /* Returns flat triplets: id, usb flag ("1" or "0"), name. */
+    JNIEXPORT jobjectArray JNICALL
+    Java_app_toneconquest_EngineNative_nativeListAudioDevices (JNIEnv* env, jobject, jboolean isInput)
+    {
+        constexpr int maxDevices = 32;
+        TcAudioDeviceInfo devices[maxDevices] {};
+        const int count = tc_engine_list_audio_devices (
+            isInput == JNI_TRUE ? 1 : 0, devices, maxDevices);
+
+        if (count <= 0)
+            return env->NewObjectArray (0, env->FindClass ("java/lang/String"), nullptr);
+
+        jclass stringClass = env->FindClass ("java/lang/String");
+        jobjectArray result = env->NewObjectArray (count * 3, stringClass, nullptr);
+        for (int i = 0; i < count; ++i)
+        {
+            const std::string id = std::to_string (devices[i].id);
+            env->SetObjectArrayElement (result, i * 3, toJavaString (env, id.c_str()));
+            env->SetObjectArrayElement (result, i * 3 + 1,
+                                        toJavaString (env, devices[i].is_usb != 0 ? "1" : "0"));
+            env->SetObjectArrayElement (result, i * 3 + 2, toJavaString (env, devices[i].name));
+        }
+        return result;
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetAudioDevices (JNIEnv*, jobject,
+                                                              jint inputId, jint outputId)
+    {
+        return (jint) tc_engine_set_audio_device_ids ((int) inputId, (int) outputId);
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeAudioInputDeviceId (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_audio_input_device_id();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeAudioOutputDeviceId (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_audio_output_device_id();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeRefreshAudioDevices (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_refresh_audio_devices();
     }
 
     JNIEXPORT jint JNICALL

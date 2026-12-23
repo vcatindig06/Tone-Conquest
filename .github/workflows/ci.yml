@@ -35,6 +35,9 @@ jobs:
       - name: Run the tuner and metronome tests
         run: build/host/tc_tools_test
 
+      - name: Run the audio device selection test
+        run: build/host/tc_audio_device_test
+
       - name: Run the NeuralAmpModelerCore backend test
         run: build/host/tc_nam_test
 

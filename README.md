@@ -41,6 +41,7 @@ build/host/tc_chain_test
 build/host/tc_routing_test
 build/host/tc_grid_routing_test
 build/host/tc_tools_test
+build/host/tc_audio_device_test
 build/host/tc_nam_test
 ```
 

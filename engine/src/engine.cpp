@@ -18,6 +18,7 @@
  */
 
 #include "tc_api.h"
+#include "audio/device_select.h"
 #include "dsp/chain.h"
 #include "dsp/input_select.h"
 #include "dsp/test_tone.h"
@@ -34,6 +35,8 @@
 #include <cstdio>
 #include <memory>
 #include <mutex>
+#include <string>
+#include <vector>
 
 namespace
 {
@@ -88,6 +91,50 @@ namespace
     {
         static std::atomic<int> channel { -1 };
         return channel;
+    }
+
+    /* User device choices: -1 means automatic (prefer USB). */
+    std::atomic<int>& pinnedInputDeviceId()
+    {
+        static std::atomic<int> id { -1 };
+        return id;
+    }
+
+    std::atomic<int>& pinnedOutputDeviceId()
+    {
+        static std::atomic<int> id { -1 };
+        return id;
+    }
+
+    /* Devices the open stream is using now. Guarded by stateLock(). */
+    int& activeInputDeviceId()
+    {
+        static int id = -1;
+        return id;
+    }
+
+    int& activeOutputDeviceId()
+    {
+        static int id = -1;
+        return id;
+    }
+
+    std::string& activeInputDeviceName()
+    {
+        static std::string name;
+        return name;
+    }
+
+    std::string& activeOutputDeviceName()
+    {
+        static std::string name;
+        return name;
+    }
+
+    bool& engineHasInput()
+    {
+        static bool hasInput = false;
+        return hasInput;
     }
 
     /* The audio callback. The device block can be longer than the chain's
@@ -419,6 +466,82 @@ namespace
 
     ToneChainOutput outputCallback;
 
+    struct AudioDeviceCatalog
+    {
+        std::vector<tc::AudioDevice> devices;
+    };
+
+    bool deviceTypeHasRealDevices (juce::AudioIODeviceType* type)
+    {
+        if (type == nullptr)
+            return false;
+
+        for (int direction = 0; direction < 2; ++direction)
+        {
+            const auto names = type->getDeviceNames (direction == 0);
+            for (const auto& name : names)
+                if (! name.startsWith ("System Default"))
+                    return true;
+        }
+
+        return false;
+    }
+
+    /* Read the device names from the JUCE device type that opens the stream.
+     * Android Oboe adds the device kind to each name ("USB device" and so on),
+     * so a name lookup also gives the USB flag. */
+    AudioDeviceCatalog enumerateAudioDevices()
+    {
+        AudioDeviceCatalog catalog;
+
+        juce::MessageManager::getInstance();
+        juce::AudioDeviceManager probe;
+        auto& types = probe.getAvailableDeviceTypes();
+
+        juce::AudioIODeviceType* chosen = nullptr;
+        for (auto* type : types)
+        {
+            if (deviceTypeHasRealDevices (type))
+            {
+                chosen = type;
+                break;
+            }
+        }
+
+        if (chosen == nullptr)
+            return catalog;
+
+        for (int direction = 0; direction < 2; ++direction)
+        {
+            const bool isInput = direction == 0;
+            const auto names = chosen->getDeviceNames (isInput);
+
+            for (const auto& name : names)
+            {
+                if (name.startsWith ("System Default"))
+                    continue;
+
+                tc::AudioDevice device;
+                device.name = name.toStdString();
+                device.id = tc::audioDeviceIdFromName (device.name, isInput);
+                device.isInput = isInput;
+                device.isUsb = tc::isUsbAudioDeviceName (device.name);
+                catalog.devices.push_back (std::move (device));
+            }
+        }
+
+        return catalog;
+    }
+
+    juce::String deviceNameForId (const AudioDeviceCatalog& catalog, int id, bool isInput)
+    {
+        for (const auto& device : catalog.devices)
+            if (device.isInput == isInput && device.id == id)
+                return juce::String (device.name);
+
+        return {};
+    }
+
     /* Opens the device and starts the callback. Call with stateLock held.
      * wantInput asks for the two inputs the USB interface gives. */
     int startEngine (bool wantInput)
@@ -432,11 +555,25 @@ namespace
          * for the life of the process. */
         juce::MessageManager::getInstance();
 
+        const auto catalog = enumerateAudioDevices();
+        const auto choice = tc::chooseAudioDevices (
+            catalog.devices,
+            pinnedInputDeviceId().load (std::memory_order_relaxed),
+            pinnedOutputDeviceId().load (std::memory_order_relaxed),
+            true);
+        const juce::String selectedInputName = deviceNameForId (catalog, choice.inputId, true);
+        const juce::String selectedOutputName = deviceNameForId (catalog, choice.outputId, false);
+
         auto manager = std::make_unique<juce::AudioDeviceManager>();
+
+        juce::AudioDeviceManager::AudioDeviceSetup setup;
+        setup.inputDeviceName = wantInput ? selectedInputName : juce::String();
+        setup.outputDeviceName = selectedOutputName;
 
         /* selectDefaultDeviceOnFailure lets JUCE fall back to the device the
          * system reports as default. */
-        juce::String error = manager->initialise (wantInput ? 2 : 0, 2, nullptr, true);
+        juce::String error = manager->initialise (
+            wantInput ? 2 : 0, 2, nullptr, true, juce::String(), &setup);
         auto* device = manager->getCurrentAudioDevice();
 
         /* An input can fail to open on a device that only has outputs. The
@@ -444,7 +581,9 @@ namespace
         if (wantInput && (error.isNotEmpty() || device == nullptr || ! device->isOpen()))
         {
             manager = std::make_unique<juce::AudioDeviceManager>();
-            error = manager->initialise (0, 2, nullptr, true);
+            juce::AudioDeviceManager::AudioDeviceSetup outputSetup;
+            outputSetup.outputDeviceName = selectedOutputName;
+            error = manager->initialise (0, 2, nullptr, true, juce::String(), &outputSetup);
             device = manager->getCurrentAudioDevice();
         }
 
@@ -455,6 +594,12 @@ namespace
         deviceSampleRate() = juce::roundToInt (device->getCurrentSampleRate());
         inputChannelCount() = device->getActiveInputChannels().countNumberOfSetBits();
         selectedInputChannel().store (-1, std::memory_order_relaxed);
+        const bool hasInput = inputChannelCount() > 0;
+        activeInputDeviceId() = hasInput ? choice.inputId : -1;
+        activeOutputDeviceId() = choice.outputId;
+        activeInputDeviceName() = hasInput ? selectedInputName.toStdString() : std::string();
+        activeOutputDeviceName() = selectedOutputName.toStdString();
+        engineHasInput() = hasInput;
 
         /* Build every buffer and impulse before the stream starts, on this
          * thread. The audio callback then only reads and writes memory it
@@ -466,6 +611,48 @@ namespace
         deviceManager() = std::move (manager);
         engineRunning() = true;
         return 0;
+    }
+
+    /* Reopen the audio device when the selected devices changed. Call with
+     * stateLock held. Returns 1 when reopened, 0 when unchanged, -1 on error. */
+    int refreshAudioSelectionLocked (std::unique_lock<std::mutex>& lock)
+    {
+        if (! engineRunning())
+            return 0;
+
+        const auto catalog = enumerateAudioDevices();
+        const auto choice = tc::chooseAudioDevices (
+            catalog.devices,
+            pinnedInputDeviceId().load (std::memory_order_relaxed),
+            pinnedOutputDeviceId().load (std::memory_order_relaxed),
+            true);
+
+        if (choice.inputId == activeInputDeviceId()
+            && choice.outputId == activeOutputDeviceId())
+            return 0;
+
+        const bool wantInput = engineHasInput();
+        std::unique_ptr<juce::AudioDeviceManager> manager = std::move (deviceManager());
+        engineRunning() = false;
+        deviceName().clear();
+        deviceSampleRate() = 0;
+        inputChannelCount() = 0;
+        selectedInputChannel().store (-1, std::memory_order_relaxed);
+        activeInputDeviceId() = -1;
+        activeOutputDeviceId() = -1;
+        activeInputDeviceName().clear();
+        activeOutputDeviceName().clear();
+        engineHasInput() = false;
+
+        lock.unlock();
+        if (manager != nullptr)
+        {
+            manager->removeAudioCallback (&outputCallback);
+            manager->closeAudioDevice();
+        }
+        lock.lock();
+
+        return startEngine (wantInput) == 0 ? 1 : -1;
     }
 
     /* Phase 1 offline play: opens the output at the design rate and block,
@@ -494,6 +681,11 @@ namespace
         deviceSampleRate() = juce::roundToInt (device->getCurrentSampleRate());
         inputChannelCount() = device->getActiveInputChannels().countNumberOfSetBits();
         selectedInputChannel().store (-1, std::memory_order_relaxed);
+        activeInputDeviceId() = -1;
+        activeOutputDeviceId() = -1;
+        activeInputDeviceName().clear();
+        activeOutputDeviceName().clear();
+        engineHasInput() = false;
 
         outputCallback.prepare (device->getCurrentSampleRate());
         outputCallback.reset();
@@ -520,6 +712,11 @@ namespace
         deviceSampleRate() = 0;
         inputChannelCount() = 0;
         selectedInputChannel().store (-1, std::memory_order_relaxed);
+        activeInputDeviceId() = -1;
+        activeOutputDeviceId() = -1;
+        activeInputDeviceName().clear();
+        activeOutputDeviceName().clear();
+        engineHasInput() = false;
 
         return 0;
     }
@@ -578,6 +775,11 @@ extern "C"
             deviceSampleRate() = 0;
             inputChannelCount() = 0;
             selectedInputChannel().store (-1, std::memory_order_relaxed);
+            activeInputDeviceId() = -1;
+            activeOutputDeviceId() = -1;
+            activeInputDeviceName().clear();
+            activeOutputDeviceName().clear();
+            engineHasInput() = false;
         }
 
         /* Stop the device outside the lock. Closing it waits for the audio
@@ -597,6 +799,86 @@ extern "C"
     {
         const std::lock_guard<std::mutex> lock (stateLock());
         return deviceName().toRawUTF8();
+    }
+
+    int tc_engine_list_audio_devices (int is_input, TcAudioDeviceInfo* devices, int max_count)
+    {
+        if (is_input != 0 && is_input != 1)
+            return -1;
+
+        const auto catalog = enumerateAudioDevices();
+        const bool wantInput = is_input == 1;
+
+        if (devices == nullptr)
+        {
+            int total = 0;
+            for (const auto& device : catalog.devices)
+                if (device.isInput == wantInput)
+                    ++total;
+            return total;
+        }
+
+        if (max_count <= 0)
+            return 0;
+
+        int written = 0;
+        for (const auto& device : catalog.devices)
+        {
+            if (device.isInput != wantInput)
+                continue;
+            if (written >= max_count)
+                break;
+
+            TcAudioDeviceInfo& info = devices[written];
+            info.id = device.id;
+            info.is_usb = device.isUsb ? 1 : 0;
+            std::snprintf (info.name, sizeof (info.name), "%s", device.name.c_str());
+            ++written;
+        }
+        return written;
+    }
+
+    int tc_engine_set_audio_device_ids (int input_id, int output_id)
+    {
+        std::unique_lock<std::mutex> lock (stateLock());
+        const auto catalog = enumerateAudioDevices();
+
+        const auto valid = [&catalog] (int id, bool isInput)
+        {
+            if (id == -1)
+                return true;
+            if (id < 0)
+                return false;
+
+            for (const auto& device : catalog.devices)
+                if (device.isInput == isInput && device.id == id)
+                    return true;
+
+            return false;
+        };
+
+        if (! valid (input_id, true) || ! valid (output_id, false))
+            return 1;
+
+        pinnedInputDeviceId().store (input_id, std::memory_order_relaxed);
+        pinnedOutputDeviceId().store (output_id, std::memory_order_relaxed);
+        return refreshAudioSelectionLocked (lock) < 0 ? 1 : 0;
+    }
+
+    int tc_engine_audio_input_device_id(void)
+    {
+        return pinnedInputDeviceId().load (std::memory_order_relaxed);
+    }
+
+    int tc_engine_audio_output_device_id(void)
+    {
+        return pinnedOutputDeviceId().load (std::memory_order_relaxed);
+    }
+
+    int tc_engine_refresh_audio_devices (void)
+    {
+        std::unique_lock<std::mutex> lock (stateLock());
+        return refreshAudioSelectionLocked (lock);
     }
 
     int tc_engine_audio_sample_rate(void)

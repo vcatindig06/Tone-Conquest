@@ -2,8 +2,12 @@ package app.toneconquest
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.os.Bundle
@@ -24,6 +28,8 @@ import java.util.concurrent.Executors
  * audio callback.
  */
 class MainActivity : FlutterActivity() {
+    private var engineChannel: MethodChannel? = null
+    private var audioManager: AudioManager? = null
     private var pendingStart: MethodChannel.Result? = null
     private var pendingDocumentResult: MethodChannel.Result? = null
     private var pendingExportJson: String? = null
@@ -31,16 +37,48 @@ class MainActivity : FlutterActivity() {
     private var pendingNamResult: MethodChannel.Result? = null
     private val namModelExecutor = Executors.newSingleThreadExecutor()
 
+    private val audioDeviceCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
+            handleAudioDevicesChanged(addedDevices)
+        }
+
+        override fun onAudioDevicesRemoved(removedDevices: Array<AudioDeviceInfo>) {
+            handleAudioDevicesChanged(removedDevices)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         Java.initialiseJUCE(this)
         super.onCreate(savedInstanceState)
     }
 
+    private fun handleAudioDevicesChanged(devices: Array<AudioDeviceInfo>) {
+        val usbChanged = devices.any { isUsbAudioType(it.type) }
+        val reopened = EngineNative.nativeRefreshAudioDevices()
+        if (usbChanged || reopened != 0) {
+            engineChannel?.invokeMethod("audioDevicesChanged", reopened == 1)
+        }
+    }
+
+    private fun isUsbAudioType(type: Int): Boolean {
+        return type == AudioDeviceInfo.TYPE_USB_DEVICE ||
+            type == AudioDeviceInfo.TYPE_USB_ACCESSORY ||
+            type == AudioDeviceInfo.TYPE_USB_HEADSET
+    }
+
+    private fun registerAudioDeviceCallback() {
+        val manager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        audioManager = manager
+        manager.registerAudioDeviceCallback(audioDeviceCallback, null)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        registerAudioDeviceCallback()
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
-            .setMethodCallHandler { call, result ->
+        val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+        engineChannel = channel
+        channel.setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
                         "version" -> result.success(EngineNative.nativeVersion())
@@ -51,6 +89,25 @@ class MainActivity : FlutterActivity() {
                         "isRunning" -> result.success(EngineNative.nativeIsRunning() == 1)
                         "audioDeviceName" -> result.success(EngineNative.nativeAudioDeviceName())
                         "audioSampleRate" -> result.success(EngineNative.nativeAudioSampleRate())
+                        "listAudioDevices" -> result.success(listAudioDevices())
+                        "setAudioDevices" -> {
+                            val inputId = call.argument<Int>("inputId") ?: -1
+                            val outputId = call.argument<Int>("outputId") ?: -1
+                            val changed = EngineNative.nativeSetAudioDevices(inputId, outputId) == 0
+                            if (changed) {
+                                getSharedPreferences(AUDIO_PREFERENCES, MODE_PRIVATE)
+                                    .edit()
+                                    .putInt(PREF_AUDIO_INPUT_DEVICE, inputId)
+                                    .putInt(PREF_AUDIO_OUTPUT_DEVICE, outputId)
+                                    .apply()
+                            }
+                            result.success(changed)
+                        }
+                        "audioInputDeviceId" -> result.success(EngineNative.nativeAudioInputDeviceId())
+                        "audioOutputDeviceId" -> result.success(EngineNative.nativeAudioOutputDeviceId())
+                        "refreshAudioDevices" -> result.success(
+                            EngineNative.nativeRefreshAudioDevices() >= 0
+                        )
                         "inputChannels" -> result.success(EngineNative.nativeInputChannels())
                         "inputChannel" -> result.success(EngineNative.nativeInputChannel())
                         "setInputChannel" -> {
@@ -209,10 +266,47 @@ class MainActivity : FlutterActivity() {
         requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_RECORD_AUDIO)
     }
 
+    private fun listAudioDevices(): Map<String, Any> {
+        return mapOf(
+            "inputs" to parseAudioDevices(EngineNative.nativeListAudioDevices(true)),
+            "outputs" to parseAudioDevices(EngineNative.nativeListAudioDevices(false)),
+        )
+    }
+
+    private fun parseAudioDevices(raw: Array<String>): List<Map<String, Any>> {
+        val devices = ArrayList<Map<String, Any>>()
+        var index = 0
+        while (index + 2 < raw.size) {
+            val id = raw[index].toIntOrNull()
+            if (id != null) {
+                devices.add(
+                    mapOf(
+                        "id" to id,
+                        "name" to raw[index + 2],
+                        "isUsb" to (raw[index + 1] == "1"),
+                    )
+                )
+            }
+            index += 3
+        }
+        return devices
+    }
+
+    private fun applySavedAudioDevices() {
+        val preferences = getSharedPreferences(AUDIO_PREFERENCES, MODE_PRIVATE)
+        if (!preferences.contains(PREF_AUDIO_INPUT_DEVICE)) return
+        val inputId = preferences.getInt(PREF_AUDIO_INPUT_DEVICE, -1)
+        val outputId = preferences.getInt(PREF_AUDIO_OUTPUT_DEVICE, -1)
+        /* An old id may be gone. Ignore the failure and let the engine use the
+         * automatic USB-first selection instead. */
+        EngineNative.nativeSetAudioDevices(inputId, outputId)
+    }
+
     private fun startWithNamModelRestore(
         result: MethodChannel.Result,
         outputOnly: Boolean,
     ) {
+        applySavedAudioDevices()
         val modelPath = getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
             .getString(PREF_ACTIVE_NAM_MODEL, null)
         val modelFile = modelPath?.let(::File)
@@ -738,6 +832,9 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        audioManager?.unregisterAudioDeviceCallback(audioDeviceCallback)
+        audioManager = null
+        engineChannel = null
         namModelExecutor.shutdown()
         super.onDestroy()
     }
@@ -752,6 +849,9 @@ class MainActivity : FlutterActivity() {
         const val NAM_PREFERENCES = "tone_conquest_nam"
         const val PREF_ACTIVE_NAM_MODEL = "active_model_path"
         const val PREF_ACTIVE_NAM_MODEL_NAME = "active_model_name"
+        const val AUDIO_PREFERENCES = "tone_conquest_audio"
+        const val PREF_AUDIO_INPUT_DEVICE = "input_device_id"
+        const val PREF_AUDIO_OUTPUT_DEVICE = "output_device_id"
         val NAM_MODEL_ID_PATTERN = Regex(
             """^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}-[A-Za-z0-9._ -]{1,90}\.nam$""",
             RegexOption.IGNORE_CASE,

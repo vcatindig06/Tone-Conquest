@@ -314,8 +314,20 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
     if (widget.initialChain != null) {
       widget.controller.updateRigState(chainLayout: widget.initialChain);
     }
+    EngineChannel.installAudioDeviceListener(_handleAudioDevicesChanged);
     widget.controller.refreshStatus();
     _restoreSession();
+  }
+
+  @override
+  void dispose() {
+    EngineChannel.removeAudioDeviceListener(_handleAudioDevicesChanged);
+    super.dispose();
+  }
+
+  Future<void> _handleAudioDevicesChanged() async {
+    if (!mounted) return;
+    await widget.controller.refreshStatus();
   }
 
   Future<void> _restoreSession() async {
@@ -1724,6 +1736,9 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _refresh(BuildContext context) async {
     await controller.refreshStatus();
+    await EngineChannel.refreshAudioDevices();
+    await controller.refreshAudioDevices();
+    if (!context.mounted) return;
     _showNotice(context, 'Audio status refreshed.');
   }
 
@@ -1735,6 +1750,25 @@ class SettingsScreen extends StatelessWidget {
     _showNotice(
       context,
       changed ? 'Input selection updated.' : 'Input selection could not be changed.',
+    );
+  }
+
+  Future<void> _changeDevices(
+    BuildContext context, {
+    int? inputId,
+    int? outputId,
+  }) async {
+    final status = controller.status;
+    final nextInput = inputId ?? status?.inputDeviceId ?? -1;
+    final nextOutput = outputId ?? status?.outputDeviceId ?? -1;
+    final changed = await controller.setAudioDevices(
+      inputId: nextInput,
+      outputId: nextOutput,
+    );
+    if (!context.mounted) return;
+    _showNotice(
+      context,
+      changed ? 'Audio device selection updated.' : 'Audio device selection could not be changed.',
     );
   }
 
@@ -1750,6 +1784,14 @@ class SettingsScreen extends StatelessWidget {
         final deviceName = status != null && status.deviceName.isNotEmpty
             ? status.deviceName
             : 'Not connected';
+        final inputs = controller.audioInputs;
+        final outputs = controller.audioOutputs;
+        int deviceValue(List<AudioDevice> devices, int? pinned) {
+          if (pinned == null) return -1;
+          return devices.any((device) => device.id == pinned) ? pinned : -1;
+        }
+        final selectedInput = deviceValue(inputs, status?.inputDeviceId);
+        final selectedOutput = deviceValue(outputs, status?.outputDeviceId);
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(ToneSpacing.lg),
@@ -1800,6 +1842,56 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: ToneSpacing.smPlus),
                       _InfoRow(label: 'Input channels', value: inputChannels.toString()),
+                      const SizedBox(height: ToneSpacing.mdPlus),
+                      const Text(
+                        'Input device',
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: ToneSpacing.micro),
+                      DropdownButton<int>(
+                        key: const ValueKey('audio-input-device'),
+                        value: selectedInput,
+                        isExpanded: true,
+                        dropdownColor: _slate1,
+                        underline: Container(height: 1, color: _slate2),
+                        items: [
+                          const DropdownMenuItem(
+                            value: -1,
+                            child: Text('Automatic (prefer USB)'),
+                          ),
+                          for (final device in inputs)
+                            DropdownMenuItem(
+                              value: device.id,
+                              child: Text(device.label),
+                            ),
+                        ],
+                        onChanged: (value) => _changeDevices(context, inputId: value),
+                      ),
+                      const SizedBox(height: ToneSpacing.xs),
+                      const Text(
+                        'Output device',
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: ToneSpacing.micro),
+                      DropdownButton<int>(
+                        key: const ValueKey('audio-output-device'),
+                        value: selectedOutput,
+                        isExpanded: true,
+                        dropdownColor: _slate1,
+                        underline: Container(height: 1, color: _slate2),
+                        items: [
+                          const DropdownMenuItem(
+                            value: -1,
+                            child: Text('Automatic (prefer USB)'),
+                          ),
+                          for (final device in outputs)
+                            DropdownMenuItem(
+                              value: device.id,
+                              child: Text(device.label),
+                            ),
+                        ],
+                        onChanged: (value) => _changeDevices(context, outputId: value),
+                      ),
                       const SizedBox(height: ToneSpacing.mdPlus),
                       const Text(
                         'Guitar input',

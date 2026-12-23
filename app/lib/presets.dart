@@ -849,8 +849,12 @@ class ToneController extends ChangeNotifier {
   String? _namModelName;
   String? _namModelError;
   List<NamModelSummary> _namModels = const [];
+  List<AudioDevice> _audioInputs = const [];
+  List<AudioDevice> _audioOutputs = const [];
 
   EngineStatus? get status => _status;
+  List<AudioDevice> get audioInputs => List.unmodifiable(_audioInputs);
+  List<AudioDevice> get audioOutputs => List.unmodifiable(_audioOutputs);
   bool get namModelBusy => _namModelBusy;
   bool get namModelLoaded => _namModelLoaded;
   String? get namModelName => _namModelName;
@@ -1020,6 +1024,7 @@ class ToneController extends ChangeNotifier {
 
   Future<void> refreshStatus() async {
     _status = await EngineChannel.probe();
+    await refreshAudioDevices(notify: false);
     _namModelLoaded = await EngineChannel.namModelLoaded();
     final restoredNamName = await EngineChannel.currentNamModelName();
     if (restoredNamName != null && restoredNamName.isNotEmpty) {
@@ -1034,6 +1039,22 @@ class ToneController extends ChangeNotifier {
       _namModelLoaded = selectedModels.first.loaded;
     }
     notifyListeners();
+  }
+
+  Future<void> refreshAudioDevices({bool notify = true}) async {
+    final snapshot = await EngineChannel.listAudioDevices();
+    _audioInputs = snapshot.inputs;
+    _audioOutputs = snapshot.outputs;
+    if (notify) notifyListeners();
+  }
+
+  Future<bool> setAudioDevices({required int inputId, required int outputId}) async {
+    final changed = await EngineChannel.setAudioDevices(
+      inputId: inputId,
+      outputId: outputId,
+    );
+    await refreshStatus();
+    return changed;
   }
 
   Future<void> _reloadNamModels() async {

@@ -22,6 +22,11 @@ object EngineNative {
     external fun nativeIsRunning(): Int
     external fun nativeJuceVersion(): String
     external fun nativeAudioDeviceName(): String
+    external fun nativeListAudioDevices(isInput: Boolean): Array<String>
+    external fun nativeSetAudioDevices(inputId: Int, outputId: Int): Int
+    external fun nativeAudioInputDeviceId(): Int
+    external fun nativeAudioOutputDeviceId(): Int
+    external fun nativeRefreshAudioDevices(): Int
     external fun nativeAudioSampleRate(): Int
     external fun nativeInputChannels(): Int
     external fun nativeInputChannel(): Int
