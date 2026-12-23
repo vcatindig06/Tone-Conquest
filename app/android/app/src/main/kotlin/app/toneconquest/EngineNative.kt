@@ -28,6 +28,10 @@ object EngineNative {
     external fun nativeAudioOutputDeviceId(): Int
     external fun nativeRefreshAudioDevices(): Int
     external fun nativeAudioSampleRate(): Int
+    external fun nativeSetAudioBufferMode(mode: Int): Int
+    external fun nativeAudioBufferMode(): Int
+    external fun nativeAudioBufferSize(): Int
+    external fun nativeFixAudioGlitches(): Int
     external fun nativeInputChannels(): Int
     external fun nativeInputChannel(): Int
     external fun nativeSetInputChannel(channel: Int): Int

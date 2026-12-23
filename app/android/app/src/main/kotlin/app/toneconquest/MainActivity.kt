@@ -76,6 +76,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         registerAudioDeviceCallback()
+        applySavedAudioBufferMode()
 
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         engineChannel = channel
@@ -90,6 +91,29 @@ class MainActivity : FlutterActivity() {
                         "isRunning" -> result.success(EngineNative.nativeIsRunning() == 1)
                         "audioDeviceName" -> result.success(EngineNative.nativeAudioDeviceName())
                         "audioSampleRate" -> result.success(EngineNative.nativeAudioSampleRate())
+                        "audioBufferMode" -> result.success(EngineNative.nativeAudioBufferMode())
+                        "audioBufferSize" -> result.success(EngineNative.nativeAudioBufferSize())
+                        "setAudioBufferMode" -> {
+                            val mode = call.argument<Int>("mode") ?: -1
+                            val changed = EngineNative.nativeSetAudioBufferMode(mode) == 0
+                            if (changed) {
+                                getSharedPreferences(AUDIO_PREFERENCES, MODE_PRIVATE)
+                                    .edit()
+                                    .putInt(PREF_AUDIO_BUFFER_MODE, mode)
+                                    .apply()
+                            }
+                            result.success(changed)
+                        }
+                        "fixAudioGlitches" -> {
+                            val fixed = EngineNative.nativeFixAudioGlitches() == 0
+                            if (fixed) {
+                                getSharedPreferences(AUDIO_PREFERENCES, MODE_PRIVATE)
+                                    .edit()
+                                    .putInt(PREF_AUDIO_BUFFER_MODE, BUFFER_MODE_GLITCH_FIX)
+                                    .apply()
+                            }
+                            result.success(fixed)
+                        }
                         "listAudioDevices" -> result.success(listAudioDevices())
                         "setAudioDevices" -> {
                             val inputId = call.argument<Int>("inputId") ?: -1
@@ -322,11 +346,18 @@ class MainActivity : FlutterActivity() {
         EngineNative.nativeSetAudioDevices(inputId, outputId)
     }
 
+    private fun applySavedAudioBufferMode() {
+        val mode = getSharedPreferences(AUDIO_PREFERENCES, MODE_PRIVATE)
+            .getInt(PREF_AUDIO_BUFFER_MODE, BUFFER_MODE_BALANCED)
+        EngineNative.nativeSetAudioBufferMode(mode)
+    }
+
     private fun startWithNamModelRestore(
         result: MethodChannel.Result,
         outputOnly: Boolean,
     ) {
         applySavedAudioDevices()
+        applySavedAudioBufferMode()
         val modelPath = getSharedPreferences(NAM_PREFERENCES, MODE_PRIVATE)
             .getString(PREF_ACTIVE_NAM_MODEL, null)
         val modelFile = modelPath?.let(::File)
@@ -1038,6 +1069,9 @@ class MainActivity : FlutterActivity() {
         const val AUDIO_PREFERENCES = "tone_conquest_audio"
         const val PREF_AUDIO_INPUT_DEVICE = "input_device_id"
         const val PREF_AUDIO_OUTPUT_DEVICE = "output_device_id"
+        const val PREF_AUDIO_BUFFER_MODE = "buffer_mode"
+        const val BUFFER_MODE_BALANCED = 1
+        const val BUFFER_MODE_GLITCH_FIX = 3
         val NAM_MODEL_ID_PATTERN = Regex(
             """^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}-[A-Za-z0-9._ -]{1,90}\.nam$""",
             RegexOption.IGNORE_CASE,

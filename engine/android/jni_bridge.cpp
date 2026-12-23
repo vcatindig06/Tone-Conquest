@@ -143,6 +143,30 @@ extern "C"
     }
 
     JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetAudioBufferMode (JNIEnv*, jobject, jint mode)
+    {
+        return (jint) tc_engine_set_audio_buffer_mode ((int) mode);
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeAudioBufferMode (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_audio_buffer_mode();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeAudioBufferSize (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_audio_buffer_size();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeFixAudioGlitches (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_fix_audio_glitches();
+    }
+
+    JNIEXPORT jint JNICALL
     Java_app_toneconquest_EngineNative_nativeInputChannels (JNIEnv*, jobject)
     {
         return (jint) tc_engine_input_channels();

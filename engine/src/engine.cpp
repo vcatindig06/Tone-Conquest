@@ -18,6 +18,7 @@
  */
 
 #include "tc_api.h"
+#include "audio/buffer_mode.h"
 #include "audio/device_select.h"
 #include "dsp/chain.h"
 #include "dsp/input_select.h"
@@ -114,6 +115,13 @@ namespace
     {
         static std::atomic<int> id { -1 };
         return id;
+    }
+
+    /* User buffer/latency choice. Guarded by stateLock(). */
+    int& requestedBufferMode()
+    {
+        static int mode = tc::audioBufferModeBalanced;
+        return mode;
     }
 
     /* Devices the open stream is using now. Guarded by stateLock(). */
@@ -744,6 +752,34 @@ namespace
         if (error.isNotEmpty() || device == nullptr || ! device->isOpen())
             return 1;
 
+        /* Request the tuned buffer size before the callback is attached. JUCE's
+         * Oboe backend already opens float LowLatency streams; this sets the
+         * frames per buffer to a whole number of device bursts. */
+        {
+            std::vector<int> available;
+            for (const int size : device->getAvailableBufferSizes())
+                available.push_back (size);
+
+            const int target = tc::chooseBufferSizeForMode (available, requestedBufferMode());
+            if (target > 0 && target != device->getCurrentBufferSizeSamples())
+            {
+                auto bufferSetup = manager->getAudioDeviceSetup();
+                bufferSetup.bufferSize = target;
+                const auto bufferError = manager->setAudioDeviceSetup (bufferSetup, true);
+                if (bufferError.isNotEmpty())
+                {
+                    /* A device may reject a very large request. Fall back to
+                     * the device default buffer instead of failing to start. */
+                    bufferSetup.bufferSize = 0;
+                    manager->setAudioDeviceSetup (bufferSetup, true);
+                }
+                device = manager->getCurrentAudioDevice();
+            }
+
+            if (device == nullptr || ! device->isOpen())
+                return 1;
+        }
+
         deviceName() = device->getName();
         deviceSampleRate() = juce::roundToInt (device->getCurrentSampleRate());
         inputChannelCount() = device->getActiveInputChannels().countNumberOfSetBits();
@@ -767,6 +803,8 @@ namespace
         return 0;
     }
 
+    int restartAudioEngineLocked (std::unique_lock<std::mutex>& lock);
+
     /* Reopen the audio device when the selected devices changed. Call with
      * stateLock held. Returns 1 when reopened, 0 when unchanged, -1 on error. */
     int refreshAudioSelectionLocked (std::unique_lock<std::mutex>& lock)
@@ -785,8 +823,16 @@ namespace
             && choice.outputId == activeOutputDeviceId())
             return 0;
 
+        return restartAudioEngineLocked (lock) == 0 ? 1 : -1;
+    }
+
+    /* Close the stream outside the lock, then reopen with the current device
+     * selection and buffer mode. Call with stateLock held. Returns 0 on
+     * success, 1 when the reopen failed. */
+    int restartAudioEngineLocked (std::unique_lock<std::mutex>& lock)
+    {
         const bool wantInput = engineHasInput();
-        std::unique_ptr<juce::AudioDeviceManager> manager = std::move (deviceManager());
+        auto manager = std::move (deviceManager());
         engineRunning() = false;
         deviceName().clear();
         deviceSampleRate() = 0;
@@ -806,7 +852,7 @@ namespace
         }
         lock.lock();
 
-        return startEngine (wantInput) == 0 ? 1 : -1;
+        return startEngine (wantInput) == 0 ? 0 : 1;
     }
 
     /* Phase 1 offline play: opens the output at the design rate and block,
@@ -1039,6 +1085,48 @@ extern "C"
     {
         const std::lock_guard<std::mutex> lock (stateLock());
         return deviceSampleRate();
+    }
+
+    int tc_engine_set_audio_buffer_mode(int mode)
+    {
+        if (! tc::isValidAudioBufferMode (mode))
+            return 1;
+
+        std::unique_lock<std::mutex> lock (stateLock());
+        const int previous = requestedBufferMode();
+        if (previous == mode)
+            return 0;
+
+        requestedBufferMode() = mode;
+        if (! engineRunning())
+            return 0;
+
+        if (restartAudioEngineLocked (lock) == 0)
+            return 0;
+
+        /* Keep the engine usable even if the new buffer size failed. */
+        requestedBufferMode() = previous;
+        restartAudioEngineLocked (lock);
+        return 1;
+    }
+
+    int tc_engine_audio_buffer_mode(void)
+    {
+        const std::lock_guard<std::mutex> lock (stateLock());
+        return requestedBufferMode();
+    }
+
+    int tc_engine_audio_buffer_size(void)
+    {
+        const std::lock_guard<std::mutex> lock (stateLock());
+        auto* manager = deviceManager().get();
+        auto* device = manager != nullptr ? manager->getCurrentAudioDevice() : nullptr;
+        return device != nullptr ? device->getCurrentBufferSizeSamples() : 0;
+    }
+
+    int tc_engine_fix_audio_glitches(void)
+    {
+        return tc_engine_set_audio_buffer_mode (tc::audioBufferModeGlitchFix);
     }
 
     int tc_engine_input_channels(void)

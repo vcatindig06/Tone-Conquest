@@ -10,6 +10,8 @@ class EngineStatus {
     required this.running,
     required this.deviceName,
     required this.sampleRate,
+    required this.bufferSize,
+    required this.bufferMode,
     required this.inputChannels,
     required this.inputChannel,
     required this.inputDeviceId,
@@ -38,6 +40,18 @@ class EngineStatus {
   /// Sample rate of the open device in Hz, or 0 when the engine is stopped.
   final int sampleRate;
 
+  /// Actual buffer size in frames of the open device, or 0 when stopped.
+  final int bufferSize;
+
+  /// Latency/buffer mode: 0 low latency, 1 balanced, 2 safe, 3 glitch fix.
+  final int bufferMode;
+
+  /// Buffer latency in milliseconds, based on the open buffer and sample rate.
+  double get bufferLatencyMs =>
+      sampleRate > 0 && bufferSize > 0
+          ? bufferSize * 1000 / sampleRate
+          : 0;
+
   /// Input channels feeding the chain. 0 means the device has no input and the
   /// chain plays its built-in test tone.
   final int inputChannels;
@@ -63,6 +77,8 @@ class EngineStatus {
     running: false,
     deviceName: '',
     sampleRate: 0,
+    bufferSize: 0,
+    bufferMode: 1,
     inputChannels: 0,
     inputChannel: -1,
     inputDeviceId: -1,
@@ -238,6 +254,10 @@ class EngineChannel {
           await _channel.invokeMethod<String>('audioDeviceName') ?? '';
       final sampleRate =
           await _channel.invokeMethod<int>('audioSampleRate') ?? 0;
+      final bufferSize =
+          await _channel.invokeMethod<int>('audioBufferSize') ?? 0;
+      final bufferMode =
+          await _channel.invokeMethod<int>('audioBufferMode') ?? 1;
       final inputChannels =
           await _channel.invokeMethod<int>('inputChannels') ?? 0;
       final inputChannel =
@@ -255,6 +275,8 @@ class EngineChannel {
         running: running,
         deviceName: deviceName,
         sampleRate: sampleRate,
+        bufferSize: bufferSize,
+        bufferMode: bufferMode,
         inputChannels: inputChannels,
         inputChannel: inputChannel,
         inputDeviceId: inputDeviceId,
@@ -297,6 +319,27 @@ class EngineChannel {
   static Future<bool> refreshAudioDevices() async {
     try {
       return await _channel.invokeMethod<bool>('refreshAudioDevices') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Changes the latency/buffer mode and reopens the device when running.
+  static Future<bool> setAudioBufferMode(int mode) async {
+    try {
+      return await _channel.invokeMethod<bool>('setAudioBufferMode', {
+            'mode': mode,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Switches to the largest device buffer to stop dropouts.
+  static Future<bool> fixAudioGlitches() async {
+    try {
+      return await _channel.invokeMethod<bool>('fixAudioGlitches') ?? false;
     } catch (_) {
       return false;
     }

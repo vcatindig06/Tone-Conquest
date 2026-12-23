@@ -1781,6 +1781,29 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _changeBufferMode(BuildContext context, int? mode) async {
+    if (mode == null) return;
+    final changed = await controller.setAudioBufferMode(mode);
+    if (!context.mounted) return;
+    _showNotice(
+      context,
+      changed
+          ? 'Latency / buffer updated.'
+          : 'Latency / buffer could not be changed.',
+    );
+  }
+
+  Future<void> _fixGlitches(BuildContext context) async {
+    final fixed = await controller.fixAudioGlitches();
+    if (!context.mounted) return;
+    _showNotice(
+      context,
+      fixed
+          ? 'Glitch fix applied with the largest device buffer.'
+          : 'Glitch fix could not be applied.',
+    );
+  }
+
   Future<void> _changeDevices(
     BuildContext context, {
     int? inputId,
@@ -1820,6 +1843,11 @@ class SettingsScreen extends StatelessWidget {
         }
         final selectedInput = deviceValue(inputs, status?.inputDeviceId);
         final selectedOutput = deviceValue(outputs, status?.outputDeviceId);
+        final rawBufferMode = status?.bufferMode ?? 1;
+        final selectedBufferMode =
+            rawBufferMode >= 0 && rawBufferMode <= 3 ? rawBufferMode : 1;
+        final bufferSize = status?.bufferSize ?? 0;
+        final bufferLatency = status?.bufferLatencyMs ?? 0;
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(ToneSpacing.lg),
@@ -1866,6 +1894,13 @@ class SettingsScreen extends StatelessWidget {
                         label: 'Sample rate',
                         value: status != null && status.sampleRate > 0
                             ? '${status.sampleRate} Hz'
+                            : '—',
+                      ),
+                      const SizedBox(height: ToneSpacing.smPlus),
+                      _InfoRow(
+                        label: 'Buffer',
+                        value: bufferSize > 0
+                            ? '$bufferSize frames · ${bufferLatency.toStringAsFixed(1)} ms'
                             : '—',
                       ),
                       const SizedBox(height: ToneSpacing.smPlus),
@@ -1947,10 +1982,53 @@ class SettingsScreen extends StatelessWidget {
                             : null,
                       ),
                       const SizedBox(height: ToneSpacing.xs),
+                      const Text(
+                        'Latency / buffer',
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: ToneSpacing.micro),
+                      DropdownButton<int>(
+                        key: const ValueKey('audio-buffer-mode'),
+                        value: selectedBufferMode,
+                        isExpanded: true,
+                        dropdownColor: _slate1,
+                        underline: Container(height: 1, color: _slate2),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 0,
+                            child: Text('Low latency (smallest buffer)'),
+                          ),
+                          DropdownMenuItem(
+                            value: 1,
+                            child: Text('Balanced (default)'),
+                          ),
+                          DropdownMenuItem(
+                            value: 2,
+                            child: Text('Safe (larger buffer)'),
+                          ),
+                          DropdownMenuItem(
+                            value: 3,
+                            child: Text('Glitch fix (largest buffer)'),
+                          ),
+                        ],
+                        onChanged: (mode) => _changeBufferMode(context, mode),
+                      ),
+                      const SizedBox(height: ToneSpacing.xs),
+                      const Text(
+                        'Changing this reopens the audio device. Use Fix glitches if the sound drops out or crackles.',
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                      ),
+                      const SizedBox(height: ToneSpacing.xs),
                       Wrap(
                         spacing: ToneSpacing.dense,
                         runSpacing: ToneSpacing.xs,
                         children: [
+                          OutlinedButton.icon(
+                            key: const ValueKey('audio-fix-glitches-button'),
+                            onPressed: () => _fixGlitches(context),
+                            icon: const Icon(Icons.healing_rounded, size: 17),
+                            label: const Text('Fix glitches'),
+                          ),
                           OutlinedButton.icon(
                             onPressed: () => _refresh(context),
                             icon: const Icon(Icons.refresh_rounded, size: 17),

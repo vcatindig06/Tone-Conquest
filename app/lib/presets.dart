@@ -1077,6 +1077,18 @@ class ToneController extends ChangeNotifier {
     return changed;
   }
 
+  Future<bool> setAudioBufferMode(int mode) async {
+    final changed = await EngineChannel.setAudioBufferMode(mode);
+    await refreshStatus();
+    return changed;
+  }
+
+  Future<bool> fixAudioGlitches() async {
+    final fixed = await EngineChannel.fixAudioGlitches();
+    await refreshStatus();
+    return fixed;
+  }
+
   Future<void> _reloadNamModels() async {
     try {
       _namModels = await EngineChannel.listNamModels();

@@ -4,6 +4,7 @@
 // input and output ids. It covers auto-picking a USB interface, keeping a
 // manual choice, output matching by name, and fallback when a device is gone.
 
+#include "audio/buffer_mode.h"
 #include "audio/device_select.h"
 
 #include <cstdio>
@@ -189,6 +190,29 @@ int main()
         const auto choice = tc::chooseAudioDevices (inputOnly, -1, -1, true);
         check (choice.inputId == 30, "input-only list picks the input");
         check (choice.outputId == -1, "input-only list has no output");
+    }
+
+    //==========================================================================
+    /* Audio buffer mode picks a whole device burst, with the largest buffer
+     * for the glitch fix. */
+    {
+        const std::vector<int> sizes = { 96, 192, 288, 384, 480, 768, 1536 };
+        check (tc::isValidAudioBufferMode (0), "low latency mode is valid");
+        check (tc::isValidAudioBufferMode (3), "glitch fix mode is valid");
+        check (! tc::isValidAudioBufferMode (-1), "negative buffer mode is invalid");
+        check (! tc::isValidAudioBufferMode (4), "unknown buffer mode is invalid");
+        check (tc::chooseBufferSizeForMode (sizes, tc::audioBufferModeLowLatency) == 96,
+               "low latency uses one burst");
+        check (tc::chooseBufferSizeForMode (sizes, tc::audioBufferModeBalanced) == 192,
+               "balanced uses two bursts");
+        check (tc::chooseBufferSizeForMode (sizes, tc::audioBufferModeSafe) == 384,
+               "safe uses four bursts");
+        check (tc::chooseBufferSizeForMode (sizes, tc::audioBufferModeGlitchFix) == 1536,
+               "glitch fix uses the largest buffer");
+        check (tc::chooseBufferSizeForMode ({}, tc::audioBufferModeBalanced) == 0,
+               "empty buffer list has no choice");
+        check (tc::chooseBufferSizeForMode ({ 64 }, tc::audioBufferModeSafe) == 64,
+               "short buffer list is clamped");
     }
 
     std::printf (failures == 0 ? "AUDIO DEVICE SELECT PASS\n" : "AUDIO DEVICE SELECT FAIL\n");

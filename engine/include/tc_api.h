@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 22
+#define TC_API_VERSION 23
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -83,6 +83,27 @@ int tc_engine_refresh_audio_devices(void);
 
 /* Sample rate of the open device in Hz, or 0 when the engine is stopped. */
 int tc_engine_audio_sample_rate(void);
+
+/* Audio buffer modes. JUCE's Oboe backend opens float low-latency streams and
+ * clamps the request to the buffer sizes the device reports (whole bursts).
+ *   0 low latency: smallest buffer (1 burst)
+ *   1 balanced: 2 bursts (default)
+ *   2 safe: 4 bursts
+ *   3 glitch fix: largest buffer the device offers
+ * Changing the mode while the engine runs reopens the audio device. Returns 0
+ * on success and 1 for an invalid mode or a failed reopen. */
+#define TC_AUDIO_BUFFER_LOW_LATENCY 0
+#define TC_AUDIO_BUFFER_BALANCED 1
+#define TC_AUDIO_BUFFER_SAFE 2
+#define TC_AUDIO_BUFFER_GLITCH_FIX 3
+int tc_engine_set_audio_buffer_mode(int mode);
+int tc_engine_audio_buffer_mode(void);
+
+/* Actual buffer size in frames of the open device, or 0 when stopped. */
+int tc_engine_audio_buffer_size(void);
+
+/* Switch to the largest device buffer to stop dropouts. Returns 0 on success. */
+int tc_engine_fix_audio_glitches(void);
 
 /* Number of input channels feeding the chain. 1 or more means the guitar goes
  * through the device. 0 means the device has no input, so the chain plays its

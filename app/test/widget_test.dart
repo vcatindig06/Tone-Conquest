@@ -17,6 +17,8 @@ bool _mockNamModelLoaded = false;
 String? _mockIrName;
 bool _mockIrLoaded = false;
 int _mockEngineSampleRate = 0;
+int _mockAudioBufferMode = 1;
+int _mockAudioBufferSize = 0;
 int _mockAudioInputDeviceId = -1;
 int _mockAudioOutputDeviceId = -1;
 final List<Map<String, Object?>> _mockAudioInputs = [];
@@ -84,6 +86,8 @@ void main() {
     _mockIrName = null;
     _mockIrLoaded = false;
     _mockEngineSampleRate = 0;
+    _mockAudioBufferMode = 1;
+    _mockAudioBufferSize = 0;
     _mockAudioInputDeviceId = -1;
     _mockAudioOutputDeviceId = -1;
     _mockAudioInputs.clear();
@@ -106,6 +110,18 @@ void main() {
           return '';
         case 'audioSampleRate':
           return _mockEngineSampleRate;
+        case 'audioBufferMode':
+          return _mockAudioBufferMode;
+        case 'audioBufferSize':
+          return _mockAudioBufferSize;
+        case 'setAudioBufferMode':
+          _mockAudioBufferMode = (call.arguments as Map)['mode'] as int? ?? 1;
+          _mockAudioBufferSize = const [96, 192, 384, 1536][_mockAudioBufferMode];
+          return true;
+        case 'fixAudioGlitches':
+          _mockAudioBufferMode = 3;
+          _mockAudioBufferSize = 1536;
+          return true;
         case 'inputChannels':
           return 0;
         case 'inputChannel':
@@ -335,6 +351,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(_mockAudioDeviceWrites.last['inputId'], 202);
     expect(_mockAudioDeviceWrites.last['outputId'], 404);
+  });
+
+  testWidgets('settings changes latency buffer and applies the glitch fix',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    _mockEngineSampleRate = 48000;
+    _mockAudioBufferSize = 192;
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Latency / buffer'), findsOneWidget);
+    expect(find.text('192 frames · 4.0 ms'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('audio-buffer-mode')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Safe (larger buffer)').last);
+    await tester.pumpAndSettle();
+    expect(_mockAudioBufferMode, 2);
+    expect(find.text('384 frames · 8.0 ms'), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('audio-fix-glitches-button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('audio-fix-glitches-button')));
+    await tester.pumpAndSettle();
+    expect(_mockAudioBufferMode, 3);
+    expect(find.text('1536 frames · 32.0 ms'), findsOneWidget);
   });
 
   testWidgets('settings can load and unload a wav cab impulse',
