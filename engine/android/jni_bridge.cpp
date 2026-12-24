@@ -401,6 +401,12 @@ extern "C"
     }
 
     JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetTunerOutputMuted (JNIEnv*, jobject, jboolean muted)
+    {
+        return (jint) tc_engine_set_tuner_output_muted(muted == JNI_TRUE ? 1 : 0);
+    }
+
+    JNIEXPORT jint JNICALL
     Java_app_toneconquest_EngineNative_nativeSetMetronome (
         JNIEnv*, jobject, jfloat bpm, jfloat level, jboolean enabled)
     {

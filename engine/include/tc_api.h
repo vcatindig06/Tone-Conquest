@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 25
+#define TC_API_VERSION 26
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -126,6 +126,11 @@ int tc_engine_set_input_channel(int channel);
  * Pitch analysis is performed by the caller when frequency is read. */
 int tc_engine_set_tuner_enabled(int enabled);
 float tc_engine_tuner_frequency_hz(void);
+
+/* Silence the processed output while tuner capture is enabled. Pitch analysis
+ * keeps running on the raw input and the audio engine stays active. muted must
+ * be 0 or 1. Output returns as soon as the tuner is disabled. */
+int tc_engine_set_tuner_output_muted(int muted);
 
 /* Independent output metronome. BPM is 40..240, level is 0..1.
  * The click is mixed after the rig. enabled must be 0 or 1. */

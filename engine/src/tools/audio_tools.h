@@ -38,6 +38,11 @@ namespace tc
             enabled_.store(enabled, std::memory_order_release);
         }
 
+        bool isEnabled() const noexcept
+        {
+            return enabled_.load(std::memory_order_acquire);
+        }
+
         /* Audio thread only. A null source records silence. */
         void process(const float* source, int numFrames) noexcept
         {

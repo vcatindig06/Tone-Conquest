@@ -52,6 +52,18 @@ int main()
         ++failures;
     }
 
+    if (tc_engine_set_tuner_output_muted(2) != 1)
+    {
+        std::printf("FAIL: tuner output mute accepts an invalid value\n");
+        ++failures;
+    }
+    if (tc_engine_set_tuner_output_muted(1) != 0
+        || tc_engine_set_tuner_output_muted(0) != 0)
+    {
+        std::printf("FAIL: tuner output mute cannot be turned on and off\n");
+        ++failures;
+    }
+
     const int started = tc_engine_start();
     const int running = tc_engine_is_running();
 

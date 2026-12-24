@@ -1296,15 +1296,18 @@ class _ToolsScreenState extends State<ToolsScreen> {
   double _level = 25;
   double _frequencyHz = 0;
   double _a4Reference = 440;
+  bool _tunerMute = true;
   int _beatCount = 0;
   DateTime? _lastTap;
 
   static const _a4ReferencePrefsKey = 'tone_conquest_a4_reference';
+  static const _tunerMutePrefsKey = 'tone_conquest_tuner_mute';
 
   @override
   void initState() {
     super.initState();
     _loadA4Reference();
+    _loadTunerMute();
     _syncTuner(widget.active);
   }
 
@@ -1333,6 +1336,33 @@ class _ToolsScreenState extends State<ToolsScreen> {
     }
   }
 
+  Future<void> _loadTunerMute() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getBool(_tunerMutePrefsKey);
+      if (!mounted || saved == null) return;
+      setState(() => _tunerMute = saved);
+      await EngineChannel.setTunerOutputMuted(saved && widget.active);
+    } catch (_) {
+      // Keep the default mute setting when preferences are unavailable.
+    }
+  }
+
+  void _setTunerMute(bool muted) {
+    setState(() => _tunerMute = muted);
+    unawaited(EngineChannel.setTunerOutputMuted(muted && widget.active));
+    unawaited(_persistTunerMute());
+  }
+
+  Future<void> _persistTunerMute() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_tunerMutePrefsKey, _tunerMute);
+    } catch (_) {
+      // Mute still works for this session without stored preferences.
+    }
+  }
+
   @override
   void didUpdateWidget(covariant ToolsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -1345,6 +1375,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
   void dispose() {
     _pollTimer?.cancel();
     EngineChannel.setTunerEnabled(false);
+    EngineChannel.setTunerOutputMuted(false);
     EngineChannel.setMetronome(
       bpm: _bpm,
       level: _level / 100,
@@ -1356,7 +1387,13 @@ class _ToolsScreenState extends State<ToolsScreen> {
   Future<void> _syncTuner(bool active) async {
     _pollTimer?.cancel();
     _pollTimer = null;
-    await EngineChannel.setTunerEnabled(active);
+    if (active) {
+      await EngineChannel.setTunerOutputMuted(_tunerMute);
+      await EngineChannel.setTunerEnabled(true);
+    } else {
+      await EngineChannel.setTunerEnabled(false);
+      await EngineChannel.setTunerOutputMuted(false);
+    }
     if (!mounted || !active) {
       if (mounted) setState(() => _frequencyHz = 0);
       return;
@@ -1610,7 +1647,43 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 Text('450 Hz', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
               ],
             ),
-            const SizedBox(height: ToneSpacing.medium),
+            const SizedBox(height: ToneSpacing.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'MUTE OUTPUT',
+                        style: TextStyle(
+                          color: _slate2,
+                          fontSize: ToneTypeScale.caption,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      const SizedBox(height: ToneSpacing.micro),
+                      Text(
+                        _tunerMute
+                            ? 'Silences output while tuning.'
+                            : 'Output stays on while tuning.',
+                        style: const TextStyle(
+                          color: _slate2,
+                          fontSize: ToneTypeScale.caption,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  key: const ValueKey('tuner-mute-toggle'),
+                  value: _tunerMute,
+                  onChanged: _setTunerMute,
+                ),
+              ],
+            ),
+            const SizedBox(height: ToneSpacing.xs),
             if (!widget.controller.isRunning)
               OutlinedButton.icon(
                 onPressed: () => _ensureAudio(),

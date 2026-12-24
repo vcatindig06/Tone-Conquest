@@ -288,6 +288,10 @@ class MainActivity : FlutterActivity() {
                         "tunerFrequencyHz" -> result.success(
                             EngineNative.nativeTunerFrequencyHz().toDouble()
                         )
+                        "setTunerOutputMuted" -> {
+                            val muted = call.argument<Boolean>("muted") ?: false
+                            result.success(EngineNative.nativeSetTunerOutputMuted(muted) == 0)
+                        }
                         "setMetronome" -> {
                             val bpm = (call.argument<Double>("bpm") ?: 120.0).toFloat()
                             val level = (call.argument<Double>("level") ?: 0.25).toFloat()

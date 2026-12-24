@@ -194,6 +194,8 @@ namespace
             tuner.process(source, numSamples);
 
             const bool hasRightChannel = numOutputChannels > 1 && outputChannelData[1] != nullptr;
+            const bool muteOutput = tunerOutputMuted.load (std::memory_order_acquire)
+                && tuner.isEnabled();
             backingTrack.adoptPending();
 
             for (int done = 0; done < numSamples;)
@@ -209,6 +211,13 @@ namespace
                     chain.process (source != nullptr ? source + done : nullptr, left, right, chunk);
                 metronome.process(left, right, chunk, hasRightChannel);
                 backingTrack.process(left, right, chunk, hasRightChannel);
+
+                if (muteOutput)
+                {
+                    juce::FloatVectorOperations::clear(left, chunk);
+                    if (hasRightChannel)
+                        juce::FloatVectorOperations::clear(right, chunk);
+                }
 
                 /* Hand the processed block to the slow workers without waiting.
                  * The worker updates the level meter; the disk thread writes
@@ -343,6 +352,11 @@ namespace
         float tunerFrequencyHz() const noexcept
         {
             return tuner.frequencyHz();
+        }
+
+        void setTunerOutputMuted(bool muted) noexcept
+        {
+            tunerOutputMuted.store(muted, std::memory_order_release);
         }
 
         void setMetronome(float bpm, float level, bool enabled)
@@ -716,6 +730,7 @@ namespace
         tc::InputSelector inputSelector;
         tc::TestTone testTone;
         tc::GuitarTuner tuner;
+        std::atomic<bool> tunerOutputMuted { false };
         tc::Metronome metronome;
         float rightScratch[tc::ToneChain::maxBlockSize] {};
     };
@@ -1539,6 +1554,14 @@ extern "C"
     float tc_engine_tuner_frequency_hz(void)
     {
         return outputCallback.tunerFrequencyHz();
+    }
+
+    int tc_engine_set_tuner_output_muted(int muted)
+    {
+        if (muted != 0 && muted != 1)
+            return 1;
+        outputCallback.setTunerOutputMuted(muted == 1);
+        return 0;
     }
 
     int tc_engine_set_metronome(float bpm, float level, int enabled)

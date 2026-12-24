@@ -659,6 +659,17 @@ class EngineChannel {
     }
   }
 
+  static Future<bool> setTunerOutputMuted(bool muted) async {
+    try {
+      return await _channel.invokeMethod<bool>('setTunerOutputMuted', {
+            'muted': muted,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<bool> setMetronome({
     required double bpm,
     required double level,

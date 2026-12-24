@@ -38,6 +38,8 @@ final List<Map<String, Object?>> _mockAudioOutputs = [];
 final List<Map<Object?, Object?>> _mockAudioDeviceWrites = [];
 final List<Map<Object?, Object?>> _metronomeWrites = [];
 final List<Map<Object?, Object?>> _parameterWrites = [];
+final List<bool> _tunerEnabledWrites = [];
+final List<bool> _tunerMuteWrites = [];
 
 
 class _SeededRigShell extends StatelessWidget {
@@ -119,6 +121,8 @@ void main() {
     _mockAudioDeviceWrites.clear();
     _metronomeWrites.clear();
     _parameterWrites.clear();
+    _tunerEnabledWrites.clear();
+    _tunerMuteWrites.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_engineChannel, (call) async {
       switch (call.method) {
@@ -314,6 +318,10 @@ void main() {
           _testEngineRunning = false;
           return true;
         case 'setTunerEnabled':
+          _tunerEnabledWrites.add((call.arguments as Map)['enabled'] as bool? ?? false);
+          return true;
+        case 'setTunerOutputMuted':
+          _tunerMuteWrites.add((call.arguments as Map)['muted'] as bool? ?? false);
           return true;
         case 'tunerFrequencyHz':
           return 440.0;
@@ -664,6 +672,71 @@ void main() {
     expect(controller.backingTrackError, 'Backing track format is not supported.');
     expect(find.byKey(const ValueKey('backing-track-error')), findsOneWidget);
     expect(find.text('Backing track format is not supported.'), findsWidgets);
+  });
+
+  testWidgets('tuner mute silences output only while Tools is active',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Tools'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+
+    final muteSwitch = find.byKey(const ValueKey('tuner-mute-toggle'));
+    expect(tester.widget<Switch>(muteSwitch).value, isTrue);
+    expect(_tunerEnabledWrites.last, isTrue);
+    expect(_tunerMuteWrites.last, isTrue);
+
+    await tester.ensureVisible(muteSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(muteSwitch);
+    await tester.pump();
+    expect(tester.widget<Switch>(muteSwitch).value, isFalse);
+    expect(_tunerMuteWrites.last, isFalse);
+    expect(find.text('Output stays on while tuning.'), findsOneWidget);
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('tone_conquest_tuner_mute'), isFalse);
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(_tunerEnabledWrites.last, isFalse);
+    expect(_tunerMuteWrites.last, isFalse);
+  });
+
+  testWidgets('tuner mute restores a saved off setting and defaults on',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'tone_conquest_tuner_mute': false,
+    });
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Tools'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+
+    expect(tester.widget<Switch>(find.byKey(const ValueKey('tuner-mute-toggle'))).value, isFalse);
+    expect(_tunerMuteWrites.last, isFalse);
   });
 
   testWidgets('tuner supports A4 reference calibration',
