@@ -2205,14 +2205,26 @@ class ToneController extends ChangeNotifier {
     late TonePreset preset;
     if (_builtinPresets.containsKey(id) &&
         !_deletedBuiltinPresetIds.contains(id)) {
+      // Built-in presets are immutable templates: always take their rig
+      // content from the bundled definition so a stale or name-only saved
+      // copy can never replace the chain, parameters, and routing. Only the
+      // persisted name (from a rename) is honored.
+      final base = _builtinPresets[id]!;
+      String? persistedName;
       try {
         final raw = await _repository.load(id);
-        preset = TonePreset.fromJson(raw);
+        final decoded = jsonDecode(raw);
+        if (decoded is Map && decoded['name'] is String) {
+          final candidate = (decoded['name'] as String).trim();
+          if (candidate.isNotEmpty) persistedName = candidate;
+        }
       } catch (_) {
-        final base = _builtinPresets[id]!;
-        final override = _builtinPresetNameOverrides[id];
-        preset = override == null ? base : base.copyWith(name: override);
+        // Fall back to the in-memory override or the bundled name.
       }
+      final resolvedName = persistedName ?? _builtinPresetNameOverrides[id];
+      preset = resolvedName == null
+          ? base
+          : base.copyWith(name: resolvedName);
     } else {
       final raw = await _repository.load(id);
       preset = TonePreset.fromJson(raw);

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'brand.dart';
+import 'block_art.dart';
 
 import 'presets.dart';
 import 'routing_stage.dart';
@@ -1440,6 +1441,14 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       enabled: block.hasBypass ? controller.enabled(block.id) : true,
       selected: selected,
       icon: isOutput ? null : _blockIcon(block),
+      art: isOutput
+          ? null
+          : blockArt(
+              family: block.family,
+              name: block.name,
+              color: _routingColor(block),
+              size: 19,
+            ),
       output: isOutput,
     );
   }
@@ -2315,8 +2324,9 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                             ),
                                             child: Row(
                                               children: [
-                                                Icon(
-                                                  _blockIcon(block),
+                                                blockArt(
+                                                  family: block.family,
+                                                  name: block.name,
                                                   color: _routingColor(block),
                                                   size: 19,
                                                 ),
@@ -2572,8 +2582,9 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                   color: _rigCyan.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(ToneRadii.tile),
                 ),
-                child: Icon(
-                  _blockIcon(block),
+                child: blockArt(
+                  family: block.family,
+                  name: block.name,
                   color: _routingColor(block),
                   size: widget.fullScreen ? 23 : 19,
                 ),

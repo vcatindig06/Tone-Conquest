@@ -86,6 +86,7 @@ class RoutingStageBlock {
     required this.enabled,
     required this.selected,
     this.icon,
+    this.art,
     this.output = false,
   });
 
@@ -95,6 +96,7 @@ class RoutingStageBlock {
   final bool enabled;
   final bool selected;
   final IconData? icon;
+  final Widget? art;
   final bool output;
 }
 
@@ -405,6 +407,7 @@ class RoutingStage extends StatelessWidget {
                         enabled: block.enabled,
                         selected: true,
                         icon: block.icon,
+                        art: block.art,
                         output: block.output,
                       ),
                       onTap: () {},
@@ -1069,11 +1072,17 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
                               color: iconColor,
                               size: widget.size * (isCabinet ? 0.39 : 0.43),
                             )
-                          : Icon(
-                              value.icon,
-                              color: iconColor,
-                              size: widget.size * (isCabinet ? 0.39 : 0.43),
-                            ),
+                          : (value.art != null
+                              ? SizedBox(
+                                  width: widget.size * (isCabinet ? 0.39 : 0.43),
+                                  height: widget.size * (isCabinet ? 0.39 : 0.43),
+                                  child: value.art,
+                                )
+                              : Icon(
+                                  value.icon,
+                                  color: iconColor,
+                                  size: widget.size * (isCabinet ? 0.39 : 0.43),
+                                )),
                     ),
                   ],
                 ),

@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tone_conquest/brand.dart';
 import 'package:tone_conquest/main.dart';
 import 'package:tone_conquest/presets.dart';
+import 'package:tone_conquest/block_art.dart';
 
 const MethodChannel _engineChannel = MethodChannel('app.toneconquest/engine');
 bool _testEngineRunning = false;
@@ -2873,22 +2874,20 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
       expect(find.byKey(ValueKey('fx-chooser-item-$id')), findsNothing);
     }
 
-    final compIcon = tester.widget<Icon>(find.descendant(
+    final compArt = tester.widget<PedalArt>(find.descendant(
       of: find.byKey(const ValueKey('fx-chooser-item-compressor')),
-      matching: find.byType(Icon),
+      matching: find.byType(PedalArt),
     ).first);
-    final vintageIcon = tester.widget<Icon>(find.descendant(
+    final vintageArt = tester.widget<PedalArt>(find.descendant(
       of: find.byKey(const ValueKey('fx-chooser-item-compressor_vintage')),
-      matching: find.byType(Icon),
+      matching: find.byType(PedalArt),
     ).first);
-    final digitalIcon = tester.widget<Icon>(find.descendant(
+    final digitalArt = tester.widget<PedalArt>(find.descendant(
       of: find.byKey(const ValueKey('fx-chooser-item-compressor_digital')),
-      matching: find.byType(Icon),
+      matching: find.byType(PedalArt),
     ).first);
-    expect(compIcon.icon, vintageIcon.icon);
-    expect(compIcon.icon, digitalIcon.icon);
-    expect(compIcon.color, isNot(vintageIcon.color));
-    expect(vintageIcon.color, isNot(digitalIcon.color));
+    expect(compArt.color, isNot(vintageArt.color));
+    expect(vintageArt.color, isNot(digitalArt.color));
 
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('fx-chooser-family-Utility')),
