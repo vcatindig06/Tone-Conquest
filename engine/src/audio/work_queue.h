@@ -19,6 +19,7 @@
 #include <array>
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
@@ -226,13 +227,18 @@ namespace tc
         void processBlock (const AudioBlock& block) noexcept
         {
             float peak = 0.0f;
+            float sumSquares = 0.0f;
             float inputPeak = 0.0f;
             for (int i = 0; i < block.frames; ++i)
             {
                 peak = std::max (peak, std::abs (block.left[i]));
                 peak = std::max (peak, std::abs (block.right[i]));
+                sumSquares += block.left[i] * block.left[i];
+                sumSquares += block.right[i] * block.right[i];
                 inputPeak = std::max (inputPeak, std::abs (block.raw[i]));
             }
+            const float rms = std::sqrt (sumSquares / std::max (1, block.frames * 2));
+            const float crestFactor = peak / std::max (rms, 1.0e-6f);
 
             float current = peakLevel.load (std::memory_order_relaxed);
             while (peak > current
@@ -250,19 +256,28 @@ namespace tc
             {
             }
 
-            /* A simple sustained-high-level heuristic for feedback. */
-            if (peak >= 0.9f)
+            /* Feedback is a sustained, low-crest tone. Normal playing has
+             * transients and a much higher peak-to-RMS ratio, so it does not
+             * keep this streak alive. */
+            const float previousPeak = lastFeedbackPeak.load (std::memory_order_relaxed);
+            const bool stablePeak = previousPeak <= 1.0e-6f
+                || std::abs (peak - previousPeak) / std::max (previousPeak, 1.0e-6f) <= 0.20f;
+            lastFeedbackPeak.store (peak, std::memory_order_relaxed);
+
+            const bool feedbackCandidate = peak >= 0.75f
+                && crestFactor <= 2.2f
+                && stablePeak;
+
+            int streak = feedbackStreak.load (std::memory_order_relaxed);
+            if (feedbackCandidate)
             {
-                int streak = feedbackStreak.load (std::memory_order_relaxed);
                 if (streak < 100) ++streak;
-                feedbackStreak.store (streak, std::memory_order_relaxed);
             }
-            else
+            else if (peak < 0.5f || crestFactor > 3.0f)
             {
-                int streak = feedbackStreak.load (std::memory_order_relaxed);
                 if (streak > 0) --streak;
-                feedbackStreak.store (streak, std::memory_order_relaxed);
             }
+            feedbackStreak.store (streak, std::memory_order_relaxed);
             const float feedback = std::min (1.0f, feedbackStreak.load (std::memory_order_relaxed) / 20.0f);
             float currentFeedback = feedbackLevel.load (std::memory_order_relaxed);
             while (feedback > currentFeedback
@@ -296,6 +311,7 @@ namespace tc
         std::atomic<float> inputPeakLevel { 0.0f };
         std::atomic<float> feedbackLevel { 0.0f };
         std::atomic<int> feedbackStreak { 0 };
+        std::atomic<float> lastFeedbackPeak { 0.0f };
         std::atomic<std::uint64_t> droppedBlocks { 0 };
 
         CommandHandler commandHandler = nullptr;

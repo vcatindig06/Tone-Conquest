@@ -29,6 +29,9 @@ bool _mockBackingTrackLoaded = false;
 bool _mockBackingTrackPlaying = false;
 bool _mockBackingTrackLoop = true;
 double _mockBackingTrackVolume = 0.8;
+double _mockInputPeak = 0;
+double _mockFeedbackLevel = 0;
+final List<bool> _mockSafetyLimiterWrites = [];
 int _mockBackingTrackFrames = 0;
 int _mockBackingTrackPosition = 0;
 bool _mockBackingTrackSelectFails = false;
@@ -112,6 +115,9 @@ void main() {
     _mockBackingTrackPlaying = false;
     _mockBackingTrackLoop = true;
     _mockBackingTrackVolume = 0.8;
+    _mockInputPeak = 0;
+    _mockFeedbackLevel = 0;
+    _mockSafetyLimiterWrites.clear();
     _mockBackingTrackFrames = 0;
     _mockBackingTrackPosition = 0;
     _mockBackingTrackSelectFails = false;
@@ -341,6 +347,16 @@ void main() {
         case 'setChainOrder':
           return true;
         case 'takePeakLevel':
+          return 0.0;
+        case 'takeInputPeakLevel':
+          return _mockInputPeak;
+        case 'takeFeedbackLevel':
+          return _mockFeedbackLevel;
+        case 'setSafetyLimiter':
+          _mockSafetyLimiterWrites.add(
+            (call.arguments as Map)['enabled'] as bool? ?? false,
+          );
+          return true;
         case 'takeStudioGainReductionDb':
         case 'gateGainReductionDb':
           return 0.0;
@@ -3248,6 +3264,61 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     await controller.setParameter(79, 65);
     expect(controller.parameter(79), 65);
     controller.dispose();
+  });
+
+  testWidgets('safety monitor shows input, output, and feedback telemetry',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    _testEngineRunning = true;
+    _mockInputPeak = 0.995;
+    _mockFeedbackLevel = 0.8;
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await controller.connect();
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('Real-time safety'), findsOneWidget);
+    expect(find.text('100% · CLIP'), findsOneWidget);
+    expect(find.text('High'), findsOneWidget);
+    expect(find.byKey(const ValueKey('safety-warning')), findsOneWidget);
+  });
+
+  testWidgets('safety limiter toggle calls the engine and updates state',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('On · tanh soft clip at 0 dBFS'), findsOneWidget);
+    final limiterSwitch = find.byKey(const ValueKey('safety-limiter-switch'));
+    await tester.ensureVisible(limiterSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(limiterSwitch);
+    await tester.pumpAndSettle();
+
+    expect(_mockSafetyLimiterWrites, contains(false));
+    expect(find.text('Off'), findsOneWidget);
   });
 }
 
