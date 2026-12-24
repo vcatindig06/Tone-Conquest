@@ -972,6 +972,11 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
     final iconColor = Colors.white.withValues(
       alpha: value.enabled ? 0.96 : 0.30,
     );
+    final id = value.id;
+    final isCabinet = id == 'amp' ||
+        id.startsWith('amp_') ||
+        id == 'nam_amp' ||
+        id.startsWith('cab_');
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -1017,24 +1022,30 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
                 splashColor: color.withValues(alpha: 0.24),
                 child: Stack(
                   children: [
-                    Center(
-                      child: value.output
-                          ? _FadersIcon(color: iconColor, size: widget.size * 0.5)
-                          : Icon(value.icon, color: iconColor, size: widget.size * 0.5),
-                    ),
-                    Positioned(
-                      right: 5,
-                      bottom: 5,
-                      child: Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: value.enabled
-                              ? _stageLit
-                              : Colors.white.withValues(alpha: 0.28),
-                          shape: BoxShape.circle,
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          painter: _PedalTilePainter(
+                            color: color,
+                            enabled: value.enabled,
+                            selected: value.selected,
+                            cabinet: isCabinet,
+                          ),
                         ),
                       ),
+                    ),
+                    Align(
+                      alignment: Alignment(0, isCabinet ? 0.06 : -0.08),
+                      child: value.output
+                          ? _FadersIcon(
+                              color: iconColor,
+                              size: widget.size * (isCabinet ? 0.39 : 0.43),
+                            )
+                          : Icon(
+                              value.icon,
+                              color: iconColor,
+                              size: widget.size * (isCabinet ? 0.39 : 0.43),
+                            ),
                     ),
                   ],
                 ),
@@ -1045,6 +1056,152 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
       ),
     );
   }
+}
+
+/// Paints the reference pedal-board details inside each grid tile: a warm
+/// metallic faceplate, status LED, footswitch, or cabinet grille.
+class _PedalTilePainter extends CustomPainter {
+  const _PedalTilePainter({
+    required this.color,
+    required this.enabled,
+    required this.selected,
+    required this.cabinet,
+  });
+
+  final Color color;
+  final bool enabled;
+  final bool selected;
+  final bool cabinet;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final accent = enabled ? color : const Color(0xFF4B5B6E);
+    final plateHeight = (h * 0.23).clamp(9.0, 14.0).toDouble();
+
+    final plate = RRect.fromRectAndRadius(
+      Rect.fromLTWH(2.5, 2.5, w - 5, plateHeight - 2.5),
+      const Radius.circular(4),
+    );
+    canvas.drawRRect(
+      plate,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: enabled ? 0.14 : 0.05),
+            Colors.white.withValues(alpha: 0.02),
+          ],
+        ).createShader(plate.outerRect),
+    );
+    canvas.drawLine(
+      Offset(4, plateHeight),
+      Offset(w - 4, plateHeight),
+      Paint()
+        ..color = accent.withValues(alpha: enabled ? 0.62 : 0.22)
+        ..strokeWidth = 1.1
+        ..strokeCap = StrokeCap.round,
+    );
+
+    final screw = Paint()..color = Colors.white.withValues(alpha: enabled ? 0.32 : 0.14);
+    canvas.drawCircle(const Offset(6, 6.2), 1.15, screw);
+    canvas.drawCircle(Offset(w - 6, 6.2), 1.15, screw);
+
+    if (cabinet) {
+      final grille = Rect.fromLTWH(w * 0.18, plateHeight + 3, w * 0.64, h - plateHeight - 8);
+      final grilleRRect = RRect.fromRectAndRadius(grille, const Radius.circular(3));
+      canvas.drawRRect(
+        grilleRRect,
+        Paint()..color = const Color(0xFF060B12).withValues(alpha: 0.82),
+      );
+      canvas.save();
+      canvas.clipRRect(grilleRRect);
+      final grilleLine = Paint()
+        ..color = accent.withValues(alpha: enabled ? 0.25 : 0.10)
+        ..strokeWidth = 0.8;
+      for (var y = grille.top + 2; y < grille.bottom; y += 3.0) {
+        canvas.drawLine(Offset(grille.left, y), Offset(grille.right, y), grilleLine);
+      }
+      canvas.drawLine(
+        Offset(w / 2, grille.top),
+        Offset(w / 2, grille.bottom),
+        grilleLine,
+      );
+      canvas.restore();
+      canvas.drawRRect(
+        grilleRRect,
+        Paint()
+          ..color = accent.withValues(alpha: enabled ? 0.40 : 0.16)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8,
+      );
+      canvas.drawLine(
+        Offset(w * 0.28, h - 4),
+        Offset(w * 0.72, h - 4),
+        Paint()
+          ..color = accent.withValues(alpha: enabled ? 0.52 : 0.20)
+          ..strokeWidth = 1.2
+          ..strokeCap = StrokeCap.round,
+      );
+    } else {
+      final switchCenter = Offset(w / 2, h - 8);
+      const outerRadius = 4.8;
+      canvas.drawCircle(
+        switchCenter,
+        outerRadius,
+        Paint()..color = const Color(0xFF0A121C),
+      );
+      canvas.drawCircle(
+        switchCenter,
+        outerRadius,
+        Paint()
+          ..color = accent.withValues(alpha: enabled ? 0.68 : 0.25)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.1,
+      );
+      canvas.drawCircle(
+        switchCenter,
+        outerRadius * 0.55,
+        Paint()
+          ..color = enabled
+              ? accent.withValues(alpha: 0.58)
+              : const Color(0xFF1A2533),
+      );
+      canvas.drawCircle(
+        switchCenter,
+        outerRadius * 0.22,
+        Paint()..color = Colors.white.withValues(alpha: enabled ? 0.38 : 0.12),
+      );
+    }
+
+    final led = Offset(w - 8, 5.6);
+    if (enabled) {
+      canvas.drawCircle(led, 5.5, Paint()..color = _stageLit.withValues(alpha: 0.22));
+      canvas.drawCircle(led, 2.2, Paint()..color = _stageLit);
+    } else {
+      canvas.drawCircle(led, 2.2, Paint()..color = const Color(0xFF2A3A4A));
+    }
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(1, 1, w - 2, h - 2),
+        const Radius.circular(8),
+      ),
+      Paint()
+        ..color = Colors.white.withValues(alpha: selected ? 0.16 : 0.05)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PedalTilePainter oldDelegate) =>
+      oldDelegate.color != color ||
+      oldDelegate.enabled != enabled ||
+      oldDelegate.selected != selected ||
+      oldDelegate.cabinet != cabinet;
 }
 
 class _AddTile extends StatelessWidget {

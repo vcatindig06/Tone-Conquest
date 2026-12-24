@@ -2495,9 +2495,18 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
         margin: const EdgeInsets.symmetric(horizontal: ToneSpacing.xxs, vertical: ToneSpacing.xxs),
         padding: EdgeInsets.all(widget.fullScreen ? ToneSpacing.sm : ToneSpacing.xs - ToneSpacing.hairline),
         decoration: BoxDecoration(
-          color: _rigCard,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color.lerp(_rigCard, _routingColor(block), 0.08)!,
+              _rigCard,
+            ],
+          ),
           borderRadius: BorderRadius.circular(ToneRadii.medium),
-          border: Border.all(color: const Color(0x1FFFFFFF)),
+          border: Border.all(
+            color: _routingColor(block).withValues(alpha: 0.24),
+          ),
         ),
         child: _BottomParameter(
           id: id,
@@ -4195,15 +4204,18 @@ class _StepButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: const Color(0xFF111B28),
-        borderRadius: BorderRadius.circular(6),
+        color: const Color(0xFF0E1724),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(6),
+          side: const BorderSide(color: Color(0x24FFFFFF)),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: SizedBox(
-            width: 24,
-            height: 28,
-            child: Icon(icon, size: 15, color: _rigMuted),
+            width: 26,
+            height: 30,
+            child: Icon(icon, size: 16, color: _rigMuted),
           ),
         ),
       ),
@@ -4287,32 +4299,36 @@ class _SmartKnobState extends State<_SmartKnob> {
         final available = constraints.hasBoundedHeight
             ? math.min(constraints.maxWidth, constraints.maxHeight)
             : constraints.maxWidth;
-        final size = available.clamp(38.0, 56.0).toDouble();
+        final size = available.clamp(38.0, 58.0).toDouble();
         return Center(
-          child: SizedBox.square(
-            dimension: size,
-            child: Listener(
-              onPointerSignal: (event) {
-                if (event is PointerScrollEvent) {
-                  _setValue(widget.value - event.scrollDelta.dy * 0.6);
-                }
-              },
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onPanStart: (_) => _dragValue = widget.value,
-                onPanUpdate: (details) {
-                  final next = (_dragValue ?? widget.value) -
-                      details.delta.dy * 0.65 +
-                      details.delta.dx * 0.35;
-                  _dragValue = next.clamp(0.0, 100.0).toDouble();
-                  _setValue(_dragValue!);
+          child: Semantics(
+            label: 'Rotary control',
+            value: widget.value.round().toString(),
+            child: SizedBox.square(
+              dimension: size,
+              child: Listener(
+                onPointerSignal: (event) {
+                  if (event is PointerScrollEvent) {
+                    _setValue(widget.value - event.scrollDelta.dy * 0.6);
+                  }
                 },
-                onPanEnd: (_) => _dragValue = null,
-                onPanCancel: () => _dragValue = null,
-                child: CustomPaint(
-                  painter: _KnobPainter(
-                    value: widget.value,
-                    color: widget.color,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onPanStart: (_) => _dragValue = widget.value,
+                  onPanUpdate: (details) {
+                    final next = (_dragValue ?? widget.value) -
+                        details.delta.dy * 0.65 +
+                        details.delta.dx * 0.35;
+                    _dragValue = next.clamp(0.0, 100.0).toDouble();
+                    _setValue(_dragValue!);
+                  },
+                  onPanEnd: (_) => _dragValue = null,
+                  onPanCancel: () => _dragValue = null,
+                  child: CustomPaint(
+                    painter: _KnobPainter(
+                      value: widget.value,
+                      color: widget.color,
+                    ),
                   ),
                 ),
               ),
@@ -4336,26 +4352,44 @@ class _KnobPainter extends CustomPainter {
     final radius = size.shortestSide / 2;
     const start = math.pi * 0.75;
     const sweep = math.pi * 1.5;
-    final ringRadius = radius - 3.5;
-    final ringRect = Rect.fromCircle(center: center, radius: ringRadius);
-    final background = Paint()
+    final normalized = (value / 100).clamp(0.0, 1.0).toDouble();
+    final trackRadius = radius - 4.0;
+
+    const segments = 32;
+    final trackPaint = Paint()
       ..color = const Color(0xFF263345)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 4
+      ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round;
-    final active = Paint()
+    final activePaint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 4
+      ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round;
-    canvas.drawArc(ringRect, start, sweep, false, background);
-    canvas.drawArc(ringRect, start, sweep * (value / 100), false, active);
+    for (var segment = 0; segment < segments; segment++) {
+      final t0 = segment / segments;
+      final t1 = (segment + 1) / segments;
+      final a0 = start + sweep * t0;
+      final a1 = start + sweep * t1;
+      final p0 = center + Offset(math.cos(a0), math.sin(a0)) * trackRadius;
+      final p1 = center + Offset(math.cos(a1), math.sin(a1)) * trackRadius;
+      canvas.drawLine(p0, p1, t0 <= normalized ? activePaint : trackPaint);
+    }
 
-    final bodyRadius = radius * 0.56;
+    final bodyRadius = radius * 0.60;
     canvas.drawCircle(
       center,
       bodyRadius,
-      Paint()..color = const Color(0xFF101A27),
+      Paint()..color = const Color(0xFF0A121C),
+    );
+    canvas.drawCircle(
+      center,
+      bodyRadius - 1,
+      Paint()
+        ..shader = RadialGradient(
+          colors: const [Color(0xFF24354B), Color(0xFF0D1724)],
+          stops: const [0.0, 1.0],
+        ).createShader(Rect.fromCircle(center: center, radius: bodyRadius)),
     );
     canvas.drawCircle(
       center,
@@ -4363,20 +4397,26 @@ class _KnobPainter extends CustomPainter {
       Paint()
         ..color = const Color(0xFF3A4E66)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2,
+        ..strokeWidth = 1.3,
     );
 
-    final angle = start + sweep * (value / 100);
+    final angle = start + sweep * normalized;
     final direction = Offset(math.cos(angle), math.sin(angle));
     canvas.drawLine(
-      center + direction * bodyRadius * 0.25,
+      center + direction * bodyRadius * 0.22,
       center + direction * bodyRadius * 0.82,
       Paint()
         ..color = color
-        ..strokeWidth = 2.6
+        ..strokeWidth = 2.8
         ..strokeCap = StrokeCap.round,
     );
-    canvas.drawCircle(center, 2.2, Paint()..color = color);
+    canvas.drawCircle(
+      center + direction * bodyRadius * 0.82,
+      1.8,
+      Paint()..color = color,
+    );
+    canvas.drawCircle(center, 2.2, Paint()..color = const Color(0xFF1B2A3C));
+    canvas.drawCircle(center, 1.0, Paint()..color = Colors.white.withValues(alpha: 0.35));
   }
 
   @override
@@ -4402,40 +4442,28 @@ class _SmartBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       key: ValueKey('rig-smart-bar-$id'),
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        IconButton(
+        _StepButton(
           key: const ValueKey('rig-step-down'),
-          onPressed: () => onChanged((value - 1).clamp(0.0, 100.0)),
-          icon: const Icon(Icons.remove_rounded, size: 16),
-          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-          padding: EdgeInsets.zero,
+          icon: Icons.remove_rounded,
+          tooltip: 'Decrease',
+          onTap: () => onChanged((value - 1).clamp(0.0, 100.0)),
         ),
         Expanded(
-          child: Container(
-            height: 10,
-            margin: const EdgeInsets.symmetric(horizontal: ToneSpacing.xs),
-            decoration: BoxDecoration(
-              color: const Color(0xFF263345),
-              borderRadius: BorderRadius.circular(ToneRadii.pill),
-            ),
-            child: FractionallySizedBox(
-              alignment: Alignment.centerLeft,
-              widthFactor: (value / 100).clamp(0.0, 1.0),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(ToneRadii.pill),
-                ),
-              ),
+          child: Center(
+            child: _SmartKnob(
+              value: value,
+              color: color,
+              onChanged: onChanged,
             ),
           ),
         ),
-        IconButton(
+        _StepButton(
           key: const ValueKey('rig-step-up'),
-          onPressed: () => onChanged((value + 1).clamp(0.0, 100.0)),
-          icon: const Icon(Icons.add_rounded, size: 16),
-          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-          padding: EdgeInsets.zero,
+          icon: Icons.add_rounded,
+          tooltip: 'Increase',
+          onTap: () => onChanged((value + 1).clamp(0.0, 100.0)),
         ),
       ],
     );
