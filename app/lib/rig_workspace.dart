@@ -165,13 +165,13 @@ const _RigBlock _sidechainGateBlock = _RigBlock(
 );
 const _RigBlock _compressorBlock = _RigBlock(
   id: 'compressor',
-  name: 'Compressor',
+  name: 'Optical Compressor',
   family: 'Dynamics',
   icon: Icons.compress_rounded,
   model: 'Optical Compressor',
   nativeStage: 2,
   parameterIds: [2, 3, 4, 5, 6, 7],
-  labels: ['Sensitivity', 'Recovery', 'Memory', 'Low-End Reject', 'Output Trim', 'Parallel'],
+  labels: ['Sensitivity', 'Recovery', 'Memory', 'HPF', 'Output Trim', 'Parallel'],
 );
 const _RigBlock _vintageCompressorBlock = _RigBlock(
   id: 'compressor_vintage',
@@ -228,7 +228,7 @@ const _RigBlock _ampBlock = _RigBlock(
   name: 'Clean Amp',
   family: 'Amp',
   icon: Icons.speaker_rounded,
-  model: 'Clearroom Clean',
+  model: 'Clean Amp',
   nativeStage: 5,
   parameterIds: [11, 12, 13, 14, 15, 89, 16],
   labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Bright', 'Master'],
@@ -241,7 +241,7 @@ const _RigBlock _namAmpBlock = _RigBlock(
   model: 'Neural Amp Modeler capture',
   nativeStage: 66,
   parameterIds: [394, 395, 396, 397, 398, 399, 400],
-  labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Low Cut', 'High Cut', 'Volume'],
+  labels: ['Gain', 'Bass', 'Mid', 'Treble', 'HPF', 'LPF', 'Volume'],
 );
 const _RigBlock _chimeCabBlock = _RigBlock(
   id: 'cab_chime',
@@ -251,7 +251,7 @@ const _RigBlock _chimeCabBlock = _RigBlock(
   model: 'Chime 2x12',
   nativeStage: 20,
   parameterIds: [95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107],
-  labels: ['Low Cut', 'High Cut', 'Chime', 'Speaker Edge', 'Room', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
+  labels: ['HPF', 'LPF', 'Chime', 'Speaker Edge', 'Room', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
 );
 const _RigBlock _americanCabBlock = _RigBlock(
   id: 'cab_american',
@@ -261,7 +261,7 @@ const _RigBlock _americanCabBlock = _RigBlock(
   model: 'American 1x12',
   nativeStage: 21,
   parameterIds: [108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120],
-  labels: ['Low Cut', 'High Cut', 'Body', 'Tightness', 'Room', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
+  labels: ['HPF', 'LPF', 'Body', 'Tightness', 'Room', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
 );
 const _RigBlock _britishCabBlock = _RigBlock(
   id: 'cab_british',
@@ -271,7 +271,7 @@ const _RigBlock _britishCabBlock = _RigBlock(
   model: 'British 4x12',
   nativeStage: 22,
   parameterIds: [121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133],
-  labels: ['Low Cut', 'High Cut', 'Resonance', 'Thump', 'Bite', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
+  labels: ['HPF', 'LPF', 'Resonance', 'Thump', 'Bite', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
 );
 const _RigBlock _studioCompressorBlock = _RigBlock(
   id: 'compressor_studio',
@@ -390,7 +390,7 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _RigBlock(id: 'reverb_plate', name: 'Plate ST', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Stereo plate reverb', nativeStage: 33, parameterIds: [233, 234, 235, 236, 237, 238, 239, 240], labels: ['Decay', 'Pre-Delay', 'Damping', 'Diffusion', 'Modulation', 'Metal', 'Stereo Width', 'Mix']),
     _RigBlock(id: 'reverb_spring', name: 'Spring ST', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Stereo spring reverb', nativeStage: 34, parameterIds: [241, 242, 243, 244, 245, 246, 247], labels: ['Dwell', 'Decay', 'Drip', 'Tone', 'Spring Resonance', 'Stereo Width', 'Mix']),
     _RigBlock(id: 'reverb_shimmer', name: 'Shimmer', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Shimmer reverb', nativeStage: 35, parameterIds: [248, 249, 250, 251, 252, 253, 254, 255], labels: ['Decay', 'Pre-Delay', 'Pitch Shift', 'Shimmer Level', 'Tone', 'Diffusion', 'Stereo Width', 'Mix']),
-    _RigBlock(id: 'reverb_cloud', name: 'Cloud', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Cloud reverb', nativeStage: 36, parameterIds: [256, 257, 258, 259, 260, 261, 262, 263], labels: ['Decay', 'Density', 'Diffusion', 'Modulation Depth', 'Low Cut', 'High Cut', 'Freeze', 'Mix']),
+    _RigBlock(id: 'reverb_cloud', name: 'Cloud', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Cloud reverb', nativeStage: 36, parameterIds: [256, 257, 258, 259, 260, 261, 262, 263], labels: ['Decay', 'Density', 'Diffusion', 'Modulation Depth', 'HPF', 'LPF', 'Freeze', 'Mix']),
     _RigBlock(id: 'reverb_bloom', name: 'Bloom ST', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Blooming stereo reverb', nativeStage: 37, parameterIds: [264, 265, 266, 267, 268, 269, 270, 271, 272], labels: ['Bloom Time', 'Decay', 'Pre-Delay', 'Bloom Amount', 'Diffusion', 'Modulation Depth', 'Tone', 'Stereo Width', 'Mix']),
   ],
   'Delay': [
@@ -402,7 +402,7 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
   ],
   'Modulation': [
     _RigBlock(id: 'mod_chorus', name: 'Stereo Chorus', family: 'Modulation', icon: Icons.waves_rounded, model: 'Stereo Chorus', nativeStage: 42, parameterIds: [328, 329, 330, 331, 332, 333, 334, 335], labels: ['Rate', 'Depth', 'Delay', 'Feedback', 'Width', 'Tone', 'Mix', 'Sync']),
-    _RigBlock(id: 'mod_flanger', name: 'Flanger', family: 'Modulation', icon: Icons.waves_rounded, model: 'Flanger', nativeStage: 43, parameterIds: [336, 337, 338, 339, 340, 341, 342, 343], labels: ['Rate', 'Depth', 'Manual', 'Feedback', 'Low Cut', 'High Cut', 'Mix', 'Sync']),
+    _RigBlock(id: 'mod_flanger', name: 'Flanger', family: 'Modulation', icon: Icons.waves_rounded, model: 'Flanger', nativeStage: 43, parameterIds: [336, 337, 338, 339, 340, 341, 342, 343], labels: ['Rate', 'Depth', 'Manual', 'Feedback', 'HPF', 'LPF', 'Mix', 'Sync']),
     _RigBlock(id: 'mod_phaser', name: 'Phaser', family: 'Modulation', icon: Icons.waves_rounded, model: 'Phaser', nativeStage: 44, parameterIds: [344, 345, 346, 347, 348, 349, 350, 351], labels: ['Rate', 'Depth', 'Stages', 'Feedback', 'Center Frequency', 'Stereo Width', 'Mix', 'Sync']),
     _RigBlock(id: 'mod_tremolo', name: 'Tremolo', family: 'Modulation', icon: Icons.waves_rounded, model: 'Tremolo', nativeStage: 45, parameterIds: [352, 353, 354, 355, 356, 357, 358], labels: ['Rate', 'Depth', 'Waveform', 'Symmetry', 'Stereo Phase', 'Level', 'Sync']),
     _RigBlock(id: 'mod_vibrato', name: 'Vibrato', family: 'Modulation', icon: Icons.waves_rounded, model: 'Vibrato', nativeStage: 46, parameterIds: [359, 360, 361, 362, 363, 364, 365], labels: ['Rate', 'Pitch Depth', 'Waveform', 'Stereo Width', 'Tone', 'Mix', 'Sync']),
@@ -1007,6 +1007,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         families: _fxFamilies,
         catalog: _fxCatalog,
         initialFamily: initialFamily ?? _selectedFamily,
+        controller: widget.controller,
       ),
     );
     if (!mounted || block == null) return;
@@ -1078,7 +1079,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     // A saved preset in the current slot is not active until it is loaded.
     return _PresetEntry(
       id: null,
-      name: _draftPresetNames[slot] ?? entry.code,
+      name: _draftPresetNames[slot] ?? entry.name,
       code: entry.code,
       bank: entry.bank,
       slot: slot,
@@ -1937,11 +1938,13 @@ class _FxChooserDialog extends StatefulWidget {
     required this.families,
     required this.catalog,
     required this.initialFamily,
+    required this.controller,
   });
 
   final List<_FxFamily> families;
   final Map<String, List<_RigBlock>> catalog;
   final String initialFamily;
+  final ToneController controller;
 
   @override
   State<_FxChooserDialog> createState() => _FxChooserDialogState();
@@ -2116,6 +2119,22 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                     ),
                   ),
                   const SizedBox(height: ToneSpacing.dense),
+                  if (_family == 'NAM')
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: ToneSpacing.dense),
+                      child: FilledButton.tonalIcon(
+                        onPressed: () async {
+                          try {
+                            await widget.controller.selectNamModel();
+                          } catch (_) {}
+                          if (context.mounted) {
+                            Navigator.of(context).pop(_namAmpBlock);
+                          }
+                        },
+                        icon: const Icon(Icons.file_upload_outlined, size: 17),
+                        label: const Text('Upload NAM'),
+                      ),
+                    ),
                   Expanded(
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2600,87 +2619,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 ),
             ],
           ),
-          if (isNamAmp) ...[
-            const Divider(height: 18, color: Color(0x1AFFFFFF)),
-            Row(
-              children: [
-                const Icon(Icons.memory_rounded, color: _rigTeal, size: 18),
-                const SizedBox(width: ToneSpacing.inline),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        controller.namModelName ?? 'No NAM capture selected',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w600),
-                      ),
-                      Text(
-                        controller.namModelStatusLabel,
-                        key: const ValueKey('nam-model-runtime-status'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: controller.namModelLoaded
-                              ? _rigTeal
-                              : controller.namModelNeedsAttention
-                                  ? const Color(0xFFFFC36B)
-                                  : _rigMuted,
-                          fontSize: ToneTypeScale.micro,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (controller.namModelBusy)
-                  const SizedBox(width: ToneControlMetrics.progressIndicator, height: ToneControlMetrics.progressIndicator, child: CircularProgressIndicator(strokeWidth: 2))
-                else if (controller.namModelNeedsAttention)
-                  TextButton(
-                    key: const ValueKey('nam-model-retry'),
-                    onPressed: controller.reloadSelectedNamModel,
-                    child: const Text('Retry'),
-                  ),
-                if (!controller.namModelBusy && controller.namModelName != null)
-                  TextButton(
-                    onPressed: controller.unloadNamModel,
-                    child: const Text('Unload'),
-                  ),
-                const SizedBox(width: ToneSpacing.tight),
-                FilledButton.tonalIcon(
-                  onPressed: controller.namModelBusy ? null : () => controller.selectNamModel(),
-                  icon: const Icon(Icons.folder_open_rounded, size: 17),
-                  label: Text(controller.namModelName == null ? 'Load NAM' : 'Change'),
-                ),
-              ],
-            ),
-            if (controller.namModelNeedsAttention)
-              Padding(
-                padding: const EdgeInsets.only(top: ToneSpacing.tight),
-                child: Text(
-                  controller.namModelInactiveHint,
-                  key: const ValueKey('nam-model-inactive-hint'),
-                  style: const TextStyle(
-                    color: Color(0xFFFFC36B),
-                    fontSize: ToneTypeScale.caption,
-                  ),
-                ),
-              ),
-            if (controller.namModelError != null)
-              Padding(
-                padding: const EdgeInsets.only(top: ToneSpacing.tight),
-                child: Text(
-                  controller.namModelError!,
-                  key: const ValueKey('nam-model-error'),
-                  style: const TextStyle(
-                    color: Color(0xFFFF8B80),
-                    fontSize: ToneTypeScale.caption,
-                  ),
-                ),
-              ),
-          ],
+
           if (isGate && !widget.fullScreen) ...[
             const SizedBox(height: ToneSpacing.xxs),
             Row(
@@ -3033,15 +2972,13 @@ class _BottomParameter extends StatelessWidget {
 
   String get _displayValue {
     if (id >= 394 && id <= 397) {
-      final db = (value - 50) * 0.24;
-      return '${db > 0 ? '+' : ''}${db.toStringAsFixed(1)} dB';
+      return value.round().toString() + '%';
     }
     if (id == 398) {
-      return (20 * math.pow(25, value / 100)).round().toString() + ' Hz';
+      return (20 + value * 2.8).round().toString() + ' Hz';
     }
     if (id == 399) {
-      final frequency = 2000 * math.pow(10, value / 100);
-      return (frequency / 1000).toStringAsFixed(1) + ' kHz';
+      return (5 + value * 0.13).toStringAsFixed(1) + ' kHz';
     }
     if (id == 400) {
       final db = -18 + value * 0.30;
@@ -3154,8 +3091,11 @@ class _BottomParameter extends StatelessWidget {
     if (id == 86) return (value * 5).round().toString() + ' ms';
     if (id == 87) return (5 + value * 9.95).round().toString() + ' ms';
     if (id == 88) return (value * 0.8).toStringAsFixed(1) + ' dB';
-    if ((id >= 12 && id <= 15) || (id >= 18 && id <= 26)) {
+    if (id >= 18 && id <= 26) {
       return ((value - 50) * 0.24).toStringAsFixed(1) + ' dB';
+    }
+    if (id >= 12 && id <= 15) {
+      return value.round().toString() + '%';
     }
     if (id == 27) return (40 + value * 9.6).round().toString() + ' ms';
     if (id == 95 || id == 108 || id == 121) return (20 + value / 100 * 480).round().toString() + ' Hz';
@@ -4598,5 +4538,301 @@ void _showRigNotice(BuildContext context, String message) {
   );
 }
 
-typedef SceneModeScreen = RigWorkspaceScreen;
-typedef StompModeScreen = RigWorkspaceScreen;
+_RigBlock? _rigBlockById(String? id) {
+  if (id == null) return null;
+  if (id == 'input') return _inputBlock;
+  for (final family in _fxCatalog.values) {
+    for (final block in family) {
+      if (block.id == id) return block;
+    }
+  }
+  return null;
+}
+
+bool _rigAssignmentMatches(String assignment, _RigBlock block) {
+  if (assignment == 'gate') {
+    return block.id == 'gate' || block.id.startsWith('gate_');
+  }
+  if (assignment == 'cab') return block.family == 'Cab';
+  if (assignment == 'eq') return block.family == 'EQ';
+  return assignment == block.id;
+}
+
+class SceneModeScreen extends StatefulWidget {
+  const SceneModeScreen({
+    super.key,
+    required this.controller,
+    this.initialChain,
+    this.onModeChange,
+  });
+
+  final ToneController controller;
+  final List<String?>? initialChain;
+  final ValueChanged<RigMode>? onModeChange;
+
+  @override
+  State<SceneModeScreen> createState() => _SceneModeScreenState();
+}
+
+class _SceneModeScreenState extends State<SceneModeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_rebuild);
+    if (widget.initialChain != null) {
+      widget.controller.updateRigState(chainLayout: widget.initialChain);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_rebuild);
+    super.dispose();
+  }
+
+  void _rebuild() => setState(() {});
+
+  Future<void> _selectScene(int index) async {
+    final controller = widget.controller;
+    final scenes = controller.scenes;
+    final snapshot = index < scenes.length ? scenes[index] : null;
+    if (snapshot == null) {
+      final newScene = PresetScene(
+        parameters: controller.captureParameterState(),
+        enabled: controller.captureEnabledState(),
+      );
+      final updated = List<PresetScene?>.from(scenes);
+      while (updated.length <= index) updated.add(null);
+      updated[index] = newScene;
+      controller.updateRigState(scenes: updated, activeScene: index);
+    } else {
+      await controller.applyState(
+        parameters: snapshot.parameters,
+        enabledStates: snapshot.enabled,
+      );
+      controller.updateRigState(activeScene: index);
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Scene Mode')),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Quad Cortex style scenes',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: GridView.builder(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                ),
+                itemCount: 8,
+                itemBuilder: (context, i) {
+                  final active = controller.activeScene == i;
+                  final has = i < controller.scenes.length &&
+                      controller.scenes[i] != null;
+                  final name = has
+                      ? 'Scene ${String.fromCharCode(65 + i)}'
+                      : 'Empty ${String.fromCharCode(65 + i)}';
+                  return GestureDetector(
+                    onTap: () => _selectScene(i),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: active
+                            ? const Color(0xFFF07832)
+                            : const Color(0xFF172433),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: active
+                              ? const Color(0xFFFFFFFF)
+                              : has
+                                  ? const Color(0xFF50ACB8)
+                                  : Colors.white24,
+                          width: active ? 2 : 1,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        name,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: active ? FontWeight.w900 : FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class StompModeScreen extends StatefulWidget {
+  const StompModeScreen({
+    super.key,
+    required this.controller,
+    this.initialChain,
+    this.onModeChange,
+  });
+
+  final ToneController controller;
+  final List<String?>? initialChain;
+  final ValueChanged<RigMode>? onModeChange;
+
+  @override
+  State<StompModeScreen> createState() => _StompModeScreenState();
+}
+
+class _StompModeScreenState extends State<StompModeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_rebuild);
+    if (widget.initialChain != null) {
+      widget.controller.updateRigState(chainLayout: widget.initialChain);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_rebuild);
+    super.dispose();
+  }
+
+  void _rebuild() => setState(() {});
+
+  List<String> _blocksForSwitch(int index) {
+    final result = <String>[];
+    final assignments = index < widget.controller.stompAssignments.length
+        ? widget.controller.stompAssignments[index]
+        : const <String>[];
+    for (final assignment in assignments) {
+      for (final slotId in widget.controller.chainLayout) {
+        if (slotId == null || result.contains(slotId)) continue;
+        final block = _rigBlockById(slotId);
+        if (block == null || !block.hasBypass) continue;
+        if (_rigAssignmentMatches(assignment, block)) {
+          result.add(slotId);
+        }
+      }
+    }
+    return result;
+  }
+
+  Future<void> _toggle(int index) async {
+    final controller = widget.controller;
+    final blocks = _blocksForSwitch(index);
+    if (blocks.isEmpty) return;
+    final enable = blocks.every((id) => !controller.enabled(id));
+    for (final id in blocks) {
+      await controller.setEnabled(id, enable);
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Stomp Mode')),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Quad Cortex style stomps',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: GridView.builder(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                ),
+                itemCount: 8,
+                itemBuilder: (context, i) {
+                  final blocks = _blocksForSwitch(i);
+                  final on = blocks.any((id) => controller.enabled(id));
+                  final labels = blocks
+                      .map((id) => _rigBlockById(id)?.name ?? id)
+                      .join(', ');
+                  return GestureDetector(
+                    onTap: () => _toggle(i),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: on
+                            ? const Color(0xFF50ACB8)
+                            : const Color(0xFF172433),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: on
+                              ? const Color(0xFFFFFFFF)
+                              : Colors.white24,
+                          width: on ? 2 : 1,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.all(8),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Switch ${String.fromCharCode(65 + i)}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            on ? 'ON' : 'OFF',
+                            style: TextStyle(
+                              color: on ? Colors.white : Colors.white54,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          if (labels.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              labels,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

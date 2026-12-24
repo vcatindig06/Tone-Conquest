@@ -387,13 +387,11 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
         ),
       rig.RigMode.scene => rig.SceneModeScreen(
           controller: widget.controller,
-          mode: rig.RigMode.scene,
           initialChain: widget.controller.chainLayout,
           onModeChange: onModeChange,
         ),
       rig.RigMode.stomp => rig.StompModeScreen(
           controller: widget.controller,
-          mode: rig.RigMode.stomp,
           initialChain: widget.controller.chainLayout,
           onModeChange: onModeChange,
         ),

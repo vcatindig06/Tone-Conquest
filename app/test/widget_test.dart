@@ -421,7 +421,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('1A'), findsNWidgets(2));
+    expect(find.text('1A'), findsNWidgets(1));
     expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
     expect(find.byKey(const ValueKey('preset-save-button')), findsOneWidget);
     expect(find.text('FX LIBRARY'), findsNothing);
@@ -821,7 +821,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('1A'), findsNWidgets(2));
+    expect(find.text('1A'), findsNWidgets(1));
     expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
     for (final row in [0, 8]) {
       for (var i = 0; i < 8; i++) {
@@ -1188,7 +1188,7 @@ void main() {
 
     expect(find.text('NAM Amp + Cab'), findsOneWidget);
     expect(find.text('NEURAL AMP MODELER'), findsOneWidget);
-    for (final label in ['GAIN', 'BASS', 'MID', 'TREBLE', 'LOW CUT']) {
+    for (final label in ['GAIN', 'BASS', 'MID', 'TREBLE', 'HPF']) {
       expect(find.text(label), findsOneWidget, reason: '$label on page one');
     }
     expect(find.text('HIGH CUT'), findsNothing);
@@ -1197,7 +1197,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('rig-parameter-next')));
     await tester.pump();
-    expect(find.text('HIGH CUT'), findsOneWidget);
+    expect(find.text('LPF'), findsOneWidget);
     expect(find.text('VOLUME'), findsOneWidget);
     expect(find.text('2 / 2'), findsOneWidget);
     for (final id in [399, 400]) {
@@ -1220,7 +1220,7 @@ void main() {
     await controller.setParameter(394, 100);
     await tester.pump();
     expect(controller.parameter(394), 100);
-    expect(find.text('+12.0 dB'), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
     expect(
       _parameterWrites.any(
         (write) => write['parameter'] == 394 && write['value'] == 100.0,
@@ -1255,7 +1255,7 @@ void main() {
     }
     expect(find.byKey(const ValueKey('fx-chooser-family-Routing')), findsNothing);
     expect(find.byTooltip('Add routing FX'), findsNothing);
-    expect(find.text('Compressor'), findsOneWidget);
+    expect(find.text('Optical Compressor'), findsOneWidget);
     expect(find.text('Vintage Comp'), findsOneWidget);
     expect(find.text('Studio Comp'), findsOneWidget);
     expect(find.text('VCA Comp'), findsOneWidget);
@@ -1437,7 +1437,7 @@ void main() {
     expect(find.text('Optical Compressor'), findsOneWidget);
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
     expect(find.text('GAIN REDUCTION'), findsOneWidget);
-    for (final label in ['SENSITIVITY', 'RECOVERY', 'MEMORY', 'LOW-END REJECT', 'OUTPUT TRIM']) {
+    for (final label in ['SENSITIVITY', 'RECOVERY', 'MEMORY', 'HPF', 'OUTPUT TRIM']) {
       expect(find.text(label), findsOneWidget);
     }
     expect(find.text('PARALLEL'), findsNothing);
@@ -1874,7 +1874,7 @@ test('version-5 presets retain VCA controls and default Tube bypassed', () {
     await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
-    expect(find.text('1A'), findsNWidgets(2));
+    expect(find.text('1A'), findsNWidgets(1));
 
     await tester.tap(find.byTooltip('Choose preset'));
     await tester.pumpAndSettle();
@@ -1887,7 +1887,7 @@ test('version-5 presets retain VCA controls and default Tube bypassed', () {
     await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
     await tester.pumpAndSettle();
 
-    expect(find.text('1A'), findsNWidgets(2));
+    expect(find.text('1A'), findsNWidgets(1));
 
     await tester.tap(find.byKey(const ValueKey('preset-save-button')));
     await tester.pumpAndSettle();
@@ -2284,7 +2284,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(controller.presets.length, 6);
-    expect(find.text('1A'), findsNWidgets(2));
+    expect(find.text('1A'), findsNWidgets(1));
     controller.dispose();
   });
 

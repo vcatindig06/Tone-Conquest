@@ -381,7 +381,7 @@ class RoutingStage extends StatelessWidget {
           : () => onSlotTap(slot),
       size: tileSize,
     );
-    final canMove = onMoveSlot != null && slot != 0;
+    final canMove = onMoveSlot != null;
     final child = DragTarget<int>(
       key: ValueKey('rig-slot-$slot'),
       onWillAcceptWithDetails: (details) =>
