@@ -245,33 +245,43 @@ const _RigBlock _namAmpBlock = _RigBlock(
 );
 const _RigBlock _chimeCabBlock = _RigBlock(
   id: 'cab_chime',
-  name: 'Chime 2x12',
+  name: 'Vox AC30 2x12',
   family: 'Cab',
   icon: Icons.speaker_group_rounded,
-  model: 'Chime 2x12',
+  model: 'Vox AC30 Alnico Blue 2x12',
   nativeStage: 20,
-  parameterIds: [95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107],
-  labels: ['HPF', 'LPF', 'Chime', 'Speaker Edge', 'Room', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
+  parameterIds: [95, 96, 99, 17, 100, 101, 102, 103, 104, 105, 106, 107],
+  labels: ['HPF', 'LPF', 'Room', 'Output', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
 );
 const _RigBlock _americanCabBlock = _RigBlock(
   id: 'cab_american',
-  name: 'American 1x12',
+  name: 'Marshall G12M 4x12',
   family: 'Cab',
   icon: Icons.speaker_group_rounded,
-  model: 'American 1x12',
+  model: 'Marshall 1960AX 4x12 G12M Greenback',
   nativeStage: 21,
-  parameterIds: [108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120],
-  labels: ['HPF', 'LPF', 'Body', 'Tightness', 'Room', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
+  parameterIds: [108, 109, 112, 17, 113, 114, 115, 116, 117, 118, 119, 120],
+  labels: ['HPF', 'LPF', 'Room', 'Output', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
 );
 const _RigBlock _britishCabBlock = _RigBlock(
   id: 'cab_british',
-  name: 'British 4x12',
+  name: 'Fender Deluxe 1x12',
   family: 'Cab',
   icon: Icons.speaker_group_rounded,
-  model: 'British 4x12',
+  model: "Fender '65 Deluxe Reverb 1x12",
   nativeStage: 22,
-  parameterIds: [121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133],
-  labels: ['HPF', 'LPF', 'Resonance', 'Thump', 'Bite', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
+  parameterIds: [121, 122, 125, 17, 126, 127, 128, 129, 130, 131, 132, 133],
+  labels: ['HPF', 'LPF', 'Room', 'Output', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
+);
+const _RigBlock _orangeCabBlock = _RigBlock(
+  id: 'cab_orange',
+  name: 'Orange PPC 2x12',
+  family: 'Cab',
+  icon: Icons.speaker_group_rounded,
+  model: 'Orange PPC212OB 2x12',
+  nativeStage: 20,
+  parameterIds: [95, 96, 99, 17, 100, 101, 102, 103, 104, 105, 106, 107],
+  labels: ['HPF', 'LPF', 'Room', 'Output', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
 );
 const _RigBlock _studioCompressorBlock = _RigBlock(
   id: 'compressor_studio',
@@ -368,6 +378,7 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _chimeCabBlock,
     _americanCabBlock,
     _britishCabBlock,
+    _orangeCabBlock,
   ],
   'NAM': [_namAmpBlock],
   'EQ': [
@@ -1849,9 +1860,10 @@ const Map<String, Color> _blockColors = {
   'amp_lead': Color(0xFFD9534F),
   'nam_amp': Color(0xFF2AB3A6),
   // Cabs: cabinet wood and speaker tones.
-  'cab_chime': Color(0xFFD69A4A),
-  'cab_american': Color(0xFFC47A3A),
-  'cab_british': Color(0xFFA85C32),
+  'cab_chime': Color(0xFF4A90D9),
+  'cab_american': Color(0xFF4CAF50),
+  'cab_british': Color(0xFFD2B48C),
+  'cab_orange': Color(0xFFFF8C00),
   // EQ: violet shades.
   'eq_parametric': Color(0xFF7B3FE4),
   'eq_dynamic': Color(0xFF9A5CF0),
@@ -2500,10 +2512,10 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
     final page = pageCount == 0 ? 0 : widget.parameterPage.clamp(0, pageCount - 1).toInt();
     final first = page * 5;
     final pageIds = isCab
-        ? (page == 0 ? ids.take(5).toList(growable: false) : const <int>[])
+        ? (page == 0 ? ids.take(4).toList(growable: false) : const <int>[])
         : ids.skip(first).take(5).toList(growable: false);
     final pageLabels = isCab
-        ? (page == 0 ? labels.take(5).toList(growable: false) : const <String>[])
+        ? (page == 0 ? labels.take(4).toList(growable: false) : const <String>[])
         : labels.skip(first).take(5).toList(growable: false);
     final title = isNamAmp ? 'NAM Amp + Cab' : (block.model.isEmpty ? block.name : block.model);
 
@@ -3397,9 +3409,10 @@ class _CabMicPositionPanel extends StatefulWidget {
 class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
   int _selectedMic = 0;
   int? _draggingMic;
+  final List<int> _micTypes = <int>[0, 0];
 
   List<int> _idsFor(int mic) {
-    final offset = mic == 0 ? 5 : 9;
+    final offset = mic == 0 ? 4 : 8;
     return widget.block.parameterIds.sublist(offset, offset + 4);
   }
 
@@ -3408,6 +3421,17 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
       _selectedMic = mic;
       _draggingMic = null;
     });
+  }
+
+  IconData _micTypeIcon(int type) {
+    switch (type) {
+      case 1:
+        return Icons.graphic_eq_rounded;
+      case 2:
+        return Icons.radio_button_checked_rounded;
+      default:
+        return Icons.mic_rounded;
+    }
   }
 
   @override
@@ -3498,6 +3522,83 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
                       ),
                     ),
                     const SizedBox(height: ToneSpacing.tightPlus),
+                    const Text(
+                      'MIC TYPE',
+                      style: TextStyle(
+                        color: _rigMuted,
+                        fontSize: ToneTypeScale.caption,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                    const SizedBox(height: ToneSpacing.tight),
+                    Container(
+                      height: 42,
+                      padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.dense),
+                      decoration: BoxDecoration(
+                        color: _rigCard,
+                        borderRadius: BorderRadius.circular(ToneRadii.tile),
+                        border: Border.all(color: _rigCyan.withValues(alpha: 0.38)),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<int>(
+                          key: const ValueKey('cab-mic-type'),
+                          value: _micTypes[_selectedMic],
+                          isExpanded: true,
+                          dropdownColor: _rigCard,
+                          borderRadius: BorderRadius.circular(ToneRadii.medium),
+                          style: const TextStyle(
+                            color: _rigText,
+                            fontSize: ToneTypeScale.bodySmall,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          items: [
+                            DropdownMenuItem(
+                              value: 0,
+                              child: Row(
+                                children: const [
+                                  Icon(Icons.mic_rounded, size: 18),
+                                  SizedBox(width: ToneSpacing.tight),
+                                  Text('Shure SM57'),
+                                  Spacer(),
+                                  Text('Dynamic', style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption)),
+                                ],
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 1,
+                              child: Row(
+                                children: const [
+                                  Icon(Icons.graphic_eq_rounded, size: 18),
+                                  SizedBox(width: ToneSpacing.tight),
+                                  Text('Royer R-121'),
+                                  Spacer(),
+                                  Text('Ribbon', style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption)),
+                                ],
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 2,
+                              child: Row(
+                                children: const [
+                                  Icon(Icons.radio_button_checked_rounded, size: 18),
+                                  SizedBox(width: ToneSpacing.tight),
+                                  Text('AKG C414'),
+                                  Spacer(),
+                                  Text('Condenser', style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption)),
+                                ],
+                              ),
+                            ),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _micTypes[_selectedMic] = value);
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: ToneSpacing.tightPlus),
                     _micSlider('Position', ids[0]),
                     _micSlider('Proximity', ids[1]),
                     _micSlider('Level', ids[2]),
@@ -3534,6 +3635,11 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
           boxShadow: const [
             BoxShadow(color: Color(0x66000000), blurRadius: 5, offset: Offset(0, 2)),
           ],
+        ),
+        child: Icon(
+          _micTypeIcon(_micTypes[index]),
+          size: 12,
+          color: Colors.black,
         ),
       ),
     );

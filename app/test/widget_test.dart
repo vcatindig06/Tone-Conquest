@@ -2953,7 +2953,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     await tester.pumpAndSettle();
 
     expect(find.text('1 / 2'), findsOneWidget);
-    for (final id in [95, 96, 97, 98, 99]) {
+    for (final id in [95, 96, 99, 17]) {
       expect(find.byKey(ValueKey('rig-knob-$id')), findsOneWidget);
     }
     expect(find.byKey(const ValueKey('rig-knob-100')), findsNothing);
