@@ -1693,12 +1693,12 @@ namespace
         void prepare (double newSampleRate, int maxBlockSize)
         {
             sampleRate = newSampleRate > 0 ? newSampleRate : 48000.0;
-            lowState = highState = resState = 0.0f;
+            lowState = highState = resState = roomState = 0.0f;
         }
-        void reset() { lowState = highState = resState = 0.0f; }
+        void reset() { lowState = highState = resState = roomState = 0.0f; }
         void process (float* data, int numSamples,
                       float lowCutValue, float highCutValue, float resonanceValue,
-                      float thumpValue, float biteValue,
+                      float thumpValue, float roomValue,
                       float mic1Pos, float mic1Prox, float mic1Level, float mic1Pan,
                       float mic2Pos, float mic2Prox, float mic2Level, float mic2Pan,
                       int channel)
@@ -1707,7 +1707,7 @@ namespace
             const float highCutoff = 2000.0f + std::clamp (highCutValue, 0.0f, 100.0f) / 100.0f * 18000.0f;
             const float resonanceFreq = 60.0f + std::clamp (resonanceValue, 0.0f, 100.0f) / 100.0f * 120.0f;
             const float thumpGain = 1.0f + std::clamp (thumpValue, 0.0f, 100.0f) * 0.012f;
-            const float biteGain = 1.0f + std::clamp (biteValue, 0.0f, 100.0f) * 0.01f;
+            const float roomMix = std::clamp (roomValue, 0.0f, 100.0f) / 100.0f * 0.35f;
             const auto micGain = [channel] (float pos, float prox, float level, float pan) {
                 float p = std::clamp (pos, 0.0f, 100.0f) / 100.0f;
                 float d = std::clamp (prox, 0.0f, 100.0f) / 100.0f;
@@ -1730,13 +1730,14 @@ namespace
                 resState += resAlpha * (data[i] - resState);
                 const float band = resState - lowState;
                 float shaped = highState - lowState;
-                shaped = shaped * thumpGain + band * biteGain * 0.5f;
-                data[i] = shaped * micMix;
+                shaped = shaped * thumpGain + band * 0.5f;
+                roomState = roomState * 0.35f + shaped * 0.15f;
+                data[i] = (shaped * (1.0f - roomMix) + roomState * roomMix) * micMix;
             }
         }
     private:
         double sampleRate = 48000.0;
-        float lowState = 0.0f, highState = 0.0f, resState = 0.0f;
+        float lowState = 0.0f, highState = 0.0f, resState = 0.0f, roomState = 0.0f;
     };
 
     //==============================================================================
@@ -3796,6 +3797,11 @@ struct tc::ToneChain::Impl
                     chimeCab[1].process (right, numSamples, values[95], values[96], values[97],
                                          values[98], values[99], values[100], values[101], values[102], values[103],
                                          values[104], values[105], values[106], values[107], 1);
+                    {
+                        const float cabGain = values[17] / 65.0f;
+                        juce::FloatVectorOperations::multiply (left, cabGain, numSamples);
+                        juce::FloatVectorOperations::multiply (right, cabGain, numSamples);
+                    }
                     break;
                 case ToneChain::Block::americanCab:
                     americanCab[0].process (left, numSamples, values[108], values[109], values[110],
@@ -3804,6 +3810,11 @@ struct tc::ToneChain::Impl
                     americanCab[1].process (right, numSamples, values[108], values[109], values[110],
                                             values[111], values[112], values[113], values[114], values[115], values[116],
                                             values[117], values[118], values[119], values[120], 1);
+                    {
+                        const float cabGain = values[17] / 65.0f;
+                        juce::FloatVectorOperations::multiply (left, cabGain, numSamples);
+                        juce::FloatVectorOperations::multiply (right, cabGain, numSamples);
+                    }
                     break;
                 case ToneChain::Block::britishCab:
                     britishCab[0].process (left, numSamples, values[121], values[122], values[123],
@@ -3812,6 +3823,11 @@ struct tc::ToneChain::Impl
                     britishCab[1].process (right, numSamples, values[121], values[122], values[123],
                                            values[124], values[125], values[126], values[127], values[128], values[129],
                                            values[130], values[131], values[132], values[133], 1);
+                    {
+                        const float cabGain = values[17] / 65.0f;
+                        juce::FloatVectorOperations::multiply (left, cabGain, numSamples);
+                        juce::FloatVectorOperations::multiply (right, cabGain, numSamples);
+                    }
                     break;
                 case ToneChain::Block::cab:
                 {
