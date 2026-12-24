@@ -32,6 +32,7 @@ double _mockBackingTrackVolume = 0.8;
 int _mockBackingTrackFrames = 0;
 int _mockBackingTrackPosition = 0;
 bool _mockBackingTrackSelectFails = false;
+String _mockNamModelImportName = 'Test Capture.nam';
 final List<Map<String, Object?>> _mockAudioInputs = [];
 final List<Map<String, Object?>> _mockAudioOutputs = [];
 final List<Map<Object?, Object?>> _mockAudioDeviceWrites = [];
@@ -112,6 +113,7 @@ void main() {
     _mockBackingTrackFrames = 0;
     _mockBackingTrackPosition = 0;
     _mockBackingTrackSelectFails = false;
+    _mockNamModelImportName = 'Test Capture.nam';
     _mockAudioInputs.clear();
     _mockAudioOutputs.clear();
     _mockAudioDeviceWrites.clear();
@@ -168,17 +170,19 @@ void main() {
         case 'listPresets':
           return <Map<String, Object?>>[];
         case 'selectNamModel':
-          if (!_mockNamModels.any((model) => model['id'] == '12345678-1234-1234-1234-123456789012-Test Capture.nam')) {
+          final importName = _mockNamModelImportName;
+          final importId = '12345678-1234-1234-1234-123456789012-$importName';
+          if (!_mockNamModels.any((model) => model['id'] == importId)) {
             _mockNamModels.add({
-              'id': '12345678-1234-1234-1234-123456789012-Test Capture.nam',
-              'name': 'Test Capture.nam',
+              'id': importId,
+              'name': importName,
               'sizeBytes': 2048,
               'updatedAt': DateTime(2026, 12, 19).millisecondsSinceEpoch,
             });
           }
-          _mockActiveNamModelId = '12345678-1234-1234-1234-123456789012-Test Capture.nam';
+          _mockActiveNamModelId = importId;
           _mockNamModelLoaded = true;
-          return 'Test Capture.nam';
+          return importName;
         case 'listNamModels':
           return _mockNamModels
               .map((model) => {
@@ -853,6 +857,112 @@ void main() {
       controller.namModels.map((model) => model.id).toList(),
       ['12345678-1234-1234-1234-123456789012-Clean Capture.nam'],
     );
+  });
+
+  testWidgets('AIDA-X model library imports and selects an .aidax file',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    _mockNamModelImportName = 'AIDA Clean.aidax';
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LibraryScreen(controller: controller),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No NAM captures yet'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('nam-model-import')));
+    await tester.pumpAndSettle();
+    expect(controller.namModels.length, 1);
+    expect(
+      controller.namModels.single.id,
+      '12345678-1234-1234-1234-123456789012-AIDA Clean.aidax',
+    );
+    expect(controller.namModels.single.name, 'AIDA Clean.aidax');
+    expect(controller.namModelName, 'AIDA Clean.aidax');
+    expect(controller.namModelLoaded, isTrue);
+    expect(find.text('AIDA Clean.aidax'), findsOneWidget);
+    expect(find.text('LOADED'), findsOneWidget);
+  });
+
+  testWidgets('AIDA-X models list and can be selected from the Library',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    _mockNamModels.addAll([
+      {
+        'id': '12345678-1234-1234-1234-123456789012-Clean AIDA.aidax',
+        'name': 'Clean AIDA.aidax',
+        'sizeBytes': 128 * 1024,
+        'updatedAt': DateTime(2026, 12, 18).millisecondsSinceEpoch,
+      },
+      {
+        'id': '87654321-4321-4321-4321-210987654321-Edge AIDA.json',
+        'name': 'Edge AIDA.json',
+        'sizeBytes': 96 * 1024,
+        'updatedAt': DateTime(2026, 12, 17).millisecondsSinceEpoch,
+      },
+    ]);
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LibraryScreen(controller: controller),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('2 installed · .nam, .aidax and .json models'),
+      findsOneWidget,
+    );
+    expect(find.text('Clean AIDA.aidax'), findsOneWidget);
+    expect(find.text('Edge AIDA.json'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey(
+        'nam-model-load-12345678-1234-1234-1234-123456789012-Clean AIDA.aidax',
+      )),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.namModelName, 'Clean AIDA.aidax');
+    expect(controller.namModelLoaded, isTrue);
+    expect(
+      controller.namModels
+          .firstWhere((model) => model.name == 'Clean AIDA.aidax')
+          .selected,
+      isTrue,
+    );
+    expect(find.text('LOADED'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey(
+        'nam-model-load-87654321-4321-4321-4321-210987654321-Edge AIDA.json',
+      )),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.namModelName, 'Edge AIDA.json');
+    expect(controller.namModelLoaded, isTrue);
+    expect(
+      controller.namModels
+          .firstWhere((model) => model.name == 'Edge AIDA.json')
+          .selected,
+      isTrue,
+    );
+    expect(find.text('LOADED'), findsOneWidget);
   });
 
   test('NAM import failures are retained for user feedback', () async {
