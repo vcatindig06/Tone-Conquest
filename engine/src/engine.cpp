@@ -456,6 +456,18 @@ namespace
             useGrid.store (true, std::memory_order_release);
         }
 
+        void setGridSplitter (const int* splitColumns, const int* mixColumns,
+                              const int* types, const int* stereo, const int* mode,
+                              const int* mute, const float* balances,
+                              const float* levelA, const float* levelB,
+                              const float* frequencies)
+        {
+            grid.setSplitter (splitColumns, mixColumns, types, stereo, mode, mute,
+                              balances, levelA, levelB, frequencies,
+                              TC_GRID_ROWS / 2);
+            useGrid.store (true, std::memory_order_release);
+        }
+
         int loadNamModel (const std::filesystem::path& path, double sampleRate)
         {
             const std::lock_guard<std::mutex> lock (namControlMutex);
@@ -1648,6 +1660,45 @@ extern "C"
         }
 
         outputCallback.setGridMixer (levels, pans, separateB, phaseB, mute, outputLevels);
+        return 0;
+    }
+
+    int tc_engine_set_grid_splitter (const int* splitColumns, const int* mixColumns,
+                                     const int* types, const int* stereo, const int* mode,
+                                     const int* mute, const float* balances,
+                                     const float* levelA, const float* levelB,
+                                     const float* frequencies, int pairs)
+    {
+        if (splitColumns == nullptr || mixColumns == nullptr || types == nullptr
+            || stereo == nullptr || mode == nullptr || mute == nullptr
+            || balances == nullptr || levelA == nullptr || levelB == nullptr
+            || frequencies == nullptr || pairs != TC_GRID_ROWS / 2)
+            return 1;
+        for (int pair = 0; pair < pairs; ++pair)
+        {
+            if (splitColumns[pair] < 0 || splitColumns[pair] >= TC_GRID_COLUMNS)
+                return 1;
+            if (mixColumns[pair] <= splitColumns[pair]
+                || mixColumns[pair] > TC_GRID_COLUMNS)
+                return 1;
+            if (types[pair] < 0 || types[pair] > 2)
+                return 1;
+            if (stereo[pair] != 0 && stereo[pair] != 1)
+                return 1;
+            if (mode[pair] != 0 && mode[pair] != 1)
+                return 1;
+            if (mute[pair] != 0 && mute[pair] != 1)
+                return 1;
+            for (const float* values : { balances, levelA, levelB, frequencies })
+            {
+                if (! std::isfinite (values[pair])
+                    || values[pair] < 0.0f || values[pair] > 100.0f)
+                    return 1;
+            }
+        }
+
+        outputCallback.setGridSplitter (splitColumns, mixColumns, types, stereo, mode,
+                                        mute, balances, levelA, levelB, frequencies);
         return 0;
     }
 

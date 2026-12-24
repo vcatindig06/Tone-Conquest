@@ -576,6 +576,42 @@ class EngineChannel {
     }
   }
 
+  /// Sets the splitter controls for the row pair. [splitColumns] and
+  /// [mixColumns] hold movable column boundaries. [types] selects Balance (0),
+  /// A/B (1), or Crossover (2). [balances], [levelA], [levelB] and
+  /// [frequencies] hold normalized 0..100 values.
+  static Future<bool> setGridSplitter({
+    required List<int> splitColumns,
+    required List<int> mixColumns,
+    required List<int> types,
+    required List<bool> stereo,
+    required List<bool> mode,
+    required List<bool> mute,
+    required List<double> balances,
+    required List<double> levelA,
+    required List<double> levelB,
+    required List<double> frequencies,
+  }) async {
+    try {
+      return await _channel.invokeMethod<bool>('setGridSplitter', {
+            'splitColumns': splitColumns,
+            'mixColumns': mixColumns,
+            'types': types,
+            'stereo': stereo,
+            'mode': mode,
+            'mute': mute,
+            'balances': balances,
+            'levelA': levelA,
+            'levelB': levelB,
+            'frequencies': frequencies,
+            'pairs': splitColumns.length,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<double> takePeakLevel() async {
     try {
       return await _channel.invokeMethod<double>('takePeakLevel') ?? 0.0;

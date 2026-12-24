@@ -64,6 +64,33 @@ int main()
         ++failures;
     }
 
+    {
+        const int badSplit[] { 4 };
+        const int badMix[] { 4 };
+        const int types[] { 0 };
+        const int stereo[] { 0 };
+        const int mode[] { 0 };
+        const int mute[] { 0 };
+        const float balance[] { 50.0f };
+        const float levelA[] { 50.0f };
+        const float levelB[] { 50.0f };
+        const float frequency[] { 50.0f };
+        if (tc_engine_set_grid_splitter (badSplit, badMix, types, stereo, mode,
+                                         mute, balance, levelA, levelB, frequency, 1) != 1)
+        {
+            std::printf("FAIL: splitter accepts a mixer boundary before the split\n");
+            ++failures;
+        }
+        const int goodSplit[] { 4 };
+        const int goodMix[] { 6 };
+        if (tc_engine_set_grid_splitter (goodSplit, goodMix, types, stereo, mode,
+                                         mute, balance, levelA, levelB, frequency, 1) != 0)
+        {
+            std::printf("FAIL: splitter rejects valid boundaries\n");
+            ++failures;
+        }
+    }
+
     const int started = tc_engine_start();
     const int running = tc_engine_is_running();
 

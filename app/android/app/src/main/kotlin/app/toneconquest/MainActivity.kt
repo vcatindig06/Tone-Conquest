@@ -198,6 +198,41 @@ class MainActivity : FlutterActivity() {
                                 ) == 0
                             )
                         }
+                        "setGridSplitter" -> {
+                            val splitColumns = (call.argument<List<Int>>("splitColumns") ?: emptyList()).toIntArray()
+                            val mixColumns = (call.argument<List<Int>>("mixColumns") ?: emptyList()).toIntArray()
+                            val types = (call.argument<List<Int>>("types") ?: emptyList()).toIntArray()
+                            val stereo = (call.argument<List<Boolean>>("stereo") ?: emptyList())
+                                .map { if (it) 1 else 0 }.toIntArray()
+                            val mode = (call.argument<List<Boolean>>("mode") ?: emptyList())
+                                .map { if (it) 1 else 0 }.toIntArray()
+                            val mute = (call.argument<List<Boolean>>("mute") ?: emptyList())
+                                .map { if (it) 1 else 0 }.toIntArray()
+                            val balances = (call.argument<List<Double>>("balances") ?: emptyList())
+                                .map { it.toFloat() }.toFloatArray()
+                            val levelA = (call.argument<List<Double>>("levelA") ?: emptyList())
+                                .map { it.toFloat() }.toFloatArray()
+                            val levelB = (call.argument<List<Double>>("levelB") ?: emptyList())
+                                .map { it.toFloat() }.toFloatArray()
+                            val frequencies = (call.argument<List<Double>>("frequencies") ?: emptyList())
+                                .map { it.toFloat() }.toFloatArray()
+                            val pairs = call.argument<Int>("pairs") ?: 0
+                            result.success(
+                                EngineNative.nativeSetGridSplitter(
+                                    splitColumns,
+                                    mixColumns,
+                                    types,
+                                    stereo,
+                                    mode,
+                                    mute,
+                                    balances,
+                                    levelA,
+                                    levelB,
+                                    frequencies,
+                                    pairs,
+                                ) == 0
+                            )
+                        }
                         "selectNamModel" -> launchNamModelImport(result)
                         "listNamModels" -> result.success(listNamModels())
                         "probeNamModel" -> probeNamModelById(call.argument<String>("id"), result)

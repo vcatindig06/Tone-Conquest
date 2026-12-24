@@ -374,6 +374,25 @@ void main() {
     expect(find.text('Email address'), findsNothing);
   });
 
+  testWidgets('startup has no overflow on short landscape screens',
+      (WidgetTester tester) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final size in const [
+      Size(640, 360),
+      Size(800, 360),
+      Size(915, 412),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpWidget(const _TestApp());
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'Startup at $size');
+      expect(find.text('Connect guitar'), findsOneWidget);
+      expect(find.text('Open Rig without connecting'), findsOneWidget);
+    }
+  });
+
   testWidgets('user can open the rig without authentication or an interface',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(900, 900);
@@ -1214,10 +1233,12 @@ void main() {
     expect(find.text('DYNAMICS'), findsOneWidget);
     for (final family in [
       'Dynamics', 'Amp', 'Cab', 'EQ', 'Drive', 'Reverb', 'Delay',
-      'Modulation', 'Pitch', 'NAM', 'Routing', 'Utility',
+      'Modulation', 'Pitch', 'NAM', 'Utility',
     ]) {
       expect(find.byKey(ValueKey('fx-chooser-family-$family')), findsOneWidget);
     }
+    expect(find.byKey(const ValueKey('fx-chooser-family-Routing')), findsNothing);
+    expect(find.byTooltip('Add routing FX'), findsNothing);
     expect(find.text('Compressor'), findsOneWidget);
     expect(find.text('Vintage Comp'), findsOneWidget);
     expect(find.text('Studio Comp'), findsOneWidget);
@@ -1730,7 +1751,7 @@ testWidgets('Parametric EQ hides its graph and exposes band choices as dropdowns
 });
 
 
-testWidgets('I/O endpoints add routing FX without appearing as catalog blocks',
+testWidgets('I/O endpoints are fixed hardware ports with no routing FX picker',
     (WidgetTester tester) async {
   tester.view.physicalSize = const Size(1500, 1100);
   tester.view.devicePixelRatio = 1;
@@ -1748,24 +1769,14 @@ testWidgets('I/O endpoints add routing FX without appearing as catalog blocks',
   await tester.tap(find.byKey(const ValueKey('rig-input-0')));
   await tester.pump();
   expect(find.text('Input 1'), findsOneWidget);
-  expect(find.byKey(const ValueKey('rig-add-routing-fx')), findsOneWidget);
-
-  await tester.tap(find.byKey(const ValueKey('rig-add-routing-fx')));
-  await tester.pumpAndSettle();
-  expect(find.byKey(const ValueKey('fx-chooser-item-input_1')), findsNothing);
-  expect(find.byKey(const ValueKey('fx-chooser-item-output_1')), findsNothing);
-  await tester.tap(find.byKey(const ValueKey('fx-chooser-item-route_split')));
-  await tester.pumpAndSettle();
-  expect(find.byKey(const ValueKey('rig-block-route_split-0-0')), findsOneWidget);
+  expect(find.byKey(const ValueKey('rig-add-routing-fx')), findsNothing);
 
   await tester.tap(find.byKey(const ValueKey('rig-output-0')));
   await tester.pump();
   expect(find.text('Output 1'), findsOneWidget);
-  await tester.tap(find.byKey(const ValueKey('rig-add-routing-fx')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('fx-chooser-item-route_stereo')));
-  await tester.pumpAndSettle();
-  expect(find.byKey(const ValueKey('rig-block-route_stereo-0-7')), findsOneWidget);
+  expect(find.byKey(const ValueKey('rig-add-routing-fx')), findsNothing);
+  expect(find.byKey(const ValueKey('rig-block-route_split-0-0')), findsNothing);
+  expect(find.byKey(const ValueKey('rig-block-route_stereo-0-7')), findsNothing);
 });
 
 test('version-5 presets retain VCA controls and default Tube bypassed', () {
@@ -1946,7 +1957,7 @@ test('version-5 presets retain VCA controls and default Tube bypassed', () {
     await tester.pump();
 
     expect(find.text('Add effect'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('rig-add-branch-0')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
     await tester.pumpAndSettle();
     expect(find.text('Add effect'), findsOneWidget);
     expect(find.text('Choose an effect to place on the routing stage.'), findsOneWidget);
@@ -1972,7 +1983,7 @@ test('version-5 presets retain VCA controls and default Tube bypassed', () {
     controller.dispose();
   });
 
-  testWidgets('parallel lane blocks render downstream of the native split point',
+  testWidgets('both 8-slot rows share identical aligned and centered columns',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
@@ -1984,63 +1995,98 @@ test('version-5 presets retain VCA controls and default Tube bypassed', () {
     await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
-    final mainRow = 0;
-    final branchRow = 8;
-    final group = 0;
-    final splitX = (
-      tester.getCenter(find.byKey(ValueKey('rig-slot-${mainRow + 3}'))).dx +
-      tester.getCenter(find.byKey(ValueKey('rig-slot-${mainRow + 4}'))).dx
-    ) / 2;
-    final addRect = tester.getRect(find.byKey(ValueKey('rig-add-branch-${group}')));
-    expect(addRect.left, closeTo(splitX, 1.0));
-
-    var previousCenter = double.negativeInfinity;
-    for (var slot = 0; slot < 8; slot++) {
-      final rect = tester.getRect(
-        find.byKey(ValueKey('rig-slot-${branchRow + slot}')),
-      );
-      expect(rect.left, greaterThanOrEqualTo(addRect.right));
-      final mainBlockWidth = tester.getRect(
-        find.byKey(ValueKey('rig-slot-${mainRow + 3}')),
-      ).width;
-      expect(rect.width, lessThan(mainBlockWidth));
-      expect(rect.right, lessThan(
-        tester.getRect(find.byKey(ValueKey('rig-output-${group}'))).left,
-      ));
-      expect(rect.center.dx, greaterThan(previousCenter));
-      previousCenter = rect.center.dx;
+    final stageCenter = tester.getCenter(find.byKey(const ValueKey('routing-wires'))).dx;
+    for (var column = 0; column < 8; column++) {
+      final top = tester.getRect(find.byKey(ValueKey('rig-slot-$column')));
+      final bottom = tester.getRect(find.byKey(ValueKey('rig-slot-${8 + column}')));
+      expect(top.center.dx, closeTo(bottom.center.dx, 0.5),
+          reason: 'Column $column must line up across both rows');
+      expect(top.width, closeTo(bottom.width, 0.5));
+      expect(top.height, closeTo(bottom.height, 0.5));
     }
+    final first = tester.getRect(find.byKey(const ValueKey('rig-slot-0')));
+    final last = tester.getRect(find.byKey(const ValueKey('rig-slot-7')));
+    expect((first.left + last.right) / 2, closeTo(stageCenter, 1.0));
   });
 
-  testWidgets('split controls bypass parallel lanes without removing their effects',
+  testWidgets('movable splitter and mixer nodes drag, tap and expose Quad Cortex controls',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-
     final controller = ToneController();
+    addTearDown(controller.dispose);
     await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
-    expect(find.byTooltip('Close parallel split path'), findsOneWidget);
-    expect(find.byTooltip('Create parallel split path'), findsNothing);
-    expect(controller.enabled('amp'), isTrue);
+    expect(find.byKey(const ValueKey('rig-splitter-node')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-node')), findsOneWidget);
+    expect(controller.splitterColumn, 0);
+    expect(controller.mixerColumn, 8);
 
-    await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-0')));
-    await tester.pump();
-    expect(controller.enabled('amp'), isFalse);
-    expect(controller.enabled('delay'), isFalse);
-    expect(find.byKey(const ValueKey('rig-block-amp-8-0')), findsOneWidget);
-    expect(find.byTooltip('Create parallel split path'), findsOneWidget);
+    final splitBefore = tester.getCenter(find.byKey(const ValueKey('rig-splitter-node')));
+    await tester.drag(find.byKey(const ValueKey('rig-splitter-node')), const Offset(95, 0));
+    await tester.pumpAndSettle();
+    expect(controller.splitterColumn, 1);
+    expect(
+      tester.getCenter(find.byKey(const ValueKey('rig-splitter-node'))).dx,
+      greaterThan(splitBefore.dx),
+    );
 
-    await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-0')));
-    await tester.pump();
-    expect(controller.enabled('amp'), isTrue);
-    expect(controller.enabled('delay'), isTrue);
-    expect(find.byTooltip('Close parallel split path'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('rig-splitter-node')));
+    await tester.pumpAndSettle();
+    expect(find.text('Splitter · Rows 1–2'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-splitter-type')), findsOneWidget);
+    await tester.tap(find.descendant(
+      of: find.byKey(const ValueKey('rig-splitter-balance-0')),
+      matching: find.byKey(const ValueKey('rig-step-up')),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-splitter-stereo')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-splitter-mute')));
+    await tester.pumpAndSettle();
+    expect(controller.splitterBalance, 51);
+    expect(controller.splitterStereo, isTrue);
+    expect(controller.splitterMute, isTrue);
 
-    controller.dispose();
+    await tester.tap(find.byKey(const ValueKey('rig-splitter-type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('A/B').last);
+    await tester.pumpAndSettle();
+    expect(controller.splitterType, 1);
+    expect(find.byKey(const ValueKey('rig-splitter-level-a-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-splitter-level-b-0')), findsOneWidget);
+    await tester.tap(find.descendant(
+      of: find.byKey(const ValueKey('rig-splitter-level-a-0')),
+      matching: find.byKey(const ValueKey('rig-step-up')),
+    ));
+    await tester.pumpAndSettle();
+    expect(controller.splitterLevelA, 51);
+
+    await tester.tap(find.byKey(const ValueKey('rig-splitter-type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Crossover').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rig-splitter-frequency-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-splitter-mode-0')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('rig-splitter-close')));
+    await tester.pumpAndSettle();
+
+    final mixerBefore = tester.getCenter(find.byKey(const ValueKey('rig-mixer-node')));
+    await tester.drag(find.byKey(const ValueKey('rig-mixer-node')), const Offset(-95, 0));
+    await tester.pumpAndSettle();
+    expect(controller.mixerColumn, 7);
+    expect(
+      tester.getCenter(find.byKey(const ValueKey('rig-mixer-node'))).dx,
+      lessThan(mixerBefore.dx),
+    );
+    await tester.tap(find.byKey(const ValueKey('rig-mixer-node')));
+    await tester.pumpAndSettle();
+    expect(find.text('Mixer · Rows 1–2'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-level-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-output-0')), findsOneWidget);
   });
 
 testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
@@ -2071,9 +2117,14 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
         reason: 'FX block target at $label',
       );
       expect(
-        tester.getRect(find.byKey(const ValueKey('rig-toggle-branch-0'))).width,
+        tester.getRect(find.byKey(const ValueKey('rig-splitter-node'))).width,
         greaterThanOrEqualTo(36),
-        reason: 'Branch close target at $label',
+        reason: 'Splitter target at $label',
+      );
+      expect(
+        tester.getRect(find.byKey(const ValueKey('rig-mixer-node'))).width,
+        greaterThanOrEqualTo(36),
+        reason: 'Mixer target at $label',
       );
       expect(
         tester.getRect(find.byTooltip('Choose preset')).height,
@@ -2123,7 +2174,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
-    await tester.tap(find.byKey(const ValueKey('rig-add-branch-0')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
     await tester.pumpAndSettle();
     expect(find.text('Add effect'), findsOneWidget);
     expect(
@@ -2143,7 +2194,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     await tester.pumpAndSettle();
     expect(find.text('Add effect'), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('rig-add-branch-0')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('fx-chooser-family-EQ')));
     await tester.pumpAndSettle();
@@ -2785,7 +2836,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     expect(find.text('3A'), findsNWidgets(2));
   });
 
-  testWidgets('Routing catalog excludes fixed I/O ports and Utility lists its effects',
+  testWidgets('catalog removes routing FX, keeps Utility, and gives each family one icon with unique colors',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 900);
     tester.view.devicePixelRatio = 1;
@@ -2797,24 +2848,32 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
-    await tester.tap(find.byKey(const ValueKey('rig-add-branch-0')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('fx-chooser-family-Routing')),
-      80,
-      scrollable: find.descendant(
-        of: find.byKey(const ValueKey('fx-chooser-families')),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    await tester.tap(find.byKey(const ValueKey('fx-chooser-family-Routing')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('fx-chooser-item-input_1')), findsNothing);
-    expect(find.byKey(const ValueKey('fx-chooser-item-input_2')), findsNothing);
-    expect(find.byKey(const ValueKey('fx-chooser-item-output_1')), findsNothing);
-    expect(find.byKey(const ValueKey('fx-chooser-item-output_2')), findsNothing);
-    expect(find.byKey(const ValueKey('fx-chooser-item-route_split')), findsOneWidget);
-    expect(find.byKey(const ValueKey('fx-chooser-item-route_stereo')), findsOneWidget);
+    expect(find.byKey(const ValueKey('fx-chooser-family-Routing')), findsNothing);
+    for (final id in [
+      'route_split', 'route_stereo', 'route_single', 'route_parallel',
+      'route_multi', 'route_send', 'input_1', 'output_1',
+    ]) {
+      expect(find.byKey(ValueKey('fx-chooser-item-$id')), findsNothing);
+    }
+
+    final compIcon = tester.widget<Icon>(find.descendant(
+      of: find.byKey(const ValueKey('fx-chooser-item-compressor')),
+      matching: find.byType(Icon),
+    ).first);
+    final vintageIcon = tester.widget<Icon>(find.descendant(
+      of: find.byKey(const ValueKey('fx-chooser-item-compressor_vintage')),
+      matching: find.byType(Icon),
+    ).first);
+    final digitalIcon = tester.widget<Icon>(find.descendant(
+      of: find.byKey(const ValueKey('fx-chooser-item-compressor_digital')),
+      matching: find.byType(Icon),
+    ).first);
+    expect(compIcon.icon, vintageIcon.icon);
+    expect(compIcon.icon, digitalIcon.icon);
+    expect(compIcon.color, isNot(vintageIcon.color));
+    expect(vintageIcon.color, isNot(digitalIcon.color));
 
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('fx-chooser-family-Utility')),
@@ -2846,7 +2905,8 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     expect(find.byKey(const ValueKey('rig-output-0')), findsOneWidget);
     expect(find.byKey(const ValueKey('rig-block-output_1-0-0')), findsNothing);
     expect(find.byKey(const ValueKey('rig-block-output_2-0-0')), findsNothing);
-    expect(find.byTooltip('Create parallel split path'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-splitter-node')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mixer-node')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('rig-input-0')));
     await tester.pump();
@@ -2856,12 +2916,11 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     await tester.pump();
     expect(find.text('Output 1'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-0')));
-    await tester.pump();
-    expect(find.byTooltip('Close parallel split path'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('rig-toggle-branch-0')));
-    await tester.pump();
-    expect(find.byTooltip('Create parallel split path'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('rig-splitter-node')));
+    await tester.pumpAndSettle();
+    expect(find.text('Splitter · Rows 1–2'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('rig-splitter-close')));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Cab tone and mic placement are paged and do not overflow on compact landscape',
@@ -2909,7 +2968,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     expect(tester.takeException(), isNull);
   });
 
-test('controller sends grid layout and output routes to the engine', () async {
+test('controller sends grid layout, splitter and output routes to the engine', () async {
     List<int>? sentSlots;
     List<int>? sentRoutes;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -2942,6 +3001,37 @@ test('controller sends grid layout and output routes to the engine', () async {
     expect(sentSlots![1], 50);
     expect(sentSlots![2], 5);
     expect(sentSlots![9], 50);
+
+    Map<Object?, Object?>? sentSplitter;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_engineChannel, (call) async {
+      if (call.method == 'setGridSplitter') {
+        sentSplitter = Map<Object?, Object?>.from(call.arguments as Map);
+      }
+      return true;
+    });
+    await controller.setSplitterColumn(2);
+    await controller.setMixerColumn(6);
+    await controller.setSplitterType(2);
+    await controller.setSplitterStereo(true);
+    await controller.setSplitterMode(true);
+    await controller.setSplitterMute(true);
+    await controller.setSplitterBalance(35);
+    await controller.setSplitterLevelA(45);
+    await controller.setSplitterLevelB(65);
+    await controller.setSplitterFrequency(55);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(sentSplitter, isNotNull);
+    expect(sentSplitter!['splitColumns'], [2]);
+    expect(sentSplitter!['mixColumns'], [6]);
+    expect(sentSplitter!['types'], [2]);
+    expect(sentSplitter!['stereo'], [true]);
+    expect(sentSplitter!['mode'], [true]);
+    expect(sentSplitter!['mute'], [true]);
+    expect(sentSplitter!['balances'], [35.0]);
+    expect(sentSplitter!['levelA'], [45.0]);
+    expect(sentSplitter!['levelB'], [65.0]);
+    expect(sentSplitter!['frequencies'], [55.0]);
   });
 
   testWidgets('off/on parameters use a power icon and mixer controls persist in presets',
@@ -3001,8 +3091,7 @@ test('controller sends grid layout and output routes to the engine', () async {
 
     await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pumpAndSettle();
-    // In compact landscape the toolbar is hidden; long-press the branch token.
-    await tester.longPress(find.byKey(const ValueKey('rig-toggle-branch-0')));
+    await tester.tap(find.byKey(const ValueKey('rig-mixer-node')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Mixer · Rows 1–2'), findsOneWidget);
@@ -3083,6 +3172,38 @@ test('controller sends grid layout and output routes to the engine', () async {
     expect(restored.mixerOutputLevels, [64, 50]);
     expect(restored.mixerPhaseB, [true, false]);
     expect(restored.mixerMute, [false, true]);
+  });
+
+  test('splitter positions and parameters round-trip through preset JSON', () {
+    final now = DateTime(2026, 12, 24);
+    final preset = TonePreset(
+      name: 'Splitter preset',
+      parameters: const {},
+      enabled: const {},
+      createdAt: now,
+      updatedAt: now,
+      splitterColumn: 2,
+      mixerColumn: 6,
+      splitterType: 2,
+      splitterStereo: true,
+      splitterMode: true,
+      splitterMute: true,
+      splitterBalance: 35,
+      splitterLevelA: 45,
+      splitterLevelB: 65,
+      splitterFrequency: 55,
+    );
+    final restored = TonePreset.fromJson(preset.toJson());
+    expect(restored.splitterColumn, 2);
+    expect(restored.mixerColumn, 6);
+    expect(restored.splitterType, 2);
+    expect(restored.splitterStereo, isTrue);
+    expect(restored.splitterMode, isTrue);
+    expect(restored.splitterMute, isTrue);
+    expect(restored.splitterBalance, 35);
+    expect(restored.splitterLevelA, 45);
+    expect(restored.splitterLevelB, 65);
+    expect(restored.splitterFrequency, 55);
   });
 
   testWidgets('native parameter controls retain editable state locally',

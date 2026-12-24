@@ -178,112 +178,141 @@ class _StartupScreenState extends State<StartupScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 540),
-            child: Padding(
-              padding: const EdgeInsets.all(ToneSpacing.md),
-              child: AnimatedBuilder(
-                animation: widget.controller,
-                builder: (context, _) {
-                  final status = widget.controller.status;
-                  final connected = status?.audioOpen == true;
-                  final hasInput = (status?.inputChannels ?? 0) > 0;
-
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const ToneConquestBrandLockup(
-                        markSize: 88,
-                        vertical: true,
-                        showTagline: true,
-                      ),
-                      const SizedBox(height: ToneSpacing.wide),
-                      const Text(
-                        'Connect your guitar',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: _white,
-                          fontSize: ToneTypeScale.display,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.6,
-                        ),
-                      ),
-                      const SizedBox(height: ToneSpacing.sm),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: connected ? _teal : _slate2,
-                            ),
-                          ),
-                          const SizedBox(width: ToneSpacing.inline),
-                          Flexible(
-                            child: Text(
-                              status == null
-                                  ? 'Checking audio connection'
-                                  : !status.available
-                                      ? 'Audio engine unavailable'
-                                      : connected && hasInput
-                                          ? '${status.deviceName} · guitar input ready'
-                                          : connected
-                                              ? '${status.deviceName} · no guitar input found'
-                                              : 'Waiting for an audio interface',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.body),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: ToneSpacing.sm),
-                      SizedBox(
-                        width: 250,
-                        child: FilledButton.icon(
-                          onPressed: widget.controller.busy
-                              ? null
-                              : connected
-                                  ? _openRig
-                                  : _connect,
-                          icon: widget.controller.busy
-                              ? const SizedBox(
-                                  width: ToneControlMetrics.compactProgressIndicator,
-                                  height: ToneControlMetrics.compactProgressIndicator,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: _slate0,
-                                  ),
-                                )
-                              : Icon(connected ? Icons.arrow_forward_rounded : Icons.cable_rounded),
-                          label: Text(
-                            widget.controller.busy
-                                ? 'Connecting…'
-                                : connected
-                                    ? 'Open Rig'
-                                    : 'Connect guitar',
-                          ),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _cyan,
-                            foregroundColor: _slate0,
-                            padding: const EdgeInsets.symmetric(vertical: ToneSpacing.mediumPlus),
-                            textStyle: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: ToneSpacing.xs),
-                      TextButton(
-                        onPressed: _openRig,
-                        child: const Text('Open Rig without connecting'),
-                      ),
-                    ],
-                  );
-                },
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final tight = constraints.maxHeight < 420;
+            final compact = constraints.maxHeight < 680;
+            final verticalPadding = tight ? 8.0 : ToneSpacing.md;
+            final markSize = tight ? 54.0 : (compact ? 68.0 : 84.0);
+            final headingSize = tight ? 23.0 : (compact ? 25.0 : ToneTypeScale.display);
+            final statusSize = tight ? ToneTypeScale.caption : ToneTypeScale.body;
+            final buttonHeight = tight ? 42.0 : 48.0;
+            final logoGap = tight ? 8.0 : (compact ? 12.0 : ToneSpacing.wide);
+            final sectionGap = tight ? 6.0 : (compact ? 8.0 : ToneSpacing.sm);
+            return SingleChildScrollView(
+              padding: EdgeInsets.symmetric(
+                horizontal: ToneSpacing.md,
+                vertical: verticalPadding,
               ),
-            ),
-          ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: math.max(0, constraints.maxHeight - verticalPadding * 2),
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 540),
+                    child: AnimatedBuilder(
+                      animation: widget.controller,
+                      builder: (context, _) {
+                        final status = widget.controller.status;
+                        final connected = status?.audioOpen == true;
+                        final hasInput = (status?.inputChannels ?? 0) > 0;
+
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ToneConquestBrandLockup(
+                              markSize: markSize,
+                              vertical: true,
+                              showTagline: true,
+                            ),
+                            SizedBox(height: logoGap),
+                            Text(
+                              'Connect your guitar',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: _white,
+                                fontSize: headingSize,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.6,
+                                height: 1.1,
+                              ),
+                            ),
+                            SizedBox(height: sectionGap),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: connected ? _teal : _slate2,
+                                  ),
+                                ),
+                                const SizedBox(width: ToneSpacing.inline),
+                                Flexible(
+                                  child: Text(
+                                    status == null
+                                        ? 'Checking audio connection'
+                                        : !status.available
+                                            ? 'Audio engine unavailable'
+                                            : connected && hasInput
+                                                ? '${status.deviceName} · guitar input ready'
+                                                : connected
+                                                    ? '${status.deviceName} · no guitar input found'
+                                                    : 'Waiting for an audio interface',
+                                    textAlign: TextAlign.center,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: _slate2, fontSize: statusSize),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            SizedBox(height: compact ? sectionGap : ToneSpacing.sm),
+                            SizedBox(
+                              width: 250,
+                              height: buttonHeight,
+                              child: FilledButton.icon(
+                                onPressed: widget.controller.busy
+                                    ? null
+                                    : connected
+                                        ? _openRig
+                                        : _connect,
+                                icon: widget.controller.busy
+                                    ? const SizedBox(
+                                        width: ToneControlMetrics.compactProgressIndicator,
+                                        height: ToneControlMetrics.compactProgressIndicator,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: _slate0,
+                                        ),
+                                      )
+                                    : Icon(connected ? Icons.arrow_forward_rounded : Icons.cable_rounded),
+                                label: Text(
+                                  widget.controller.busy
+                                      ? 'Connecting…'
+                                      : connected
+                                          ? 'Open Rig'
+                                          : 'Connect guitar',
+                                ),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: _cyan,
+                                  foregroundColor: _slate0,
+                                  padding: EdgeInsets.zero,
+                                  textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ),
+                            SizedBox(height: tight ? 0 : ToneSpacing.xs),
+                            TextButton(
+                              onPressed: _openRig,
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, ToneControlMetrics.minTapTarget),
+                                padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.sm),
+                              ),
+                              child: const Text('Open Rig without connecting'),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

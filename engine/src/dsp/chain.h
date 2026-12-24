@@ -192,8 +192,9 @@ namespace tc
     };
 
     /* Processes one split-capable signal path. Row 0 is the main lane and
-     * row 1 branches from it after column 4 and merges at the output. Every
-     * row can choose Out 1 (0) or Out 2 (1) independently. */
+     * row 1 is the parallel lane. The splitter and mixer positions are
+     * movable column boundaries. Every row can choose Out 1 (0) or Out 2 (1)
+     * independently. */
     class GridRouter
     {
     public:
@@ -227,6 +228,19 @@ namespace tc
         void setMixer (const float* levels, const float* pans,
                        const int* separateB, const int* phaseB,
                        const int* mute, const float* outputLevels, int pairs);
+
+        /* Splitter controls for each row pair. splitColumns holds the column
+         * boundary where Path B starts (0..7); mixColumns holds the boundary
+         * where Path B merges back (1..8, greater than splitColumn). types
+         * selects Balance (0), A/B (1), or Crossover (2). stereo, mode and
+         * mute are flags: stereo sends left to A and right to B; mode swaps
+         * the crossover bands; mute silences the whole splitter path. balances,
+         * levelA, levelB and frequencies hold normalized values (0..100). */
+        void setSplitter (const int* splitColumns, const int* mixColumns,
+                          const int* types, const int* stereo, const int* mode,
+                          const int* mute, const float* balances,
+                          const float* levelA, const float* levelB,
+                          const float* frequencies, int pairs);
 
         /* Applies one NAM model independently to every grid row that contains
          * the dedicated native NAM Amp block. Rows keep independent recurrent state. */

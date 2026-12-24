@@ -489,6 +489,57 @@ extern "C"
             outputLevelValues, (int) pairs);
     }
 
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetGridSplitter (
+        JNIEnv* env, jobject, jintArray splitColumns, jintArray mixColumns,
+        jintArray types, jintArray stereo, jintArray mode, jintArray mute,
+        jfloatArray balances, jfloatArray levelA, jfloatArray levelB,
+        jfloatArray frequencies, jint pairs)
+    {
+        if (splitColumns == nullptr || mixColumns == nullptr || types == nullptr
+            || stereo == nullptr || mode == nullptr || mute == nullptr
+            || balances == nullptr || levelA == nullptr || levelB == nullptr
+            || frequencies == nullptr || pairs != TC_GRID_ROWS / 2)
+            return 1;
+        const jsize pairCount = (jsize) pairs;
+        if (env->GetArrayLength (splitColumns) != pairCount
+            || env->GetArrayLength (mixColumns) != pairCount
+            || env->GetArrayLength (types) != pairCount
+            || env->GetArrayLength (stereo) != pairCount
+            || env->GetArrayLength (mode) != pairCount
+            || env->GetArrayLength (mute) != pairCount
+            || env->GetArrayLength (balances) != pairCount
+            || env->GetArrayLength (levelA) != pairCount
+            || env->GetArrayLength (levelB) != pairCount
+            || env->GetArrayLength (frequencies) != pairCount)
+            return 1;
+
+        jint splitValues[TC_GRID_ROWS / 2] {};
+        jint mixValues[TC_GRID_ROWS / 2] {};
+        jint typeValues[TC_GRID_ROWS / 2] {};
+        jint stereoValues[TC_GRID_ROWS / 2] {};
+        jint modeValues[TC_GRID_ROWS / 2] {};
+        jint muteValues[TC_GRID_ROWS / 2] {};
+        jfloat balanceValues[TC_GRID_ROWS / 2] {};
+        jfloat levelAValues[TC_GRID_ROWS / 2] {};
+        jfloat levelBValues[TC_GRID_ROWS / 2] {};
+        jfloat frequencyValues[TC_GRID_ROWS / 2] {};
+        env->GetIntArrayRegion (splitColumns, 0, pairCount, splitValues);
+        env->GetIntArrayRegion (mixColumns, 0, pairCount, mixValues);
+        env->GetIntArrayRegion (types, 0, pairCount, typeValues);
+        env->GetIntArrayRegion (stereo, 0, pairCount, stereoValues);
+        env->GetIntArrayRegion (mode, 0, pairCount, modeValues);
+        env->GetIntArrayRegion (mute, 0, pairCount, muteValues);
+        env->GetFloatArrayRegion (balances, 0, pairCount, balanceValues);
+        env->GetFloatArrayRegion (levelA, 0, pairCount, levelAValues);
+        env->GetFloatArrayRegion (levelB, 0, pairCount, levelBValues);
+        env->GetFloatArrayRegion (frequencies, 0, pairCount, frequencyValues);
+        return (jint) tc_engine_set_grid_splitter (
+            splitValues, mixValues, typeValues, stereoValues, modeValues,
+            muteValues, balanceValues, levelAValues, levelBValues,
+            frequencyValues, (int) pairs);
+    }
+
     JNIEXPORT jfloat JNICALL
     Java_app_toneconquest_EngineNative_nativeTakePeakLevel (JNIEnv*, jobject)
     {

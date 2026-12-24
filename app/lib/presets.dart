@@ -13,6 +13,16 @@ const List<double> _defaultMixerOutputLevels = [50];
 const List<bool> _defaultMixerSeparateB = [false, false];
 const List<bool> _defaultMixerPhaseB = [false, false];
 const List<bool> _defaultMixerMute = [false, false];
+const int _defaultSplitterColumn = 0;
+const int _defaultMixerColumn = 8;
+const int _defaultSplitterType = 0;
+const bool _defaultSplitterStereo = false;
+const bool _defaultSplitterMode = false;
+const bool _defaultSplitterMute = false;
+const double _defaultSplitterBalance = 50;
+const double _defaultSplitterLevelA = 50;
+const double _defaultSplitterLevelB = 50;
+const double _defaultSplitterFrequency = 50;
 
 class PresetSummary {
   const PresetSummary({
@@ -98,6 +108,16 @@ class TonePreset {
     this.mixerPhaseB,
     this.mixerMute,
     this.mixerOutputLevels,
+    this.splitterColumn,
+    this.mixerColumn,
+    this.splitterType,
+    this.splitterStereo,
+    this.splitterMode,
+    this.splitterMute,
+    this.splitterBalance,
+    this.splitterLevelA,
+    this.splitterLevelB,
+    this.splitterFrequency,
   });
 
   final String name;
@@ -115,6 +135,16 @@ class TonePreset {
   final List<bool>? mixerPhaseB;
   final List<bool>? mixerMute;
   final List<double>? mixerOutputLevels;
+  final int? splitterColumn;
+  final int? mixerColumn;
+  final int? splitterType;
+  final bool? splitterStereo;
+  final bool? splitterMode;
+  final bool? splitterMute;
+  final double? splitterBalance;
+  final double? splitterLevelA;
+  final double? splitterLevelB;
+  final double? splitterFrequency;
 
   static const Map<int, int> _legacyV1ParameterMap = {
     0: 0,
@@ -223,6 +253,16 @@ class TonePreset {
     final mixerOutputLevels = mixerJson is Map
         ? _parseMixerPairValues(mixerJson['outputLevels'])
         : null;
+    final splitterColumn = _parseMixerInt(mixerJson?['splitterColumn'], 0, 7);
+    final mixerColumn = _parseMixerInt(mixerJson?['mixerColumn'], 1, 8);
+    final splitterType = _parseMixerInt(mixerJson?['splitterType'], 0, 2);
+    final splitterStereo = _parseMixerBool(mixerJson?['splitterStereo']);
+    final splitterMode = _parseMixerBool(mixerJson?['splitterMode']);
+    final splitterMute = _parseMixerBool(mixerJson?['splitterMute']);
+    final splitterBalance = _parseMixerScalar(mixerJson?['splitterBalance']);
+    final splitterLevelA = _parseMixerScalar(mixerJson?['splitterLevelA']);
+    final splitterLevelB = _parseMixerScalar(mixerJson?['splitterLevelB']);
+    final splitterFrequency = _parseMixerScalar(mixerJson?['splitterFrequency']);
 
     return TonePreset(
       name: (decoded['name'] as String?)?.trim().isNotEmpty == true
@@ -242,7 +282,31 @@ class TonePreset {
       mixerPhaseB: mixerPhaseB,
       mixerMute: mixerMute,
       mixerOutputLevels: mixerOutputLevels,
+      splitterColumn: splitterColumn,
+      mixerColumn: mixerColumn,
+      splitterType: splitterType,
+      splitterStereo: splitterStereo,
+      splitterMode: splitterMode,
+      splitterMute: splitterMute,
+      splitterBalance: splitterBalance,
+      splitterLevelA: splitterLevelA,
+      splitterLevelB: splitterLevelB,
+      splitterFrequency: splitterFrequency,
     );
+  }
+
+  static int? _parseMixerInt(Object? raw, int min, int max) {
+    if (raw is! num) return null;
+    return raw.toInt().clamp(min, max);
+  }
+
+  static bool? _parseMixerBool(Object? raw) {
+    return raw is bool ? raw : null;
+  }
+
+  static double? _parseMixerScalar(Object? raw) {
+    if (raw is! num) return null;
+    return raw.toDouble().clamp(0, 100).toDouble();
   }
 
   static List<double>? _parseMixerValues(Object? raw) {
@@ -352,7 +416,11 @@ class TonePreset {
         ],
       if (activeScene != null) 'activeScene': activeScene,
       if (mixerLevels != null || mixerPans != null || mixerSeparateB != null ||
-          mixerPhaseB != null || mixerMute != null || mixerOutputLevels != null)
+          mixerPhaseB != null || mixerMute != null || mixerOutputLevels != null ||
+          splitterColumn != null || mixerColumn != null || splitterType != null ||
+          splitterStereo != null || splitterMode != null || splitterMute != null ||
+          splitterBalance != null || splitterLevelA != null ||
+          splitterLevelB != null || splitterFrequency != null)
         'mixer': {
           if (mixerLevels != null) 'levels': mixerLevels,
           if (mixerPans != null) 'pans': mixerPans,
@@ -360,6 +428,16 @@ class TonePreset {
           if (mixerPhaseB != null) 'phaseB': mixerPhaseB,
           if (mixerMute != null) 'mute': mixerMute,
           if (mixerOutputLevels != null) 'outputLevels': mixerOutputLevels,
+          if (splitterColumn != null) 'splitterColumn': splitterColumn,
+          if (mixerColumn != null) 'mixerColumn': mixerColumn,
+          if (splitterType != null) 'splitterType': splitterType,
+          if (splitterStereo != null) 'splitterStereo': splitterStereo,
+          if (splitterMode != null) 'splitterMode': splitterMode,
+          if (splitterMute != null) 'splitterMute': splitterMute,
+          if (splitterBalance != null) 'splitterBalance': splitterBalance,
+          if (splitterLevelA != null) 'splitterLevelA': splitterLevelA,
+          if (splitterLevelB != null) 'splitterLevelB': splitterLevelB,
+          if (splitterFrequency != null) 'splitterFrequency': splitterFrequency,
         },
     });
   }
@@ -389,6 +467,16 @@ class TonePreset {
       mixerOutputLevels: mixerOutputLevels == null
           ? null
           : List<double>.from(mixerOutputLevels!),
+      splitterColumn: splitterColumn,
+      mixerColumn: mixerColumn,
+      splitterType: splitterType,
+      splitterStereo: splitterStereo,
+      splitterMode: splitterMode,
+      splitterMute: splitterMute,
+      splitterBalance: splitterBalance,
+      splitterLevelA: splitterLevelA,
+      splitterLevelB: splitterLevelB,
+      splitterFrequency: splitterFrequency,
     );
   }
 }
@@ -832,6 +920,16 @@ class ToneController extends ChangeNotifier {
   List<bool> _mixerPhaseB = List<bool>.from(_defaultMixerPhaseB);
   List<bool> _mixerMute = List<bool>.from(_defaultMixerMute);
   List<double> _mixerOutputLevels = List<double>.from(_defaultMixerOutputLevels);
+  int _splitterColumn = _defaultSplitterColumn;
+  int _mixerColumn = _defaultMixerColumn;
+  int _splitterType = _defaultSplitterType;
+  bool _splitterStereo = _defaultSplitterStereo;
+  bool _splitterMode = _defaultSplitterMode;
+  bool _splitterMute = _defaultSplitterMute;
+  double _splitterBalance = _defaultSplitterBalance;
+  double _splitterLevelA = _defaultSplitterLevelA;
+  double _splitterLevelB = _defaultSplitterLevelB;
+  double _splitterFrequency = _defaultSplitterFrequency;
   int _presetRigRevision = 0;
   double _peak = 0;
   double _studioGainReductionDb = 0;
@@ -956,6 +1054,16 @@ class ToneController extends ChangeNotifier {
   List<bool> get mixerPhaseB => List.unmodifiable(_mixerPhaseB);
   List<bool> get mixerMute => List.unmodifiable(_mixerMute);
   List<double> get mixerOutputLevels => List.unmodifiable(_mixerOutputLevels);
+  int get splitterColumn => _splitterColumn;
+  int get mixerColumn => _mixerColumn;
+  int get splitterType => _splitterType;
+  bool get splitterStereo => _splitterStereo;
+  bool get splitterMode => _splitterMode;
+  bool get splitterMute => _splitterMute;
+  double get splitterBalance => _splitterBalance;
+  double get splitterLevelA => _splitterLevelA;
+  double get splitterLevelB => _splitterLevelB;
+  double get splitterFrequency => _splitterFrequency;
   int get presetRigRevision => _presetRigRevision;
 
   void updateRigState({
@@ -1054,6 +1162,7 @@ class ToneController extends ChangeNotifier {
       _mixerOutputLevels = List<double>.from(
         preset.mixerOutputLevels ?? _defaultMixerOutputLevels,
       );
+      _applySplitterFromPreset(preset);
       final storedId = decoded['presetId'];
       _currentPresetId = storedId is String && storedId.isNotEmpty ? storedId : null;
       final storedName = decoded['presetName'];
@@ -1449,6 +1558,52 @@ class ToneController extends ChangeNotifier {
         outputLevels: _mixerOutputLevels,
       );
 
+  void _resetSplitterDefaults() {
+    _splitterColumn = _defaultSplitterColumn;
+    _mixerColumn = _defaultMixerColumn;
+    _splitterType = _defaultSplitterType;
+    _splitterStereo = _defaultSplitterStereo;
+    _splitterMode = _defaultSplitterMode;
+    _splitterMute = _defaultSplitterMute;
+    _splitterBalance = _defaultSplitterBalance;
+    _splitterLevelA = _defaultSplitterLevelA;
+    _splitterLevelB = _defaultSplitterLevelB;
+    _splitterFrequency = _defaultSplitterFrequency;
+  }
+
+  void _applySplitterFromPreset(TonePreset preset) {
+    _splitterColumn =
+        (preset.splitterColumn ?? _defaultSplitterColumn).clamp(0, 7);
+    _mixerColumn = (preset.mixerColumn ?? _defaultMixerColumn).clamp(1, 8);
+    if (_mixerColumn <= _splitterColumn) {
+      _mixerColumn = (_splitterColumn + 1).clamp(1, 8);
+    }
+    if (_splitterColumn >= _mixerColumn) {
+      _splitterColumn = (_mixerColumn - 1).clamp(0, 7);
+    }
+    _splitterType = (preset.splitterType ?? _defaultSplitterType).clamp(0, 2);
+    _splitterStereo = preset.splitterStereo ?? _defaultSplitterStereo;
+    _splitterMode = preset.splitterMode ?? _defaultSplitterMode;
+    _splitterMute = preset.splitterMute ?? _defaultSplitterMute;
+    _splitterBalance = preset.splitterBalance ?? _defaultSplitterBalance;
+    _splitterLevelA = preset.splitterLevelA ?? _defaultSplitterLevelA;
+    _splitterLevelB = preset.splitterLevelB ?? _defaultSplitterLevelB;
+    _splitterFrequency = preset.splitterFrequency ?? _defaultSplitterFrequency;
+  }
+
+  Future<void> _pushSplitter() => EngineChannel.setGridSplitter(
+        splitColumns: [_splitterColumn],
+        mixColumns: [_mixerColumn],
+        types: [_splitterType],
+        stereo: [_splitterStereo],
+        mode: [_splitterMode],
+        mute: [_splitterMute],
+        balances: [_splitterBalance],
+        levelA: [_splitterLevelA],
+        levelB: [_splitterLevelB],
+        frequencies: [_splitterFrequency],
+      );
+
   Future<void> setMixerLevel(int row, double value) async {
     if (row < 0 || row > 3) return;
     _mixerLevels[row] = value.clamp(0, 100).toDouble();
@@ -1495,6 +1650,76 @@ class ToneController extends ChangeNotifier {
     notifyListeners();
     _persistSession();
     await _pushMixer();
+  }
+
+  Future<void> setSplitterColumn(int value) async {
+    _splitterColumn = value.clamp(0, _mixerColumn - 1).toInt();
+    notifyListeners();
+    _persistSession();
+    await _pushSplitter();
+  }
+
+  Future<void> setMixerColumn(int value) async {
+    _mixerColumn = value.clamp(_splitterColumn + 1, 8).toInt();
+    notifyListeners();
+    _persistSession();
+    await _pushSplitter();
+  }
+
+  Future<void> setSplitterType(int value) async {
+    _splitterType = value.clamp(0, 2).toInt();
+    notifyListeners();
+    _persistSession();
+    await _pushSplitter();
+  }
+
+  Future<void> setSplitterStereo(bool value) async {
+    _splitterStereo = value;
+    notifyListeners();
+    _persistSession();
+    await _pushSplitter();
+  }
+
+  Future<void> setSplitterMode(bool value) async {
+    _splitterMode = value;
+    notifyListeners();
+    _persistSession();
+    await _pushSplitter();
+  }
+
+  Future<void> setSplitterMute(bool value) async {
+    _splitterMute = value;
+    notifyListeners();
+    _persistSession();
+    await _pushSplitter();
+  }
+
+  Future<void> setSplitterBalance(double value) async {
+    _splitterBalance = value.clamp(0, 100).toDouble();
+    notifyListeners();
+    _persistSession();
+    await _pushSplitter();
+  }
+
+  Future<void> setSplitterLevelA(double value) async {
+    _splitterLevelA = value.clamp(0, 100).toDouble();
+    notifyListeners();
+    _persistSession();
+    await _pushSplitter();
+  }
+
+  Future<void> setSplitterLevelB(double value) async {
+    _splitterLevelB = value.clamp(0, 100).toDouble();
+    notifyListeners();
+    _persistSession();
+    await _pushSplitter();
+  }
+
+  Future<void> setSplitterFrequency(double value) async {
+    _splitterFrequency = value.clamp(0, 100).toDouble();
+    notifyListeners();
+    _persistSession();
+    await _pushSplitter();
   }
 
   // Must match ToneChain::Block in engine/src/dsp/chain.h exactly.
@@ -1664,6 +1889,7 @@ class ToneController extends ChangeNotifier {
       outputs: engineOutputRouting(),
     );
     await _pushMixer();
+    await _pushSplitter();
     for (final entry in _parameters.entries) {
       await EngineChannel.setParameter(entry.key, entry.value);
     }
@@ -1708,6 +1934,16 @@ class ToneController extends ChangeNotifier {
       mixerPhaseB: List<bool>.from(_mixerPhaseB),
       mixerMute: List<bool>.from(_mixerMute),
       mixerOutputLevels: List<double>.from(_mixerOutputLevels),
+      splitterColumn: _splitterColumn,
+      mixerColumn: _mixerColumn,
+      splitterType: _splitterType,
+      splitterStereo: _splitterStereo,
+      splitterMode: _splitterMode,
+      splitterMute: _splitterMute,
+      splitterBalance: _splitterBalance,
+      splitterLevelA: _splitterLevelA,
+      splitterLevelB: _splitterLevelB,
+      splitterFrequency: _splitterFrequency,
     );
   }
 
@@ -1840,6 +2076,7 @@ class ToneController extends ChangeNotifier {
     _mixerOutputLevels = List<double>.from(
       preset.mixerOutputLevels ?? _defaultMixerOutputLevels,
     );
+    _applySplitterFromPreset(preset);
     _presetRigRevision++;
     _currentPresetId = id;
     _currentPresetName = preset.name;
@@ -1873,6 +2110,7 @@ class ToneController extends ChangeNotifier {
     _mixerPhaseB = List<bool>.from(_defaultMixerPhaseB);
     _mixerMute = List<bool>.from(_defaultMixerMute);
     _mixerOutputLevels = List<double>.from(_defaultMixerOutputLevels);
+    _resetSplitterDefaults();
     _presetRigRevision++;
     _currentPresetId = null;
     _currentPresetName = null;
@@ -1935,6 +2173,16 @@ class ToneController extends ChangeNotifier {
       mixerPhaseB: imported.mixerPhaseB,
       mixerMute: imported.mixerMute,
       mixerOutputLevels: imported.mixerOutputLevels,
+      splitterColumn: imported.splitterColumn,
+      mixerColumn: imported.mixerColumn,
+      splitterType: imported.splitterType,
+      splitterStereo: imported.splitterStereo,
+      splitterMode: imported.splitterMode,
+      splitterMute: imported.splitterMute,
+      splitterBalance: imported.splitterBalance,
+      splitterLevelA: imported.splitterLevelA,
+      splitterLevelB: imported.splitterLevelB,
+      splitterFrequency: imported.splitterFrequency,
     );
     await _repository.save(id, imported.name, normalized.toJson());
     await loadPresets();

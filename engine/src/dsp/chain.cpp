@@ -4402,6 +4402,19 @@ namespace tc
         std::array<std::atomic<int>, (size_t) GridRouter::rowCount / 2> phaseB {};
         std::array<std::atomic<int>, (size_t) GridRouter::rowCount / 2> mute {};
         std::array<std::atomic<float>, (size_t) GridRouter::rowCount / 2> outputLevels {};
+        std::array<std::array<int, (size_t) GridRouter::columnCount>, (size_t) GridRouter::rowCount> gridSlots {};
+        std::array<std::atomic<int>, (size_t) GridRouter::rowCount / 2> splitColumns {};
+        std::array<std::atomic<int>, (size_t) GridRouter::rowCount / 2> mixColumns {};
+        std::array<std::atomic<int>, (size_t) GridRouter::rowCount / 2> splitterTypes {};
+        std::array<std::atomic<int>, (size_t) GridRouter::rowCount / 2> splitterStereo {};
+        std::array<std::atomic<int>, (size_t) GridRouter::rowCount / 2> splitterMode {};
+        std::array<std::atomic<int>, (size_t) GridRouter::rowCount / 2> splitterMute {};
+        std::array<std::atomic<float>, (size_t) GridRouter::rowCount / 2> splitterBalance {};
+        std::array<std::atomic<float>, (size_t) GridRouter::rowCount / 2> splitterLevelA {};
+        std::array<std::atomic<float>, (size_t) GridRouter::rowCount / 2> splitterLevelB {};
+        std::array<std::atomic<float>, (size_t) GridRouter::rowCount / 2> splitterFrequency {};
+        std::array<std::array<float, 2>, (size_t) GridRouter::rowCount / 2> crossoverLow {};
+        double sampleRate = 48000.0;
         std::atomic<float> peak { 0.0f };
 
         Impl()
@@ -4421,6 +4434,18 @@ namespace tc
                 phaseB[(size_t) pair].store (0, std::memory_order_relaxed);
                 mute[(size_t) pair].store (0, std::memory_order_relaxed);
                 outputLevels[(size_t) pair].store (50.0f, std::memory_order_relaxed);
+                splitColumns[(size_t) pair].store (0, std::memory_order_relaxed);
+                mixColumns[(size_t) pair].store (
+                    GridRouter::columnCount, std::memory_order_relaxed);
+                splitterTypes[(size_t) pair].store (0, std::memory_order_relaxed);
+                splitterStereo[(size_t) pair].store (0, std::memory_order_relaxed);
+                splitterMode[(size_t) pair].store (0, std::memory_order_relaxed);
+                splitterMute[(size_t) pair].store (0, std::memory_order_relaxed);
+                splitterBalance[(size_t) pair].store (50.0f, std::memory_order_relaxed);
+                splitterLevelA[(size_t) pair].store (50.0f, std::memory_order_relaxed);
+                splitterLevelB[(size_t) pair].store (50.0f, std::memory_order_relaxed);
+                splitterFrequency[(size_t) pair].store (50.0f, std::memory_order_relaxed);
+                crossoverLow[(size_t) pair].fill (0.0f);
             }
         }
 
@@ -4449,14 +4474,19 @@ namespace tc
 
     void GridRouter::prepare (double sampleRate, int blockSize)
     {
+        impl->sampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
         for (auto& chain : impl->chains)
             chain.prepare (sampleRate, blockSize);
+        for (auto& state : impl->crossoverLow)
+            state.fill (0.0f);
     }
 
     void GridRouter::reset()
     {
         for (auto& chain : impl->chains)
             chain.reset();
+        for (auto& state : impl->crossoverLow)
+            state.fill (0.0f);
         impl->peak.store (0.0f, std::memory_order_relaxed);
     }
 
@@ -4487,6 +4517,7 @@ namespace tc
             for (int column = 0; column < columns; ++column)
             {
                 const int block = slots[row * columns + column];
+                impl->gridSlots[(size_t) row][(size_t) column] = block;
                 if (block >= 0 && block < ToneChain::blockCount)
                     impl->present[(size_t) row][(size_t) block] = true;
             }
@@ -4525,6 +4556,43 @@ namespace tc
             impl->outputLevels[(size_t) pair].store (
                 std::clamp (outputLevels[pair], 0.0f, 100.0f),
                 std::memory_order_relaxed);
+        }
+    }
+
+    void GridRouter::setSplitter (const int* splitColumns, const int* mixColumns,
+                                  const int* types, const int* stereo, const int* mode,
+                                  const int* mute, const float* balances,
+                                  const float* levelA, const float* levelB,
+                                  const float* frequencies, int pairs)
+    {
+        if (splitColumns == nullptr || mixColumns == nullptr || types == nullptr
+            || stereo == nullptr || mode == nullptr || mute == nullptr
+            || balances == nullptr || levelA == nullptr || levelB == nullptr
+            || frequencies == nullptr || pairs != GridRouter::rowCount / 2)
+            return;
+
+        for (int pair = 0; pair < pairs; ++pair)
+        {
+            const int split = std::clamp (splitColumns[pair], 0, GridRouter::columnCount - 1);
+            const int mix = std::clamp (mixColumns[pair], split + 1, GridRouter::columnCount);
+            impl->splitColumns[(size_t) pair].store (split, std::memory_order_relaxed);
+            impl->mixColumns[(size_t) pair].store (mix, std::memory_order_relaxed);
+            impl->splitterTypes[(size_t) pair].store (
+                std::clamp (types[pair], 0, 2), std::memory_order_relaxed);
+            impl->splitterStereo[(size_t) pair].store (
+                stereo[pair] != 0 ? 1 : 0, std::memory_order_relaxed);
+            impl->splitterMode[(size_t) pair].store (
+                mode[pair] != 0 ? 1 : 0, std::memory_order_relaxed);
+            impl->splitterMute[(size_t) pair].store (
+                mute[pair] != 0 ? 1 : 0, std::memory_order_relaxed);
+            impl->splitterBalance[(size_t) pair].store (
+                std::clamp (balances[pair], 0.0f, 100.0f), std::memory_order_relaxed);
+            impl->splitterLevelA[(size_t) pair].store (
+                std::clamp (levelA[pair], 0.0f, 100.0f), std::memory_order_relaxed);
+            impl->splitterLevelB[(size_t) pair].store (
+                std::clamp (levelB[pair], 0.0f, 100.0f), std::memory_order_relaxed);
+            impl->splitterFrequency[(size_t) pair].store (
+                std::clamp (frequencies[pair], 0.0f, 100.0f), std::memory_order_relaxed);
         }
     }
 
@@ -4641,10 +4709,10 @@ namespace tc
         std::array<float, (size_t) ToneChain::maxBlockSize> branchLeft {};
         std::array<float, (size_t) ToneChain::maxBlockSize> branchRight {};
 
-        // Each visible path is a true parallel split: the main row runs through
-        // columns 0-3, its output is tapped into the branch row, then the main
-        // row resumes through columns 4-7. Mixer level, pan, and separate Path B
-        // routing are applied when both lanes sum to the outputs.
+        // Each visible pair is a true parallel path. Path A runs the main row,
+        // the splitter feeds Path B from the selected column boundary, both
+        // paths run in parallel, and the mixer merges Path B back before the
+        // remaining main-row blocks.
         for (int group = 0; group < GridRouter::rowCount / 2; ++group)
         {
             const int mainRow = group * 2;
@@ -4654,24 +4722,104 @@ namespace tc
                 continue;
 
             auto& mainChain = impl->chains[(size_t) mainRow];
+            auto& branchChain = impl->chains[(size_t) branchRow];
+            const int splitColumn = std::clamp (
+                impl->splitColumns[(size_t) group].load (std::memory_order_relaxed),
+                0, GridRouter::columnCount - 1);
+            const int mixColumn = std::clamp (
+                impl->mixColumns[(size_t) group].load (std::memory_order_relaxed),
+                splitColumn + 1, GridRouter::columnCount);
+
             mainChain.processGridSegment (
                 source, mainLeft.data(), mainRight.data(), numSamples,
-                0, 4, true, true, false);
+                0, splitColumn, true, true, false);
 
-            const bool branchActive = impl->active[(size_t) branchRow].load (
-                std::memory_order_relaxed);
-            if (branchActive)
+            bool branchActive = false;
+            for (int column = splitColumn; column < mixColumn; ++column)
             {
-                std::copy_n (mainLeft.data(), numSamples, branchLeft.data());
-                std::copy_n (mainRight.data(), numSamples, branchRight.data());
-                impl->chains[(size_t) branchRow].processGridSegment (
-                    nullptr, branchLeft.data(), branchRight.data(), numSamples,
-                    0, GridRouter::columnCount, false, true, true);
+                const int block = impl->gridSlots[(size_t) branchRow][(size_t) column];
+                if (block >= 0 && block < ToneChain::blockCount
+                    && ! impl->bypassed[(size_t) block].load (std::memory_order_relaxed))
+                {
+                    branchActive = true;
+                    break;
+                }
             }
 
-            mainChain.processGridSegment (
-                nullptr, mainLeft.data(), mainRight.data(), numSamples,
-                4, GridRouter::columnCount, false, false, true);
+            const bool splitterMuted = impl->splitterMute[(size_t) group].load (
+                std::memory_order_relaxed) != 0;
+            const bool splitterStereo = impl->splitterStereo[(size_t) group].load (
+                std::memory_order_relaxed) != 0;
+            const int splitterType = impl->splitterTypes[(size_t) group].load (
+                std::memory_order_relaxed);
+            const float balance = impl->splitterBalance[(size_t) group].load (
+                std::memory_order_relaxed) / 100.0f;
+            const float splitGainA = splitterType == 1
+                ? levelGain (impl->splitterLevelA[(size_t) group].load (std::memory_order_relaxed))
+                : 1.0f - balance;
+            const float splitGainB = splitterType == 1
+                ? levelGain (impl->splitterLevelB[(size_t) group].load (std::memory_order_relaxed))
+                : balance;
+            const float frequency = 20.0f * std::pow (
+                1000.0f, impl->splitterFrequency[(size_t) group].load (std::memory_order_relaxed) / 100.0f);
+            const float crossoverCoeff = std::clamp (
+                1.0f - std::exp (-6.28318530718f * frequency / (float) impl->sampleRate),
+                0.0f, 0.9999f);
+            const bool crossoverSwap = impl->splitterMode[(size_t) group].load (
+                std::memory_order_relaxed) != 0;
+            auto& lowState = impl->crossoverLow[(size_t) group];
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float xL = mainLeft[(size_t) i];
+                const float xR = mainRight[(size_t) i];
+                float aL = 0.0f, aR = 0.0f, bL = 0.0f, bR = 0.0f;
+                if (! splitterMuted)
+                {
+                    if (splitterStereo)
+                    {
+                        aL = xL;
+                        bR = xR;
+                    }
+                    else if (splitterType == 2)
+                    {
+                        lowState[0] += crossoverCoeff * (xL - lowState[0]);
+                        lowState[1] += crossoverCoeff * (xR - lowState[1]);
+                        const float lowL = lowState[0];
+                        const float lowR = lowState[1];
+                        const float highL = xL - lowL;
+                        const float highR = xR - lowR;
+                        aL = crossoverSwap ? highL : lowL;
+                        aR = crossoverSwap ? highR : lowR;
+                        bL = crossoverSwap ? lowL : highL;
+                        bR = crossoverSwap ? lowR : highR;
+                    }
+                    else
+                    {
+                        aL = xL * splitGainA;
+                        aR = xR * splitGainA;
+                        bL = xL * splitGainB;
+                        bR = xR * splitGainB;
+                    }
+                }
+                mainLeft[(size_t) i] = aL;
+                mainRight[(size_t) i] = aR;
+                branchLeft[(size_t) i] = bL;
+                branchRight[(size_t) i] = bR;
+            }
+
+            if (branchActive)
+            {
+                branchChain.processGridSegment (
+                    nullptr, branchLeft.data(), branchRight.data(), numSamples,
+                    splitColumn, mixColumn, false, true, false);
+            }
+            if (mixColumn > splitColumn)
+            {
+                mainChain.processGridSegment (
+                    nullptr, mainLeft.data(), mainRight.data(), numSamples,
+                    splitColumn, mixColumn, false, false, false);
+            }
 
             const float mainGain = levelGain (
                 impl->levels[(size_t) mainRow].load (std::memory_order_relaxed));
@@ -4700,8 +4848,6 @@ namespace tc
 
             for (int i = 0; i < numSamples; ++i)
             {
-                // Keep the row's own stereo image; pan only scales the left
-                // and right channels instead of folding the row to mono.
                 float outLeft = mainLeft[(size_t) i] * aLeftGain;
                 float outRight = mainRight[(size_t) i] * aRightGain;
                 if (branchActive)
@@ -4709,8 +4855,18 @@ namespace tc
                     outLeft += branchLeft[(size_t) i] * bLeftGain;
                     outRight += branchRight[(size_t) i] * bRightGain;
                 }
-                left[i] += outLeft;
-                right[i] += outRight;
+                mainLeft[(size_t) i] = outLeft;
+                mainRight[(size_t) i] = outRight;
+            }
+
+            mainChain.processGridSegment (
+                nullptr, mainLeft.data(), mainRight.data(), numSamples,
+                mixColumn, GridRouter::columnCount, false, false, true);
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                left[i] += mainLeft[(size_t) i];
+                right[i] += mainRight[(size_t) i];
             }
         }
 

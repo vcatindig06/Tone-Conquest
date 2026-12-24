@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 26
+#define TC_API_VERSION 27
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -175,6 +175,18 @@ int tc_engine_set_grid_routing(const int* slots, const int* outputs,
 int tc_engine_set_grid_mixer(const float* levels, const float* pans,
                              const int* separateB, const int* phaseB,
                              const int* mute, const float* outputLevels, int pairs);
+
+/* Set the splitter controls for each row pair. splitColumns holds the column
+ * boundary where Path B starts (0..7); mixColumns holds the boundary where
+ * Path B merges back (1..8, greater than splitColumn). types selects Balance
+ * (0), A/B (1), or Crossover (2). stereo, mode and mute are 0/1 flags.
+ * balances, levelA, levelB and frequencies hold normalized 0..100 values.
+ * Call from the UI thread. Returns 0 on success. */
+int tc_engine_set_grid_splitter(const int* splitColumns, const int* mixColumns,
+                                const int* types, const int* stereo, const int* mode,
+                                const int* mute, const float* balances,
+                                const float* levelA, const float* levelB,
+                                const float* frequencies, int pairs);
 
 /* Parameter identifiers are stable across the C/JNI/Dart boundary.
  * Slider values are normalized 0..100; 50 is neutral for tone controls.

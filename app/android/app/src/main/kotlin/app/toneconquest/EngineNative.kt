@@ -80,6 +80,19 @@ object EngineNative {
         outputLevels: FloatArray,
         pairs: Int,
     ): Int
+    external fun nativeSetGridSplitter(
+        splitColumns: IntArray,
+        mixColumns: IntArray,
+        types: IntArray,
+        stereo: IntArray,
+        mode: IntArray,
+        mute: IntArray,
+        balances: FloatArray,
+        levelA: FloatArray,
+        levelB: FloatArray,
+        frequencies: FloatArray,
+        pairs: Int,
+    ): Int
     external fun nativeTakePeakLevel(): Float
     external fun nativeTakeStudioGainReductionDb(): Float
     external fun nativeTakeOpticalGainReductionDb(): Float
