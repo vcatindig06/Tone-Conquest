@@ -1892,7 +1892,7 @@ test('version-5 presets retain VCA controls and default Tube bypassed', () {
     await tester.tap(find.byKey(const ValueKey('preset-save-button')));
     await tester.pumpAndSettle();
 
-    expect(savedName, '1A');
+    expect(savedName, 'Lead Tone');
     expect(controller.presets.any((preset) => preset.name == 'Lead Tone'), isTrue);
 
     await tester.tap(find.byTooltip('Choose preset'));

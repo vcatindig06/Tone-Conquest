@@ -2037,9 +2037,30 @@ class ToneController extends ChangeNotifier {
     List<PresetSummary> saved = const [];
     try {
       saved = await _repository.list();
+      final savedIds = saved.map((preset) => preset.id).toSet();
+      // Seed the factory defaults into device storage the first time the app
+      // runs. Failures are ignored so preview/test hosts still show them.
+      for (final id in _builtinPresets.keys) {
+        if (savedIds.contains(id)) continue;
+        try {
+          final preset = _builtinPresets[id]!;
+          await _repository.save(
+            id,
+            _builtinPresetNameOverrides[id] ?? preset.name,
+            preset.copyWith(
+              name: _builtinPresetNameOverrides[id] ?? preset.name,
+            ).toJson(),
+          );
+        } catch (_) {
+          // Keep going; the in-memory fallback below still exposes defaults.
+        }
+      }
+      saved = await _repository.list();
     } on MissingPluginException {
       // Keeps widget tests and non-Android preview hosts usable. The Android
       // application registers the repository methods in MainActivity.
+      saved = const [];
+    } catch (_) {
       saved = const [];
     }
     final savedIds = saved.map((preset) => preset.id).toSet();
@@ -2181,12 +2202,17 @@ class ToneController extends ChangeNotifier {
   }
 
   Future<void> loadPreset(String id) async {
-    final TonePreset preset;
+    late TonePreset preset;
     if (_builtinPresets.containsKey(id) &&
         !_deletedBuiltinPresetIds.contains(id)) {
-      final base = _builtinPresets[id]!;
-      final override = _builtinPresetNameOverrides[id];
-      preset = override == null ? base : base.copyWith(name: override);
+      try {
+        final raw = await _repository.load(id);
+        preset = TonePreset.fromJson(raw);
+      } catch (_) {
+        final base = _builtinPresets[id]!;
+        final override = _builtinPresetNameOverrides[id];
+        preset = override == null ? base : base.copyWith(name: override);
+      }
     } else {
       final raw = await _repository.load(id);
       preset = TonePreset.fromJson(raw);
@@ -2274,7 +2300,11 @@ class ToneController extends ChangeNotifier {
       if (trimmed.isEmpty || trimmed.length > 80) {
         throw ArgumentError('Preset name must be between 1 and 80 characters.');
       }
-      _builtinPresetNameOverrides[id] = trimmed;
+      try {
+        await _repository.rename(id, trimmed);
+      } catch (_) {
+        _builtinPresetNameOverrides[id] = trimmed;
+      }
       if (_currentPresetId == id) {
         _currentPresetName = trimmed;
         _persistSession();
@@ -2296,7 +2326,11 @@ class ToneController extends ChangeNotifier {
 
   Future<void> deletePreset(String id) async {
     if (_builtinPresets.containsKey(id)) {
-      _deletedBuiltinPresetIds.add(id);
+      try {
+        await _repository.delete(id);
+      } catch (_) {
+        _deletedBuiltinPresetIds.add(id);
+      }
       if (_currentPresetId == id) {
         _currentPresetId = null;
         _currentPresetName = null;
