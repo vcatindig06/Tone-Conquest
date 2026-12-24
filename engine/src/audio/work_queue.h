@@ -3,9 +3,10 @@
  *
  * The audio callback copies each processed block into a preallocated slot and
  * pushes it into a lock-free single-producer queue. A worker thread pops the
- * blocks and does the slow work: level meter updates and WAV recording. File
- * load and unload requests travel to the same worker through a second
- * lock-free command queue.
+ * blocks and does the slow work: level meter updates. File load and unload
+ * requests travel to the same worker through a second lock-free command queue.
+ * WAV recording has its own dedicated disk thread (wav_disk_thread.h), so slow
+ * file work here cannot stall a recording.
  *
  * pushBlock() never locks, allocates, or waits. Command submission is for the
  * UI thread and waits for the worker result.
@@ -14,7 +15,6 @@
 #define TC_AUDIO_WORK_QUEUE_H
 
 #include "lock_free_queue.h"
-#include "wav_recorder.h"
 
 #include <array>
 #include <atomic>
@@ -29,7 +29,7 @@ namespace tc
 {
     struct AudioBlock
     {
-        static constexpr int maxFrames = WavRecorder::maxBlockFrames;
+        static constexpr int maxFrames = 256;
         float raw[maxFrames] {};
         float left[maxFrames] {};
         float right[maxFrames] {};
@@ -38,14 +38,6 @@ namespace tc
 
     struct WorkCommand
     {
-        enum class Type : int
-        {
-            custom = 0,
-            startRecording = 1,
-            stopRecording = 2,
-        };
-
-        Type type = Type::custom;
         int op = 0;
         char path[1024] {};
         double sampleRate = 0.0;
@@ -127,37 +119,6 @@ namespace tc
             return peakLevel.exchange (0.0f, std::memory_order_acq_rel);
         }
 
-        /* 0 success, 1 invalid path, 2 file open failed, 3 already recording. */
-        int startRecording (const char* path, double sampleRate)
-        {
-            if (path == nullptr || path[0] == '\0'
-                || std::strlen (path) >= maxPathLength)
-                return 1;
-
-            WorkCommand command;
-            command.type = WorkCommand::Type::startRecording;
-            std::strncpy (command.path, path, maxPathLength - 1);
-            command.sampleRate = sampleRate;
-            return submitAndWait (command);
-        }
-
-        int stopRecording()
-        {
-            WorkCommand command;
-            command.type = WorkCommand::Type::stopRecording;
-            return submitAndWait (command);
-        }
-
-        bool isRecording() const noexcept
-        {
-            return recordingActive.load (std::memory_order_acquire);
-        }
-
-        std::uint64_t recordingFrames() const noexcept
-        {
-            return recordedFrames.load (std::memory_order_acquire);
-        }
-
         std::uint64_t droppedBlockCount() const noexcept
         {
             return droppedBlocks.load (std::memory_order_relaxed);
@@ -196,7 +157,6 @@ namespace tc
         int submitCustom (int op, const char* path, double sampleRate)
         {
             WorkCommand command;
-            command.type = WorkCommand::Type::custom;
             command.op = op;
             command.sampleRate = sampleRate;
             if (path != nullptr)
@@ -248,8 +208,6 @@ namespace tc
                 if (! didWork)
                     std::this_thread::sleep_for (std::chrono::milliseconds (1));
             }
-
-            stopRecorder();
         }
 
         void processBlock (const AudioBlock& block) noexcept
@@ -268,51 +226,12 @@ namespace tc
                           std::memory_order_relaxed))
             {
             }
-
-            if (recordingActive.load (std::memory_order_acquire))
-            {
-                if (! recorder.write (block.left, block.right, block.frames))
-                    stopRecorder();
-                else
-                    recordedFrames.store (recorder.frames(),
-                                          std::memory_order_release);
-            }
         }
 
         void processCommand (const WorkCommand& command)
         {
-            int status = 1;
-            switch (command.type)
-            {
-                case WorkCommand::Type::startRecording:
-                    if (recordingActive.load (std::memory_order_acquire))
-                    {
-                        status = 3;
-                    }
-                    else if (command.sampleRate <= 0.0
-                             || ! recorder.start (command.path,
-                                                  (int) command.sampleRate))
-                    {
-                        status = 2;
-                    }
-                    else
-                    {
-                        recordedFrames.store (0, std::memory_order_release);
-                        recordingActive.store (true, std::memory_order_release);
-                        status = 0;
-                    }
-                    break;
-
-                case WorkCommand::Type::stopRecording:
-                    stopRecorder();
-                    status = 0;
-                    break;
-
-                case WorkCommand::Type::custom:
-                    status = commandHandler != nullptr
-                        ? commandHandler (commandContext, command) : 1;
-                    break;
-            }
+            const int status = commandHandler != nullptr
+                ? commandHandler (commandContext, command) : 1;
 
             {
                 const std::lock_guard<std::mutex> lock (waitMutex);
@@ -320,16 +239,6 @@ namespace tc
                 syncDone = true;
             }
             waitCondition.notify_all();
-        }
-
-        void stopRecorder()
-        {
-            if (recorder.isOpen())
-            {
-                recordedFrames.store (recorder.frames(), std::memory_order_release);
-                recorder.stop();
-            }
-            recordingActive.store (false, std::memory_order_release);
         }
 
         std::array<AudioBlock, (std::size_t) blockCapacity> blocks {};
@@ -340,10 +249,6 @@ namespace tc
 
         std::atomic<float> peakLevel { 0.0f };
         std::atomic<std::uint64_t> droppedBlocks { 0 };
-
-        WavRecorder recorder;
-        std::atomic<bool> recordingActive { false };
-        std::atomic<std::uint64_t> recordedFrames { 0 };
 
         CommandHandler commandHandler = nullptr;
         void* commandContext = nullptr;

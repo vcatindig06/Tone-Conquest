@@ -21,6 +21,7 @@
 #include "audio/buffer_mode.h"
 #include "audio/device_select.h"
 #include "audio/work_queue.h"
+#include "audio/wav_disk_thread.h"
 #include "dsp/chain.h"
 #include "dsp/input_select.h"
 #include "dsp/ir_loader.h"
@@ -156,9 +157,11 @@ namespace
         return hasInput;
     }
 
-    /* Slow-side worker: level meters, WAV recording and file load commands.
-     * Defined after the callback because its command handler uses the engine. */
+    /* Slow-side workers: level meter and file load commands on one thread,
+     * WAV recording on a dedicated lock-free disk thread. Defined after the
+     * callback because their command handlers use the engine. */
     tc::AudioWorkQueue& engineWorkQueue();
+    tc::WavDiskThread& engineRecordingThread();
 
     /* The audio callback. The device block can be longer than the chain's
      * block size, so the callback cuts it into pieces of at most
@@ -204,10 +207,12 @@ namespace
                     chain.process (source != nullptr ? source + done : nullptr, left, right, chunk);
                 metronome.process(left, right, chunk, hasRightChannel);
 
-                /* Hand the processed block to the slow worker without waiting.
-                 * The worker updates the level meter and writes the recording. */
+                /* Hand the processed block to the slow workers without waiting.
+                 * The worker updates the level meter; the disk thread writes
+                 * the recording when one is active. */
                 engineWorkQueue().pushBlock (
                     source != nullptr ? source + done : nullptr, left, right, chunk);
+                engineRecordingThread().pushBlock (left, right, chunk);
                 done += chunk;
             }
         }
@@ -675,6 +680,12 @@ namespace
         return queue;
     }
 
+    tc::WavDiskThread& engineRecordingThread()
+    {
+        static tc::WavDiskThread thread;
+        return thread;
+    }
+
     int currentAudioSampleRate()
     {
         const std::lock_guard<std::mutex> lock (stateLock());
@@ -776,6 +787,7 @@ namespace
          * for the life of the process. */
         juce::MessageManager::getInstance();
         engineWorkQueue().ensureStarted();
+        engineRecordingThread().ensureStarted();
 
         const auto catalog = enumerateAudioDevices();
         const auto choice = tc::chooseAudioDevices (
@@ -1048,8 +1060,8 @@ extern "C"
         manager->closeAudioDevice();
 
         /* Flush and close any active recording after the stream is closed. */
-        if (engineWorkQueue().isRecording())
-            engineWorkQueue().stopRecording();
+        if (engineRecordingThread().isRecording())
+            engineRecordingThread().stopRecording();
         return 0;
     }
 
@@ -1433,22 +1445,22 @@ extern "C"
         }
         if (sampleRate <= 0)
             return 1;
-        return engineWorkQueue().startRecording (path, (double) sampleRate);
+        return engineRecordingThread().startRecording (path, (double) sampleRate);
     }
 
     int tc_engine_stop_recording(void)
     {
-        return engineWorkQueue().stopRecording();
+        return engineRecordingThread().stopRecording();
     }
 
     int tc_engine_is_recording(void)
     {
-        return engineWorkQueue().isRecording() ? 1 : 0;
+        return engineRecordingThread().isRecording() ? 1 : 0;
     }
 
     int tc_engine_recording_frames(void)
     {
-        const auto frames = engineWorkQueue().recordingFrames();
+        const auto frames = engineRecordingThread().recordingFrames();
         return frames > 0x7fffffffull ? 0x7fffffffull : (int) frames;
     }
 

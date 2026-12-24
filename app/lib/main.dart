@@ -2222,7 +2222,7 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: ToneSpacing.smPlus),
                       const Text(
-                        'Records the processed stereo output to a 16-bit WAV file in app storage. The audio callback queues blocks and the engine worker writes the file.',
+                        'Records the processed stereo output to a 16-bit WAV file in app storage. The audio callback queues blocks and a dedicated disk thread writes the file.',
                         style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                       ),
                     ],

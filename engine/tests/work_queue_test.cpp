@@ -3,6 +3,7 @@
  * custom command path used for file loading. No audio device is needed.
  */
 #include "audio/lock_free_queue.h"
+#include "audio/wav_disk_thread.h"
 #include "audio/wav_recorder.h"
 #include "audio/work_queue.h"
 
@@ -151,9 +152,6 @@ namespace
 
     bool testAudioWorkQueue()
     {
-        TempDirectory temp;
-        const auto file = temp.path / "queue-take.wav";
-
         tc::AudioWorkQueue queue;
         std::atomic<int> handlerCalls { 0 };
         struct Context
@@ -177,12 +175,7 @@ namespace
         check (handlerCalls.load() == 1 && context.lastPath == "/tmp/cab.wav",
                "custom command carries its path and runs once");
 
-        check (queue.startRecording (file.string().c_str(), 48000.0) == 0,
-               "worker starts recording");
-        check (queue.isRecording(), "worker reports recording active");
-        check (queue.startRecording (file.string().c_str(), 48000.0) == 3,
-               "worker rejects a second recording");
-
+        queue.ensureStarted();
         constexpr int blockFrames = 256;
         float left[blockFrames] {};
         float right[blockFrames] {};
@@ -195,13 +188,7 @@ namespace
         }
 
         check (queue.pushBlock (raw, left, right, blockFrames),
-               "audio thread queues the first block");
-        check (queue.pushBlock (nullptr, left, right, blockFrames),
-               "audio thread queues a block with no input");
-        check (queue.stopRecording() == 0, "worker stops recording");
-        check (! queue.isRecording(), "worker reports recording stopped");
-        check (queue.recordingFrames() == 512,
-               "worker writes every queued block to the recording");
+               "audio thread queues the meter block");
 
         float peak = 0.0f;
         for (int attempt = 0; attempt < 500 && peak < 0.75f; ++attempt)
@@ -221,23 +208,59 @@ namespace
                 std::this_thread::sleep_for (std::chrono::milliseconds (1));
         }
         check (after == 0.0f, "peak meter clears after it is read");
+        return true;
+    }
+
+    bool testWavDiskThread()
+    {
+        TempDirectory temp;
+        const auto file = temp.path / "disk-take.wav";
+
+        tc::WavDiskThread disk;
+        check (disk.startRecording (file.string().c_str(), 48000.0) == 0,
+               "disk thread starts recording");
+        check (disk.isRecording(), "disk thread reports recording active");
+        check (disk.startRecording (file.string().c_str(), 48000.0) == 3,
+               "disk thread rejects a second recording");
+
+        constexpr int blockFrames = 256;
+        float left[blockFrames] {};
+        float right[blockFrames] {};
+        for (int i = 0; i < blockFrames; ++i)
+        {
+            left[i] = i == 10 ? 0.75f : 0.25f;
+            right[i] = -0.125f;
+        }
+
+        check (disk.pushBlock (left, right, blockFrames),
+               "audio thread queues the first disk block");
+        check (disk.pushBlock (left, right, blockFrames),
+               "audio thread queues the second disk block");
+        check (disk.stopRecording() == 0, "disk thread stops recording");
+        check (! disk.isRecording(), "disk thread reports recording stopped");
+        check (disk.recordingFrames() == 512,
+               "disk thread writes every queued block to the recording");
+        check (disk.droppedBlockCount() == 0,
+               "disk thread drops no blocks while keeping up");
+        check (! disk.pushBlock (left, right, blockFrames),
+               "disk thread ignores blocks while recording is stopped");
 
         std::vector<std::uint8_t> bytes;
-        if (! check (readFile (file, bytes), "worker recording file exists"))
+        if (! check (readFile (file, bytes), "disk recording file exists"))
             return false;
         if (! check (bytes.size() == 44 + 512 * 4,
-                     "worker recording has the expected size"))
+                     "disk recording has the expected size"))
             return false;
         check (readU32 (bytes, 4) == bytes.size() - 8,
-               "worker recording patches the RIFF size");
+               "disk recording patches the RIFF size");
         check (readU32 (bytes, 40) == 512 * 4,
-               "worker recording patches the data size");
+               "disk recording patches the data size");
         check (std::abs ((int) readI16 (bytes, 44) - 8192) <= 1,
-               "worker recording writes the left channel");
+               "disk recording writes the left channel");
         check (std::abs ((int) readI16 (bytes, 46) + 4096) <= 1,
-               "worker recording writes the right channel");
+               "disk recording writes the right channel");
         check (readI16 (bytes, 44 + 10 * 4) > 20000,
-               "worker recording keeps the peak sample");
+               "disk recording keeps the peak sample");
         return true;
     }
 }
@@ -248,6 +271,7 @@ int main()
     ok = testQueue() && ok;
     ok = testRecording() && ok;
     ok = testAudioWorkQueue() && ok;
+    ok = testWavDiskThread() && ok;
 
     if (! ok || failed)
     {

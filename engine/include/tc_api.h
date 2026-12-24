@@ -265,7 +265,8 @@ int tc_engine_process_ir_queue(void);
 
 /* Record the processed stereo output to a 16-bit stereo WAV file at the open
  * device sample rate. The audio callback copies each block into a lock-free
- * work queue; a worker thread updates the level meter and writes the file.
+ * queue; a dedicated disk thread writes the file without blocking the audio
+ * callback or the thread that updates the level meter and loads files.
  * Start returns 0 on success, 1 for an invalid path or when the engine is not
  * running, 2 when the file cannot be opened, and 3 when recording is already
  * active. Stop flushes the WAV header and closes the file; it also runs when
