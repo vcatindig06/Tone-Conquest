@@ -24,6 +24,14 @@ int _mockAudioBufferMode = 1;
 int _mockAudioBufferSize = 0;
 int _mockAudioInputDeviceId = -1;
 int _mockAudioOutputDeviceId = -1;
+String? _mockBackingTrackName;
+bool _mockBackingTrackLoaded = false;
+bool _mockBackingTrackPlaying = false;
+bool _mockBackingTrackLoop = true;
+double _mockBackingTrackVolume = 0.8;
+int _mockBackingTrackFrames = 0;
+int _mockBackingTrackPosition = 0;
+bool _mockBackingTrackSelectFails = false;
 final List<Map<String, Object?>> _mockAudioInputs = [];
 final List<Map<String, Object?>> _mockAudioOutputs = [];
 final List<Map<Object?, Object?>> _mockAudioDeviceWrites = [];
@@ -96,6 +104,14 @@ void main() {
     _mockAudioBufferSize = 0;
     _mockAudioInputDeviceId = -1;
     _mockAudioOutputDeviceId = -1;
+    _mockBackingTrackName = null;
+    _mockBackingTrackLoaded = false;
+    _mockBackingTrackPlaying = false;
+    _mockBackingTrackLoop = true;
+    _mockBackingTrackVolume = 0.8;
+    _mockBackingTrackFrames = 0;
+    _mockBackingTrackPosition = 0;
+    _mockBackingTrackSelectFails = false;
     _mockAudioInputs.clear();
     _mockAudioOutputs.clear();
     _mockAudioDeviceWrites.clear();
@@ -241,6 +257,52 @@ void main() {
           return _mockRecordingFrames;
         case 'recordingPath':
           return _mockRecordingPath;
+        case 'selectBackingTrack':
+          if (_mockBackingTrackSelectFails) {
+            throw PlatformException(
+              code: 'backing_track_load_failed',
+              message: 'Backing track format is not supported.',
+            );
+          }
+          _mockBackingTrackName = 'Test Backing.wav';
+          _mockBackingTrackLoaded = true;
+          _mockBackingTrackPlaying = false;
+          _mockBackingTrackFrames = 480000;
+          _mockBackingTrackPosition = 0;
+          return _mockBackingTrackName;
+        case 'unloadBackingTrack':
+          _mockBackingTrackName = null;
+          _mockBackingTrackLoaded = false;
+          _mockBackingTrackPlaying = false;
+          _mockBackingTrackFrames = 0;
+          _mockBackingTrackPosition = 0;
+          return true;
+        case 'backingTrackLoaded':
+          return _mockBackingTrackLoaded;
+        case 'backingTrackName':
+          return _mockBackingTrackName;
+        case 'setBackingTrackPlaying':
+          _mockBackingTrackPlaying =
+              (call.arguments as Map)['playing'] as bool? ?? false;
+          return true;
+        case 'backingTrackPlaying':
+          return _mockBackingTrackPlaying;
+        case 'setBackingTrackLoop':
+          _mockBackingTrackLoop =
+              (call.arguments as Map)['loop'] as bool? ?? true;
+          return true;
+        case 'backingTrackLoop':
+          return _mockBackingTrackLoop;
+        case 'setBackingTrackVolume':
+          _mockBackingTrackVolume =
+              ((call.arguments as Map)['volume'] as num?)?.toDouble() ?? 0.0;
+          return true;
+        case 'backingTrackVolume':
+          return _mockBackingTrackVolume;
+        case 'backingTrackFrames':
+          return _mockBackingTrackFrames;
+        case 'backingTrackPositionFrames':
+          return _mockBackingTrackPosition;
         case 'start':
           _testEngineRunning = true;
           return true;
@@ -483,6 +545,117 @@ void main() {
     expect(controller.recordingPath, '/tmp/tone-conquest-test.wav');
     expect(find.text('Start recording'), findsOneWidget);
     expect(find.text('Saved · tone-conquest-test.wav'), findsOneWidget);
+  });
+
+  testWidgets('settings can load, play, loop, set volume and remove a backing track',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Backing track'), findsOneWidget);
+    expect(find.text('No backing track'), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('backing-track-load-button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('backing-track-load-button')));
+    await tester.pumpAndSettle();
+    expect(controller.backingTrackName, 'Test Backing.wav');
+    expect(controller.backingTrackLoaded, isTrue);
+    expect(controller.backingTrackPlaying, isFalse);
+    expect(find.text('Test Backing.wav'), findsOneWidget);
+    expect(find.text('Play'), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('backing-track-play-button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('backing-track-play-button')));
+    await tester.pumpAndSettle();
+    expect(controller.backingTrackPlaying, isTrue);
+    expect(_mockBackingTrackPlaying, isTrue);
+    expect(find.text('Stop'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('backing-track-play-button')));
+    await tester.pumpAndSettle();
+    expect(controller.backingTrackPlaying, isFalse);
+    expect(_mockBackingTrackPlaying, isFalse);
+    expect(find.text('Play'), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('backing-track-loop-switch')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('backing-track-loop-switch')));
+    await tester.pumpAndSettle();
+    expect(controller.backingTrackLoop, isFalse);
+    expect(_mockBackingTrackLoop, isFalse);
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('backing-track-volume-slider')),
+    );
+    await tester.pumpAndSettle();
+    final sliderRect = tester.getRect(
+      find.byKey(const ValueKey('backing-track-volume-slider')),
+    );
+    await tester.tapAt(
+      Offset(sliderRect.left + sliderRect.width * 0.25, sliderRect.center.dy),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.backingTrackVolume, lessThan(0.8));
+    expect(_mockBackingTrackVolume, closeTo(controller.backingTrackVolume, 0.001));
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('backing-track-unload-button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('backing-track-unload-button')));
+    await tester.pumpAndSettle();
+    expect(controller.backingTrackName, isNull);
+    expect(controller.backingTrackLoaded, isFalse);
+    expect(_mockBackingTrackLoaded, isFalse);
+    expect(find.text('No backing track'), findsOneWidget);
+  });
+
+  testWidgets('settings shows backing track import errors',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    _mockBackingTrackSelectFails = true;
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('backing-track-load-button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('backing-track-load-button')));
+    await tester.pumpAndSettle();
+    expect(controller.backingTrackLoaded, isFalse);
+    expect(controller.backingTrackError, 'Backing track format is not supported.');
+    expect(find.byKey(const ValueKey('backing-track-error')), findsOneWidget);
+    expect(find.text('Backing track format is not supported.'), findsWidgets);
   });
 
   testWidgets('wide rig exposes an empty 4x8 routing grid',
