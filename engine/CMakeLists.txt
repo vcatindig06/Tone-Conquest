@@ -218,6 +218,11 @@ else()
     target_include_directories(tc_ir_test PRIVATE src include)
     target_link_libraries(tc_ir_test PRIVATE tc_engine)
 
+    # Lock-free audio work queue, worker recording and level meter.
+    add_executable(tc_work_queue_test tests/work_queue_test.cpp)
+    target_include_directories(tc_work_queue_test PRIVATE src)
+    target_link_libraries(tc_work_queue_test PRIVATE tc_engine)
+
     if(TC_USE_NAM)
         add_executable(tc_nam_test tests/nam_backend_test.cpp)
         target_include_directories(tc_nam_test PRIVATE src)

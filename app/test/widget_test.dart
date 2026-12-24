@@ -16,6 +16,9 @@ String? _mockActiveNamModelId;
 bool _mockNamModelLoaded = false;
 String? _mockIrName;
 bool _mockIrLoaded = false;
+String? _mockRecordingPath;
+bool _mockRecording = false;
+int _mockRecordingFrames = 0;
 int _mockEngineSampleRate = 0;
 int _mockAudioBufferMode = 1;
 int _mockAudioBufferSize = 0;
@@ -85,6 +88,9 @@ void main() {
     _mockNamModelLoaded = false;
     _mockIrName = null;
     _mockIrLoaded = false;
+    _mockRecordingPath = null;
+    _mockRecording = false;
+    _mockRecordingFrames = 0;
     _mockEngineSampleRate = 0;
     _mockAudioBufferMode = 1;
     _mockAudioBufferSize = 0;
@@ -219,6 +225,22 @@ void main() {
           return _mockIrLoaded;
         case 'irName':
           return _mockIrName;
+        case 'startRecording':
+          _mockRecording = true;
+          _mockRecordingFrames = 0;
+          _mockRecordingPath = '/tmp/tone-conquest-test.wav';
+          return _mockRecordingPath;
+        case 'stopRecording':
+          _mockRecording = false;
+          _mockRecordingFrames = 256;
+          _mockRecordingPath = '/tmp/tone-conquest-test.wav';
+          return _mockRecordingPath;
+        case 'isRecording':
+          return _mockRecording;
+        case 'recordingFrames':
+          return _mockRecordingFrames;
+        case 'recordingPath':
+          return _mockRecordingPath;
         case 'start':
           _testEngineRunning = true;
           return true;
@@ -425,6 +447,42 @@ void main() {
     expect(controller.irName, isNull);
     expect(controller.irLoaded, isFalse);
     expect(find.text('Built-in cabinet impulse'), findsOneWidget);
+  });
+
+  testWidgets('settings can start and stop output recording',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Output recording'), findsOneWidget);
+    expect(find.text('Idle'), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('recording-toggle-button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('recording-toggle-button')));
+    await tester.pumpAndSettle();
+    expect(controller.recording, isTrue);
+    expect(find.text('Stop recording'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('recording-toggle-button')));
+    await tester.pumpAndSettle();
+    expect(controller.recording, isFalse);
+    expect(controller.recordingPath, '/tmp/tone-conquest-test.wav');
+    expect(find.text('Start recording'), findsOneWidget);
+    expect(find.text('Saved · tone-conquest-test.wav'), findsOneWidget);
   });
 
   testWidgets('wide rig exposes an empty 4x8 routing grid',

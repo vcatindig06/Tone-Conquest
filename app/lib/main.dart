@@ -1781,6 +1781,31 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _toggleRecording(BuildContext context) async {
+    if (controller.recording) {
+      final stopped = await controller.stopRecording();
+      if (!context.mounted) return;
+      final path = controller.recordingPath;
+      _showNotice(
+        context,
+        stopped
+            ? (path != null && path.isNotEmpty
+                ? 'Recording saved to $path.'
+                : 'Recording stopped.')
+            : 'Recording could not be stopped.',
+      );
+    } else {
+      final started = await controller.startRecording();
+      if (!context.mounted) return;
+      _showNotice(
+        context,
+        started
+            ? 'Recording started.'
+            : 'Recording could not start. Start the audio engine first.',
+      );
+    }
+  }
+
   Future<void> _changeBufferMode(BuildContext context, int? mode) async {
     if (mode == null) return;
     final changed = await controller.setAudioBufferMode(mode);
@@ -2134,6 +2159,70 @@ class SettingsScreen extends StatelessWidget {
                       const SizedBox(height: ToneSpacing.smPlus),
                       const Text(
                         'Load a mono or stereo .wav impulse response. The engine trims silence, resamples to the device rate and limits it to 2 seconds.',
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: ToneSpacing.md),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(ToneSpacing.cardInset),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.fiber_manual_record_rounded, color: _cyan),
+                          SizedBox(width: ToneSpacing.dense),
+                          Text(
+                            'Output recording',
+                            style: TextStyle(
+                              color: _white,
+                              fontSize: ToneTypeScale.title,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: ToneSpacing.cardInset),
+                      _InfoRow(
+                        label: 'Status',
+                        value: controller.recording
+                            ? 'Recording · ${controller.recordingFrames > 0 && (status?.sampleRate ?? 0) > 0 ? '${(controller.recordingFrames / status!.sampleRate).toStringAsFixed(1)} s' : 'active'}'
+                            : (controller.recordingPath != null &&
+                                    controller.recordingPath!.isNotEmpty
+                                ? 'Saved · ${controller.recordingPath!.split('/').last}'
+                                : 'Idle'),
+                      ),
+                      const SizedBox(height: ToneSpacing.mdPlus),
+                      Wrap(
+                        spacing: ToneSpacing.dense,
+                        runSpacing: ToneSpacing.xs,
+                        children: [
+                          FilledButton.tonalIcon(
+                            key: const ValueKey('recording-toggle-button'),
+                            onPressed: controller.recordingBusy
+                                ? null
+                                : () => _toggleRecording(context),
+                            icon: Icon(
+                              controller.recording
+                                  ? Icons.stop_rounded
+                                  : Icons.fiber_manual_record_rounded,
+                              size: 17,
+                            ),
+                            label: Text(
+                              controller.recording
+                                  ? 'Stop recording'
+                                  : 'Start recording',
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: ToneSpacing.smPlus),
+                      const Text(
+                        'Records the processed stereo output to a 16-bit WAV file in app storage. The audio callback queues blocks and the engine worker writes the file.',
                         style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                       ),
                     ],

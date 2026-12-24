@@ -17,6 +17,9 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
 
@@ -36,6 +39,7 @@ class MainActivity : FlutterActivity() {
     private var pendingDocumentImport = false
     private var pendingNamResult: MethodChannel.Result? = null
     private var pendingIrResult: MethodChannel.Result? = null
+    private var activeRecordingPath: String? = null
     private val namModelExecutor = Executors.newSingleThreadExecutor()
 
     private val audioDeviceCallback = object : AudioDeviceCallback() {
@@ -231,6 +235,11 @@ class MainActivity : FlutterActivity() {
                             getSharedPreferences(IR_PREFERENCES, MODE_PRIVATE)
                                 .getString(PREF_ACTIVE_IR_NAME, null)
                         )
+                        "startRecording" -> startRecording(result)
+                        "stopRecording" -> stopRecording(result)
+                        "isRecording" -> result.success(EngineNative.nativeIsRecording() == 1)
+                        "recordingFrames" -> result.success(EngineNative.nativeRecordingFrames())
+                        "recordingPath" -> result.success(activeRecordingPath)
                         "setTunerEnabled" -> {
                             val enabled = call.argument<Boolean>("enabled") ?: false
                             result.success(EngineNative.nativeSetTunerEnabled(enabled) == 0)
@@ -295,6 +304,39 @@ class MainActivity : FlutterActivity() {
                     result.error("tone_conquest_error", error.message ?: "Operation failed", null)
                 }
             }
+    }
+
+    private fun startRecording(result: MethodChannel.Result) {
+        val directory = File(filesDir, "recordings").apply { if (!exists()) mkdirs() }
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val file = File(directory, "tone-conquest-$stamp.wav")
+        val status = EngineNative.nativeStartRecording(file.absolutePath)
+        if (status == 0) {
+            activeRecordingPath = file.absolutePath
+            result.success(file.absolutePath)
+        } else {
+            if (status != 3) file.delete()
+            result.error(
+                "recording_failed",
+                when (status) {
+                    1 -> "Start the audio engine before recording."
+                    2 -> "Could not open the recording file."
+                    else -> "Recording is already running."
+                },
+                status,
+            )
+        }
+    }
+
+    private fun stopRecording(result: MethodChannel.Result) {
+        val status = EngineNative.nativeStopRecording()
+        val path = activeRecordingPath
+        activeRecordingPath = null
+        if (status == 0) {
+            result.success(path ?: "")
+        } else {
+            result.error("recording_failed", "Could not stop recording.", status)
+        }
     }
 
     private fun startWithPermission(result: MethodChannel.Result) {

@@ -48,6 +48,10 @@ object EngineNative {
     external fun nativeLoadIr(path: String): Int
     external fun nativeUnloadIr(): Int
     external fun nativeIrLoaded(): Int
+    external fun nativeStartRecording(path: String): Int
+    external fun nativeStopRecording(): Int
+    external fun nativeIsRecording(): Int
+    external fun nativeRecordingFrames(): Int
     external fun nativeSetChainOrder(blocks: IntArray): Int
     external fun nativeSetGridRouting(
         slots: IntArray,

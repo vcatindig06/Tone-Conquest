@@ -273,6 +273,37 @@ extern "C"
     }
 
     JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeStartRecording (JNIEnv* env, jobject, jstring path)
+    {
+        if (path == nullptr)
+            return 1;
+        const char* utfPath = env->GetStringUTFChars (path, nullptr);
+        if (utfPath == nullptr)
+            return 2;
+        const jint result = (jint) tc_engine_start_recording (utfPath);
+        env->ReleaseStringUTFChars (path, utfPath);
+        return result;
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeStopRecording (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_stop_recording();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeIsRecording (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_is_recording();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeRecordingFrames (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_recording_frames();
+    }
+
+    JNIEXPORT jint JNICALL
     Java_app_toneconquest_EngineNative_nativeUnloadIr (JNIEnv*, jobject)
     {
         return (jint) tc_engine_unload_ir();

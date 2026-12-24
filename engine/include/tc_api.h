@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 23
+#define TC_API_VERSION 24
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -263,7 +263,22 @@ int tc_engine_ir_loaded(void);
 int tc_engine_queue_ir_path(const char* path);
 int tc_engine_process_ir_queue(void);
 
-/* Peak output level since the previous read, normalized 0..1. */
+/* Record the processed stereo output to a 16-bit stereo WAV file at the open
+ * device sample rate. The audio callback copies each block into a lock-free
+ * work queue; a worker thread updates the level meter and writes the file.
+ * Start returns 0 on success, 1 for an invalid path or when the engine is not
+ * running, 2 when the file cannot be opened, and 3 when recording is already
+ * active. Stop flushes the WAV header and closes the file; it also runs when
+ * tc_engine_stop closes the audio device. */
+int tc_engine_start_recording(const char* path);
+int tc_engine_stop_recording(void);
+int tc_engine_is_recording(void);
+
+/* Frames written to the current or last recording. */
+int tc_engine_recording_frames(void);
+
+/* Peak output level since the previous read, normalized 0..1. The worker
+ * thread computes it from queued output blocks. */
 float tc_engine_take_peak_level(void);
 
 /* Current Gate FX gain reduction in dB, from 0 to 80. */

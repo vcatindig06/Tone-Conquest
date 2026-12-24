@@ -20,6 +20,7 @@
 #include "tc_api.h"
 #include "audio/buffer_mode.h"
 #include "audio/device_select.h"
+#include "audio/work_queue.h"
 #include "dsp/chain.h"
 #include "dsp/input_select.h"
 #include "dsp/ir_loader.h"
@@ -155,9 +156,13 @@ namespace
         return hasInput;
     }
 
+    /* Slow-side worker: level meters, WAV recording and file load commands.
+     * Defined after the callback because its command handler uses the engine. */
+    tc::AudioWorkQueue& engineWorkQueue();
+
     /* The audio callback. The device block can be longer than the chain's
      * block size, so the callback cuts it into pieces of at most
-     * ToneChain::maxBlockSize. Nothing here allocates. */
+     * ToneChain::maxBlockSize. Nothing here allocates or locks. */
     class ToneChainOutput final : public juce::AudioIODeviceCallback
     {
     public:
@@ -198,6 +203,11 @@ namespace
                 else
                     chain.process (source != nullptr ? source + done : nullptr, left, right, chunk);
                 metronome.process(left, right, chunk, hasRightChannel);
+
+                /* Hand the processed block to the slow worker without waiting.
+                 * The worker updates the level meter and writes the recording. */
+                engineWorkQueue().pushBlock (
+                    source != nullptr ? source + done : nullptr, left, right, chunk);
                 done += chunk;
             }
         }
@@ -521,8 +531,8 @@ namespace
 
         float takePeakLevel()
         {
-            return useGrid.load (std::memory_order_acquire)
-                ? grid.takePeakLevel() : chain.takePeakLevel();
+            /* The worker computes this from queued output blocks. */
+            return engineWorkQueue().takePeakLevel();
         }
 
         float takeStudioGainReductionDb()
@@ -586,17 +596,12 @@ namespace
 
     ToneChainOutput outputCallback;
 
-    /* Drain the atom-free file path queue on the caller thread and stage the
-     * last valid impulse response for the active route. Never runs on the
-     * audio thread. */
-    int processQueuedIrPaths()
+    /* Drain the file path queue on the slow worker and stage the last valid
+     * impulse response for the active route. Never runs on the audio thread. */
+    int processQueuedIrPaths (int rate)
     {
-        int rate = TC_SAMPLE_RATE;
-        {
-            const std::lock_guard<std::mutex> lock (stateLock());
-            if (deviceSampleRate() > 0)
-                rate = deviceSampleRate();
-        }
+        if (rate <= 0)
+            rate = TC_SAMPLE_RATE;
 
         tc::IrLoadOptions options;
         options.targetSampleRate = (double) rate;
@@ -626,6 +631,60 @@ namespace
         if (lastValidPath.empty())
             return lastError != 0 ? lastError : 2;
         return outputCallback.loadImpulseResponse (lastValidPath, (double) rate);
+    }
+
+    enum EngineWorkOp : int
+    {
+        engineWorkProcessIrQueue = 1,
+        engineWorkLoadIr = 2,
+        engineWorkUnloadIr = 3,
+        engineWorkLoadNam = 4,
+        engineWorkUnloadNam = 5,
+    };
+
+    int handleEngineWork (void*, const tc::WorkCommand& command)
+    {
+        switch (command.op)
+        {
+            case engineWorkProcessIrQueue:
+                return processQueuedIrPaths ((int) command.sampleRate);
+            case engineWorkLoadIr:
+                return outputCallback.loadImpulseResponse (
+                    command.path, command.sampleRate);
+            case engineWorkUnloadIr:
+                irPathQueue().clear();
+                return outputCallback.unloadImpulseResponse();
+            case engineWorkLoadNam:
+                return outputCallback.loadNamModel (
+                    command.path, command.sampleRate);
+            case engineWorkUnloadNam:
+                return outputCallback.unloadNamModel();
+            default:
+                return 1;
+        }
+    }
+
+    tc::AudioWorkQueue& engineWorkQueue()
+    {
+        static tc::AudioWorkQueue queue;
+        static const bool configured = [] {
+            queue.setCommandHandler (&handleEngineWork, nullptr);
+            return true;
+        }();
+        (void) configured;
+        return queue;
+    }
+
+    int currentAudioSampleRate()
+    {
+        const std::lock_guard<std::mutex> lock (stateLock());
+        return deviceSampleRate() > 0 ? deviceSampleRate() : TC_SAMPLE_RATE;
+    }
+
+    int submitEngineWork (int op, const char* path)
+    {
+        return engineWorkQueue().submitCustom (
+            op, path, (double) currentAudioSampleRate());
     }
 
     struct AudioDeviceCatalog
@@ -716,6 +775,7 @@ namespace
          * (platform channel) thread takes the part. It is created once and kept
          * for the life of the process. */
         juce::MessageManager::getInstance();
+        engineWorkQueue().ensureStarted();
 
         const auto catalog = enumerateAudioDevices();
         const auto choice = tc::chooseAudioDevices (
@@ -986,6 +1046,10 @@ extern "C"
          * thread to leave the callback. */
         manager->removeAudioCallback (&outputCallback);
         manager->closeAudioDevice();
+
+        /* Flush and close any active recording after the stream is closed. */
+        if (engineWorkQueue().isRecording())
+            engineWorkQueue().stopRecording();
         return 0;
     }
 
@@ -1211,20 +1275,12 @@ extern "C"
     {
         if (path == nullptr || path[0] == '\0')
             return 1;
-        const std::filesystem::path modelPath (path);
-
-        int sampleRate = TC_SAMPLE_RATE;
-        {
-            const std::lock_guard<std::mutex> lock (stateLock());
-            if (deviceSampleRate() > 0)
-                sampleRate = deviceSampleRate();
-        }
-        return outputCallback.loadNamModel (modelPath, (double) sampleRate);
+        return submitEngineWork (engineWorkLoadNam, path);
     }
 
     int tc_engine_unload_nam_model(void)
     {
-        return outputCallback.unloadNamModel();
+        return submitEngineWork (engineWorkUnloadNam, nullptr);
     }
 
     int tc_engine_nam_model_loaded(void)
@@ -1238,13 +1294,12 @@ extern "C"
             return 1;
         if (! irPathQueue().push (std::filesystem::path (path)))
             return 1;
-        return processQueuedIrPaths();
+        return submitEngineWork (engineWorkProcessIrQueue, nullptr);
     }
 
     int tc_engine_unload_ir(void)
     {
-        irPathQueue().clear();
-        return outputCallback.unloadImpulseResponse();
+        return submitEngineWork (engineWorkUnloadIr, nullptr);
     }
 
     int tc_engine_ir_loaded(void)
@@ -1261,7 +1316,7 @@ extern "C"
 
     int tc_engine_process_ir_queue(void)
     {
-        return processQueuedIrPaths();
+        return submitEngineWork (engineWorkProcessIrQueue, nullptr);
     }
 
     int tc_engine_set_tuner_enabled(int enabled)
@@ -1362,6 +1417,39 @@ extern "C"
 
         outputCallback.setGridMixer (levels, pans, separateB, phaseB, mute, outputLevels);
         return 0;
+    }
+
+    int tc_engine_start_recording(const char* path)
+    {
+        if (path == nullptr || path[0] == '\0')
+            return 1;
+
+        int sampleRate = 0;
+        {
+            const std::lock_guard<std::mutex> lock (stateLock());
+            if (! engineRunning())
+                return 1;
+            sampleRate = deviceSampleRate();
+        }
+        if (sampleRate <= 0)
+            return 1;
+        return engineWorkQueue().startRecording (path, (double) sampleRate);
+    }
+
+    int tc_engine_stop_recording(void)
+    {
+        return engineWorkQueue().stopRecording();
+    }
+
+    int tc_engine_is_recording(void)
+    {
+        return engineWorkQueue().isRecording() ? 1 : 0;
+    }
+
+    int tc_engine_recording_frames(void)
+    {
+        const auto frames = engineWorkQueue().recordingFrames();
+        return frames > 0x7fffffffull ? 0x7fffffffull : (int) frames;
     }
 
     float tc_engine_take_peak_level(void)

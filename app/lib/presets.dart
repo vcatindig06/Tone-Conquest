@@ -853,6 +853,10 @@ class ToneController extends ChangeNotifier {
   bool _irLoaded = false;
   String? _irName;
   String? _irError;
+  bool _recording = false;
+  bool _recordingBusy = false;
+  String? _recordingPath;
+  int _recordingFrames = 0;
   List<AudioDevice> _audioInputs = const [];
   List<AudioDevice> _audioOutputs = const [];
 
@@ -889,6 +893,10 @@ class ToneController extends ChangeNotifier {
   bool get irLoaded => _irLoaded;
   String? get irName => _irName;
   String? get irError => _irError;
+  bool get recording => _recording;
+  bool get recordingBusy => _recordingBusy;
+  String? get recordingPath => _recordingPath;
+  int get recordingFrames => _recordingFrames;
   String get irStatusLabel {
     if (_irLoaded) return _irName ?? 'Custom impulse';
     if (_irName != null) return '$_irName · loads when audio starts';
@@ -1148,6 +1156,8 @@ class ToneController extends ChangeNotifier {
     _meterTimer?.cancel();
     _meterTimer = null;
     final stopped = await EngineChannel.stop();
+    _recording = false;
+    _recordingBusy = false;
     await refreshStatus();
     return stopped;
   }
@@ -1194,6 +1204,39 @@ class ToneController extends ChangeNotifier {
       notifyListeners();
     }
     return unloaded == true;
+  }
+
+  Future<bool> startRecording() async {
+    if (_recordingBusy || _recording) return false;
+    _recordingBusy = true;
+    notifyListeners();
+    try {
+      final path = await EngineChannel.startRecording();
+      if (path == null || path.isEmpty) return false;
+      _recording = true;
+      _recordingPath = path;
+      _recordingFrames = 0;
+      return true;
+    } finally {
+      _recordingBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> stopRecording() async {
+    if (_recordingBusy) return false;
+    _recordingBusy = true;
+    notifyListeners();
+    try {
+      final path = await EngineChannel.stopRecording();
+      if (path == null) return false;
+      if (path.isNotEmpty) _recordingPath = path;
+      _recording = false;
+      return true;
+    } finally {
+      _recordingBusy = false;
+      notifyListeners();
+    }
   }
 
   Future<bool> selectNamModel() async {
@@ -1815,6 +1858,9 @@ class ToneController extends ChangeNotifier {
           (await EngineChannel.takeDigitalGainReductionDb()).clamp(0, 24).toDouble();
       _gateGainReductionDb =
           (await EngineChannel.gateGainReductionDb()).clamp(0, 80).toDouble();
+      if (_recording) {
+        _recordingFrames = await EngineChannel.recordingFrames();
+      }
       notifyListeners();
     } finally {
       _meterReadPending = false;

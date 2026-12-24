@@ -345,6 +345,41 @@ class EngineChannel {
     }
   }
 
+  /// Starts recording the processed stereo output to a WAV file.
+  /// Returns the saved file path, or null when recording could not start.
+  static Future<String?> startRecording() async {
+    try {
+      return await _channel.invokeMethod<String>('startRecording');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Stops the active recording and returns its file path, or null on error.
+  static Future<String?> stopRecording() async {
+    try {
+      return await _channel.invokeMethod<String>('stopRecording');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<bool> isRecording() async {
+    try {
+      return await _channel.invokeMethod<bool>('isRecording') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<int> recordingFrames() async {
+    try {
+      return await _channel.invokeMethod<int>('recordingFrames') ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   /// Returns true when the engine started and its audio device is open.
   static Future<bool> start() async {
     try {
