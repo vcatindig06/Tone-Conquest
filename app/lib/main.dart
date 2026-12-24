@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'brand.dart';
 
@@ -1294,13 +1295,42 @@ class _ToolsScreenState extends State<ToolsScreen> {
   double _bpm = 120;
   double _level = 25;
   double _frequencyHz = 0;
+  double _a4Reference = 440;
   int _beatCount = 0;
   DateTime? _lastTap;
+
+  static const _a4ReferencePrefsKey = 'tone_conquest_a4_reference';
 
   @override
   void initState() {
     super.initState();
+    _loadA4Reference();
     _syncTuner(widget.active);
+  }
+
+  Future<void> _loadA4Reference() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getDouble(_a4ReferencePrefsKey);
+      if (!mounted || saved == null || !saved.isFinite) return;
+      setState(() => _a4Reference = saved.clamp(430.0, 450.0).toDouble());
+    } catch (_) {
+      // Keep the standard 440 Hz reference when preferences are unavailable.
+    }
+  }
+
+  void _changeA4Reference(double value) {
+    setState(() => _a4Reference = value.clamp(430.0, 450.0).toDouble());
+    unawaited(_persistA4Reference());
+  }
+
+  Future<void> _persistA4Reference() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble(_a4ReferencePrefsKey, _a4Reference);
+    } catch (_) {
+      // Calibration still works for this session without stored preferences.
+    }
   }
 
   @override
@@ -1437,9 +1467,11 @@ class _ToolsScreenState extends State<ToolsScreen> {
       'C', 'C♯', 'D', 'D♯', 'E', 'F',
       'F♯', 'G', 'G♯', 'A', 'A♯', 'B',
     ];
-    final midi = (69 + 12 * math.log(_frequencyHz / 440) / math.ln2).round();
+    final midi =
+        (69 + 12 * math.log(_frequencyHz / _a4Reference) / math.ln2).round();
     if (midi < 28 || midi > 96) return null;
-    final reference = 440 * math.pow(2, (midi - 69) / 12);
+    final reference =
+        _a4Reference * math.pow(2, (midi - 69) / 12);
     final cents = 1200 * math.log(_frequencyHz / reference) / math.ln2;
     return (note: notes[midi % 12] + (midi ~/ 12 - 1).toString(), cents: cents);
   }
@@ -1529,6 +1561,53 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 Text('FLAT', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
                 Text('IN TUNE', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
                 Text('SHARP', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+              ],
+            ),
+            const SizedBox(height: ToneSpacing.medium),
+            Row(
+              children: [
+                const Text(
+                  'REFERENCE PITCH',
+                  style: TextStyle(
+                    color: _slate2,
+                    fontSize: ToneTypeScale.caption,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  'A4 · ${_a4Reference.round()} Hz',
+                  key: const ValueKey('tuner-a4-value'),
+                  style: const TextStyle(
+                    color: _cyan,
+                    fontSize: ToneTypeScale.caption,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                TextButton(
+                  key: const ValueKey('tuner-a4-reset'),
+                  onPressed: _a4Reference == 440
+                      ? null
+                      : () => _changeA4Reference(440),
+                  child: const Text('Reset'),
+                ),
+              ],
+            ),
+            Slider(
+              key: const ValueKey('tuner-a4-reference'),
+              value: _a4Reference,
+              min: 430,
+              max: 450,
+              divisions: 20,
+              label: '${_a4Reference.round()} Hz',
+              onChanged: _changeA4Reference,
+            ),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('430 Hz', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+                Text('450 Hz', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
               ],
             ),
             const SizedBox(height: ToneSpacing.medium),
@@ -2230,6 +2309,10 @@ class SettingsScreen extends StatelessWidget {
                                 ? 'Saved · ${controller.recordingPath!.split('/').last}'
                                 : 'Idle'),
                       ),
+                      if (controller.recording) ...[
+                        const SizedBox(height: ToneSpacing.smPlus),
+                        _RecordingMonitor(peak: controller.peak),
+                      ],
                       const SizedBox(height: ToneSpacing.mdPlus),
                       Wrap(
                         spacing: ToneSpacing.dense,
@@ -2522,6 +2605,205 @@ class _EmptyState extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _RecordingMonitor extends StatefulWidget {
+  const _RecordingMonitor({required this.peak});
+
+  final double peak;
+
+  @override
+  State<_RecordingMonitor> createState() => _RecordingMonitorState();
+}
+
+class _RecordingMonitorState extends State<_RecordingMonitor> {
+  static const _barCount = 56;
+  final List<double> _levels =
+      List<double>.filled(_barCount, 0, growable: true);
+  double _heldPeak = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _append(widget.peak);
+  }
+
+  @override
+  void didUpdateWidget(covariant _RecordingMonitor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _append(widget.peak);
+  }
+
+  void _append(double peak) {
+    final next = peak.isFinite ? peak.clamp(0.0, 1.0).toDouble() : 0.0;
+    _levels.removeAt(0);
+    _levels.add(next);
+    _heldPeak = math.max(next, _heldPeak * 0.94);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final peak = widget.peak.isFinite
+        ? widget.peak.clamp(0.0, 1.0).toDouble()
+        : 0.0;
+    final peakDb = peak > 0.0001 ? 20 * math.log(peak) / math.ln10 : -96.0;
+    final clipping = peak >= 0.99;
+    return Container(
+      key: const ValueKey('recording-monitor'),
+      padding: const EdgeInsets.all(ToneSpacing.sm),
+      decoration: BoxDecoration(
+        color: _slate0,
+        borderRadius: BorderRadius.circular(ToneRadii.tile),
+        border: Border.all(color: const Color(0x24FFFFFF)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.graphic_eq_rounded, color: _teal, size: 16),
+              const SizedBox(width: ToneSpacing.tight),
+              const Text(
+                'LIVE OUTPUT',
+                style: TextStyle(
+                  color: _slate2,
+                  fontSize: ToneTypeScale.caption,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${peakDb.toStringAsFixed(1)} dBFS',
+                key: const ValueKey('recording-peak-readout'),
+                style: TextStyle(
+                  color: clipping ? const Color(0xFFFF8B80) : _teal,
+                  fontSize: ToneTypeScale.caption,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(width: ToneSpacing.xs),
+              Container(
+                key: const ValueKey('recording-clip-indicator'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: ToneSpacing.tight,
+                  vertical: ToneSpacing.nano,
+                ),
+                decoration: BoxDecoration(
+                  color: clipping
+                      ? const Color(0xFFFF8B80).withValues(alpha: 0.18)
+                      : _slate1,
+                  borderRadius: BorderRadius.circular(ToneRadii.tiny),
+                  border: Border.all(
+                    color: clipping
+                        ? const Color(0xFFFF8B80)
+                        : const Color(0x24FFFFFF),
+                  ),
+                ),
+                child: Text(
+                  clipping ? 'CLIP' : 'PEAK',
+                  style: TextStyle(
+                    color: clipping ? const Color(0xFFFF8B80) : _slate2,
+                    fontSize: ToneTypeScale.micro,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: ToneSpacing.xs),
+          SizedBox(
+            height: 52,
+            child: CustomPaint(
+              key: const ValueKey('recording-waveform'),
+              painter: _RecordingWaveformPainter(
+                levels: List<double>.unmodifiable(_levels),
+                heldPeak: _heldPeak,
+                clipping: clipping,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RecordingWaveformPainter extends CustomPainter {
+  const _RecordingWaveformPainter({
+    required this.levels,
+    required this.heldPeak,
+    required this.clipping,
+  });
+
+  final List<double> levels;
+  final double heldPeak;
+  final bool clipping;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final background = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(6),
+    );
+    canvas.drawRRect(background, Paint()..color = const Color(0xFF0A121C));
+    final midY = size.height / 2;
+    canvas.drawLine(
+      Offset(0, midY),
+      Offset(size.width, midY),
+      Paint()
+        ..color = const Color(0xFF263345)
+        ..strokeWidth = 1,
+    );
+    if (levels.isEmpty) return;
+    final barWidth = size.width / levels.length;
+    final maxAmplitude = size.height / 2 - 6;
+    for (var i = 0; i < levels.length; i++) {
+      final level = levels[i];
+      final amplitude = math.max(1.0, level * maxAmplitude);
+      final color = level >= 0.99
+          ? const Color(0xFFFF8B80)
+          : level >= 0.75
+              ? _cyan
+              : _teal;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            i * barWidth + barWidth * 0.18,
+            midY - amplitude,
+            math.max(1.0, barWidth * 0.64),
+            amplitude * 2,
+          ),
+          const Radius.circular(1),
+        ),
+        Paint()..color = color.withValues(alpha: 0.86),
+      );
+    }
+    if (heldPeak > 0.001) {
+      final heldY = 4 + (1 - heldPeak) * (size.height - 8);
+      canvas.drawLine(
+        Offset(0, heldY),
+        Offset(size.width, heldY),
+        Paint()
+          ..color = clipping ? const Color(0xFFFF8B80) : _cyan.withValues(alpha: 0.75)
+          ..strokeWidth = 1.2,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RecordingWaveformPainter oldDelegate) {
+    if (oldDelegate.heldPeak != heldPeak ||
+        oldDelegate.clipping != clipping ||
+        oldDelegate.levels.length != levels.length) {
+      return true;
+    }
+    for (var i = 0; i < levels.length; i++) {
+      if (oldDelegate.levels[i] != levels[i]) return true;
+    }
+    return false;
   }
 }
 

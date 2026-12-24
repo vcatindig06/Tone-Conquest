@@ -542,6 +542,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.recording, isTrue);
     expect(find.text('Stop recording'), findsOneWidget);
+    expect(find.byKey(const ValueKey('recording-monitor')), findsOneWidget);
+    expect(find.byKey(const ValueKey('recording-waveform')), findsOneWidget);
+    expect(find.text('-96.0 dBFS'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('recording-toggle-button')));
     await tester.pumpAndSettle();
@@ -549,6 +552,7 @@ void main() {
     expect(controller.recordingPath, '/tmp/tone-conquest-test.wav');
     expect(find.text('Start recording'), findsOneWidget);
     expect(find.text('Saved · tone-conquest-test.wav'), findsOneWidget);
+    expect(find.byKey(const ValueKey('recording-monitor')), findsNothing);
   });
 
   testWidgets('settings can load, play, loop, set volume and remove a backing track',
@@ -660,6 +664,40 @@ void main() {
     expect(controller.backingTrackError, 'Backing track format is not supported.');
     expect(find.byKey(const ValueKey('backing-track-error')), findsOneWidget);
     expect(find.text('Backing track format is not supported.'), findsWidgets);
+  });
+
+  testWidgets('tuner supports A4 reference calibration',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Tools'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(find.text('440.0 Hz  ·  +0.0 cents'), findsOneWidget);
+    expect(find.text('A4 · 440 Hz'), findsOneWidget);
+
+    final slider = find.byKey(const ValueKey('tuner-a4-reference'));
+    await tester.ensureVisible(slider);
+    await tester.pumpAndSettle();
+    await tester.drag(slider, const Offset(-1000, 0));
+    await tester.pump();
+    expect(find.text('430 Hz'), findsWidgets);
+    expect(find.textContaining('+39.8 cents'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('tuner-a4-reset')));
+    await tester.pump();
+    expect(find.text('A4 · 440 Hz'), findsOneWidget);
+    expect(find.textContaining('+0.0 cents'), findsOneWidget);
   });
 
   testWidgets('wide rig exposes an empty 4x8 routing grid',
