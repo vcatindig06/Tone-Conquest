@@ -2122,17 +2122,36 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                   if (_family == 'NAM')
                     Padding(
                       padding: const EdgeInsets.only(bottom: ToneSpacing.dense),
-                      child: FilledButton.tonalIcon(
-                        onPressed: () async {
-                          try {
-                            await widget.controller.selectNamModel();
-                          } catch (_) {}
-                          if (context.mounted) {
-                            Navigator.of(context).pop(_namAmpBlock);
-                          }
-                        },
-                        icon: const Icon(Icons.file_upload_outlined, size: 17),
-                        label: const Text('Upload NAM'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final model in widget.controller.namModels)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: ToneSpacing.tight),
+                              child: OutlinedButton.icon(
+                                onPressed: () async {
+                                  await widget.controller.loadNamModel(model.id);
+                                  if (context.mounted) {
+                                    Navigator.of(context).pop(_namAmpBlock);
+                                  }
+                                },
+                                icon: const Icon(Icons.memory_rounded, size: 17),
+                                label: Text(model.name),
+                              ),
+                            ),
+                          FilledButton.tonalIcon(
+                            onPressed: () async {
+                              try {
+                                await widget.controller.selectNamModel();
+                              } catch (_) {}
+                              if (context.mounted) {
+                                Navigator.of(context).pop(_namAmpBlock);
+                              }
+                            },
+                            icon: const Icon(Icons.file_upload_outlined, size: 17),
+                            label: const Text('Upload NAM'),
+                          ),
+                        ],
                       ),
                     ),
                   Expanded(
