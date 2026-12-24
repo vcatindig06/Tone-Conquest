@@ -4774,9 +4774,23 @@ namespace tc
                 const float xL = mainLeft[(size_t) i];
                 const float xR = mainRight[(size_t) i];
                 float aL = 0.0f, aR = 0.0f, bL = 0.0f, bR = 0.0f;
-                if (! splitterMuted)
+                if (splitterMuted)
                 {
-                    if (splitterStereo)
+                    aL = 0.0f;
+                    aR = 0.0f;
+                    bL = 0.0f;
+                    bR = 0.0f;
+                }
+                else if (! branchActive)
+                {
+                    // An unused branch must not steal half of the signal in the
+                    // default balance splitter mode.
+                    aL = xL;
+                    aR = xR;
+                    bL = 0.0f;
+                    bR = 0.0f;
+                }
+                else if (splitterStereo)
                     {
                         aL = xL;
                         bR = xR;
@@ -4801,7 +4815,6 @@ namespace tc
                         bL = xL * splitGainB;
                         bR = xR * splitGainB;
                     }
-                }
                 mainLeft[(size_t) i] = aL;
                 mainRight[(size_t) i] = aR;
                 branchLeft[(size_t) i] = bL;
