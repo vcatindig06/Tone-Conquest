@@ -1125,7 +1125,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       leading: const Icon(Icons.graphic_eq_rounded, color: _cyan),
                       title: const Text('NAM captures'),
                       subtitle: Text(
-                        '${widget.controller.namModels.length} installed · .nam format',
+                        '${widget.controller.namModels.length} installed · .nam, .aidax and .json models',
                         style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                       ),
                       trailing: Wrap(
@@ -1176,7 +1176,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         child: _EmptyState(
                           icon: Icons.graphic_eq_rounded,
                           title: 'No NAM captures yet',
-                          description: 'Import a .nam file to keep it on this device and load it into the NAM block.',
+                          description: 'Import a .nam or AIDA-X .aidax/.json file to keep it on this device and load it into the NAM block.',
                         ),
                       )
                     else
@@ -1781,6 +1781,40 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _loadBackingTrack(BuildContext context) async {
+    final loaded = await controller.selectBackingTrack();
+    if (!context.mounted) return;
+    if (loaded) {
+      final name = controller.backingTrackName;
+      _showNotice(
+        context,
+        name == null || name.isEmpty
+            ? 'Backing track loaded.'
+            : 'Loaded backing track $name.',
+      );
+    } else {
+      final error = controller.backingTrackError;
+      if (error != null && error.isNotEmpty) _showNotice(context, error);
+    }
+  }
+
+  Future<void> _unloadBackingTrack(BuildContext context) async {
+    final unloaded = await controller.unloadBackingTrack();
+    if (!context.mounted) return;
+    if (unloaded) {
+      _showNotice(context, 'Backing track removed.');
+    } else {
+      final error = controller.backingTrackError;
+      if (error != null && error.isNotEmpty) _showNotice(context, error);
+    }
+  }
+
+  Future<void> _toggleBackingTrack(BuildContext context) async {
+    final changed = await controller.toggleBackingTrack();
+    if (!context.mounted) return;
+    if (!changed) _showNotice(context, 'Backing track playback could not be changed.');
+  }
+
   Future<void> _toggleRecording(BuildContext context) async {
     if (controller.recording) {
       final stopped = await controller.stopRecording();
@@ -2223,6 +2257,144 @@ class SettingsScreen extends StatelessWidget {
                       const SizedBox(height: ToneSpacing.smPlus),
                       const Text(
                         'Records the processed stereo output to a 16-bit WAV file in app storage. The audio callback queues blocks and a dedicated disk thread writes the file.',
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: ToneSpacing.md),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(ToneSpacing.cardInset),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.library_music_rounded, color: _cyan),
+                          SizedBox(width: ToneSpacing.dense),
+                          Text(
+                            'Backing track',
+                            style: TextStyle(
+                              color: _white,
+                              fontSize: ToneTypeScale.title,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: ToneSpacing.cardInset),
+                      _InfoRow(
+                        label: 'Track',
+                        value: controller.backingTrackStatusLabel,
+                      ),
+                      if (controller.backingTrackBusy) ...[
+                        const SizedBox(height: ToneSpacing.smPlus),
+                        const LinearProgressIndicator(minHeight: 2),
+                      ],
+                      if (controller.backingTrackError != null) ...[
+                        const SizedBox(height: ToneSpacing.smPlus),
+                        Text(
+                          controller.backingTrackError!,
+                          key: const ValueKey('backing-track-error'),
+                          style: const TextStyle(
+                            color: Color(0xFFFF8B80),
+                            fontSize: ToneTypeScale.caption,
+                          ),
+                        ),
+                      ],
+                      if (controller.backingTrackLoaded) ...[
+                        const SizedBox(height: ToneSpacing.smPlus),
+                        LinearProgressIndicator(
+                          key: const ValueKey('backing-track-progress'),
+                          value: controller.backingTrackProgress,
+                          minHeight: 3,
+                        ),
+                      ],
+                      const SizedBox(height: ToneSpacing.mdPlus),
+                      Wrap(
+                        spacing: ToneSpacing.dense,
+                        runSpacing: ToneSpacing.xs,
+                        children: [
+                          FilledButton.tonalIcon(
+                            key: const ValueKey('backing-track-load-button'),
+                            onPressed: controller.backingTrackBusy
+                                ? null
+                                : () => _loadBackingTrack(context),
+                            icon: const Icon(Icons.file_upload_outlined, size: 17),
+                            label: Text(
+                              controller.backingTrackName == null
+                                  ? 'Load .wav'
+                                  : 'Change .wav',
+                            ),
+                          ),
+                          if (controller.backingTrackLoaded)
+                            FilledButton.tonalIcon(
+                              key: const ValueKey('backing-track-play-button'),
+                              onPressed: controller.backingTrackBusy
+                                  ? null
+                                  : () => _toggleBackingTrack(context),
+                              icon: Icon(
+                                controller.backingTrackPlaying
+                                    ? Icons.stop_rounded
+                                    : Icons.play_arrow_rounded,
+                                size: 17,
+                              ),
+                              label: Text(
+                                controller.backingTrackPlaying ? 'Stop' : 'Play',
+                              ),
+                            ),
+                          if (controller.backingTrackLoaded ||
+                              controller.backingTrackName != null)
+                            OutlinedButton.icon(
+                              key: const ValueKey('backing-track-unload-button'),
+                              onPressed: controller.backingTrackBusy
+                                  ? null
+                                  : () => _unloadBackingTrack(context),
+                              icon: const Icon(Icons.restart_alt_rounded, size: 17),
+                              label: const Text('Remove'),
+                            ),
+                        ],
+                      ),
+                      if (controller.backingTrackLoaded) ...[
+                        const SizedBox(height: ToneSpacing.smPlus),
+                        Row(
+                          children: [
+                            const Text(
+                              'Loop',
+                              style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                            ),
+                            const SizedBox(width: ToneSpacing.xs),
+                            Switch(
+                              key: const ValueKey('backing-track-loop-switch'),
+                              value: controller.backingTrackLoop,
+                              onChanged: (value) => controller.setBackingTrackLoop(value),
+                            ),
+                          ],
+                        ),
+                        Row(
+                          children: [
+                            const Text(
+                              'Volume',
+                              style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                            ),
+                            Expanded(
+                              child: Slider(
+                                key: const ValueKey('backing-track-volume-slider'),
+                                value: controller.backingTrackVolume * 100,
+                                min: 0,
+                                max: 100,
+                                onChanged: (value) =>
+                                    controller.setBackingTrackVolume(value / 100),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: ToneSpacing.smPlus),
+                      const Text(
+                        'Load a mono or stereo PCM/float .wav file up to 10 minutes long. The track is resampled to the device rate and mixed into the output after the rig and metronome.',
                         style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                       ),
                     ],

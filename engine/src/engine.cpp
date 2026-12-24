@@ -21,6 +21,7 @@
 #include "audio/buffer_mode.h"
 #include "audio/device_select.h"
 #include "audio/work_queue.h"
+#include "audio/backing_track.h"
 #include "audio/wav_disk_thread.h"
 #include "dsp/chain.h"
 #include "dsp/input_select.h"
@@ -193,6 +194,7 @@ namespace
             tuner.process(source, numSamples);
 
             const bool hasRightChannel = numOutputChannels > 1 && outputChannelData[1] != nullptr;
+            backingTrack.adoptPending();
 
             for (int done = 0; done < numSamples;)
             {
@@ -206,6 +208,7 @@ namespace
                 else
                     chain.process (source != nullptr ? source + done : nullptr, left, right, chunk);
                 metronome.process(left, right, chunk, hasRightChannel);
+                backingTrack.process(left, right, chunk, hasRightChannel);
 
                 /* Hand the processed block to the slow workers without waiting.
                  * The worker updates the level meter; the disk thread writes
@@ -240,6 +243,27 @@ namespace
             const std::lock_guard<std::mutex> lock (namControlMutex);
             namSampleRate = sampleRate > 0.0 ? sampleRate : TC_SAMPLE_RATE;
             irSampleRate = sampleRate > 0.0 ? sampleRate : TC_SAMPLE_RATE;
+            backingTrackSampleRate = sampleRate > 0.0 ? sampleRate : TC_SAMPLE_RATE;
+            backingTrack.onPrepare();
+            if (! backingTrackPath.empty())
+            {
+                tc::BackingTrackAudio audio;
+                if (tc::loadWavBacking (backingTrackPath, backingTrackSampleRate,
+                                        tc::BackingTrackPlayer::maxDurationSeconds, audio)
+                    == tc::BackingTrackLoadStatus::ok)
+                {
+                    auto* buffer = new tc::BackingTrackBuffer();
+                    buffer->left = std::move (audio.left);
+                    buffer->right = std::move (audio.right);
+                    backingTrack.setPending (buffer);
+                }
+                else
+                {
+                    backingTrack.setPending (nullptr);
+                }
+                backingTrack.onPrepare();
+                backingTrack.collectRetired();
+            }
             /* No callback is attached while prepare() runs. Adopt any queued
              * swaps, then build the selected route for the actual device rate. */
             chain.activatePendingNamModel();
@@ -534,6 +558,100 @@ namespace
                 : chain.isImpulseResponseLoaded();
         }
 
+        int loadBackingTrack (const std::filesystem::path& path, double sampleRate)
+        {
+            const double rate = sampleRate > 0.0 ? sampleRate : TC_SAMPLE_RATE;
+            tc::BackingTrackAudio audio;
+            const auto status = tc::loadWavBacking (
+                path, rate, tc::BackingTrackPlayer::maxDurationSeconds, audio);
+            if (status == tc::BackingTrackLoadStatus::invalidPath)
+                return 1;
+            if (status != tc::BackingTrackLoadStatus::ok)
+                return 2;
+
+            const std::lock_guard<std::mutex> lock (namControlMutex);
+            auto* buffer = new tc::BackingTrackBuffer();
+            buffer->left = std::move (audio.left);
+            buffer->right = std::move (audio.right);
+            backingTrackPath = path;
+            backingTrackSampleRate = rate;
+            backingTrack.setPending (buffer);
+            if (! callbackRunning)
+            {
+                backingTrack.onPrepare();
+                backingTrack.collectRetired();
+            }
+            return 0;
+        }
+
+        int unloadBackingTrack()
+        {
+            const std::lock_guard<std::mutex> lock (namControlMutex);
+            backingTrackPath.clear();
+            backingTrack.setPending (nullptr);
+            if (! callbackRunning)
+            {
+                backingTrack.onPrepare();
+                backingTrack.collectRetired();
+            }
+            return 0;
+        }
+
+        bool backingTrackLoaded() const noexcept
+        {
+            return backingTrack.isLoaded();
+        }
+
+        void setBackingTrackPlaying (bool value) noexcept
+        {
+            backingTrack.setPlaying (value);
+        }
+
+        bool backingTrackPlaying() const noexcept
+        {
+            return backingTrack.isPlaying();
+        }
+
+        void setBackingTrackLoop (bool value) noexcept
+        {
+            backingTrack.setLoop (value);
+        }
+
+        bool backingTrackLoop() const noexcept
+        {
+            return backingTrack.isLooping();
+        }
+
+        void setBackingTrackVolume (float value) noexcept
+        {
+            backingTrack.setVolume (value);
+        }
+
+        float backingTrackVolume() const noexcept
+        {
+            return backingTrack.getVolume();
+        }
+
+        int backingTrackFrames() const noexcept
+        {
+            return backingTrack.frames();
+        }
+
+        int backingTrackPositionFrames() const noexcept
+        {
+            return backingTrack.positionFrames();
+        }
+
+        void pauseBackingTrack() noexcept
+        {
+            backingTrack.setPlaying (false);
+        }
+
+        void collectBackingTrackRetired() noexcept
+        {
+            backingTrack.collectRetired();
+        }
+
         float takePeakLevel()
         {
             /* The worker computes this from queued output blocks. */
@@ -592,6 +710,9 @@ namespace
         double namSampleRate = TC_SAMPLE_RATE;
         std::filesystem::path irPath; // guarded by namControlMutex
         double irSampleRate = TC_SAMPLE_RATE;
+        tc::BackingTrackPlayer backingTrack;
+        std::filesystem::path backingTrackPath; // guarded by namControlMutex
+        double backingTrackSampleRate = TC_SAMPLE_RATE;
         tc::InputSelector inputSelector;
         tc::TestTone testTone;
         tc::GuitarTuner tuner;
@@ -645,6 +766,8 @@ namespace
         engineWorkUnloadIr = 3,
         engineWorkLoadNam = 4,
         engineWorkUnloadNam = 5,
+        engineWorkLoadBacking = 6,
+        engineWorkUnloadBacking = 7,
     };
 
     int handleEngineWork (void*, const tc::WorkCommand& command)
@@ -664,6 +787,11 @@ namespace
                     command.path, command.sampleRate);
             case engineWorkUnloadNam:
                 return outputCallback.unloadNamModel();
+            case engineWorkLoadBacking:
+                return outputCallback.loadBackingTrack (
+                    command.path, command.sampleRate);
+            case engineWorkUnloadBacking:
+                return outputCallback.unloadBackingTrack();
             default:
                 return 1;
         }
@@ -1059,6 +1187,9 @@ extern "C"
         manager->removeAudioCallback (&outputCallback);
         manager->closeAudioDevice();
 
+        outputCallback.pauseBackingTrack();
+        outputCallback.collectBackingTrackRetired();
+
         /* Flush and close any active recording after the stream is closed. */
         if (engineRecordingThread().isRecording())
             engineRecordingThread().stopRecording();
@@ -1329,6 +1460,72 @@ extern "C"
     int tc_engine_process_ir_queue(void)
     {
         return submitEngineWork (engineWorkProcessIrQueue, nullptr);
+    }
+
+    int tc_engine_load_backing_track(const char* path)
+    {
+        if (path == nullptr || path[0] == '\0')
+            return 1;
+        return submitEngineWork (engineWorkLoadBacking, path);
+    }
+
+    int tc_engine_unload_backing_track(void)
+    {
+        return submitEngineWork (engineWorkUnloadBacking, nullptr);
+    }
+
+    int tc_engine_backing_track_loaded(void)
+    {
+        return outputCallback.backingTrackLoaded() ? 1 : 0;
+    }
+
+    int tc_engine_set_backing_track_playing(int playing)
+    {
+        if (playing != 0 && playing != 1)
+            return 1;
+        outputCallback.setBackingTrackPlaying (playing == 1);
+        return 0;
+    }
+
+    int tc_engine_backing_track_playing(void)
+    {
+        return outputCallback.backingTrackPlaying() ? 1 : 0;
+    }
+
+    int tc_engine_set_backing_track_loop(int loop)
+    {
+        if (loop != 0 && loop != 1)
+            return 1;
+        outputCallback.setBackingTrackLoop (loop == 1);
+        return 0;
+    }
+
+    int tc_engine_backing_track_loop(void)
+    {
+        return outputCallback.backingTrackLoop() ? 1 : 0;
+    }
+
+    int tc_engine_set_backing_track_volume(float volume)
+    {
+        if (! std::isfinite (volume) || volume < 0.0f || volume > 1.0f)
+            return 1;
+        outputCallback.setBackingTrackVolume (volume);
+        return 0;
+    }
+
+    float tc_engine_backing_track_volume(void)
+    {
+        return outputCallback.backingTrackVolume();
+    }
+
+    int tc_engine_backing_track_frames(void)
+    {
+        return outputCallback.backingTrackFrames();
+    }
+
+    int tc_engine_backing_track_position_frames(void)
+    {
+        return outputCallback.backingTrackPositionFrames();
     }
 
     int tc_engine_set_tuner_enabled(int enabled)

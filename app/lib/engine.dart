@@ -684,6 +684,96 @@ class EngineChannel {
     }
   }
 
+  /// Opens the Android document picker and imports a .wav backing track.
+  /// Cancellation returns null; validation and load errors propagate.
+  static Future<String?> selectBackingTrack() {
+    return _channel.invokeMethod<String>('selectBackingTrack');
+  }
+
+  static Future<bool> unloadBackingTrack() async {
+    return await _channel.invokeMethod<bool>('unloadBackingTrack') ?? false;
+  }
+
+  static Future<bool> backingTrackLoaded() async {
+    try {
+      return await _channel.invokeMethod<bool>('backingTrackLoaded') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<String?> currentBackingTrackName() async {
+    try {
+      return await _channel.invokeMethod<String>('backingTrackName');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<bool> setBackingTrackPlaying(bool playing) async {
+    return await _channel.invokeMethod<bool>(
+          'setBackingTrackPlaying',
+          {'playing': playing},
+        ) ??
+        false;
+  }
+
+  static Future<bool> backingTrackPlaying() async {
+    try {
+      return await _channel.invokeMethod<bool>('backingTrackPlaying') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> setBackingTrackLoop(bool loop) async {
+    return await _channel.invokeMethod<bool>(
+          'setBackingTrackLoop',
+          {'loop': loop},
+        ) ??
+        false;
+  }
+
+  static Future<bool> backingTrackLoop() async {
+    try {
+      return await _channel.invokeMethod<bool>('backingTrackLoop') ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<bool> setBackingTrackVolume(double volume) async {
+    return await _channel.invokeMethod<bool>(
+          'setBackingTrackVolume',
+          {'volume': volume},
+        ) ??
+        false;
+  }
+
+  static Future<double> backingTrackVolume() async {
+    try {
+      return await _channel.invokeMethod<double>('backingTrackVolume') ?? 0.8;
+    } catch (_) {
+      return 0.8;
+    }
+  }
+
+  static Future<int> backingTrackFrames() async {
+    try {
+      return await _channel.invokeMethod<int>('backingTrackFrames') ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  static Future<int> backingTrackPositionFrames() async {
+    try {
+      return await _channel.invokeMethod<int>('backingTrackPositionFrames') ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   static Future<bool> stop() async {
     try {
       return await _channel.invokeMethod<bool>('stop') ?? false;

@@ -304,6 +304,79 @@ extern "C"
     }
 
     JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeLoadBackingTrack (JNIEnv* env, jobject, jstring path)
+    {
+        if (path == nullptr)
+            return 1;
+        const char* utfPath = env->GetStringUTFChars (path, nullptr);
+        if (utfPath == nullptr)
+            return 2;
+        const jint result = (jint) tc_engine_load_backing_track (utfPath);
+        env->ReleaseStringUTFChars (path, utfPath);
+        return result;
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeUnloadBackingTrack (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_unload_backing_track();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeBackingTrackLoaded (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_backing_track_loaded();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetBackingTrackPlaying (JNIEnv*, jobject, jboolean playing)
+    {
+        return (jint) tc_engine_set_backing_track_playing (playing == JNI_TRUE ? 1 : 0);
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeBackingTrackPlaying (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_backing_track_playing();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetBackingTrackLoop (JNIEnv*, jobject, jboolean loop)
+    {
+        return (jint) tc_engine_set_backing_track_loop (loop == JNI_TRUE ? 1 : 0);
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeBackingTrackLoop (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_backing_track_loop();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetBackingTrackVolume (JNIEnv*, jobject, jfloat volume)
+    {
+        return (jint) tc_engine_set_backing_track_volume ((float) volume);
+    }
+
+    JNIEXPORT jfloat JNICALL
+    Java_app_toneconquest_EngineNative_nativeBackingTrackVolume (JNIEnv*, jobject)
+    {
+        return (jfloat) tc_engine_backing_track_volume();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeBackingTrackFrames (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_backing_track_frames();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeBackingTrackPositionFrames (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_backing_track_position_frames();
+    }
+
+    JNIEXPORT jint JNICALL
     Java_app_toneconquest_EngineNative_nativeUnloadIr (JNIEnv*, jobject)
     {
         return (jint) tc_engine_unload_ir();

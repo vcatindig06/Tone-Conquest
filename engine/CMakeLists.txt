@@ -47,6 +47,24 @@ if(TC_USE_NAM)
         FetchContent_Populate(NAMCore)
     endif()
 
+    # RTNeural is pinned to the commit used by AIDA-X. The STL backend avoids
+    # the Eigen submodule and keeps the host and Android builds portable.
+    set(RTNEURAL_STL ON CACHE BOOL "Use STL backend" FORCE)
+    set(BUILD_TESTS OFF CACHE BOOL "Build RTNeural tests" FORCE)
+    set(BUILD_BENCH OFF CACHE BOOL "Build RTNeural benchmarks" FORCE)
+    set(BUILD_EXAMPLES OFF CACHE BOOL "Build RTNeural examples" FORCE)
+    FetchContent_Declare(RTNeural
+        GIT_REPOSITORY https://github.com/jatinchowdhury18/RTNeural.git
+        GIT_TAG        0169432522392ed2c747511a3b65c603700189af)
+    FetchContent_GetProperties(RTNeural)
+    if(NOT rtneural_POPULATED)
+        FetchContent_Populate(RTNeural)
+    endif()
+    if(NOT EXISTS "${rtneural_SOURCE_DIR}/RTNeural/RTNeural.h"
+       OR NOT EXISTS "${rtneural_SOURCE_DIR}/modules/json/json.hpp")
+        message(FATAL_ERROR "RTNeural source or its JSON dependency is incomplete")
+    endif()
+
     file(GLOB TC_NAM_SOURCES
         "${namcore_SOURCE_DIR}/NAM/*.cpp"
         "${namcore_SOURCE_DIR}/NAM/*.c"
@@ -129,7 +147,11 @@ function(tc_configure_engine target)
     if(TC_USE_NAM)
         target_sources(${target} PRIVATE
             src/nam/nam_model.cpp
-            src/nam/nam_amp.cpp)
+            src/nam/nam_amp.cpp
+            src/nam/aida_model.cpp)
+        target_include_directories(${target} SYSTEM PRIVATE
+            "${rtneural_SOURCE_DIR}")
+        target_compile_definitions(${target} PRIVATE RTNEURAL_USE_STL=1 RTNEURAL_DEFAULT_ALIGNMENT=16)
         target_include_directories(${target} SYSTEM PRIVATE
             "${namcore_SOURCE_DIR}/NAM"
             "${namcore_SOURCE_DIR}/Dependencies/eigen"
@@ -223,9 +245,17 @@ else()
     target_include_directories(tc_work_queue_test PRIVATE src)
     target_link_libraries(tc_work_queue_test PRIVATE tc_engine)
 
+    add_executable(tc_backing_track_test tests/backing_track_test.cpp)
+    target_include_directories(tc_backing_track_test PRIVATE src include)
+    target_link_libraries(tc_backing_track_test PRIVATE tc_engine)
+
     if(TC_USE_NAM)
         add_executable(tc_nam_test tests/nam_backend_test.cpp)
         target_include_directories(tc_nam_test PRIVATE src)
         target_link_libraries(tc_nam_test PRIVATE tc_engine)
+
+        add_executable(tc_aida_model_test tests/aida_model_test.cpp)
+        target_include_directories(tc_aida_model_test PRIVATE src)
+        target_link_libraries(tc_aida_model_test PRIVATE tc_engine)
     endif()
 endif()

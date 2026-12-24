@@ -857,6 +857,15 @@ class ToneController extends ChangeNotifier {
   bool _recordingBusy = false;
   String? _recordingPath;
   int _recordingFrames = 0;
+  bool _backingTrackBusy = false;
+  bool _backingTrackLoaded = false;
+  bool _backingTrackPlaying = false;
+  bool _backingTrackLoop = true;
+  double _backingTrackVolume = 0.8;
+  int _backingTrackFrames = 0;
+  int _backingTrackPosition = 0;
+  String? _backingTrackName;
+  String? _backingTrackError;
   List<AudioDevice> _audioInputs = const [];
   List<AudioDevice> _audioOutputs = const [];
 
@@ -897,6 +906,26 @@ class ToneController extends ChangeNotifier {
   bool get recordingBusy => _recordingBusy;
   String? get recordingPath => _recordingPath;
   int get recordingFrames => _recordingFrames;
+  bool get backingTrackBusy => _backingTrackBusy;
+  bool get backingTrackLoaded => _backingTrackLoaded;
+  bool get backingTrackPlaying => _backingTrackPlaying;
+  bool get backingTrackLoop => _backingTrackLoop;
+  double get backingTrackVolume => _backingTrackVolume;
+  int get backingTrackFrames => _backingTrackFrames;
+  int get backingTrackPosition => _backingTrackPosition;
+  String? get backingTrackName => _backingTrackName;
+  String? get backingTrackError => _backingTrackError;
+  double get backingTrackProgress => _backingTrackFrames <= 0
+      ? 0
+      : (_backingTrackPosition / _backingTrackFrames).clamp(0, 1).toDouble();
+  String get backingTrackStatusLabel {
+    if (_backingTrackLoaded) {
+      final name = _backingTrackName ?? 'Backing track';
+      return _backingTrackPlaying ? 'Playing · $name' : name;
+    }
+    if (_backingTrackName != null) return '$_backingTrackName · loads when audio starts';
+    return 'No backing track';
+  }
   String get irStatusLabel {
     if (_irLoaded) return _irName ?? 'Custom impulse';
     if (_irName != null) return '$_irName · loads when audio starts';
@@ -1065,6 +1094,18 @@ class ToneController extends ChangeNotifier {
       _irName = restoredIrName;
     } else if (!_irLoaded) {
       _irName = null;
+    }
+    _backingTrackLoaded = await EngineChannel.backingTrackLoaded();
+    _backingTrackPlaying = await EngineChannel.backingTrackPlaying();
+    _backingTrackLoop = await EngineChannel.backingTrackLoop();
+    _backingTrackVolume = (await EngineChannel.backingTrackVolume()).clamp(0, 1).toDouble();
+    _backingTrackFrames = await EngineChannel.backingTrackFrames();
+    _backingTrackPosition = await EngineChannel.backingTrackPositionFrames();
+    final restoredBackingName = await EngineChannel.currentBackingTrackName();
+    if (restoredBackingName != null && restoredBackingName.isNotEmpty) {
+      _backingTrackName = restoredBackingName;
+    } else if (!_backingTrackLoaded) {
+      _backingTrackName = null;
     }
     notifyListeners();
   }
@@ -1237,6 +1278,85 @@ class ToneController extends ChangeNotifier {
       _recordingBusy = false;
       notifyListeners();
     }
+  }
+
+  Future<bool> selectBackingTrack() async {
+    if (_backingTrackBusy) return false;
+    _backingTrackBusy = true;
+    _backingTrackError = null;
+    notifyListeners();
+    try {
+      final name = await EngineChannel.selectBackingTrack();
+      if (name == null || name.isEmpty) return false;
+      _backingTrackName = name;
+      _backingTrackLoaded = await EngineChannel.backingTrackLoaded();
+      _backingTrackFrames = await EngineChannel.backingTrackFrames();
+      _backingTrackPosition = 0;
+      _backingTrackPlaying = await EngineChannel.backingTrackPlaying();
+      _backingTrackError = null;
+      return true;
+    } on PlatformException catch (error) {
+      _backingTrackError = error.message ?? 'Backing track could not be loaded.';
+      return false;
+    } catch (error) {
+      _backingTrackError = error.toString();
+      return false;
+    } finally {
+      _backingTrackBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> unloadBackingTrack() async {
+    if (_backingTrackBusy) return false;
+    _backingTrackBusy = true;
+    _backingTrackError = null;
+    notifyListeners();
+    try {
+      final unloaded = await EngineChannel.unloadBackingTrack();
+      if (unloaded) {
+        _backingTrackName = null;
+        _backingTrackLoaded = false;
+        _backingTrackPlaying = false;
+        _backingTrackFrames = 0;
+        _backingTrackPosition = 0;
+      }
+      return unloaded;
+    } on PlatformException catch (error) {
+      _backingTrackError = error.message ?? 'Backing track could not be unloaded.';
+      return false;
+    } finally {
+      _backingTrackBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> toggleBackingTrack() async {
+    if (!_backingTrackLoaded) return false;
+    final changed = await EngineChannel.setBackingTrackPlaying(
+      !_backingTrackPlaying,
+    );
+    if (changed) {
+      _backingTrackPlaying = await EngineChannel.backingTrackPlaying();
+      notifyListeners();
+    }
+    return changed;
+  }
+
+  Future<bool> setBackingTrackLoop(bool loop) async {
+    final changed = await EngineChannel.setBackingTrackLoop(loop);
+    if (changed) {
+      _backingTrackLoop = loop;
+      notifyListeners();
+    }
+    return changed;
+  }
+
+  Future<bool> setBackingTrackVolume(double volume) async {
+    final clamped = volume.clamp(0, 1).toDouble();
+    _backingTrackVolume = clamped;
+    notifyListeners();
+    return EngineChannel.setBackingTrackVolume(clamped);
   }
 
   Future<bool> selectNamModel() async {
@@ -1860,6 +1980,10 @@ class ToneController extends ChangeNotifier {
           (await EngineChannel.gateGainReductionDb()).clamp(0, 80).toDouble();
       if (_recording) {
         _recordingFrames = await EngineChannel.recordingFrames();
+      }
+      if (_backingTrackLoaded) {
+        _backingTrackPosition = await EngineChannel.backingTrackPositionFrames();
+        _backingTrackPlaying = await EngineChannel.backingTrackPlaying();
       }
       notifyListeners();
     } finally {

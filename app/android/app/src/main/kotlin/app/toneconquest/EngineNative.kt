@@ -48,6 +48,17 @@ object EngineNative {
     external fun nativeLoadIr(path: String): Int
     external fun nativeUnloadIr(): Int
     external fun nativeIrLoaded(): Int
+    external fun nativeLoadBackingTrack(path: String): Int
+    external fun nativeUnloadBackingTrack(): Int
+    external fun nativeBackingTrackLoaded(): Int
+    external fun nativeSetBackingTrackPlaying(playing: Boolean): Int
+    external fun nativeBackingTrackPlaying(): Int
+    external fun nativeSetBackingTrackLoop(loop: Boolean): Int
+    external fun nativeBackingTrackLoop(): Int
+    external fun nativeSetBackingTrackVolume(volume: Float): Int
+    external fun nativeBackingTrackVolume(): Float
+    external fun nativeBackingTrackFrames(): Int
+    external fun nativeBackingTrackPositionFrames(): Int
     external fun nativeStartRecording(path: String): Int
     external fun nativeStopRecording(): Int
     external fun nativeIsRecording(): Int

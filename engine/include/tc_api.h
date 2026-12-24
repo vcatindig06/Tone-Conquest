@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 24
+#define TC_API_VERSION 25
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -216,12 +216,13 @@ int tc_engine_set_grid_mixer(const float* levels, const float* pans,
  */
 int tc_engine_set_parameter(int parameter, float value);
 
-/* Load or unload a .nam model for the dedicated NAM stage.
- * Loading/prewarming happens on the caller thread; the callback adopts it
- * at a block boundary. If the engine is stopped, it is activated immediately.
- * Status: 0 success, 1 invalid path, 2 model load failed, 3 swap pending,
- * 4 NAM backend was compiled out. The active built-in amp remains the fallback.
- */
+/* Load or unload a .nam, .aidax or .json amp model for the dedicated NAM
+ * stage. .nam files use NeuralAmpModelerCore; .aidax and .json files use the
+ * RTNeural JSON loader for AIDA-X models. Loading/prewarming happens on the
+ * caller thread; the callback adopts it at a block boundary. If the engine is
+ * stopped, it is activated immediately. Status: 0 success, 1 invalid path,
+ * 2 model load failed, 3 swap pending, 4 NAM backend was compiled out. The
+ * active built-in amp remains the fallback. */
 typedef struct TcNamModelInfo
 {
     int input_channels;
@@ -262,6 +263,24 @@ int tc_engine_ir_loaded(void);
  * status of the last valid request (1 invalid, 2 failed, 3 pending). */
 int tc_engine_queue_ir_path(const char* path);
 int tc_engine_process_ir_queue(void);
+
+/* Backing track loop player. Load a mono or stereo PCM/float .wav backing track
+ * on the worker thread; it is resampled to the engine rate and mixed into the
+ * processed stereo output after the rig and metronome. The audio callback
+ * adopts a loaded track at the next block boundary. Load returns 0 on success,
+ * 1 for an invalid path, 2 when the WAV cannot be loaded or is longer than
+ * 10 minutes. Volume is 0..1. Playing and loop are 0/1. */
+int tc_engine_load_backing_track(const char* path);
+int tc_engine_unload_backing_track(void);
+int tc_engine_backing_track_loaded(void);
+int tc_engine_set_backing_track_playing(int playing);
+int tc_engine_backing_track_playing(void);
+int tc_engine_set_backing_track_loop(int loop);
+int tc_engine_backing_track_loop(void);
+int tc_engine_set_backing_track_volume(float volume);
+float tc_engine_backing_track_volume(void);
+int tc_engine_backing_track_frames(void);
+int tc_engine_backing_track_position_frames(void);
 
 /* Record the processed stereo output to a 16-bit stereo WAV file at the open
  * device sample rate. The audio callback copies each block into a lock-free

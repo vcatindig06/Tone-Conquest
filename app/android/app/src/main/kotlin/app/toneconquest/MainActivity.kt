@@ -39,6 +39,7 @@ class MainActivity : FlutterActivity() {
     private var pendingDocumentImport = false
     private var pendingNamResult: MethodChannel.Result? = null
     private var pendingIrResult: MethodChannel.Result? = null
+    private var pendingBackingResult: MethodChannel.Result? = null
     private var activeRecordingPath: String? = null
     private val namModelExecutor = Executors.newSingleThreadExecutor()
 
@@ -235,6 +236,46 @@ class MainActivity : FlutterActivity() {
                             getSharedPreferences(IR_PREFERENCES, MODE_PRIVATE)
                                 .getString(PREF_ACTIVE_IR_NAME, null)
                         )
+                        "selectBackingTrack" -> launchBackingTrackImport(result)
+                        "unloadBackingTrack" -> {
+                            val status = EngineNative.nativeUnloadBackingTrack()
+                            if (status == 0) {
+                                getSharedPreferences(BACKING_PREFERENCES, MODE_PRIVATE)
+                                    .edit()
+                                    .remove(PREF_ACTIVE_BACKING_PATH)
+                                    .remove(PREF_ACTIVE_BACKING_NAME)
+                                    .apply()
+                                result.success(true)
+                            } else {
+                                result.error("backing_track_unload_failed", "Backing track could not be unloaded.", status)
+                            }
+                        }
+                        "backingTrackLoaded" -> result.success(EngineNative.nativeBackingTrackLoaded() == 1)
+                        "backingTrackName" -> result.success(
+                            getSharedPreferences(BACKING_PREFERENCES, MODE_PRIVATE)
+                                .getString(PREF_ACTIVE_BACKING_NAME, null)
+                        )
+                        "setBackingTrackPlaying" -> {
+                            val playing = call.argument<Boolean>("playing") ?: false
+                            result.success(EngineNative.nativeSetBackingTrackPlaying(playing) == 0)
+                        }
+                        "backingTrackPlaying" -> result.success(EngineNative.nativeBackingTrackPlaying() == 1)
+                        "setBackingTrackLoop" -> {
+                            val loop = call.argument<Boolean>("loop") ?: true
+                            result.success(EngineNative.nativeSetBackingTrackLoop(loop) == 0)
+                        }
+                        "backingTrackLoop" -> result.success(EngineNative.nativeBackingTrackLoop() == 1)
+                        "setBackingTrackVolume" -> {
+                            val volume = (call.argument<Double>("volume") ?: 0.0).toFloat()
+                            result.success(EngineNative.nativeSetBackingTrackVolume(volume) == 0)
+                        }
+                        "backingTrackVolume" -> result.success(
+                            EngineNative.nativeBackingTrackVolume().toDouble()
+                        )
+                        "backingTrackFrames" -> result.success(EngineNative.nativeBackingTrackFrames())
+                        "backingTrackPositionFrames" -> result.success(
+                            EngineNative.nativeBackingTrackPositionFrames()
+                        )
                         "startRecording" -> startRecording(result)
                         "stopRecording" -> stopRecording(result)
                         "isRecording" -> result.success(EngineNative.nativeIsRecording() == 1)
@@ -428,7 +469,21 @@ class MainActivity : FlutterActivity() {
         val irNeedsLoad = EngineNative.nativeIrLoaded() != 1 &&
             irFile != null && irFile.isFile
 
-        if (!modelNeedsLoad && !irNeedsLoad) {
+        val backingPath = getSharedPreferences(BACKING_PREFERENCES, MODE_PRIVATE)
+            .getString(PREF_ACTIVE_BACKING_PATH, null)
+        val backingFile = backingPath?.let(::File)
+        val backingMissing = backingFile != null && !backingFile.isFile
+        if (backingMissing) {
+            getSharedPreferences(BACKING_PREFERENCES, MODE_PRIVATE)
+                .edit()
+                .remove(PREF_ACTIVE_BACKING_PATH)
+                .remove(PREF_ACTIVE_BACKING_NAME)
+                .apply()
+        }
+        val backingNeedsLoad = EngineNative.nativeBackingTrackLoaded() != 1 &&
+            backingFile != null && backingFile.isFile
+
+        if (!modelNeedsLoad && !irNeedsLoad && !backingNeedsLoad) {
             val started = if (outputOnly) {
                 EngineNative.nativeStartOutputOnly()
             } else {
@@ -460,6 +515,16 @@ class MainActivity : FlutterActivity() {
                         .edit()
                         .remove(PREF_ACTIVE_IR_PATH)
                         .remove(PREF_ACTIVE_IR_NAME)
+                        .apply()
+                }
+            }
+            if (backingNeedsLoad) {
+                val loadStatus = EngineNative.nativeLoadBackingTrack(backingFile.absolutePath)
+                if (loadStatus != 0) {
+                    getSharedPreferences(BACKING_PREFERENCES, MODE_PRIVATE)
+                        .edit()
+                        .remove(PREF_ACTIVE_BACKING_PATH)
+                        .remove(PREF_ACTIVE_BACKING_NAME)
                         .apply()
                 }
             }
@@ -607,13 +672,15 @@ class MainActivity : FlutterActivity() {
         } else {
             fileName
         }
-        // Keep the Library display name normalized even when a capture was
-        // imported with an uppercase .NAM extension or copied onto the device.
-        return if (base.endsWith(".nam", ignoreCase = true) && base.length > 4) {
-            base.substring(0, base.length - 4) + ".nam"
-        } else {
-            base
+        // Keep the Library display name normalized for .nam, .aidax and .json.
+        val dot = base.lastIndexOf('.')
+        if (dot > 0) {
+            val extension = base.substring(dot + 1).lowercase(Locale.ROOT)
+            if (actualAmpModelExtensions.contains(extension)) {
+                return base.substring(0, dot) + "." + extension
+            }
         }
+        return base
     }
 
     private fun requireNamModelFile(id: String?): File {
@@ -624,7 +691,7 @@ class MainActivity : FlutterActivity() {
         val directory = namModelsDirectory().canonicalFile
         val file = File(directory, safeId).canonicalFile
         require(file.parentFile == directory &&
-            file.extension.equals("nam", ignoreCase = true)) {
+            actualAmpModelExtensions.contains(file.extension.lowercase(Locale.ROOT))) {
             "NAM model is outside the local capture library."
         }
         require(file.isFile) { "NAM capture was not found on this device." }
@@ -638,7 +705,7 @@ class MainActivity : FlutterActivity() {
         val engineModelLoaded = EngineNative.nativeNamModelLoaded() == 1
 
         return namModelsDirectory().listFiles()
-            ?.filter { it.isFile && it.extension.equals("nam", ignoreCase = true) }
+            ?.filter { it.isFile && actualAmpModelExtensions.contains(it.extension.lowercase(Locale.ROOT)) }
             ?.sortedByDescending { it.lastModified() }
             ?.map { file ->
                 val canonicalPath = runCatching { file.canonicalPath }.getOrNull()
@@ -812,6 +879,128 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun backingTracksDirectory(): File {
+        return File(filesDir, "backing-tracks").apply { if (!exists()) mkdirs() }
+    }
+
+    private fun launchBackingTrackImport(result: MethodChannel.Result) {
+        require(pendingBackingResult == null) { "A backing track selection is already open" }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        pendingBackingResult = result
+        startActivityForResult(intent, REQUEST_IMPORT_BACKING)
+    }
+
+    private fun importBackingTrack(uri: Uri, result: MethodChannel.Result) {
+        namModelExecutor.execute {
+            var installedFile: File? = null
+            var temporaryFile: File? = null
+            try {
+                val displayName = contentResolver.query(
+                    uri,
+                    arrayOf(OpenableColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "backing-track.wav"
+
+                require(displayName.endsWith(".wav", ignoreCase = true)) {
+                    "Select a .wav backing track file."
+                }
+
+                val sanitizedName = displayName.replace(
+                    Regex("[^A-Za-z0-9._ -]"),
+                    "_",
+                )
+                val safeStem = sanitizedName
+                    .substringBeforeLast('.', "")
+                    .take(90)
+                    .ifBlank { "backing-track" }
+                val safeName = "$safeStem.wav"
+
+                val directory = backingTracksDirectory()
+                val target = File(directory, "${UUID.randomUUID()}-$safeName")
+                val temporary = File(directory, target.name + ".tmp")
+                temporaryFile = temporary
+                val input = contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Could not read the selected backing track.")
+
+                input.use { source ->
+                    temporary.outputStream().buffered().use { destination ->
+                        val buffer = ByteArray(64 * 1024)
+                        var totalBytes = 0L
+                        while (true) {
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            totalBytes += count
+                            require(totalBytes <= MAX_BACKING_TRACK_BYTES) {
+                                "Backing track is too large."
+                            }
+                            destination.write(buffer, 0, count)
+                        }
+                    }
+                }
+
+                if (!temporary.renameTo(target)) {
+                    temporary.copyTo(target, overwrite = true)
+                    if (!temporary.delete()) {
+                        throw IllegalStateException("Temporary backing track import file could not be removed.")
+                    }
+                }
+                temporaryFile = null
+                installedFile = target
+
+                val status = EngineNative.nativeLoadBackingTrack(target.absolutePath)
+                if (status != 0) {
+                    target.delete()
+                    installedFile = null
+                    val message = when (status) {
+                        1 -> "Invalid backing track path."
+                        2 -> "The backing track could not be loaded. Select a mono or stereo PCM/float .wav file up to 10 minutes long."
+                        else -> "Backing track could not be loaded."
+                    }
+                    runOnUiThread {
+                        result.error("backing_track_load_failed", message, status)
+                    }
+                    return@execute
+                }
+
+                val preferences = getSharedPreferences(BACKING_PREFERENCES, MODE_PRIVATE)
+                val previousPath = preferences.getString(PREF_ACTIVE_BACKING_PATH, null)
+                preferences.edit()
+                    .putString(PREF_ACTIVE_BACKING_PATH, target.absolutePath)
+                    .putString(PREF_ACTIVE_BACKING_NAME, safeName)
+                    .apply()
+                if (previousPath != null && previousPath != target.absolutePath) {
+                    val previous = File(previousPath)
+                    if (runCatching { previous.canonicalFile.parentFile }.getOrNull() ==
+                        directory.canonicalFile
+                    ) {
+                        previous.delete()
+                    }
+                }
+                runOnUiThread {
+                    result.success(safeName)
+                }
+            } catch (error: Throwable) {
+                temporaryFile?.delete()
+                installedFile?.delete()
+                runOnUiThread {
+                    result.error(
+                        "backing_track_import_failed",
+                        error.message ?: "Backing track import failed.",
+                        null,
+                    )
+                }
+            }
+        }
+    }
+
     private fun launchIrImport(result: MethodChannel.Result) {
         require(pendingIrResult == null) { "An impulse response selection is already open" }
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -936,8 +1125,9 @@ class MainActivity : FlutterActivity() {
                     if (cursor.moveToFirst()) cursor.getString(0) else null
                 } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "amp-model.nam"
 
-                require(displayName.endsWith(".nam", ignoreCase = true)) {
-                    "Select a Neural Amp Modeler .nam file."
+                val modelExtension = displayName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                require(actualAmpModelExtensions.contains(modelExtension)) {
+                    "Select a Neural Amp Modeler .nam, AIDA-X .aidax or .json file."
                 }
 
                 val sanitizedName = displayName.replace(
@@ -945,12 +1135,12 @@ class MainActivity : FlutterActivity() {
                     "_",
                 )
                 // Keep the extension intact even when the source file name is long
-                // or uses an uppercase .NAM suffix.
+                // or uses an uppercase suffix.
                 val safeStem = sanitizedName
                     .substringBeforeLast('.', "")
                     .take(90)
                     .ifBlank { "amp-model" }
-                val safeName = "$safeStem.nam"
+                val safeName = "$safeStem.$modelExtension"
 
                 val directory = namModelsDirectory()
                 val target = File(directory, "${UUID.randomUUID()}-$safeName")
@@ -1038,6 +1228,17 @@ class MainActivity : FlutterActivity() {
             importIr(uri, result)
             return
         }
+        if (requestCode == REQUEST_IMPORT_BACKING) {
+            val result = pendingBackingResult ?: return
+            pendingBackingResult = null
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                result.success(null)
+                return
+            }
+            importBackingTrack(uri, result)
+            return
+        }
         if (requestCode != REQUEST_IMPORT_PRESET && requestCode != REQUEST_EXPORT_PRESET) return
 
         val result = pendingDocumentResult ?: return
@@ -1100,7 +1301,10 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_EXPORT_PRESET = 4003
         const val REQUEST_IMPORT_NAM = 4004
         const val REQUEST_IMPORT_IR = 4005
+        const val REQUEST_IMPORT_BACKING = 4006
+        val actualAmpModelExtensions = setOf("nam", "aidax", "json")
         const val MAX_NAM_MODEL_BYTES = 512L * 1024L * 1024L
+        const val MAX_BACKING_TRACK_BYTES = 256L * 1024L * 1024L
         const val MAX_IR_BYTES = 64L * 1024L * 1024L
         const val NAM_PREFERENCES = "tone_conquest_nam"
         const val PREF_ACTIVE_NAM_MODEL = "active_model_path"
@@ -1108,6 +1312,9 @@ class MainActivity : FlutterActivity() {
         const val IR_PREFERENCES = "tone_conquest_ir"
         const val PREF_ACTIVE_IR_PATH = "active_ir_path"
         const val PREF_ACTIVE_IR_NAME = "active_ir_name"
+        const val BACKING_PREFERENCES = "tone_conquest_backing"
+        const val PREF_ACTIVE_BACKING_PATH = "active_backing_path"
+        const val PREF_ACTIVE_BACKING_NAME = "active_backing_name"
         const val AUDIO_PREFERENCES = "tone_conquest_audio"
         const val PREF_AUDIO_INPUT_DEVICE = "input_device_id"
         const val PREF_AUDIO_OUTPUT_DEVICE = "output_device_id"
@@ -1115,7 +1322,7 @@ class MainActivity : FlutterActivity() {
         const val BUFFER_MODE_BALANCED = 1
         const val BUFFER_MODE_GLITCH_FIX = 3
         val NAM_MODEL_ID_PATTERN = Regex(
-            """^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}-[A-Za-z0-9._ -]{1,90}\.nam$""",
+            """^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}-[A-Za-z0-9._ -]{1,90}\.(nam|aidax|json)$""",
             RegexOption.IGNORE_CASE,
         )
         val ID_PATTERN = Regex("^[A-Za-z0-9_-]{1,80}$")
