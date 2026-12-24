@@ -94,6 +94,9 @@ object EngineNative {
         pairs: Int,
     ): Int
     external fun nativeTakePeakLevel(): Float
+    external fun nativeTakeInputPeakLevel(): Float
+    external fun nativeTakeFeedbackLevel(): Float
+    external fun nativeSetSafetyLimiter(enabled: Boolean): Int
     external fun nativeTakeStudioGainReductionDb(): Float
     external fun nativeTakeOpticalGainReductionDb(): Float
     external fun nativeTakeVintageGainReductionDb(): Float

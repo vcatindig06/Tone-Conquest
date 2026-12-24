@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 27
+#define TC_API_VERSION 28
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -317,6 +317,16 @@ int tc_engine_recording_frames(void);
 /* Peak output level since the previous read, normalized 0..1. The worker
  * thread computes it from queued output blocks. */
 float tc_engine_take_peak_level(void);
+
+/* Peak input level since the previous read, normalized 0..1. */
+float tc_engine_take_input_peak_level(void);
+
+/* Feedback likelihood since the previous read, 0..1. Higher values mean a
+ * sustained high-level tone that may be feedback. */
+float tc_engine_take_feedback_level(void);
+
+/* Enable or disable the output safety limiter. Returns 0 on success. */
+int tc_engine_set_safety_limiter(int enabled);
 
 /* Current Gate FX gain reduction in dB, from 0 to 80. */
 float tc_engine_gate_gain_reduction_db(void);

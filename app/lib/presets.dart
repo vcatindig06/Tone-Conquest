@@ -932,6 +932,9 @@ class ToneController extends ChangeNotifier {
   double _splitterFrequency = _defaultSplitterFrequency;
   int _presetRigRevision = 0;
   double _peak = 0;
+  double _inputPeak = 0;
+  double _feedbackLevel = 0;
+  bool _safetyLimiterEnabled = true;
   double _studioGainReductionDb = 0;
   double _opticalGainReductionDb = 0;
   double _vintageGainReductionDb = 0;
@@ -1033,6 +1036,9 @@ class ToneController extends ChangeNotifier {
   String? get currentPresetId => _currentPresetId;
   String? get currentPresetName => _currentPresetName;
   double get peak => _peak;
+  double get inputPeak => _inputPeak;
+  double get feedbackLevel => _feedbackLevel;
+  bool get safetyLimiterEnabled => _safetyLimiterEnabled;
   double get studioGainReductionDb => _studioGainReductionDb;
   double get opticalGainReductionDb => _opticalGainReductionDb;
   double get vintageGainReductionDb => _vintageGainReductionDb;
@@ -2212,6 +2218,9 @@ class ToneController extends ChangeNotifier {
     _meterReadPending = true;
     try {
       _peak = (await EngineChannel.takePeakLevel()).clamp(0, 1).toDouble();
+      _inputPeak = (await EngineChannel.takeInputPeakLevel()).clamp(0, 1).toDouble();
+      _feedbackLevel =
+          (await EngineChannel.takeFeedbackLevel()).clamp(0, 1).toDouble();
       _studioGainReductionDb =
           (await EngineChannel.takeStudioGainReductionDb()).clamp(0, 24).toDouble();
       _opticalGainReductionDb =
@@ -2237,6 +2246,12 @@ class ToneController extends ChangeNotifier {
     } finally {
       _meterReadPending = false;
     }
+  }
+
+  Future<void> setSafetyLimiter(bool enabled) async {
+    _safetyLimiterEnabled = enabled;
+    await EngineChannel.setSafetyLimiter(enabled);
+    notifyListeners();
   }
 
   void _startMeterPolling() {

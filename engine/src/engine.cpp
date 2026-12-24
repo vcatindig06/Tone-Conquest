@@ -212,6 +212,18 @@ namespace
                 metronome.process(left, right, chunk, hasRightChannel);
                 backingTrack.process(left, right, chunk, hasRightChannel);
 
+                if (safetyLimiterEnabled.load (std::memory_order_acquire))
+                {
+                    for (int i = 0; i < chunk; ++i)
+                    {
+                        left[i] = std::tanh (left[i]);
+                        if (hasRightChannel)
+                            right[i] = std::tanh (right[i]);
+                        else
+                            rightScratch[i] = std::tanh (rightScratch[i]);
+                    }
+                }
+
                 if (muteOutput)
                 {
                     juce::FloatVectorOperations::clear(left, chunk);
@@ -684,6 +696,21 @@ namespace
             return engineWorkQueue().takePeakLevel();
         }
 
+        float takeInputPeakLevel()
+        {
+            return engineWorkQueue().takeInputPeakLevel();
+        }
+
+        float takeFeedbackLevel()
+        {
+            return engineWorkQueue().takeFeedbackLevel();
+        }
+
+        void setSafetyLimiter (bool enabled)
+        {
+            safetyLimiterEnabled.store (enabled, std::memory_order_release);
+        }
+
         float takeStudioGainReductionDb()
         {
             return useGrid.load (std::memory_order_acquire)
@@ -730,6 +757,7 @@ namespace
         tc::ToneChain chain;
         tc::GridRouter grid;
         std::atomic<bool> useGrid { false };
+        std::atomic<bool> safetyLimiterEnabled { true };
         std::mutex namControlMutex;
         bool callbackRunning = false; // guarded by namControlMutex
         std::filesystem::path namModelPath;
@@ -1738,6 +1766,22 @@ extern "C"
     float tc_engine_take_peak_level(void)
     {
         return outputCallback.takePeakLevel();
+    }
+
+    float tc_engine_take_input_peak_level(void)
+    {
+        return outputCallback.takeInputPeakLevel();
+    }
+
+    float tc_engine_take_feedback_level(void)
+    {
+        return outputCallback.takeFeedbackLevel();
+    }
+
+    int tc_engine_set_safety_limiter(int enabled)
+    {
+        outputCallback.setSafetyLimiter (enabled != 0);
+        return 0;
     }
 
     float tc_engine_take_studio_gain_reduction_db(void)

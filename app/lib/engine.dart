@@ -620,6 +620,33 @@ class EngineChannel {
     }
   }
 
+  static Future<double> takeInputPeakLevel() async {
+    try {
+      return await _channel.invokeMethod<double>('takeInputPeakLevel') ?? 0.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
+  static Future<double> takeFeedbackLevel() async {
+    try {
+      return await _channel.invokeMethod<double>('takeFeedbackLevel') ?? 0.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
+  static Future<bool> setSafetyLimiter(bool enabled) async {
+    try {
+      return await _channel.invokeMethod<bool>('setSafetyLimiter', {
+            'enabled': enabled,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<double> takeStudioGainReductionDb() async {
     try {
       return await _channel.invokeMethod<double>('takeStudioGainReductionDb') ?? 0.0;

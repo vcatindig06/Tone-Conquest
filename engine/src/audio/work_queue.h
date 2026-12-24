@@ -17,6 +17,7 @@
 #include "lock_free_queue.h"
 
 #include <array>
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -119,6 +120,18 @@ namespace tc
             return peakLevel.exchange (0.0f, std::memory_order_acq_rel);
         }
 
+        /* Peak input level since the previous call on the worker. */
+        float takeInputPeakLevel() noexcept
+        {
+            return inputPeakLevel.exchange (0.0f, std::memory_order_acq_rel);
+        }
+
+        /* Feedback likelihood since the previous call on the worker, 0..1. */
+        float takeFeedbackLevel() noexcept
+        {
+            return feedbackLevel.exchange (0.0f, std::memory_order_acq_rel);
+        }
+
         std::uint64_t droppedBlockCount() const noexcept
         {
             return droppedBlocks.load (std::memory_order_relaxed);
@@ -213,16 +226,48 @@ namespace tc
         void processBlock (const AudioBlock& block) noexcept
         {
             float peak = 0.0f;
+            float inputPeak = 0.0f;
             for (int i = 0; i < block.frames; ++i)
             {
                 peak = std::max (peak, std::abs (block.left[i]));
                 peak = std::max (peak, std::abs (block.right[i]));
+                inputPeak = std::max (inputPeak, std::abs (block.raw[i]));
             }
 
             float current = peakLevel.load (std::memory_order_relaxed);
             while (peak > current
                    && ! peakLevel.compare_exchange_weak (
                           current, peak, std::memory_order_acq_rel,
+                          std::memory_order_relaxed))
+            {
+            }
+
+            float currentInput = inputPeakLevel.load (std::memory_order_relaxed);
+            while (inputPeak > currentInput
+                   && ! inputPeakLevel.compare_exchange_weak (
+                          currentInput, inputPeak, std::memory_order_acq_rel,
+                          std::memory_order_relaxed))
+            {
+            }
+
+            /* A simple sustained-high-level heuristic for feedback. */
+            if (peak >= 0.9f)
+            {
+                int streak = feedbackStreak.load (std::memory_order_relaxed);
+                if (streak < 100) ++streak;
+                feedbackStreak.store (streak, std::memory_order_relaxed);
+            }
+            else
+            {
+                int streak = feedbackStreak.load (std::memory_order_relaxed);
+                if (streak > 0) --streak;
+                feedbackStreak.store (streak, std::memory_order_relaxed);
+            }
+            const float feedback = std::min (1.0f, feedbackStreak.load (std::memory_order_relaxed) / 20.0f);
+            float currentFeedback = feedbackLevel.load (std::memory_order_relaxed);
+            while (feedback > currentFeedback
+                   && ! feedbackLevel.compare_exchange_weak (
+                          currentFeedback, feedback, std::memory_order_acq_rel,
                           std::memory_order_relaxed))
             {
             }
@@ -248,6 +293,9 @@ namespace tc
         LockFreeQueue<WorkCommand, commandCapacity> commandQueue;
 
         std::atomic<float> peakLevel { 0.0f };
+        std::atomic<float> inputPeakLevel { 0.0f };
+        std::atomic<float> feedbackLevel { 0.0f };
+        std::atomic<int> feedbackStreak { 0 };
         std::atomic<std::uint64_t> droppedBlocks { 0 };
 
         CommandHandler commandHandler = nullptr;

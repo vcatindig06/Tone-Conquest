@@ -2457,6 +2457,94 @@ class SettingsScreen extends StatelessWidget {
                     children: [
                       const Row(
                         children: [
+                          Icon(Icons.shield_rounded, color: _cyan),
+                          SizedBox(width: ToneSpacing.dense),
+                          Text(
+                            'Real-time safety',
+                            style: TextStyle(
+                              color: _white,
+                              fontSize: ToneTypeScale.title,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: ToneSpacing.cardInset),
+                      _InfoRow(
+                        label: 'Output limiter',
+                        value: controller.safetyLimiterEnabled
+                            ? 'On · tanh soft clip at 0 dBFS'
+                            : 'Off',
+                      ),
+                      _InfoRow(
+                        label: 'Input peak',
+                        value: '${(controller.inputPeak * 100).toStringAsFixed(0)}%'
+                            '${controller.inputPeak >= 0.99 ? ' · CLIP' : ''}',
+                      ),
+                      _InfoRow(
+                        label: 'Output peak',
+                        value: '${(controller.peak * 100).toStringAsFixed(0)}%'
+                            '${controller.peak >= 0.99 ? ' · CLIP' : ''}',
+                      ),
+                      _InfoRow(
+                        label: 'Feedback risk',
+                        value: controller.feedbackLevel >= 0.75
+                            ? 'High'
+                            : controller.feedbackLevel >= 0.35
+                                ? 'Possible'
+                                : 'Low',
+                      ),
+                      if (controller.inputPeak >= 0.99 ||
+                          controller.peak >= 0.99 ||
+                          controller.feedbackLevel >= 0.75) ...[
+                        const SizedBox(height: ToneSpacing.smPlus),
+                        Text(
+                          controller.inputPeak >= 0.99
+                              ? 'Input is clipping. Lower input gain or move the mic.'
+                              : controller.feedbackLevel >= 0.75
+                                  ? 'Possible feedback. Lower volume or move away from speakers.'
+                                  : 'Output is clipping. Lower master or drive level.',
+                          key: const ValueKey('safety-warning'),
+                          style: const TextStyle(
+                            color: Color(0xFFFF8B80),
+                            fontSize: ToneTypeScale.caption,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: ToneSpacing.mdPlus),
+                      Row(
+                        children: [
+                          const Text(
+                            'Output limiter',
+                            style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                          ),
+                          const SizedBox(width: ToneSpacing.xs),
+                          Switch(
+                            key: const ValueKey('safety-limiter-switch'),
+                            value: controller.safetyLimiterEnabled,
+                            onChanged: (value) =>
+                                controller.setSafetyLimiter(value),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: ToneSpacing.smPlus),
+                      const Text(
+                        'The limiter prevents the final output from exceeding 0 dBFS. Input clipping and feedback are detected from live audio levels.',
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: ToneSpacing.md),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(ToneSpacing.cardInset),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
                           Icon(Icons.library_music_rounded, color: _cyan),
                           SizedBox(width: ToneSpacing.dense),
                           Text(

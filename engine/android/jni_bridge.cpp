@@ -547,6 +547,24 @@ extern "C"
     }
 
     JNIEXPORT jfloat JNICALL
+    Java_app_toneconquest_EngineNative_nativeTakeInputPeakLevel (JNIEnv*, jobject)
+    {
+        return (jfloat) tc_engine_take_input_peak_level();
+    }
+
+    JNIEXPORT jfloat JNICALL
+    Java_app_toneconquest_EngineNative_nativeTakeFeedbackLevel (JNIEnv*, jobject)
+    {
+        return (jfloat) tc_engine_take_feedback_level();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetSafetyLimiter (JNIEnv*, jobject, jboolean enabled)
+    {
+        return (jint) tc_engine_set_safety_limiter (enabled == JNI_TRUE ? 1 : 0);
+    }
+
+    JNIEXPORT jfloat JNICALL
     Java_app_toneconquest_EngineNative_nativeTakeStudioGainReductionDb (JNIEnv*, jobject)
     {
         return (jfloat) tc_engine_take_studio_gain_reduction_db();
