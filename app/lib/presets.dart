@@ -901,10 +901,136 @@ class ToneController extends ChangeNotifier {
     400: 60, // NAM Volume: 0 dB
   };
 
+  static List<String?> _chain(List<String> blocks) {
+    final layout = List<String?>.filled(16, null);
+    for (var i = 0; i < blocks.length && i < layout.length; i++) {
+      layout[i] = blocks[i];
+    }
+    return layout;
+  }
+
+  static TonePreset _builtinPreset(
+    String name,
+    List<String> blocks, {
+    bool stereo = false,
+    List<double>? mixerPans,
+  }) {
+    final now = DateTime(2026);
+    final enabled = <String, bool>{
+      for (final id in ToneController.nativeBlockIds)
+        id: ToneController._defaultEnabledForPresetBlock(id),
+    };
+    for (final id in blocks) {
+      if (ToneController.nativeBlockIds.contains(id)) {
+        enabled[id] = true;
+      }
+    }
+    return TonePreset(
+      name: name,
+      parameters: Map<int, double>.from(ToneController._defaultParameters),
+      enabled: enabled,
+      createdAt: now,
+      updatedAt: now,
+      chainLayout: _chain(blocks),
+      mixerPans: mixerPans ?? const [50, 50],
+      splitterStereo: stereo,
+    );
+  }
+
+  static final Map<String, TonePreset> _builtinPresets = {
+    'builtin_clean': _builtinPreset(
+      'Clean',
+      const [
+        'compressor',
+        'amp',
+        'cab_chime',
+        'drive_clean_booster',
+        'eq_parametric',
+        'reverb_hall',
+      ],
+    ),
+    'builtin_overdrive': _builtinPreset(
+      'Overdrive',
+      const [
+        'compressor',
+        'amp_edge',
+        'cab_british',
+        'drive',
+        'eq_parametric',
+        'reverb_hall',
+        'delay',
+      ],
+    ),
+    'builtin_drive_plus': _builtinPreset(
+      'Drive+',
+      const [
+        'compressor',
+        'amp_overdrive',
+        'cab_american',
+        'drive',
+        'eq_parametric',
+        'reverb_hall',
+        'delay',
+      ],
+    ),
+    'builtin_lead_solo': _builtinPreset(
+      'Lead Solo',
+      const [
+        'compressor',
+        'amp_lead',
+        'cab_british',
+        'drive',
+        'eq_parametric',
+        'reverb_hall',
+        'delay',
+      ],
+    ),
+    'builtin_chorus': _builtinPreset(
+      'Chorus',
+      const [
+        'compressor',
+        'amp',
+        'cab_chime',
+        'eq_parametric',
+        'mod_chorus',
+        'reverb_hall',
+        'delay',
+      ],
+      stereo: true,
+      mixerPans: const [30, 70],
+    ),
+    'builtin_ambient': _builtinPreset(
+      'Ambient',
+      const [
+        'compressor',
+        'amp_edge',
+        'cab_american',
+        'eq_parametric',
+        'reverb_cloud',
+        'delay',
+      ],
+      stereo: true,
+      mixerPans: const [25, 75],
+    ),
+  };
+
+  List<PresetSummary> get builtinPresetSummaries => _builtinPresets.entries
+      .where((entry) => !_deletedBuiltinPresetIds.contains(entry.key))
+      .map(
+        (entry) => PresetSummary(
+          id: entry.key,
+          name: _builtinPresetNameOverrides[entry.key] ?? entry.value.name,
+          updatedAt: entry.value.updatedAt,
+        ),
+      )
+      .toList(growable: false);
+
   final PresetRepository _repository;
   final Map<int, double> _parameters = {};
   final Map<String, bool> _enabled = {};
   List<PresetSummary> _presets = [];
+  final Set<String> _deletedBuiltinPresetIds = <String>{};
+  final Map<String, String> _builtinPresetNameOverrides = <String, String>{};
   EngineStatus? _status;
   String? _currentPresetId;
   String? _currentPresetName;
@@ -1908,13 +2034,22 @@ class ToneController extends ChangeNotifier {
   }
 
   Future<void> loadPresets() async {
+    List<PresetSummary> saved = const [];
     try {
-      _presets = await _repository.list();
+      saved = await _repository.list();
     } on MissingPluginException {
       // Keeps widget tests and non-Android preview hosts usable. The Android
       // application registers the repository methods in MainActivity.
-      _presets = [];
+      saved = const [];
     }
+    final savedIds = saved.map((preset) => preset.id).toSet();
+    _presets = [
+      for (final preset in builtinPresetSummaries)
+        if (!savedIds.contains(preset.id)) preset,
+      ...saved,
+    ]..sort(
+        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      );
     notifyListeners();
   }
 
@@ -2046,8 +2181,16 @@ class ToneController extends ChangeNotifier {
   }
 
   Future<void> loadPreset(String id) async {
-    final raw = await _repository.load(id);
-    final preset = TonePreset.fromJson(raw);
+    final TonePreset preset;
+    if (_builtinPresets.containsKey(id) &&
+        !_deletedBuiltinPresetIds.contains(id)) {
+      final base = _builtinPresets[id]!;
+      final override = _builtinPresetNameOverrides[id];
+      preset = override == null ? base : base.copyWith(name: override);
+    } else {
+      final raw = await _repository.load(id);
+      preset = TonePreset.fromJson(raw);
+    }
     _parameters
       ..clear()
       ..addAll(_defaultParameters)
@@ -2126,6 +2269,19 @@ class ToneController extends ChangeNotifier {
   }
 
   Future<void> renamePreset(String id, String name) async {
+    if (_builtinPresets.containsKey(id)) {
+      final trimmed = name.trim();
+      if (trimmed.isEmpty || trimmed.length > 80) {
+        throw ArgumentError('Preset name must be between 1 and 80 characters.');
+      }
+      _builtinPresetNameOverrides[id] = trimmed;
+      if (_currentPresetId == id) {
+        _currentPresetName = trimmed;
+        _persistSession();
+      }
+      await loadPresets();
+      return;
+    }
     final trimmed = name.trim();
     if (trimmed.isEmpty || trimmed.length > 80) {
       throw ArgumentError('Preset name must be between 1 and 80 characters.');
@@ -2139,6 +2295,16 @@ class ToneController extends ChangeNotifier {
   }
 
   Future<void> deletePreset(String id) async {
+    if (_builtinPresets.containsKey(id)) {
+      _deletedBuiltinPresetIds.add(id);
+      if (_currentPresetId == id) {
+        _currentPresetId = null;
+        _currentPresetName = null;
+        _persistSession();
+      }
+      await loadPresets();
+      return;
+    }
     await _repository.delete(id);
     if (_currentPresetId == id) {
       _currentPresetId = null;

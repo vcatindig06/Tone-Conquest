@@ -1887,18 +1887,17 @@ test('version-5 presets retain VCA controls and default Tube bypassed', () {
     await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Lead Tone'), findsOneWidget);
-    expect(find.text('1A'), findsOneWidget);
+    expect(find.text('1A'), findsNWidgets(2));
 
     await tester.tap(find.byKey(const ValueKey('preset-save-button')));
     await tester.pumpAndSettle();
 
-    expect(savedName, 'Lead Tone');
-    expect(controller.presets.single.name, 'Lead Tone');
+    expect(savedName, '1A');
+    expect(controller.presets.any((preset) => preset.name == 'Lead Tone'), isTrue);
 
     await tester.tap(find.byTooltip('Choose preset'));
     await tester.pumpAndSettle();
-    expect(find.text('Lead Tone'), findsNWidgets(2));
+    expect(find.text('Lead Tone'), findsOneWidget);
     controller.dispose();
   });
 
@@ -1950,7 +1949,7 @@ test('version-5 presets retain VCA controls and default Tube bypassed', () {
     await tester.enterText(find.byType(TextField), 'Crunch Room');
     await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
     await tester.pumpAndSettle();
-    expect(controller.presets.single.name, 'Crunch Room');
+    expect(controller.presets.any((preset) => preset.name == 'Crunch Room'), isTrue);
 
     await tester.tap(find.byTooltip('Choose preset'));
     await tester.pumpAndSettle();
@@ -2268,7 +2267,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     await tester.enterText(find.byType(TextField), 'Lead Preset');
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pumpAndSettle();
-    expect(controller.presets.single.name, 'Lead Preset');
+    expect(controller.presets.any((preset) => preset.name == 'Lead Preset'), isTrue);
     expect(find.text('Lead Preset'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Choose preset'));
@@ -2284,7 +2283,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     expect(find.text('Delete preset?'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
-    expect(controller.presets, isEmpty);
+    expect(controller.presets.length, 6);
     expect(find.text('1A'), findsNWidgets(2));
     controller.dispose();
   });
@@ -2835,21 +2834,21 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
 
     await tester.tap(find.byTooltip('Choose preset'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('3A').last);
+    await tester.tap(find.text('9A').last);
     await tester.pumpAndSettle();
 
     expect(controller.currentPresetId, isNull);
     expect(find.byKey(const ValueKey('rig-block-drive-0-7')), findsNothing);
     expect(find.byKey(const ValueKey('rig-block-empty-0-7')), findsOneWidget);
-    expect(find.text('3A'), findsNWidgets(2));
+    expect(find.text('9A'), findsNWidgets(2));
 
     await tester.tap(find.byTooltip('Next preset'));
     await tester.pumpAndSettle();
-    expect(find.text('4A'), findsNWidgets(2));
+    expect(find.text('10A'), findsNWidgets(2));
 
     await tester.tap(find.byTooltip('Previous preset'));
     await tester.pumpAndSettle();
-    expect(find.text('3A'), findsNWidgets(2));
+    expect(find.text('9A'), findsNWidgets(2));
   });
 
   testWidgets('catalog removes routing FX, keeps Utility, and gives each family one icon with unique colors',
