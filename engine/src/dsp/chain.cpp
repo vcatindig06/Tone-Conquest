@@ -994,18 +994,18 @@ namespace
     };
 
     //==============================================================================
-    /* Overdrive: gain into a soft clip, then a tone low pass. Runs at 2x the
-     * device rate so the harmonics the clip makes do not fold back. */
+    /* Ibanez Tube Screamer TS808-style overdrive: a pre-emphasis stage feeds
+     * an asymmetric diode-feedback soft clip, then the Tone control rolls off
+     * the top end. Original code model, not affiliated with Ibanez. */
     class Drive
     {
     public:
         void prepare (double newSampleRate, int maxBlockSize)
         {
-            sampleRate = newSampleRate;
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
             oversampling = std::make_unique<juce::dsp::Oversampling<float>> (
                 1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
             oversampling->initProcessing ((size_t) maxBlockSize);
-            toneState = 0.0f;
             reset();
         }
 
@@ -1013,6 +1013,7 @@ namespace
         {
             if (oversampling != nullptr)
                 oversampling->reset();
+            lowState = 0.0f;
             toneState = 0.0f;
         }
 
@@ -1023,18 +1024,26 @@ namespace
             auto upsampled = oversampling->processSamplesUp (block);
             float* samples = upsampled.getChannelPointer (0);
             const int count = (int) upsampled.getNumSamples();
+            const double rate = sampleRate * 2.0;
 
-            const float preGain = 1.0f + std::clamp (gainValue, 0.0f, 100.0f) * 0.075f;
-            const float midBoost = 1.0f + std::clamp (midPushValue, 0.0f, 100.0f) * 0.006f;
-            const float cutoff = 1100.0f + std::clamp (toneValue, 0.0f, 100.0f) * 69.0f;
-            const float alpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi
-                                                        * cutoff / (sampleRate * 2.0)));
+            const float preGain = 2.20f + std::clamp (gainValue, 0.0f, 100.0f) * 0.100f;
+            const float midPush = std::clamp (midPushValue, 0.0f, 100.0f) / 100.0f;
+            const float midGain = 0.55f + midPush * 1.05f;
+            const float bassKeep = 0.65f - midPush * 0.45f;
+            const float preAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 320.0 / rate));
+            const float toneCutoff = 1000.0f + std::clamp (toneValue, 0.0f, 100.0f) * 80.0f;
+            const float toneAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * toneCutoff / rate));
             const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 50.0f * 0.80f;
 
             for (int i = 0; i < count; ++i)
             {
-                const float clipped = std::tanh (samples[i] * preGain * midBoost);
-                toneState += alpha * (clipped - toneState);
+                const float input = samples[i];
+                lowState += preAlpha * (input - lowState);
+                const float preEmphasised = ((input - lowState) * midGain + lowState * bassKeep) * preGain;
+                const float clipped = preEmphasised >= 0.0f
+                    ? std::tanh (preEmphasised * 1.10f)
+                    : std::tanh (preEmphasised * 0.85f) * 1.05f;
+                toneState += toneAlpha * (clipped - toneState);
                 samples[i] = toneState * outputGain;
             }
 
@@ -1044,11 +1053,15 @@ namespace
     private:
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
         double sampleRate = 48000.0;
+        float lowState = 0.0f;
         float toneState = 0.0f;
     };
 
     //==============================================================================
-    /* Gold Drive (Klon-style): clean blend and headroom. */
+    /* Klon Centaur-style overdrive: a clean buffered path mixes with a diode
+     * clipped path, followed by a treble shelf. Gain, clean blend and headroom
+     * control the clipping, and output sets the level. Original code model, not
+     * affiliated with Klon or Bill Finnegan. */
     class GoldDrive
     {
     public:
@@ -1057,10 +1070,13 @@ namespace
             sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
             oversampling = std::make_unique<juce::dsp::Oversampling<float>> (1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
             oversampling->initProcessing ((size_t) maxBlockSize);
-            toneState = 0.0f;
             reset();
         }
-        void reset() { if (oversampling) oversampling->reset(); toneState = 0.0f; }
+        void reset()
+        {
+            if (oversampling) oversampling->reset();
+            lowState = 0.0f;
+        }
         void process (float* data, int numSamples, float gainValue, float trebleValue, float outputValue, float cleanBlendValue, float headroomValue)
         {
             float* channels[1] = { data };
@@ -1068,29 +1084,37 @@ namespace
             auto up = oversampling->processSamplesUp (block);
             float* s = up.getChannelPointer (0);
             const int count = (int) up.getNumSamples();
-            const float gain = 1.0f + std::clamp (gainValue, 0.0f, 100.0f) * 0.12f;
-            const float treble = 800.0f + std::clamp (trebleValue, 0.0f, 100.0f) * 40.0f;
-            const float alpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * treble / (sampleRate * 2.0)));
-            const float outGain = std::clamp (outputValue, 0.0f, 100.0f) / 50.0f * 0.8f;
+            const double rate = sampleRate * 2.0;
+
+            const float gain = 1.0f + std::clamp (gainValue, 0.0f, 100.0f) * 0.115f;
+            const float trebleGain = 0.30f + std::clamp (trebleValue, 0.0f, 100.0f) / 100.0f * 1.70f;
+            const float outGain = std::clamp (outputValue, 0.0f, 100.0f) / 50.0f * 0.72f;
             const float blend = std::clamp (cleanBlendValue, 0.0f, 100.0f) / 100.0f;
-            const float headroom = 1.0f + std::clamp (headroomValue, 0.0f, 100.0f) * 0.01f;
+            const float headroom = std::clamp (headroomValue, 0.0f, 100.0f) / 100.0f;
+            const float clipCeiling = 0.12f + headroom * 0.95f;
+            const float lowAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 900.0 / rate));
+
             for (int i = 0; i < count; ++i)
             {
                 const float dry = s[i];
-                const float wet = std::tanh (s[i] * gain * headroom);
-                toneState += alpha * (wet - toneState);
-                s[i] = (dry * (1.0f - blend) + toneState * blend) * outGain;
+                const float clipped = clipCeiling * std::tanh (dry * gain / clipCeiling);
+                const float mixed = dry * (1.0f - blend) + clipped * blend;
+                lowState += lowAlpha * (mixed - lowState);
+                const float shaped = lowState + (mixed - lowState) * trebleGain;
+                s[i] = shaped * outGain;
             }
             oversampling->processSamplesDown (block);
         }
     private:
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
         double sampleRate = 48000.0;
-        float toneState = 0.0f;
+        float lowState = 0.0f;
     };
 
     //==============================================================================
-    /* Timmy-style open clipping drive. */
+    /* Paul Cochrane Timmy-style transparent overdrive: op-amp soft clipping
+     * with selectable clipping shape, treble cut and presence lift. Original
+     * code model, not affiliated with Paul Cochrane. */
     class TimmyDrive
     {
     public:
@@ -1099,10 +1123,14 @@ namespace
             sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
             oversampling = std::make_unique<juce::dsp::Oversampling<float>> (1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
             oversampling->initProcessing ((size_t) maxBlockSize);
-            toneState = 0.0f;
             reset();
         }
-        void reset() { if (oversampling) oversampling->reset(); toneState = 0.0f; }
+        void reset()
+        {
+            if (oversampling) oversampling->reset();
+            toneState = 0.0f;
+            presenceState = 0.0f;
+        }
         void process (float* data, int numSamples, float driveValue, float toneValue, float presenceValue, float clippingValue, float levelValue)
         {
             float* channels[1] = { data };
@@ -1110,19 +1138,30 @@ namespace
             auto up = oversampling->processSamplesUp (block);
             float* s = up.getChannelPointer (0);
             const int count = (int) up.getNumSamples();
-            const float drive = 1.0f + std::clamp (driveValue, 0.0f, 100.0f) * 0.15f;
-            const float cutoff = 900.0f + std::clamp (toneValue, 0.0f, 100.0f) * 80.0f;
-            const float alpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * cutoff / (sampleRate * 2.0)));
-            const float presence = 1.0f + std::clamp (presenceValue, 0.0f, 100.0f) * 0.008f;
-            const float level = std::clamp (levelValue, 0.0f, 100.0f) / 50.0f * 0.8f;
+            const double rate = sampleRate * 2.0;
+
+            const float drive = 1.0f + std::clamp (driveValue, 0.0f, 100.0f) * 0.14f;
+            const float cutoff = 1200.0f + std::clamp (toneValue, 0.0f, 100.0f) * 68.0f;
+            const float toneAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * cutoff / rate));
+            const float presenceGain = 0.50f + std::clamp (presenceValue, 0.0f, 100.0f) / 100.0f;
+            const float presenceAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 1800.0 / rate));
+            const float level = std::clamp (levelValue, 0.0f, 100.0f) / 50.0f * 0.65f;
             const int mode = clippingValue < 33.33f ? 0 : (clippingValue < 66.67f ? 1 : 2);
+
             for (int i = 0; i < count; ++i)
             {
-                float x = s[i] * drive;
-                if (mode == 1) x = std::tanh (x);
-                else if (mode == 2) x = (x >= 0 ? std::tanh (x) : std::tanh (x * 0.7f));
-                else x = x / (1.0f + std::abs (x));
-                toneState += alpha * (x * presence - toneState);
+                const float x = s[i] * drive;
+                float y;
+                if (mode == 0)
+                    y = x / (1.0f + std::abs (x));
+                else if (mode == 1)
+                    y = std::tanh (x * 1.2f);
+                else
+                    y = x >= 0.0f ? std::tanh (x * 1.5f) : std::tanh (x * 0.9f) * 0.9f;
+
+                presenceState += presenceAlpha * (y - presenceState);
+                y = presenceState + (y - presenceState) * presenceGain;
+                toneState += toneAlpha * (y - toneState);
                 s[i] = toneState * level;
             }
             oversampling->processSamplesDown (block);
@@ -1131,10 +1170,13 @@ namespace
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
         double sampleRate = 48000.0;
         float toneState = 0.0f;
+        float presenceState = 0.0f;
     };
 
     //==============================================================================
-    /* Rat-style distortion. */
+    /* Pro Co RAT 2-style distortion: high gain into diode clipping, followed
+     * by the RAT's low-pass Filter control. Turning Filter up makes the sound
+     * darker. Original code model, not affiliated with Pro Co. */
     class RatDrive
     {
     public:
@@ -1143,10 +1185,13 @@ namespace
             sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
             oversampling = std::make_unique<juce::dsp::Oversampling<float>> (1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
             oversampling->initProcessing ((size_t) maxBlockSize);
-            toneState = 0.0f;
             reset();
         }
-        void reset() { if (oversampling) oversampling->reset(); toneState = 0.0f; }
+        void reset()
+        {
+            if (oversampling) oversampling->reset();
+            toneState = 0.0f;
+        }
         void process (float* data, int numSamples, float distortionValue, float filterValue, float volumeValue, float clippingValue)
         {
             float* channels[1] = { data };
@@ -1154,17 +1199,24 @@ namespace
             auto up = oversampling->processSamplesUp (block);
             float* s = up.getChannelPointer (0);
             const int count = (int) up.getNumSamples();
-            const float dist = 1.0f + std::clamp (distortionValue, 0.0f, 100.0f) * 0.3f;
-            const float filter = 200.0f + std::clamp (filterValue, 0.0f, 100.0f) * 80.0f;
-            const float alpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * filter / (sampleRate * 2.0)));
-            const float vol = std::clamp (volumeValue, 0.0f, 100.0f) / 50.0f * 0.7f;
-            const bool led = clippingValue >= 50.0f;
+            const double rate = sampleRate * 2.0;
+
+            const float dist = 1.0f + std::clamp (distortionValue, 0.0f, 100.0f) * 0.15f;
+            const float filter = std::clamp (filterValue, 0.0f, 100.0f) / 100.0f;
+            const float filterCutoff = 8000.0f * std::pow (0.07f, filter);
+            const float filterAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * filterCutoff / rate));
+            const float vol = std::clamp (volumeValue, 0.0f, 100.0f) / 50.0f * 0.65f;
+
             for (int i = 0; i < count; ++i)
             {
                 float x = s[i] * dist;
-                x = std::tanh (x);
-                if (led) x = std::tanh (x * 1.5f);
-                toneState += alpha * (x - toneState);
+                if (clippingValue < 33.33f)
+                    x = 0.45f * std::tanh (x / 0.45f);
+                else if (clippingValue < 66.67f)
+                    x = 0.70f * std::tanh (x / 0.70f) + 0.08f * std::tanh (x * 0.5f);
+                else
+                    x = 1.15f * std::tanh (x / 1.15f);
+                toneState += filterAlpha * (x - toneState);
                 s[i] = toneState * vol;
             }
             oversampling->processSamplesDown (block);
@@ -1176,7 +1228,9 @@ namespace
     };
 
     //==============================================================================
-    /* Vintage fuzz. */
+    /* Dallas Arbiter Fuzz Face-style fuzz: two-transistor style feedback
+     * clipping with a bias control, guitar-volume cleanup and a tone roll-off.
+     * Original code model, not affiliated with Dunlop or Dallas Arbiter. */
     class VintageFuzzDrive
     {
     public:
@@ -1185,10 +1239,13 @@ namespace
             sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
             oversampling = std::make_unique<juce::dsp::Oversampling<float>> (1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
             oversampling->initProcessing ((size_t) maxBlockSize);
-            toneState = 0.0f;
             reset();
         }
-        void reset() { if (oversampling) oversampling->reset(); toneState = 0.0f; }
+        void reset()
+        {
+            if (oversampling) oversampling->reset();
+            toneState = 0.0f;
+        }
         void process (float* data, int numSamples, float fuzzValue, float toneValue, float volumeValue, float biasValue, float cleanupValue)
         {
             float* channels[1] = { data };
@@ -1196,17 +1253,21 @@ namespace
             auto up = oversampling->processSamplesUp (block);
             float* s = up.getChannelPointer (0);
             const int count = (int) up.getNumSamples();
-            const float fuzz = 1.0f + std::clamp (fuzzValue, 0.0f, 100.0f) * 0.25f;
-            const float cutoff = 500.0f + std::clamp (toneValue, 0.0f, 100.0f) * 100.0f;
-            const float alpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * cutoff / (sampleRate * 2.0)));
-            const float vol = std::clamp (volumeValue, 0.0f, 100.0f) / 50.0f * 0.7f;
-            const float bias = (std::clamp (biasValue, 0.0f, 100.0f) - 50.0f) * 0.02f;
-            const float cleanup = 1.0f - std::clamp (cleanupValue, 0.0f, 100.0f) * 0.008f;
+            const double rate = sampleRate * 2.0;
+
+            const float fuzz = 1.0f + std::clamp (fuzzValue, 0.0f, 100.0f) * 0.28f;
+            const float cutoff = 600.0f + std::clamp (toneValue, 0.0f, 100.0f) * 80.0f;
+            const float toneAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * cutoff / rate));
+            const float vol = std::clamp (volumeValue, 0.0f, 100.0f) / 50.0f * 0.62f;
+            const float cleanup = 1.0f - std::clamp (cleanupValue, 0.0f, 100.0f) / 100.0f * 0.72f;
+            const float bias = (std::clamp (biasValue, 0.0f, 100.0f) / 100.0f - 0.5f) * 1.10f;
+            const float biasBaseline = std::tanh (bias);
+
             for (int i = 0; i < count; ++i)
             {
-                float x = s[i] * fuzz * cleanup;
-                x = std::tanh (x + bias);
-                toneState += alpha * (x - toneState);
+                const float driven = s[i] * fuzz * cleanup;
+                const float y = std::tanh (driven + bias) - biasBaseline;
+                toneState += toneAlpha * (y - toneState);
                 s[i] = toneState * vol;
             }
             oversampling->processSamplesDown (block);
@@ -1218,7 +1279,10 @@ namespace
     };
 
     //==============================================================================
-    /* Sustain fuzz. */
+    /* Electro-Harmonix Big Muff Pi-style fuzz: two cascaded clipping stages
+     * into the Big Muff tone stack, with a mid scoop. Sustain sets the gain,
+     * Compression sets the interstage drive and Texture adds edge. Original
+     * code model, not affiliated with Electro-Harmonix. */
     class SustainFuzzDrive
     {
     public:
@@ -1227,10 +1291,14 @@ namespace
             sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
             oversampling = std::make_unique<juce::dsp::Oversampling<float>> (1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
             oversampling->initProcessing ((size_t) maxBlockSize);
-            toneState = 0.0f;
             reset();
         }
-        void reset() { if (oversampling) oversampling->reset(); toneState = 0.0f; }
+        void reset()
+        {
+            if (oversampling) oversampling->reset();
+            lowState = 0.0f;
+            highState = 0.0f;
+        }
         void process (float* data, int numSamples, float sustainValue, float toneValue, float compressionValue, float textureValue, float levelValue)
         {
             float* channels[1] = { data };
@@ -1238,30 +1306,46 @@ namespace
             auto up = oversampling->processSamplesUp (block);
             float* s = up.getChannelPointer (0);
             const int count = (int) up.getNumSamples();
-            const float sustain = 1.0f + std::clamp (sustainValue, 0.0f, 100.0f) * 0.2f;
-            const float cutoff = 600.0f + std::clamp (toneValue, 0.0f, 100.0f) * 90.0f;
-            const float alpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * cutoff / (sampleRate * 2.0)));
-            const float comp = 1.0f + std::clamp (compressionValue, 0.0f, 100.0f) * 0.01f;
-            const float texture = std::clamp (textureValue, 0.0f, 100.0f) * 0.01f;
-            const float level = std::clamp (levelValue, 0.0f, 100.0f) / 50.0f * 0.7f;
+            const double rate = sampleRate * 2.0;
+
+            const float sustain = std::clamp (sustainValue, 0.0f, 100.0f) / 100.0f;
+            const float comp = std::clamp (compressionValue, 0.0f, 100.0f) / 100.0f;
+            const float texture = std::clamp (textureValue, 0.0f, 100.0f) / 100.0f;
+            const float firstGain = (1.0f + sustain * 16.0f) * (0.65f + comp * 0.90f);
+            const float secondGain = (1.0f + sustain * 10.0f) * (0.65f + comp * 0.90f);
+            const float lowAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 400.0 / rate));
+            const float highAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 1400.0 / rate));
+            const float tone = std::clamp (toneValue, 0.0f, 100.0f) / 100.0f;
+            const float bassGain = 1.0f - tone * 0.85f;
+            const float trebleGain = 0.15f + tone * 1.00f;
+            const float level = std::clamp (levelValue, 0.0f, 100.0f) / 50.0f * 0.50f;
+
             for (int i = 0; i < count; ++i)
             {
-                float x = s[i] * sustain;
-                x = std::tanh (x * comp);
-                x += texture * x * x;
-                toneState += alpha * (x - toneState);
-                s[i] = toneState * level;
+                float y = std::tanh (s[i] * firstGain);
+                const float hard = std::clamp (y * (1.5f + texture * 2.0f), -1.0f, 1.0f);
+                y = y * (1.0f - texture * 0.6f) + hard * (texture * 0.6f);
+                y = std::tanh (y * secondGain);
+
+                lowState += lowAlpha * (y - lowState);
+                highState += highAlpha * (y - highState);
+                const float bass = lowState;
+                const float treble = y - highState;
+                s[i] = (bass * bassGain + treble * trebleGain) * level;
             }
             oversampling->processSamplesDown (block);
         }
     private:
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
         double sampleRate = 48000.0;
-        float toneState = 0.0f;
+        float lowState = 0.0f;
+        float highState = 0.0f;
     };
 
     //==============================================================================
-    /* Clean booster. Boost is 0..24 dB. */
+    /* Xotic RC Booster-style clean boost: an op-amp gain stage with bass and
+     * treble shelves, a headroom ceiling and output level. Original code model,
+     * not affiliated with Xotic. */
     class CleanBoosterDrive
     {
     public:
@@ -1270,10 +1354,14 @@ namespace
             sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
             oversampling = std::make_unique<juce::dsp::Oversampling<float>> (1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
             oversampling->initProcessing ((size_t) maxBlockSize);
-            lowState = highState = 0.0f;
             reset();
         }
-        void reset() { if (oversampling) oversampling->reset(); lowState = highState = 0.0f; }
+        void reset()
+        {
+            if (oversampling) oversampling->reset();
+            lowState = 0.0f;
+            highState = 0.0f;
+        }
         void process (float* data, int numSamples, float boostValue, float bassValue, float trebleValue, float headroomValue, float outputValue)
         {
             float* channels[1] = { data };
@@ -1281,19 +1369,27 @@ namespace
             auto up = oversampling->processSamplesUp (block);
             float* s = up.getChannelPointer (0);
             const int count = (int) up.getNumSamples();
-            const float boostDb = std::clamp (boostValue, 0.0f, 100.0f) / 100.0f * 24.0f;
-            const float boostGain = decibelsToGain (boostDb);
-            const float bassGain = decibelsToGain ((std::clamp (bassValue, 0.0f, 100.0f) - 50.0f) * 0.24f);
-            const float trebleGain = decibelsToGain ((std::clamp (trebleValue, 0.0f, 100.0f) - 50.0f) * 0.24f);
-            const float headroom = 1.0f + std::clamp (headroomValue, 0.0f, 100.0f) * 0.01f;
-            const float outDb = (std::clamp (outputValue, 0.0f, 100.0f) - 50.0f) / 50.0f * 12.0f;
-            const float outGain = decibelsToGain (outDb);
+            const double rate = sampleRate * 2.0;
+
+            const float boostGain = decibelsToGain (std::clamp (boostValue, 0.0f, 100.0f) / 100.0f * 24.0f);
+            const float bassGain = decibelsToGain ((std::clamp (bassValue, 0.0f, 100.0f) - 50.0f) / 50.0f * 15.0f);
+            const float trebleGain = decibelsToGain ((std::clamp (trebleValue, 0.0f, 100.0f) - 50.0f) / 50.0f * 15.0f);
+            const float clipCeiling = 0.25f + std::clamp (headroomValue, 0.0f, 100.0f) / 100.0f * 1.25f;
+            const float outGain = decibelsToGain ((std::clamp (outputValue, 0.0f, 100.0f) - 50.0f) / 50.0f * 12.0f);
+            const float lowAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 150.0 / rate));
+            const float highAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 4000.0 / rate));
+
             for (int i = 0; i < count; ++i)
             {
-                float x = s[i] * boostGain * headroom;
-                x *= bassGain * 0.5f + trebleGain * 0.5f;
-                s[i] = std::tanh (x) * outGain;
+                float x = s[i] * boostGain;
+                lowState += lowAlpha * (x - lowState);
+                x = lowState * bassGain + (x - lowState);
+                highState += highAlpha * (x - highState);
+                x = highState + (x - highState) * trebleGain;
+                x = clipCeiling * std::tanh (x / clipCeiling);
+                s[i] = x * outGain;
             }
+            oversampling->processSamplesDown (block);
         }
     private:
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
