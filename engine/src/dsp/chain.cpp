@@ -55,6 +55,123 @@ namespace
         return (float) (1.0 - std::exp (-1.0 / (seconds * sampleRate)));
     }
 
+    /* Shared biquad building blocks for the real-world EQ pedal models. */
+    struct EqBiquadCoeffs
+    {
+        float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f;
+    };
+
+    struct EqBiquadState
+    {
+        float z1 = 0.0f, z2 = 0.0f;
+
+        void reset() { z1 = z2 = 0.0f; }
+
+        inline float process (float input, const EqBiquadCoeffs& coeffs) noexcept
+        {
+            const float output = coeffs.b0 * input + z1;
+            z1 = coeffs.b1 * input - coeffs.a1 * output + z2;
+            z2 = coeffs.b2 * input - coeffs.a2 * output;
+            return output;
+        }
+    };
+
+    inline EqBiquadCoeffs normaliseBiquad (double b0, double b1, double b2,
+                                           double a0, double a1, double a2) noexcept
+    {
+        EqBiquadCoeffs c;
+        if (std::fabs (a0) < 1.0e-12)
+            return c;
+        c.b0 = (float) (b0 / a0);
+        c.b1 = (float) (b1 / a0);
+        c.b2 = (float) (b2 / a0);
+        c.a1 = (float) (a1 / a0);
+        c.a2 = (float) (a2 / a0);
+        return c;
+    }
+
+    inline EqBiquadCoeffs makePeakEq (double frequency, double q, double gainDb,
+                                      double sampleRate) noexcept
+    {
+        const double sr = sampleRate > 0.0 ? sampleRate : 48000.0;
+        const double f = std::clamp (frequency, 10.0, sr * 0.45);
+        const double qq = std::clamp (q, 0.1, 100.0);
+        const double A = std::pow (10.0, gainDb / 40.0);
+        const double w0 = 2.0 * juce::MathConstants<double>::pi * f / sr;
+        const double cosw = std::cos (w0);
+        const double sinw = std::sin (w0);
+        const double alpha = sinw / (2.0 * qq);
+        return normaliseBiquad (1.0 + alpha * A, -2.0 * cosw, 1.0 - alpha * A,
+                                1.0 + alpha / A, -2.0 * cosw, 1.0 - alpha / A);
+    }
+
+    inline EqBiquadCoeffs makeLowShelfEq (double frequency, double gainDb,
+                                          double sampleRate) noexcept
+    {
+        const double sr = sampleRate > 0.0 ? sampleRate : 48000.0;
+        const double f = std::clamp (frequency, 10.0, sr * 0.45);
+        const double A = std::pow (10.0, gainDb / 40.0);
+        const double w0 = 2.0 * juce::MathConstants<double>::pi * f / sr;
+        const double cosw = std::cos (w0);
+        const double sinw = std::sin (w0);
+        const double alpha = sinw / 2.0 * std::sqrt (2.0);
+        const double sqrtA = std::sqrt (A);
+        return normaliseBiquad (
+            A * ((A + 1.0) - (A - 1.0) * cosw + 2.0 * sqrtA * alpha),
+            2.0 * A * ((A - 1.0) - (A + 1.0) * cosw),
+            A * ((A + 1.0) - (A - 1.0) * cosw - 2.0 * sqrtA * alpha),
+            (A + 1.0) + (A - 1.0) * cosw + 2.0 * sqrtA * alpha,
+            -2.0 * ((A - 1.0) + (A + 1.0) * cosw),
+            (A + 1.0) + (A - 1.0) * cosw - 2.0 * sqrtA * alpha);
+    }
+
+    inline EqBiquadCoeffs makeHighShelfEq (double frequency, double gainDb,
+                                           double sampleRate) noexcept
+    {
+        const double sr = sampleRate > 0.0 ? sampleRate : 48000.0;
+        const double f = std::clamp (frequency, 10.0, sr * 0.45);
+        const double A = std::pow (10.0, gainDb / 40.0);
+        const double w0 = 2.0 * juce::MathConstants<double>::pi * f / sr;
+        const double cosw = std::cos (w0);
+        const double sinw = std::sin (w0);
+        const double alpha = sinw / 2.0 * std::sqrt (2.0);
+        const double sqrtA = std::sqrt (A);
+        return normaliseBiquad (
+            A * ((A + 1.0) + (A - 1.0) * cosw + 2.0 * sqrtA * alpha),
+            -2.0 * A * ((A - 1.0) + (A + 1.0) * cosw),
+            A * ((A + 1.0) + (A - 1.0) * cosw - 2.0 * sqrtA * alpha),
+            (A + 1.0) - (A - 1.0) * cosw + 2.0 * sqrtA * alpha,
+            2.0 * ((A - 1.0) - (A + 1.0) * cosw),
+            (A + 1.0) - (A - 1.0) * cosw - 2.0 * sqrtA * alpha);
+    }
+
+    inline EqBiquadCoeffs makeLowPassEq (double frequency, double q,
+                                         double sampleRate) noexcept
+    {
+        const double sr = sampleRate > 0.0 ? sampleRate : 48000.0;
+        const double f = std::clamp (frequency, 10.0, sr * 0.45);
+        const double qq = std::clamp (q, 0.1, 100.0);
+        const double w0 = 2.0 * juce::MathConstants<double>::pi * f / sr;
+        const double cosw = std::cos (w0);
+        const double sinw = std::sin (w0);
+        const double alpha = sinw / (2.0 * qq);
+        return normaliseBiquad ((1.0 - cosw) * 0.5, 1.0 - cosw, (1.0 - cosw) * 0.5,
+                                1.0 + alpha, -2.0 * cosw, 1.0 - alpha);
+    }
+
+    inline EqBiquadCoeffs makeBandPassEq (double frequency, double q,
+                                          double sampleRate) noexcept
+    {
+        const double sr = sampleRate > 0.0 ? sampleRate : 48000.0;
+        const double f = std::clamp (frequency, 10.0, sr * 0.45);
+        const double qq = std::clamp (q, 0.1, 100.0);
+        const double w0 = 2.0 * juce::MathConstants<double>::pi * f / sr;
+        const double cosw = std::cos (w0);
+        const double sinw = std::sin (w0);
+        const double alpha = sinw / (2.0 * qq);
+        return normaliseBiquad (alpha, 0.0, -alpha, 1.0 + alpha, -2.0 * cosw, 1.0 - alpha);
+    }
+
     /* JUCE 9 processes an IIR filter over a block or a single sample; this is
      * the block form, with the buffer it already sits in. */
     inline void processFilter (juce::dsp::IIR::Filter<float>& filter, float* samples, int numSamples)
@@ -2024,205 +2141,277 @@ namespace
         int maxBlockSize = tc::ToneChain::maxBlockSize;
     };
 
-    //==============================================================================
-    /* EQ: a graphic EQ on nine bands, plus a high pass and a low pass. Flat by
-     * default; the filters keep the amp's bottom end and top end in the range a
-     * guitar speaker has. */
+        //==============================================================================
+    /* Parametric EQ: an original model inspired by the Source Audio EQ2
+     * Programmable Equalizer. Each of the eight bands is a full parametric
+     * biquad (Peak, Low Shelf, High Shelf or Low Pass) with its own frequency,
+     * gain, Q and bypass. Output applies the pedal's overall level control. */
     class Eq
     {
     public:
-        static constexpr int bandCount = 9;
+        static constexpr int bandCount = 8;
+        static constexpr int valuesPerBand = 5;
+        static constexpr int parameterCount = bandCount * valuesPerBand + 1;
 
         void prepare (double newSampleRate, int)
         {
-            sampleRate = newSampleRate;
-            for (int band = 0; band < bandCount; ++band)
-                alpha[(size_t) band] = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi
-                                                               * frequencies[(size_t) band] / sampleRate));
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
             reset();
         }
 
         void reset()
         {
             for (auto& channel : states)
-                channel.fill (0.0f);
+                for (auto& state : channel)
+                    state.reset();
         }
 
-        void process (float* left, float* right, int numSamples,
-                      const std::array<float, bandCount>& values)
+        void process (float* left, float* right, int numSamples, const float* params)
         {
-            float* channels[2] = { left, right };
-            std::array<float, bandCount> gains {};
+            std::array<EqBiquadCoeffs, bandCount> coeffs {};
+            std::array<bool, bandCount> active {};
             for (int band = 0; band < bandCount; ++band)
-                gains[(size_t) band] = decibelsToGain (
-                    (std::clamp (values[(size_t) band], 0.0f, 100.0f) - 50.0f) * 0.24f);
+            {
+                const float* p = params + band * valuesPerBand;
+                const float typeValue = std::clamp (p[0], 0.0f, 100.0f);
+                const float freqValue = std::clamp (p[1], 0.0f, 100.0f);
+                const float gainValue = std::clamp (p[2], 0.0f, 100.0f);
+                const float qValue = std::clamp (p[3], 0.0f, 100.0f);
+                const float bypassValue = std::clamp (p[4], 0.0f, 100.0f);
+                const double frequency = 20.0 * std::pow (1000.0, (double) freqValue / 100.0);
+                const double q = 0.1 + (double) qValue * 0.99;
+                const double gainDb = ((double) gainValue - 50.0) * 0.24;
 
+                if (typeValue < 20.0f)
+                    coeffs[(size_t) band] = makePeakEq (frequency, q, gainDb, sampleRate);
+                else if (typeValue < 40.0f)
+                    coeffs[(size_t) band] = makeLowShelfEq (frequency, gainDb, sampleRate);
+                else if (typeValue < 60.0f)
+                    coeffs[(size_t) band] = makeHighShelfEq (frequency, gainDb, sampleRate);
+                else
+                {
+                    coeffs[(size_t) band] = makeLowPassEq (frequency, q, sampleRate);
+                    const float makeup = decibelsToGain ((float) gainDb);
+                    coeffs[(size_t) band].b0 *= makeup;
+                    coeffs[(size_t) band].b1 *= makeup;
+                    coeffs[(size_t) band].b2 *= makeup;
+                }
+                active[(size_t) band] = bypassValue >= 50.0f;
+            }
+
+            const float outputGain = decibelsToGain (
+                (std::clamp (params[bandCount * valuesPerBand], 0.0f, 100.0f) - 50.0f) * 0.24f);
+            float* channels[2] = { left, right };
             for (int channel = 0; channel < 2; ++channel)
             {
-                auto& channelStates = states[(size_t) channel];
                 float* samples = channels[channel];
-
+                auto& channelStates = states[(size_t) channel];
                 for (int i = 0; i < numSamples; ++i)
                 {
-                    const float input = samples[i];
-                    float previous = 0.0f;
-                    float output = 0.0f;
-
+                    float x = samples[i];
                     for (int band = 0; band < bandCount; ++band)
-                    {
-                        float& state = channelStates[(size_t) band];
-                        state += alpha[(size_t) band] * (input - state);
-                        const float component = state - previous;
-                        output += component * gains[(size_t) band];
-                        previous = state;
-                    }
-
-                    output += (input - previous) * gains[bandCount - 1];
-                    samples[i] = output;
+                        if (active[(size_t) band])
+                            x = channelStates[(size_t) band].process (x, coeffs[(size_t) band]);
+                    samples[i] = x * outputGain;
                 }
             }
         }
 
     private:
-        static constexpr std::array<float, bandCount> frequencies {
-            63.0f, 125.0f, 250.0f, 500.0f, 1000.0f, 2000.0f, 4000.0f, 8000.0f, 12000.0f
-        };
         double sampleRate = 48000.0;
-        std::array<float, bandCount> alpha {};
-        std::array<std::array<float, bandCount>, 2> states {};
+        std::array<std::array<EqBiquadState, bandCount>, 2> states {};
     };
 
-
     //==============================================================================
-    /* Dynamic EQ: a single band whose gain is reduced when the input exceeds
-     * the threshold. All listed parameters are used in the audio path. */
+    /* Dynamic EQ: an original model inspired by the Origin Effects M-EQ Driver.
+     * A frequency band has a static boost or cut and an adaptive cut that grows
+     * when the playing level passes the threshold. Frequency, Q, threshold,
+     * dynamic range, attack, release and output all act on the audio. */
     class DynamicEq
     {
     public:
-        void prepare (double newSampleRate, int) { sampleRate = newSampleRate > 0 ? newSampleRate : 48000.0; reset(); }
-        void reset() { state[0]=state[1]=0.0f; env[0]=env[1]=0.0f; }
+        void prepare (double newSampleRate, int)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            reset();
+        }
+
+        void reset()
+        {
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                staticState[ch].reset();
+                bandState[ch].reset();
+                env[ch] = 0.0f;
+            }
+        }
+
         void process (float* left, float* right, int numSamples,
                       float frequencyValue, float gainValue, float qValue,
                       float thresholdValue, float rangeValue, float attackValue,
                       float releaseValue, float outputValue)
         {
-            const float cutoff = 20.0f + std::clamp (frequencyValue,0.0f,100.0f) * 199.8f;
-            const float alpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * cutoff / sampleRate));
-            const float baseGain = decibelsToGain ((std::clamp (gainValue,0.0f,100.0f)-50.0f)*0.24f);
-            const float qMix = std::clamp (qValue,0.0f,100.0f)/100.0f;
-            const float thresholdDb = -60.0f + std::clamp (thresholdValue,0.0f,100.0f)*0.6f;
-            const float rangeDb = std::clamp (rangeValue,0.0f,100.0f)*0.12f;
-            const float attackCoeff = onePoleCoefficient (sampleRate, (0.1f + std::clamp (attackValue,0.0f,100.0f)*0.999f)*0.001);
-            const float releaseCoeff = onePoleCoefficient (sampleRate, (5.0f + std::clamp (releaseValue,0.0f,100.0f)*9.95f)*0.001);
-            const float outputGain = decibelsToGain ((std::clamp (outputValue,0.0f,100.0f)-50.0f)*0.24f);
+            const double frequency = 20.0 * std::pow (
+                1000.0, (double) std::clamp (frequencyValue, 0.0f, 100.0f) / 100.0);
+            const double q = 0.1 + (double) std::clamp (qValue, 0.0f, 100.0f) * 0.99;
+            const double baseGainDb = ((double) std::clamp (gainValue, 0.0f, 100.0f) - 50.0) * 0.24;
+            const float thresholdDb = -60.0f + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.6f;
+            const float rangeDb = std::clamp (rangeValue, 0.0f, 100.0f) * 0.12f;
+            const float attackCoeff = onePoleCoefficient (
+                sampleRate, (0.1 + (double) std::clamp (attackValue, 0.0f, 100.0f) * 0.999) * 0.001);
+            const float releaseCoeff = onePoleCoefficient (
+                sampleRate, (5.0 + (double) std::clamp (releaseValue, 0.0f, 100.0f) * 9.95) * 0.001);
+            const float outputGain = decibelsToGain (
+                (std::clamp (outputValue, 0.0f, 100.0f) - 50.0f) * 0.24f);
+            const EqBiquadCoeffs staticCoeffs = makePeakEq (frequency, q, baseGainDb, sampleRate);
+            const EqBiquadCoeffs bandCoeffs = makeBandPassEq (frequency, q, sampleRate);
             float* channels[2] = { left, right };
+
             for (int ch = 0; ch < 2; ++ch)
             {
                 float* samples = channels[ch];
                 for (int i = 0; i < numSamples; ++i)
                 {
                     const float input = samples[i];
-                    const float mag = std::abs (input);
-                    const float coeff = mag > env[ch] ? attackCoeff : releaseCoeff;
-                    env[ch] += coeff * (mag - env[ch]);
+                    const float magnitude = std::abs (input);
+                    const float coeff = magnitude > env[ch] ? attackCoeff : releaseCoeff;
+                    env[ch] += coeff * (magnitude - env[ch]);
                     const float envDb = 20.0f * std::log10 (std::max (env[ch], 1.0e-7f));
-                    const float reduction = std::clamp (envDb - thresholdDb, 0.0f, rangeDb);
-                    state[ch] += alpha * (input - state[ch]);
-                    const float filtered = state[ch] * qMix + input * (1.0f - qMix);
-                    samples[i] = filtered * baseGain * decibelsToGain (-reduction) * outputGain;
+                    const float reductionDb = std::clamp (envDb - thresholdDb, 0.0f, rangeDb);
+                    const float staticOut = staticState[ch].process (input, staticCoeffs);
+                    const float band = bandState[ch].process (input, bandCoeffs);
+                    const float dynamicCut = band * (1.0f - decibelsToGain (-reductionDb));
+                    samples[i] = (staticOut - dynamicCut) * outputGain;
                 }
             }
         }
+
     private:
         double sampleRate = 48000.0;
-        float state[2] {0.0f,0.0f};
-        float env[2] {0.0f,0.0f};
+        EqBiquadState staticState[2];
+        EqBiquadState bandState[2];
+        float env[2] { 0.0f, 0.0f };
     };
 
     //==============================================================================
-    /* Tone-Stack EQ: bass, mid, treble, presence and depth controls. */
+    /* Tone-Stack EQ: an original model inspired by the GFI System Enieqma's
+     * classic amp tone-stack mode. Bass, mid and treble shape the core
+     * Fender-style response, with presence and depth shelves and output trim. */
     class ToneStackEq
     {
     public:
-        void prepare (double newSampleRate, int) { sampleRate = newSampleRate > 0 ? newSampleRate : 48000.0; reset(); }
-        void reset() { lowState[0]=lowState[1]=0.0f; highState[0]=highState[1]=0.0f; }
+        void prepare (double newSampleRate, int)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            reset();
+        }
+
+        void reset()
+        {
+            for (auto& channel : states)
+                for (auto& state : channel)
+                    state.reset();
+        }
+
         void process (float* left, float* right, int numSamples,
                       float bassValue, float midValue, float trebleValue,
                       float presenceValue, float depthValue, float outputValue)
         {
-            const float bassGain = decibelsToGain ((std::clamp (bassValue,0.0f,100.0f)-50.0f)*0.24f);
-            const float midGain = decibelsToGain ((std::clamp (midValue,0.0f,100.0f)-50.0f)*0.12f);
-            const float trebleGain = decibelsToGain ((std::clamp (trebleValue,0.0f,100.0f)-50.0f)*0.24f);
-            const float presenceGain = decibelsToGain ((std::clamp (presenceValue,0.0f,100.0f)-50.0f)*0.12f);
-            const float depthGain = decibelsToGain ((std::clamp (depthValue,0.0f,100.0f)-50.0f)*0.12f);
-            const float outputGain = decibelsToGain ((std::clamp (outputValue,0.0f,100.0f)-50.0f)*0.24f);
-            const float lowAlpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 250.0 / sampleRate));
-            const float highAlpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 3000.0 / sampleRate));
+            const double bassDb = ((double) std::clamp (bassValue, 0.0f, 100.0f) - 50.0) * 0.24;
+            const double midDb = ((double) std::clamp (midValue, 0.0f, 100.0f) - 50.0) * 0.18;
+            const double trebleDb = ((double) std::clamp (trebleValue, 0.0f, 100.0f) - 50.0) * 0.24;
+            const double presenceDb = ((double) std::clamp (presenceValue, 0.0f, 100.0f) - 50.0) * 0.18;
+            const double depthDb = ((double) std::clamp (depthValue, 0.0f, 100.0f) - 50.0) * 0.18;
+            const float outputGain = decibelsToGain (
+                (std::clamp (outputValue, 0.0f, 100.0f) - 50.0f) * 0.24f);
+            const std::array<EqBiquadCoeffs, 5> coeffs {
+                makeLowShelfEq (120.0, bassDb, sampleRate),
+                makePeakEq (750.0, 0.9, midDb, sampleRate),
+                makeHighShelfEq (3000.0, trebleDb, sampleRate),
+                makeHighShelfEq (5000.0, presenceDb, sampleRate),
+                makeLowShelfEq (80.0, depthDb, sampleRate)
+            };
             float* channels[2] = { left, right };
             for (int ch = 0; ch < 2; ++ch)
             {
                 float* samples = channels[ch];
+                auto& channelStates = states[(size_t) ch];
                 for (int i = 0; i < numSamples; ++i)
                 {
-                    const float input = samples[i];
-                    lowState[ch] += lowAlpha * (input - lowState[ch]);
-                    highState[ch] += highAlpha * (input - highState[ch]);
-                    const float low = lowState[ch];
-                    const float high = input - highState[ch];
-                    const float mid = input - low - high;
-                    samples[i] = (low * bassGain + mid * midGain + high * trebleGain)
-                                 * (1.0f + (presenceGain-1.0f)*0.5f + (depthGain-1.0f)*0.5f)
-                                 * outputGain;
+                    float x = samples[i];
+                    for (int stage = 0; stage < 5; ++stage)
+                        x = channelStates[(size_t) stage].process (x, coeffs[(size_t) stage]);
+                    samples[i] = x * outputGain;
                 }
             }
         }
+
     private:
         double sampleRate = 48000.0;
-        float lowState[2] {0.0f,0.0f};
-        float highState[2] {0.0f,0.0f};
+        std::array<std::array<EqBiquadState, 5>, 2> states {};
     };
 
     //==============================================================================
-    /* Vintage EQ: passive low/high shelving with boost and attenuation. */
+    /* Vintage EQ: an original model inspired by the Origin Effects EQDELUXE,
+     * a pedal version of the Pultec EQP-1A. Separate low boost and low cut
+     * shelves overlap for the Pultec low-end trick, the high shelf lifts the
+     * top end, an inductor-style mid bell has a bandwidth control, and a
+     * gentle push-pull saturation stage adds the pedal's vintage colour. */
     class VintageEq
     {
     public:
-        void prepare (double newSampleRate, int) { sampleRate = newSampleRate > 0 ? newSampleRate : 48000.0; reset(); }
-        void reset() { lowState[0]=lowState[1]=0.0f; highState[0]=highState[1]=0.0f; }
+        void prepare (double newSampleRate, int)
+        {
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            reset();
+        }
+
+        void reset()
+        {
+            for (auto& channel : states)
+                for (auto& state : channel)
+                    state.reset();
+        }
+
         void process (float* left, float* right, int numSamples,
                       float lowFreqValue, float lowBoostValue, float lowAttValue,
                       float highFreqValue, float highBoostValue, float bandwidthValue,
                       float outputValue)
         {
-            const float lowFreq = 30.0f + std::clamp (lowFreqValue,0.0f,100.0f)*4.7f;
-            const float highFreq = 1000.0f + std::clamp (highFreqValue,0.0f,100.0f)*150.0f;
-            const float lowBoost = decibelsToGain (std::clamp (lowBoostValue,0.0f,100.0f)*0.12f);
-            const float lowAtt = decibelsToGain (-std::clamp (lowAttValue,0.0f,100.0f)*0.12f);
-            const float highBoost = decibelsToGain (std::clamp (highBoostValue,0.0f,100.0f)*0.12f);
-            const float bandwidth = 0.1f + std::clamp (bandwidthValue,0.0f,100.0f)*0.019f;
-            const float outputGain = decibelsToGain ((std::clamp (outputValue,0.0f,100.0f)-50.0f)*0.24f);
-            const float lowAlpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * lowFreq / sampleRate));
-            const float highAlpha = (float)(1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * highFreq / sampleRate));
+            const double lowFreq = 30.0 + (double) std::clamp (lowFreqValue, 0.0f, 100.0f) * 4.7;
+            const double highFreq = 1000.0 + (double) std::clamp (highFreqValue, 0.0f, 100.0f) * 150.0;
+            const double lowBoostDb = (double) std::clamp (lowBoostValue, 0.0f, 100.0f) * 0.12;
+            const double lowCutDb = -(double) std::clamp (lowAttValue, 0.0f, 100.0f) * 0.12;
+            const double highBoostDb = (double) std::clamp (highBoostValue, 0.0f, 100.0f) * 0.12;
+            const double bandwidth = (double) std::clamp (bandwidthValue, 0.0f, 100.0f) / 100.0;
+            const double midQ = 4.0 - bandwidth * 3.7;
+            const float outputGain = decibelsToGain (
+                (std::clamp (outputValue, 0.0f, 100.0f) - 50.0f) * 0.24f);
+            const std::array<EqBiquadCoeffs, 4> coeffs {
+                makeLowShelfEq (lowFreq, lowBoostDb, sampleRate),
+                makeLowShelfEq (std::clamp (lowFreq * 2.2, 20.0, 600.0), lowCutDb, sampleRate),
+                makeHighShelfEq (highFreq, highBoostDb, sampleRate),
+                makePeakEq (1200.0, midQ, 3.0, sampleRate)
+            };
             float* channels[2] = { left, right };
             for (int ch = 0; ch < 2; ++ch)
             {
                 float* samples = channels[ch];
+                auto& channelStates = states[(size_t) ch];
                 for (int i = 0; i < numSamples; ++i)
                 {
-                    const float input = samples[i];
-                    lowState[ch] += lowAlpha * (input - lowState[ch]);
-                    highState[ch] += highAlpha * (input - highState[ch]);
-                    const float low = lowState[ch];
-                    const float high = input - highState[ch];
-                    samples[i] = (low * lowBoost * lowAtt + high * highBoost + (input-low-high)*bandwidth)
-                                 * outputGain;
+                    float x = samples[i];
+                    for (int stage = 0; stage < 4; ++stage)
+                        x = channelStates[(size_t) stage].process (x, coeffs[(size_t) stage]);
+                    x *= outputGain;
+                    samples[i] = std::tanh (x * 0.7f) / 0.7f;
                 }
             }
         }
+
     private:
         double sampleRate = 48000.0;
-        float lowState[2] {0.0f,0.0f};
-        float highState[2] {0.0f,0.0f};
+        std::array<std::array<EqBiquadState, 4>, 2> states {};
     };
 
 
@@ -3974,13 +4163,8 @@ struct tc::ToneChain::Impl
                     studioReductionDb = studioCompressor.gainReductionDb();
                     break;
                 case ToneChain::Block::eq:
-                {
-                    std::array<float, Eq::bandCount> eqValues {};
-                    for (int i = 0; i < Eq::bandCount; ++i)
-                        eqValues[(size_t) i] = values[(size_t) (18 + i)];
-                    eq.process (left, right, numSamples, eqValues);
+                    eq.process (left, right, numSamples, values + 164);
                     break;
-                }
                 case ToneChain::Block::dynamicEq:
                     dynamicEq.process (left, right, numSamples, values[205], values[206], values[207],
                                        values[208], values[209], values[210], values[211], values[212]);
@@ -4362,9 +4546,24 @@ struct tc::ToneChain::Impl
         55.0f, 40.0f, 65.0f, 0.0f,
         65.0f, 50.0f, 60.0f, 65.0f, 30.0f,
         75.0f, 55.0f, 60.0f, 40.0f, 60.0f,
-        25.0f, 50.0f, 50.0f, 80.0f, 50.0f
-    ,
-        0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 23.0f, 14.0f, 65.0f, 43.0f, 80.0f, 50.0f, 25.0f, 23.0f, 10.0f, 47.0f, 85.0f, 20.0f, 35.0f, 60.0f, 25.0f, 45.0f, 29.0f, 55.0f, 55.0f, 50.0f, 50.0f, 25.0f, 21.0f, 10.0f, 0.0f, 35.0f, 55.0f, 75.0f, 65.0f, 30.0f, 28.0f, 90.0f, 95.0f, 35.0f, 10.0f, 37.0f, 0.0f, 35.0f, 24.0f, 29.0f, 12.0f, 50.0f, 85.0f, 25.0f, 55.0f, 65.0f, 30.0f, 25.0f, 35.0f, 12.82f, 46.67f, 0.0f, 50.0f, 27.78f, 4.44f, 10.0f, 0.0f, 100.0f, 25.0f, 35.0f, 20.0f, 0.0f, 50.0f, 12.82f, 13.33f, 7.78f, 10.0f, 15.0f, 100.0f, 100.0f, 25.0f, 35.0f, 21.72f, 0.0f, 50.0f, 12.82f, 13.33f, 6.67f, 35.0f, 30.0f, 100.0f, 25.0f, 6.14f, 8.23f, 0.0f, 0.0f, 50.0f, 30.0f, 35.0f, 25.0f, 0.0f, 12.82f, 13.33f, 100.0f, 20.0f, 39.13f, 10.0f, 10.26f, 33.33f, 15.0f, 50.0f, 100.0f, 7.54f, 45.0f, 52.0f, 20.0f, 60.0f, 46.67f, 30.0f, 0.0f, 4.52f, 50.0f, 19.19f, 35.0f, 4.04f, 46.67f, 30.0f, 0.0f, 5.53f, 55.0f, 60.0f, 25.0f, 18.37f, 50.0f, 35.0f, 0.0f, 24.14f, 50.0f, 0.0f, 50.0f, 100.0f, 50.0f,         0.0f, 39.39f, 25.0f, 0.0f, 50.0f, 46.67f, 100.0f, 0.0f,
+        25.0f, 50.0f, 50.0f, 80.0f, 50.0f,
+        /* Parametric EQ (Source Audio EQ2): 8 flat active Peak bands at 1 kHz, 0 dB, Q 0.1, 0 dB output. */
+        0.0f, 57.0f, 50.0f, 9.0f, 100.0f,
+        0.0f, 57.0f, 50.0f, 9.0f, 100.0f,
+        0.0f, 57.0f, 50.0f, 9.0f, 100.0f,
+        0.0f, 57.0f, 50.0f, 9.0f, 100.0f,
+        0.0f, 57.0f, 50.0f, 9.0f, 100.0f,
+        0.0f, 57.0f, 50.0f, 9.0f, 100.0f,
+        0.0f, 57.0f, 50.0f, 9.0f, 100.0f,
+        0.0f, 57.0f, 50.0f, 9.0f, 100.0f,
+        50.0f,
+        /* Dynamic EQ (Origin Effects M-EQ Driver). */
+        67.0f, 38.0f, 14.0f, 60.0f, 33.0f, 10.0f, 15.0f, 50.0f,
+        /* Tone-Stack EQ (GFI System Enieqma). */
+        50.0f, 50.0f, 55.0f, 45.0f, 45.0f, 50.0f,
+        /* Vintage EQ (Origin Effects EQDELUXE). */
+        15.0f, 17.0f, 0.0f, 47.0f, 17.0f, 47.0f, 50.0f,
+        23.0f, 14.0f, 65.0f, 43.0f, 80.0f, 50.0f, 25.0f, 23.0f, 10.0f, 47.0f, 85.0f, 20.0f, 35.0f, 60.0f, 25.0f, 45.0f, 29.0f, 55.0f, 55.0f, 50.0f, 50.0f, 25.0f, 21.0f, 10.0f, 0.0f, 35.0f, 55.0f, 75.0f, 65.0f, 30.0f, 28.0f, 90.0f, 95.0f, 35.0f, 10.0f, 37.0f, 0.0f, 35.0f, 24.0f, 29.0f, 12.0f, 50.0f, 85.0f, 25.0f, 55.0f, 65.0f, 30.0f, 25.0f, 35.0f, 12.82f, 46.67f, 0.0f, 50.0f, 27.78f, 4.44f, 10.0f, 0.0f, 100.0f, 25.0f, 35.0f, 20.0f, 0.0f, 50.0f, 12.82f, 13.33f, 7.78f, 10.0f, 15.0f, 100.0f, 100.0f, 25.0f, 35.0f, 21.72f, 0.0f, 50.0f, 12.82f, 13.33f, 6.67f, 35.0f, 30.0f, 100.0f, 25.0f, 6.14f, 8.23f, 0.0f, 0.0f, 50.0f, 30.0f, 35.0f, 25.0f, 0.0f, 12.82f, 13.33f, 100.0f, 20.0f, 39.13f, 10.0f, 10.26f, 33.33f, 15.0f, 50.0f, 100.0f, 7.54f, 45.0f, 52.0f, 20.0f, 60.0f, 46.67f, 30.0f, 0.0f, 4.52f, 50.0f, 19.19f, 35.0f, 4.04f, 46.67f, 30.0f, 0.0f, 5.53f, 55.0f, 60.0f, 25.0f, 18.37f, 50.0f, 35.0f, 0.0f, 24.14f, 50.0f, 0.0f, 50.0f, 100.0f, 50.0f,         0.0f, 39.39f, 25.0f, 0.0f, 50.0f, 46.67f, 100.0f, 0.0f,
         100.0f, 45.0f, 30.0f, 0.0f, 46.67f,
         75.0f, 50.0f, 100.0f, 50.0f, 50.0f,
         50.0f, 75.0f, 0.0f, 100.0f, 50.0f, 0.0f,

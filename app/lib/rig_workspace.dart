@@ -296,40 +296,40 @@ const _RigBlock _studioCompressorBlock = _RigBlock(
 );
 const _RigBlock _parametricEqBlock = _RigBlock(
   id: 'eq_parametric',
-  name: 'Parametric EQ',
+  name: 'Source Audio EQ2',
   family: 'EQ',
   icon: Icons.graphic_eq_rounded,
-  model: '8-Band Parametric',
+  model: 'Source Audio EQ2 Programmable Equalizer',
   nativeStage: 8,
   parameterIds: [164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204],
   labels: ['Band 1 Type','Band 1 Freq','Band 1 Gain','Band 1 Q','Band 1 Bypass','Band 2 Type','Band 2 Freq','Band 2 Gain','Band 2 Q','Band 2 Bypass','Band 3 Type','Band 3 Freq','Band 3 Gain','Band 3 Q','Band 3 Bypass','Band 4 Type','Band 4 Freq','Band 4 Gain','Band 4 Q','Band 4 Bypass','Band 5 Type','Band 5 Freq','Band 5 Gain','Band 5 Q','Band 5 Bypass','Band 6 Type','Band 6 Freq','Band 6 Gain','Band 6 Q','Band 6 Bypass','Band 7 Type','Band 7 Freq','Band 7 Gain','Band 7 Q','Band 7 Bypass','Band 8 Type','Band 8 Freq','Band 8 Gain','Band 8 Q','Band 8 Bypass','Output'],
 );
 const _RigBlock _dynamicEqBlock = _RigBlock(
   id: 'eq_dynamic',
-  name: 'Dynamic EQ',
+  name: 'M-EQ Driver',
   family: 'EQ',
   icon: Icons.graphic_eq_rounded,
-  model: 'Dynamic equalizer',
+  model: 'Origin Effects M-EQ Driver',
   nativeStage: 29,
   parameterIds: [205,206,207,208,209,210,211,212],
   labels: ['Frequency','Gain','Q','Threshold','Dynamic Range','Attack','Release','Output'],
 );
 const _RigBlock _toneStackEqBlock = _RigBlock(
   id: 'eq_tonestack',
-  name: 'Tone-Stack EQ',
+  name: 'Enieqma',
   family: 'EQ',
   icon: Icons.graphic_eq_rounded,
-  model: 'Classic tone-stack EQ',
+  model: 'GFI System Enieqma',
   nativeStage: 30,
   parameterIds: [213,214,215,216,217,218],
   labels: ['Bass','Mid','Treble','Presence','Depth','Output'],
 );
 const _RigBlock _vintageEqBlock = _RigBlock(
   id: 'eq_vintage',
-  name: 'Vintage EQ',
+  name: 'EQDELUXE',
   family: 'EQ',
   icon: Icons.graphic_eq_rounded,
-  model: 'Passive vintage equalizer',
+  model: 'Origin Effects EQDELUXE',
   nativeStage: 31,
   parameterIds: [219,220,221,222,223,224,225],
   labels: ['Low Frequency','Low Boost','Low Attenuation','High Frequency','High Boost','Bandwidth','Output'],

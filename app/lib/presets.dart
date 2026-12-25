@@ -833,7 +833,7 @@ class ToneController extends ChangeNotifier {
     149: 65, 150: 50, 151: 60, 152: 65, 153: 30, // Fuzz Face
     154: 75, 155: 55, 156: 60, 157: 40, 158: 60, // Big Muff Pi
     159: 25, 160: 50, 161: 50, 162: 80, 163: 50, // RC Booster
-    // Parametric EQ (8 bands)
+    // Source Audio EQ2 (8-band parametric EQ)
     164: 0, 165: 57, 166: 50, 167: 9, 168: 100,
     169: 0, 170: 57, 171: 50, 172: 9, 173: 100,
     174: 0, 175: 57, 176: 50, 177: 9, 178: 100,
@@ -843,11 +843,11 @@ class ToneController extends ChangeNotifier {
     194: 0, 195: 57, 196: 50, 197: 9, 198: 100,
     199: 0, 200: 57, 201: 50, 202: 9, 203: 100,
     204: 50, // Parametric Output
-    // Dynamic EQ
+    // Origin Effects M-EQ Driver (dynamic EQ)
     205: 67, 206: 38, 207: 14, 208: 60, 209: 33, 210: 10, 211: 15, 212: 50,
-    // Tone-Stack EQ
+    // GFI System Enieqma (tone-stack EQ)
     213: 50, 214: 50, 215: 55, 216: 45, 217: 45, 218: 50,
-    // Vintage EQ
+    // Origin Effects EQDELUXE (vintage EQ)
     219: 15, 220: 17, 221: 0, 222: 47, 223: 17, 224: 47, 225: 50,
     // Hall Reverb
     226: 23, 227: 14, 228: 65, 229: 43, 230: 80, 231: 50, 232: 25,

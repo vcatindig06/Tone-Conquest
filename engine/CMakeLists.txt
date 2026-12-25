@@ -236,6 +236,11 @@ else()
     target_include_directories(tc_dynamics_test PRIVATE src)
     target_link_libraries(tc_dynamics_test PRIVATE tc_engine)
 
+    # EQ pedals: every control changes the sound, output controls raise level.
+    add_executable(tc_eq_test tests/eq_test.cpp)
+    target_include_directories(tc_eq_test PRIVATE src)
+    target_link_libraries(tc_eq_test PRIVATE tc_engine)
+
     # Focused checks for native audio blocks.
     add_executable(tc_routing_test tests/routing_test.cpp)
     target_include_directories(tc_routing_test PRIVATE src)
