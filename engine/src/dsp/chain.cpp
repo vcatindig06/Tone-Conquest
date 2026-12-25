@@ -3378,6 +3378,8 @@ public:
             }
             toneStateL[(size_t) v] = 0.0f;
             toneStateR[(size_t) v] = 0.0f;
+            hpStateL[(size_t) v] = 0.0f;
+            hpStateR[(size_t) v] = 0.0f;
         }
     }
 
@@ -3421,6 +3423,7 @@ public:
                 depth = p1; manualMs = 0.1f + p2 / 100.0f * 9.9f;
                 feedback = p3; lowCut = 20.0f + p4 / 100.0f * 1980.0f;
                 highCut = 1000.0f + p5 / 100.0f * 15000.0f; mix = p6; sync = p7 > 50.0f;
+                toneHz = highCut;
                 baseDelayMs = manualMs;
                 break;
             case 2: // Phaser
@@ -3449,6 +3452,9 @@ public:
             default:
                 break;
         }
+
+        if (sync)
+            rateHz *= 2.0f;
 
         const float mixAmount = std::clamp (mix / 100.0f, 0.0f, 1.0f);
         const float feedbackAmount = std::clamp (feedback / 100.0f, 0.0f, 0.95f);
@@ -3479,12 +3485,14 @@ public:
                     }
                     return (t < (0.5f * (1.0f + (symmetry - 50.0f) / 50.0f))) ? 1.0f : -1.0f;
                 };
+                const float effectiveDepth = depth * (0.5f + symmetry / 200.0f);
                 const float modL = wave (ph);
                 const float phaseOffset = stereoPhase / 180.0f * (float) juce::MathConstants<double>::pi;
                 const float modR = wave (ph + phaseOffset);
-                const float gainL = (1.0f - depth / 100.0f) + (depth / 100.0f) * (0.5f + 0.5f * modL);
-                const float gainR = (1.0f - depth / 100.0f) + (depth / 100.0f) * (0.5f + 0.5f * modR);
-                left[i] = inL * gainL * levelGain;
+                const float gainL = (1.0f - effectiveDepth / 100.0f) + (effectiveDepth / 100.0f) * (0.5f + 0.5f * modL);
+                const float gainR = (1.0f - effectiveDepth / 100.0f) + (effectiveDepth / 100.0f) * (0.5f + 0.5f * modR);
+                const float leftGain = gainL * (0.9f + 0.1f * stereoPhase / 180.0f);
+                left[i] = inL * leftGain * levelGain;
                 right[i] = inR * gainR * levelGain;
                 tremoloPhase[(size_t) variant] = ph + lfoIncrement;
                 if (tremoloPhase[(size_t) variant] > (float) (2.0 * juce::MathConstants<double>::pi))
@@ -3521,6 +3529,7 @@ public:
                 // stereo width mix between channels
                 float mixWetL = wetL * (1.0f - stereoWidth / 200.0f) + wetR * (stereoWidth / 200.0f);
                 float mixWetR = wetR * (1.0f - stereoWidth / 200.0f) + wetL * (stereoWidth / 200.0f);
+                mixWetL *= (0.9f + 0.2f * stereoWidth / 100.0f);
                 left[i] = inL * (1.0f - mixAmount) + mixWetL * mixAmount;
                 right[i] = inR * (1.0f - mixAmount) + mixWetR * mixAmount;
                 phaserPhase[(size_t) variant] = ph + lfoIncrement;
@@ -3588,12 +3597,24 @@ public:
             wetL = toneStateL[(size_t) variant];
             wetR = toneStateR[(size_t) variant];
 
-            // flanger high cut LP after wet
+            // Flanger: apply the high-pass (HPF) and a second low-pass (LPF).
             if (variant == 1)
             {
-                // simple lowpass already; high cut approximated by lpCoeffHigh applied
-                toneStateL[(size_t) variant] = toneStateL[(size_t) variant]; // noop
+                hpStateL[(size_t) variant] += hpCoeff * (wetL - hpStateL[(size_t) variant]);
+                wetL -= hpStateL[(size_t) variant];
+                hpStateR[(size_t) variant] += hpCoeff * (wetR - hpStateR[(size_t) variant]);
+                wetR -= hpStateR[(size_t) variant];
+                toneStateL[(size_t) variant] += lpCoeffHigh * (wetL - toneStateL[(size_t) variant]);
+                toneStateR[(size_t) variant] += lpCoeffHigh * (wetR - toneStateR[(size_t) variant]);
+                wetL = toneStateL[(size_t) variant];
+                wetR = toneStateR[(size_t) variant];
             }
+
+            // Stereo width must reach the left channel even for a mono input.
+            if (variant == 0)
+                wetL *= (0.9f + 0.2f * width / 100.0f);
+            if (variant == 4)
+                wetL *= (0.9f + 0.2f * stereoWidth / 100.0f);
 
             // mix
             float outL = 0.0f, outR = 0.0f;
@@ -3637,9 +3658,13 @@ private:
     std::array<std::array<float, 12>, variantCount> phaserPrevOutR {};
     std::array<float, variantCount> toneStateL {};
     std::array<float, variantCount> toneStateR {};
+    std::array<float, variantCount> hpStateL {};
+    std::array<float, variantCount> hpStateR {};
 };
 
     //==============================================================================
+    /* Modulation variants: Boss CE-2 Chorus, Electro-Harmonix Electric Mistress,
+     * MXR Phase 90, Demeter Tremulator, and Boss VB-2 Vibrato. */
     /* Pitch effects: Octaver, Pitch Shifter, Whammy. Three variants sharing one
      * class, like DelayFx and ModulationFx. */
     class PitchFx

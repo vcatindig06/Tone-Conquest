@@ -251,6 +251,11 @@ else()
     target_include_directories(tc_delay_test PRIVATE src)
     target_link_libraries(tc_delay_test PRIVATE tc_engine)
 
+    # Modulation pedals: every control changes the sound.
+    add_executable(tc_modulation_test tests/modulation_test.cpp)
+    target_include_directories(tc_modulation_test PRIVATE src)
+    target_link_libraries(tc_modulation_test PRIVATE tc_engine)
+
     # Focused checks for native audio blocks.
     add_executable(tc_routing_test tests/routing_test.cpp)
     target_include_directories(tc_routing_test PRIVATE src)
