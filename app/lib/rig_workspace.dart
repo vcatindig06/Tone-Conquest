@@ -346,10 +346,10 @@ const _RigBlock _delayBlock = _RigBlock(
 );
 const _RigBlock _reverbHallBlock = _RigBlock(
   id: 'reverb_hall',
-  name: 'Hall',
+  name: 'BigSky Hall',
   family: 'Reverb',
   icon: Icons.water_drop_outlined,
-  model: 'Hall reverb',
+  model: 'Strymon BigSky Hall',
   nativeStage: 32,
   parameterIds: [226, 227, 228, 229, 230, 231, 232],
   labels: ['Decay', 'Pre-Delay', 'Size', 'Damping', 'Diffusion', 'Stereo Width', 'Mix'],
@@ -399,11 +399,11 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
   ],
   'Reverb': [
     _reverbHallBlock,
-    _RigBlock(id: 'reverb_plate', name: 'Plate ST', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Stereo plate reverb', nativeStage: 33, parameterIds: [233, 234, 235, 236, 237, 238, 239, 240], labels: ['Decay', 'Pre-Delay', 'Damping', 'Diffusion', 'Modulation', 'Metal', 'Stereo Width', 'Mix']),
-    _RigBlock(id: 'reverb_spring', name: 'Spring ST', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Stereo spring reverb', nativeStage: 34, parameterIds: [241, 242, 243, 244, 245, 246, 247], labels: ['Dwell', 'Decay', 'Drip', 'Tone', 'Spring Resonance', 'Stereo Width', 'Mix']),
-    _RigBlock(id: 'reverb_shimmer', name: 'Shimmer', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Shimmer reverb', nativeStage: 35, parameterIds: [248, 249, 250, 251, 252, 253, 254, 255], labels: ['Decay', 'Pre-Delay', 'Pitch Shift', 'Shimmer Level', 'Tone', 'Diffusion', 'Stereo Width', 'Mix']),
-    _RigBlock(id: 'reverb_cloud', name: 'Cloud', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Cloud reverb', nativeStage: 36, parameterIds: [256, 257, 258, 259, 260, 261, 262, 263], labels: ['Decay', 'Density', 'Diffusion', 'Modulation Depth', 'HPF', 'LPF', 'Freeze', 'Mix']),
-    _RigBlock(id: 'reverb_bloom', name: 'Bloom ST', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Blooming stereo reverb', nativeStage: 37, parameterIds: [264, 265, 266, 267, 268, 269, 270, 271, 272], labels: ['Bloom Time', 'Decay', 'Pre-Delay', 'Bloom Amount', 'Diffusion', 'Modulation Depth', 'Tone', 'Stereo Width', 'Mix']),
+    _RigBlock(id: 'reverb_plate', name: 'Empress Plate', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Empress Effects Reverb Plate', nativeStage: 33, parameterIds: [233, 234, 235, 236, 237, 238, 239, 240], labels: ['Decay', 'Pre-Delay', 'Damping', 'Diffusion', 'Modulation', 'Metal', 'Stereo Width', 'Mix']),
+    _RigBlock(id: 'reverb_spring', name: 'FRV-1 Spring', family: 'Reverb', icon: Icons.water_drop_outlined, model: "Boss FRV-1 '63 Fender Reverb", nativeStage: 34, parameterIds: [241, 242, 243, 244, 245, 246, 247], labels: ['Dwell', 'Decay', 'Drip', 'Tone', 'Spring Resonance', 'Stereo Width', 'Mix']),
+    _RigBlock(id: 'reverb_shimmer', name: 'Astral Shimmer', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'EarthQuaker Devices Astral Destiny', nativeStage: 35, parameterIds: [248, 249, 250, 251, 252, 253, 254, 255], labels: ['Decay', 'Pre-Delay', 'Pitch Shift', 'Shimmer Level', 'Tone', 'Diffusion', 'Stereo Width', 'Mix']),
+    _RigBlock(id: 'reverb_cloud', name: 'Cloudburst', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Strymon Cloudburst', nativeStage: 36, parameterIds: [256, 257, 258, 259, 260, 261, 262, 263], labels: ['Decay', 'Density', 'Diffusion', 'Modulation Depth', 'HPF', 'LPF', 'Freeze', 'Mix']),
+    _RigBlock(id: 'reverb_bloom', name: 'BigSky Bloom', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Strymon BigSky Bloom', nativeStage: 37, parameterIds: [264, 265, 266, 267, 268, 269, 270, 271, 272], labels: ['Bloom Time', 'Decay', 'Pre-Delay', 'Bloom Amount', 'Diffusion', 'Modulation Depth', 'Tone', 'Stereo Width', 'Mix']),
   ],
   'Delay': [
     _delayBlock,

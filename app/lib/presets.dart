@@ -849,17 +849,17 @@ class ToneController extends ChangeNotifier {
     213: 50, 214: 50, 215: 55, 216: 45, 217: 45, 218: 50,
     // Origin Effects EQDELUXE (vintage EQ)
     219: 15, 220: 17, 221: 0, 222: 47, 223: 17, 224: 47, 225: 50,
-    // Hall Reverb
+    // Strymon BigSky Hall
     226: 23, 227: 14, 228: 65, 229: 43, 230: 80, 231: 50, 232: 25,
-    // Plate ST Reverb
+    // Empress Effects Reverb Plate
     233: 23, 234: 10, 235: 47, 236: 85, 237: 20, 238: 35, 239: 60, 240: 25,
-    // Spring ST Reverb
+    // Boss FRV-1 '63 Fender Reverb
     241: 45, 242: 29, 243: 55, 244: 55, 245: 50, 246: 50, 247: 25,
-    // Shimmer Reverb
+    // EarthQuaker Devices Astral Destiny
     248: 21, 249: 10, 250: 0, 251: 35, 252: 55, 253: 75, 254: 65, 255: 30,
-    // Cloud Reverb
+    // Strymon Cloudburst
     256: 28, 257: 90, 258: 95, 259: 35, 260: 10, 261: 37, 262: 0, 263: 35,
-    // Bloom ST Reverb
+    // Strymon BigSky Bloom
     264: 24, 265: 29, 266: 12, 267: 50, 268: 85, 269: 25, 270: 55, 271: 65, 272: 30,
     // Digital Delay
     273: 25, 274: 35, 275: 12.82, 276: 46.67, 277: 0, 278: 50, 279: 27.78, 280: 4.44, 281: 10, 282: 0, 283: 100,

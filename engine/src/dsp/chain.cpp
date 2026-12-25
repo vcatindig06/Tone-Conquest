@@ -2416,13 +2416,20 @@ namespace
 
 
     //==============================================================================
-    /* Quad Cortex-inspired reverb variants. */
+    /* Reverb pedal models. Original DSP models inspired by real pedals:
+     * Hall = Strymon BigSky Hall, Plate = Empress Effects Reverb Plate,
+     * Spring = Boss FRV-1 '63 Fender Reverb, Shimmer = EarthQuaker Devices
+     * Astral Destiny, Cloud = Strymon Cloudburst, Bloom = Strymon BigSky Bloom.
+     * Each variant shapes its own pre-delay, diffusion, damping/tone, modulation
+     * or spring/pitch/bloom stage so every listed control acts on the sound. */
     class ReverbFx
     {
     public:
         void prepare (double newSampleRate, int)
         {
-            sampleRate = newSampleRate > 0 ? newSampleRate : 48000.0;
+            sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            const int preSize = (int) (sampleRate * 0.6) + 1;
+            const int modSize = (int) (sampleRate * 0.08) + 1;
             for (int variant = 0; variant < variantCount; ++variant)
             {
                 reverbs[variant].setSampleRate (sampleRate);
@@ -2434,19 +2441,13 @@ namespace
                 parameters.width = 1.0f;
                 parameters.freezeMode = 0.0f;
                 reverbs[variant].setParameters (parameters);
-                const int size = (int) (sampleRate * 0.25) + 1;
-                preLeft[variant].assign ((size_t) size, 0.0f);
-                preRight[variant].assign ((size_t) size, 0.0f);
-                position[variant] = 0;
-                delaySamples[variant] = 0;
-                toneState[variant][0] = 0.0f;
-                toneState[variant][1] = 0.0f;
-                lfoPhase[variant] = 0.0f;
-                cloudLowState[variant][0] = 0.0f;
-                cloudLowState[variant][1] = 0.0f;
-                cloudHighState[variant][0] = 0.0f;
-                cloudHighState[variant][1] = 0.0f;
+                preLeft[variant].assign ((size_t) preSize, 0.0f);
+                preRight[variant].assign ((size_t) preSize, 0.0f);
+                modLeft[variant].assign ((size_t) modSize, 0.0f);
+                modRight[variant].assign ((size_t) modSize, 0.0f);
             }
+            pitchLeft.assign (4096, 0.0f);
+            pitchRight.assign (4096, 0.0f);
             reset();
         }
 
@@ -2457,16 +2458,30 @@ namespace
                 reverbs[variant].reset();
                 std::fill (preLeft[variant].begin(), preLeft[variant].end(), 0.0f);
                 std::fill (preRight[variant].begin(), preRight[variant].end(), 0.0f);
+                std::fill (modLeft[variant].begin(), modLeft[variant].end(), 0.0f);
+                std::fill (modRight[variant].begin(), modRight[variant].end(), 0.0f);
                 position[variant] = 0;
+                modPosition[variant] = 0;
                 delaySamples[variant] = 0;
                 toneState[variant][0] = 0.0f;
                 toneState[variant][1] = 0.0f;
                 lfoPhase[variant] = 0.0f;
-                cloudLowState[variant][0] = 0.0f;
-                cloudLowState[variant][1] = 0.0f;
-                cloudHighState[variant][0] = 0.0f;
-                cloudHighState[variant][1] = 0.0f;
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    cloudLowState[variant][(size_t) ch].reset();
+                    cloudHighState[variant][(size_t) ch].reset();
+                }
             }
+            std::fill (pitchLeft.begin(), pitchLeft.end(), 0.0f);
+            std::fill (pitchRight.begin(), pitchRight.end(), 0.0f);
+            pitchWrite = 0;
+            pitchPhase = 0.0f;
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                plateMetalState[ch].reset();
+                springResState[ch].reset();
+            }
+            bloomEnv[0] = bloomEnv[1] = 0.0f;
         }
 
         void process (int variant, float* left, float* right, int numSamples,
@@ -2479,23 +2494,23 @@ namespace
 
             float decay = p0;
             float preDelayNorm = 0.0f;
-            float preDelayMaxMs = 250.0f;
+            float preDelayMaxMs = 0.0f;
             float size = 50.0f;
             float dampingKhz = 8.0f;
-            float diffusion = 80.0f;
+            float diffusion = 75.0f;
             float modulation = 0.0f;
-            float metal = 0.0f;
+            float metal = 50.0f;
             float tone = 50.0f;
             float shimmerLevel = 0.0f;
-            float density = 90.0f;
+            float density = 80.0f;
             float modDepth = 0.0f;
-            float lowCut = 120.0f;
+            float lowCut = 200.0f;
             float highCut = 8000.0f;
             float freeze = 0.0f;
-            float bloomTime = 0.0f;
+            float bloomTime = 20.0f;
             float bloomAmount = 50.0f;
             float dwell = 50.0f;
-            float drip = 50.0f;
+            float drip = 0.0f;
             float springResonance = 50.0f;
             float width = 100.0f;
             float mix = 25.0f;
@@ -2503,41 +2518,80 @@ namespace
 
             switch (variant)
             {
-                case 0: // Hall
+                case 0: // Strymon BigSky Hall
                     decay = p0; preDelayNorm = p1; size = p2; dampingKhz = 1.0f + p3 / 100.0f * 15.0f;
                     diffusion = p4; width = p5; mix = p6; preDelayMaxMs = 250.0f;
                     break;
-                case 1: // Plate
+                case 1: // Empress Effects Reverb Plate
                     decay = p0; preDelayNorm = p1; dampingKhz = 1.0f + p2 / 100.0f * 15.0f;
                     diffusion = p3; modulation = p4; metal = p5; width = p6; mix = p7; preDelayMaxMs = 200.0f;
                     break;
-                case 2: // Spring
+                case 2: // Boss FRV-1 '63 Fender Reverb
                     dwell = p0; decay = p1; drip = p2; tone = p3; springResonance = p4; width = p5; mix = p6;
                     break;
-                case 3: // Shimmer
+                case 3: // EarthQuaker Devices Astral Destiny
                     decay = p0; preDelayNorm = p1; pitch = p2; shimmerLevel = p3; tone = p4; diffusion = p5; width = p6; mix = p7; preDelayMaxMs = 250.0f;
                     break;
-                case 4: // Cloud
-                    decay = p0; density = p1; diffusion = p2; modDepth = p3; lowCut = 20.0f + p4 / 100.0f * 980.0f;
-                    highCut = 1000.0f + p5 / 100.0f * 19000.0f; freeze = p6; mix = p7;
+                case 4: // Strymon Cloudburst
+                    decay = p0; density = p1; diffusion = p2; modDepth = p3;
+                    lowCut = 20.0f + p4 / 100.0f * 980.0f; highCut = 1000.0f + p5 / 100.0f * 19000.0f;
+                    freeze = p6; mix = p7;
                     break;
-                case 5: // Bloom
-                    bloomTime = p0; decay = p1; preDelayNorm = p2; bloomAmount = p3; diffusion = p4; modDepth = p5; tone = p6; width = p7; mix = p8; preDelayMaxMs = 5000.0f;
+                case 5: // Strymon BigSky Bloom
+                    bloomTime = p0; decay = p1; preDelayNorm = p2; bloomAmount = p3;
+                    diffusion = p4; modDepth = p5; tone = p6; width = p7; mix = p8; preDelayMaxMs = 500.0f;
                     break;
                 default:
                     break;
             }
 
-            const float roomSize = std::clamp (0.2f + decay / 100.0f * 0.45f + size / 100.0f * 0.25f + density / 100.0f * 0.1f + dwell / 100.0f * 0.1f, 0.1f, 0.99f);
-            float damping = std::clamp (1.0f - dampingKhz / 16.0f, 0.0f, 1.0f);
-            damping = std::clamp (damping * (1.0f - metal / 200.0f), 0.0f, 1.0f);
-            const float wetGainBase = 0.4f + diffusion / 200.0f + drip / 400.0f + shimmerLevel / 200.0f + bloomAmount / 200.0f + density / 400.0f;
-            const float widthAmount = std::clamp (width / 100.0f, 0.0f, 2.0f);
+            float roomSize = 0.1f;
+            float wetGainBase = 1.0f;
+            float damping = 0.35f;
+            switch (variant)
+            {
+                case 0:
+                    roomSize = 0.08f + decay / 100.0f * 0.62f + size / 100.0f * 0.25f + diffusion / 100.0f * 0.07f;
+                    wetGainBase = 0.75f + diffusion / 100.0f * 0.45f + size / 100.0f * 0.25f;
+                    damping = 1.0f - dampingKhz / 16.0f;
+                    break;
+                case 1:
+                    roomSize = 0.12f + decay / 100.0f * 0.66f + diffusion / 100.0f * 0.12f + metal / 100.0f * 0.04f;
+                    wetGainBase = 0.75f + diffusion / 100.0f * 0.45f + metal / 100.0f * 0.15f;
+                    damping = 1.0f - dampingKhz / 16.0f;
+                    break;
+                case 2:
+                    roomSize = 0.12f + decay / 100.0f * 0.64f + dwell / 100.0f * 0.12f + drip / 100.0f * 0.06f;
+                    wetGainBase = 0.35f + dwell / 100.0f * 1.3f + drip / 100.0f * 0.25f;
+                    break;
+                case 3:
+                    roomSize = 0.12f + decay / 100.0f * 0.66f + diffusion / 100.0f * 0.12f + shimmerLevel / 100.0f * 0.04f;
+                    wetGainBase = 0.70f + diffusion / 100.0f * 0.40f + shimmerLevel / 100.0f * 0.20f;
+                    break;
+                case 4:
+                    roomSize = 0.10f + decay / 100.0f * 0.56f + density / 100.0f * 0.20f + diffusion / 100.0f * 0.12f;
+                    wetGainBase = 0.65f + density / 100.0f * 0.45f + diffusion / 100.0f * 0.15f;
+                    break;
+                case 5:
+                    roomSize = 0.10f + decay / 100.0f * 0.64f + diffusion / 100.0f * 0.12f + bloomAmount / 100.0f * 0.05f;
+                    wetGainBase = 0.70f + diffusion / 100.0f * 0.35f + bloomAmount / 100.0f * 0.10f;
+                    break;
+                default:
+                    break;
+            }
+            roomSize = std::clamp (roomSize, 0.05f, 0.97f);
+            damping = std::clamp (damping, 0.0f, 1.0f);
+            wetGainBase = std::clamp (wetGainBase, 0.1f, 2.5f);
+            const float widthAmount = std::clamp (width / 100.0f, 0.0f, 1.0f);
             const float mixAmount = std::clamp (mix / 100.0f, 0.0f, 1.0f);
-            const int delaySamplesTarget = (variant == 5)
-                ? (int) (bloomTime / 100.0f * 5.0f * sampleRate)
-                : (int) (preDelayNorm / 100.0f * preDelayMaxMs / 1000.0f * sampleRate);
-            delaySamples[variant] = std::clamp (delaySamplesTarget, 0, (int) preLeft[variant].size() - 1);
+
+            if (preLeft[variant].empty() || modLeft[variant].empty())
+                return;
+            const int preSize = (int) preLeft[variant].size();
+            const int modSize = (int) modLeft[variant].size();
+
+            const int delaySamplesTarget = (int) (preDelayNorm / 100.0f * preDelayMaxMs / 1000.0f * sampleRate);
+            delaySamples[variant] = std::clamp (delaySamplesTarget, 0, preSize - 1);
 
             juce::Reverb::Parameters parameters;
             parameters.roomSize = roomSize;
@@ -2545,7 +2599,7 @@ namespace
             parameters.wetLevel = 1.0f;
             parameters.dryLevel = 0.0f;
             parameters.width = 1.0f;
-            parameters.freezeMode = freeze > 50.0f ? 1.0f : 0.0f;
+            parameters.freezeMode = (variant == 4 && freeze > 50.0f) ? 1.0f : 0.0f;
             reverbs[variant].setParameters (parameters);
 
             std::array<float, 256> dryLeft {};
@@ -2558,63 +2612,147 @@ namespace
                 dryRight[(size_t) i] = right[i];
             }
 
-            const int bufferSize = (int) preLeft[variant].size();
+            /* Pre-delay and a small left/right offset for stereo spread. */
             for (int i = 0; i < numSamples; ++i)
             {
-                int readPosition = position[variant] - delaySamples[variant];
-                if (readPosition < 0)
-                    readPosition += bufferSize;
-                wetLeft[(size_t) i] = preLeft[variant][(size_t) readPosition];
-                wetRight[(size_t) i] = preRight[variant][(size_t) readPosition];
+                int readL = position[variant] - delaySamples[variant];
+                if (readL < 0) readL += preSize;
+                int readR = readL - 23;
+                if (readR < 0) readR += preSize;
+                wetLeft[(size_t) i] = preLeft[variant][(size_t) readL];
+                wetRight[(size_t) i] = preRight[variant][(size_t) readR];
                 preLeft[variant][(size_t) position[variant]] = left[i];
                 preRight[variant][(size_t) position[variant]] = right[i];
                 position[variant]++;
-                if (position[variant] >= bufferSize)
-                    position[variant] = 0;
+                if (position[variant] >= preSize) position[variant] = 0;
             }
 
             reverbs[variant].processStereo (wetLeft.data(), wetRight.data(), numSamples);
 
-            const float toneCutoff = (tone > 0.0f)
-                ? (1000.0f + tone / 100.0f * 19000.0f)
-                : (lowCut > 0.0f ? highCut : 8000.0f);
-            const float alpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * std::clamp (toneCutoff, 20.0f, 20000.0f) / sampleRate));
-            const float highCutAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * std::clamp (highCut, 1000.0f, 20000.0f) / sampleRate));
-            const float lowCutAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * std::clamp (lowCut, 20.0f, 1000.0f) / sampleRate));
+            const float toneCutoff = (variant == 0 || variant == 1)
+                ? dampingKhz * 1000.0f
+                : (1000.0f + tone / 100.0f * 19000.0f);
+            const float toneAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi
+                * std::clamp (toneCutoff, 20.0f, 20000.0f) / sampleRate));
+            const EqBiquadCoeffs cloudLowCoeffs = makeLowPassEq (lowCut, 0.707, sampleRate);
+            const EqBiquadCoeffs cloudHighCoeffs = makeLowPassEq (highCut, 0.707, sampleRate);
+            const EqBiquadCoeffs metalCoeffs = makePeakEq (2800.0, 5.0, ((double) metal - 50.0) * 0.25, sampleRate);
+            const EqBiquadCoeffs springResCoeffs = makePeakEq (1600.0, 7.0, ((double) springResonance - 50.0) * 0.20, sampleRate);
 
-            const float lfoIncrement = 0.05f + modDepth / 100.0f * 0.3f + modulation / 100.0f * 0.2f;
+            const double pitchSemitones = 12.0 + (double) std::clamp (pitch, 0.0f, 100.0f) / 100.0 * 12.0;
+            const double pitchRatio = std::pow (2.0, pitchSemitones / 12.0);
+            constexpr int pitchWindow = 2048;
+            const float pitchIncrement = (float) ((pitchRatio - 1.0) / (double) pitchWindow);
+            const float shimmerMix = std::clamp (shimmerLevel / 100.0f, 0.0f, 1.0f);
+
+            const float modAmount = variant == 1 ? std::clamp (modulation / 100.0f, 0.0f, 1.0f)
+                : ((variant == 4 || variant == 5) ? std::clamp (modDepth / 100.0f, 0.0f, 1.0f) : 0.0f);
+            const float lfoRate = 0.25f + modAmount * 2.0f;
+            const float lfoIncrement = (float) (2.0 * juce::MathConstants<double>::pi * lfoRate / sampleRate);
+            const float modBaseSamples = (float) (0.006 * sampleRate);
+            const float modDepthSamples = modAmount * (float) (0.004 * sampleRate);
+            const float dripDelaySamples = (float) (0.032 * sampleRate);
+
+            const float bloomAttackTime = 0.02f + std::clamp (bloomTime, 0.0f, 100.0f) / 100.0f * 1.98f;
+            const float bloomAttack = onePoleCoefficient (sampleRate, bloomAttackTime);
+            const float bloomDepth = std::clamp (bloomAmount / 100.0f, 0.0f, 1.0f);
+
+            int modWrite = modPosition[variant];
             for (int i = 0; i < numSamples; ++i)
             {
-                float lfo = std::sin (lfoPhase[variant]);
-                lfoPhase[variant] += lfoIncrement * (float) (1.0 / sampleRate * 2.0 * juce::MathConstants<double>::pi * 2.0);
+                const float lfo = std::sin (lfoPhase[variant]);
+                lfoPhase[variant] += lfoIncrement;
+                if (lfoPhase[variant] > (float) (2.0 * juce::MathConstants<double>::pi))
+                    lfoPhase[variant] -= (float) (2.0 * juce::MathConstants<double>::pi);
 
-                toneState[variant][0] += alpha * (wetLeft[(size_t) i] - toneState[variant][0]);
-                toneState[variant][1] += alpha * (wetRight[(size_t) i] - toneState[variant][1]);
-                float wetL = toneState[variant][0];
-                float wetR = toneState[variant][1];
+                float wetL = wetLeft[(size_t) i];
+                float wetR = wetRight[(size_t) i];
 
-                // High/low cuts for cloud.
-                if (variant == 4)
+                if (variant != 4)
                 {
-                    cloudLowState[variant][0] += lowCutAlpha * (wetL - cloudLowState[variant][0]);
-                    cloudLowState[variant][1] += lowCutAlpha * (wetR - cloudLowState[variant][1]);
-                    cloudHighState[variant][0] += highCutAlpha * (wetL - cloudHighState[variant][0]);
-                    cloudHighState[variant][1] += highCutAlpha * (wetR - cloudHighState[variant][1]);
-                    wetL = cloudHighState[variant][0] - cloudLowState[variant][0];
-                    wetR = cloudHighState[variant][1] - cloudLowState[variant][1];
+                    toneState[variant][0] += toneAlpha * (wetL - toneState[variant][0]);
+                    toneState[variant][1] += toneAlpha * (wetR - toneState[variant][1]);
+                    wetL = toneState[variant][0];
+                    wetR = toneState[variant][1];
+                }
+                else
+                {
+                    const float lowL = cloudLowState[variant][0].process (wetL, cloudLowCoeffs);
+                    const float lowR = cloudLowState[variant][1].process (wetR, cloudLowCoeffs);
+                    const float highL = cloudHighState[variant][0].process (wetL, cloudHighCoeffs);
+                    const float highR = cloudHighState[variant][1].process (wetR, cloudHighCoeffs);
+                    wetL = highL - lowL;
+                    wetR = highR - lowR;
                 }
 
-                float gain = wetGainBase;
-                gain *= (1.0f + 0.2f * lfo * (modulation / 100.0f + modDepth / 100.0f));
-                gain *= (1.0f + 0.1f * (springResonance / 100.0f - 0.5f));
-                gain *= (1.0f + 0.15f * (shimmerLevel / 100.0f) * (1.0f + pitch / 2400.0f));
-                gain *= (1.0f + 0.1f * (bloomAmount / 100.0f));
-                gain = std::clamp (gain, 0.0f, 4.0f);
+                if (variant == 1)
+                {
+                    wetL = plateMetalState[0].process (wetL, metalCoeffs);
+                    wetR = plateMetalState[1].process (wetR, metalCoeffs);
+                }
+                else if (variant == 2)
+                {
+                    wetL = springResState[0].process (wetL, springResCoeffs);
+                    wetR = springResState[1].process (wetR, springResCoeffs);
+                }
 
-                wetL *= gain;
-                wetR *= gain;
+                modLeft[variant][(size_t) modWrite] = wetL;
+                modRight[variant][(size_t) modWrite] = wetR;
+                if (variant == 2 && drip > 0.0f)
+                {
+                    const float dripL = readInterpolated (modLeft[variant], modWrite, dripDelaySamples);
+                    const float dripR = readInterpolated (modRight[variant], modWrite, dripDelaySamples);
+                    const float dripGain = std::clamp (drip / 100.0f, 0.0f, 1.0f) * 0.85f;
+                    wetL += dripGain * dripL;
+                    wetR += dripGain * dripR;
+                }
+                else if (modAmount > 0.001f)
+                {
+                    const float delaySamplesNow = modBaseSamples + modDepthSamples * lfo;
+                    wetL = readInterpolated (modLeft[variant], modWrite, delaySamplesNow);
+                    wetR = readInterpolated (modRight[variant], modWrite, delaySamplesNow);
+                }
+                modWrite++;
+                if (modWrite >= modSize) modWrite = 0;
 
-                // Stereo width.
+                if (variant == 3)
+                {
+                    pitchLeft[(size_t) pitchWrite] = wetL;
+                    pitchRight[(size_t) pitchWrite] = wetR;
+                    float p1 = pitchPhase;
+                    float p2 = p1 + 0.5f;
+                    if (p2 >= 1.0f) p2 -= 1.0f;
+                    const float d1 = (1.0f - p1) * (float) pitchWindow;
+                    const float d2 = (1.0f - p2) * (float) pitchWindow;
+                    const float g1 = std::sin (juce::MathConstants<float>::pi * p1);
+                    const float g2 = std::sin (juce::MathConstants<float>::pi * p2);
+                    const float pitchedL = readInterpolated (pitchLeft, pitchWrite, d1) * g1
+                                           + readInterpolated (pitchLeft, pitchWrite, d2) * g2;
+                    const float pitchedR = readInterpolated (pitchRight, pitchWrite, d1) * g1
+                                           + readInterpolated (pitchRight, pitchWrite, d2) * g2;
+                    wetL = wetL * (1.0f - 0.5f * shimmerMix) + pitchedL * shimmerMix;
+                    wetR = wetR * (1.0f - 0.5f * shimmerMix) + pitchedR * shimmerMix;
+                    pitchWrite++;
+                    if (pitchWrite >= (int) pitchLeft.size()) pitchWrite = 0;
+                    pitchPhase += pitchIncrement;
+                    if (pitchPhase >= 1.0f) pitchPhase -= 1.0f;
+                }
+
+                if (variant == 5)
+                {
+                    const float targetL = std::clamp (std::abs (wetL) * 8.0f, 0.0f, 1.0f);
+                    const float targetR = std::clamp (std::abs (wetR) * 8.0f, 0.0f, 1.0f);
+                    bloomEnv[0] += bloomAttack * (targetL - bloomEnv[0]);
+                    bloomEnv[1] += bloomAttack * (targetR - bloomEnv[1]);
+                    const float gainL = std::clamp (1.0f - bloomDepth * 0.8f * (1.0f - bloomEnv[0]), 0.1f, 1.0f);
+                    const float gainR = std::clamp (1.0f - bloomDepth * 0.8f * (1.0f - bloomEnv[1]), 0.1f, 1.0f);
+                    wetL *= gainL;
+                    wetR *= gainR;
+                }
+
+                wetL *= wetGainBase;
+                wetR *= wetGainBase;
+
                 const float mid = (wetL + wetR) * 0.5f;
                 const float side = (wetL - wetR) * 0.5f * widthAmount;
                 wetL = mid + side;
@@ -2623,20 +2761,44 @@ namespace
                 left[i] = dryLeft[(size_t) i] * (1.0f - mixAmount) + wetL * mixAmount;
                 right[i] = dryRight[(size_t) i] * (1.0f - mixAmount) + wetR * mixAmount;
             }
+            modPosition[variant] = modWrite;
         }
 
     private:
+        static float readInterpolated (const std::vector<float>& buffer, int writePosition, float delaySamples)
+        {
+            const int size = (int) buffer.size();
+            if (size <= 0) return 0.0f;
+            float readPosition = (float) writePosition - delaySamples;
+            while (readPosition < 0.0f) readPosition += (float) size;
+            while (readPosition >= (float) size) readPosition -= (float) size;
+            const int i0 = (int) readPosition;
+            const float fraction = readPosition - (float) i0;
+            const int i1 = i0 + 1 >= size ? 0 : i0 + 1;
+            return buffer[(size_t) i0] * (1.0f - fraction) + buffer[(size_t) i1] * fraction;
+        }
+
         static constexpr int variantCount = 6;
         double sampleRate = 48000.0;
         std::array<juce::Reverb, variantCount> reverbs;
         std::array<std::vector<float>, variantCount> preLeft;
         std::array<std::vector<float>, variantCount> preRight;
+        std::array<std::vector<float>, variantCount> modLeft;
+        std::array<std::vector<float>, variantCount> modRight;
         std::array<int, variantCount> position {};
+        std::array<int, variantCount> modPosition {};
         std::array<int, variantCount> delaySamples {};
         std::array<std::array<float, 2>, variantCount> toneState {};
-        std::array<std::array<float, 2>, variantCount> cloudLowState {};
-        std::array<std::array<float, 2>, variantCount> cloudHighState {};
+        std::array<std::array<EqBiquadState, 2>, variantCount> cloudLowState {};
+        std::array<std::array<EqBiquadState, 2>, variantCount> cloudHighState {};
+        std::array<EqBiquadState, 2> plateMetalState {};
+        std::array<EqBiquadState, 2> springResState {};
         std::array<float, variantCount> lfoPhase {};
+        std::vector<float> pitchLeft;
+        std::vector<float> pitchRight;
+        int pitchWrite = 0;
+        float pitchPhase = 0.0f;
+        float bloomEnv[2] { 0.0f, 0.0f };
     };
 
     //==============================================================================
