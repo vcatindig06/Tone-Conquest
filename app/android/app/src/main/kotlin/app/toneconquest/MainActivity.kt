@@ -2,6 +2,7 @@ package app.toneconquest
 
 import android.Manifest
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,6 +12,10 @@ import android.media.AudioManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.os.Bundle
+import android.os.Debug
+import android.os.SystemClock
+import android.system.Os
+import android.system.OsConstants
 import com.rmsl.juce.Java
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -42,6 +47,8 @@ class MainActivity : FlutterActivity() {
     private var pendingBackingResult: MethodChannel.Result? = null
     private var activeRecordingPath: String? = null
     private val namModelExecutor = Executors.newSingleThreadExecutor()
+    private var lastCpuSampleTicks = 0L
+    private var lastCpuSampleMs = 0L
 
     private val audioDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
@@ -353,6 +360,8 @@ class MainActivity : FlutterActivity() {
                         "takeTubeGainReductionDb" -> result.success(EngineNative.nativeTakeTubeGainReductionDb().toDouble())
                         "takeDigitalGainReductionDb" -> result.success(EngineNative.nativeTakeDigitalGainReductionDb().toDouble())
                         "gateGainReductionDb" -> result.success(EngineNative.nativeGateGainReductionDb().toDouble())
+                        "cpuLoadPercent" -> result.success(cpuLoadPercent())
+                        "memoryUsagePercent" -> result.success(memoryUsagePercent())
 
                         "listPresets" -> result.success(listPresets())
                         "loadPreset" -> result.success(readPreset(requirePresetId(call.argument<String>("id"))))
@@ -387,6 +396,48 @@ class MainActivity : FlutterActivity() {
                     result.error("tone_conquest_error", error.message ?: "Operation failed", null)
                 }
             }
+    }
+
+    /** Process CPU use as a 0..100 share of one core, sampled between calls. */
+    private fun cpuLoadPercent(): Double {
+        return try {
+            val stat = File("/proc/self/stat").readText()
+            val end = stat.lastIndexOf(')')
+            if (end < 0) return 0.0
+            val fields = stat.substring(end + 2).split(' ')
+            val utime = fields.getOrNull(11)?.toLongOrNull() ?: return 0.0
+            val stime = fields.getOrNull(12)?.toLongOrNull() ?: return 0.0
+            val ticks = utime + stime
+            val now = SystemClock.elapsedRealtime()
+            val lastTicks = lastCpuSampleTicks
+            val lastMs = lastCpuSampleMs
+            lastCpuSampleTicks = ticks
+            lastCpuSampleMs = now
+            if (lastMs == 0L || now <= lastMs) return 0.0
+            val clockTicks = Os.sysconf(OsConstants._SC_CLK_TCK).toDouble()
+            if (clockTicks <= 0.0) return 0.0
+            val deltaTicks = (ticks - lastTicks).coerceAtLeast(0L)
+            val deltaSeconds = (now - lastMs) / 1000.0
+            ((deltaTicks / clockTicks) / deltaSeconds * 100.0).coerceIn(0.0, 100.0)
+        } catch (_: Throwable) {
+            0.0
+        }
+    }
+
+    /** App memory use (PSS) as a 0..100 share of total device memory. */
+    private fun memoryUsagePercent(): Double {
+        return try {
+            val info = Debug.MemoryInfo()
+            Debug.getMemoryInfo(info)
+            val manager = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            val deviceInfo = ActivityManager.MemoryInfo()
+            manager?.getMemoryInfo(deviceInfo)
+            val totalKb = deviceInfo.totalMem / 1024.0
+            if (totalKb <= 0.0) return 0.0
+            (info.totalPss / totalKb * 100.0).coerceIn(0.0, 100.0)
+        } catch (_: Throwable) {
+            0.0
+        }
     }
 
     private fun startRecording(result: MethodChannel.Result) {

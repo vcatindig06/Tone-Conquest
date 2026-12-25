@@ -31,7 +31,10 @@ bool _mockBackingTrackPlaying = false;
 bool _mockBackingTrackLoop = true;
 double _mockBackingTrackVolume = 0.8;
 double _mockInputPeak = 0;
+double _mockOutputPeak = 0;
 double _mockFeedbackLevel = 0;
+double _mockCpuLoad = 0;
+double _mockMemoryUsage = 0;
 final List<bool> _mockSafetyLimiterWrites = [];
 int _mockBackingTrackFrames = 0;
 int _mockBackingTrackPosition = 0;
@@ -117,7 +120,10 @@ void main() {
     _mockBackingTrackLoop = true;
     _mockBackingTrackVolume = 0.8;
     _mockInputPeak = 0;
+    _mockOutputPeak = 0;
     _mockFeedbackLevel = 0;
+    _mockCpuLoad = 0;
+    _mockMemoryUsage = 0;
     _mockSafetyLimiterWrites.clear();
     _mockBackingTrackFrames = 0;
     _mockBackingTrackPosition = 0;
@@ -348,9 +354,13 @@ void main() {
         case 'setChainOrder':
           return true;
         case 'takePeakLevel':
-          return 0.0;
+          return _mockOutputPeak;
         case 'takeInputPeakLevel':
           return _mockInputPeak;
+        case 'cpuLoadPercent':
+          return _mockCpuLoad;
+        case 'memoryUsagePercent':
+          return _mockMemoryUsage;
         case 'takeFeedbackLevel':
           return _mockFeedbackLevel;
         case 'setSafetyLimiter':
@@ -3290,6 +3300,52 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     expect(find.text('100% · CLIP'), findsOneWidget);
     expect(find.text('High'), findsOneWidget);
     expect(find.byKey(const ValueKey('safety-warning')), findsOneWidget);
+  });
+
+  testWidgets('header meters show input, output, CPU, and memory',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    _testEngineRunning = true;
+    _mockInputPeak = 0.42;
+    _mockOutputPeak = 0.64;
+    _mockCpuLoad = 31;
+    _mockMemoryUsage = 58;
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await controller.connect();
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byKey(const ValueKey('meter-in')), findsOneWidget);
+    expect(find.byKey(const ValueKey('meter-out')), findsOneWidget);
+    expect(find.byKey(const ValueKey('meter-cpu')), findsOneWidget);
+    expect(find.byKey(const ValueKey('meter-memory')), findsOneWidget);
+    expect(
+      tester.widget<Tooltip>(find.byKey(const ValueKey('meter-in'))).message,
+      'IN 42%',
+    );
+    expect(
+      tester.widget<Tooltip>(find.byKey(const ValueKey('meter-out'))).message,
+      'OUT 64%',
+    );
+    expect(
+      tester.widget<Tooltip>(find.byKey(const ValueKey('meter-cpu'))).message,
+      'CPU 31%',
+    );
+    expect(
+      tester
+          .widget<Tooltip>(find.byKey(const ValueKey('meter-memory')))
+          .message,
+      'MEMORY 58%',
+    );
   });
 
   testWidgets('safety limiter toggle calls the engine and updates state',

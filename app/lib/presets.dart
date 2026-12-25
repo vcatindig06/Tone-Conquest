@@ -1060,6 +1060,8 @@ class ToneController extends ChangeNotifier {
   double _peak = 0;
   double _inputPeak = 0;
   double _feedbackLevel = 0;
+  double _cpuLoad = 0;
+  double _memoryUsage = 0;
   bool _safetyLimiterEnabled = true;
   double _studioGainReductionDb = 0;
   double _opticalGainReductionDb = 0;
@@ -1164,6 +1166,8 @@ class ToneController extends ChangeNotifier {
   double get peak => _peak;
   double get inputPeak => _inputPeak;
   double get feedbackLevel => _feedbackLevel;
+  double get cpuLoad => _cpuLoad;
+  double get memoryUsage => _memoryUsage;
   bool get safetyLimiterEnabled => _safetyLimiterEnabled;
   double get studioGainReductionDb => _studioGainReductionDb;
   double get opticalGainReductionDb => _opticalGainReductionDb;
@@ -2429,6 +2433,8 @@ class ToneController extends ChangeNotifier {
     if (_meterReadPending || !isRunning) return;
     _meterReadPending = true;
     try {
+      final cpuFuture = EngineChannel.cpuLoadPercent();
+      final memoryFuture = EngineChannel.memoryUsagePercent();
       _peak = (await EngineChannel.takePeakLevel()).clamp(0, 1).toDouble();
       _inputPeak = (await EngineChannel.takeInputPeakLevel()).clamp(0, 1).toDouble();
       _feedbackLevel =
@@ -2454,6 +2460,8 @@ class ToneController extends ChangeNotifier {
         _backingTrackPosition = await EngineChannel.backingTrackPositionFrames();
         _backingTrackPlaying = await EngineChannel.backingTrackPlaying();
       }
+      _cpuLoad = await cpuFuture;
+      _memoryUsage = await memoryFuture;
       notifyListeners();
     } finally {
       _meterReadPending = false;

@@ -636,6 +636,26 @@ class EngineChannel {
     }
   }
 
+  static Future<double> cpuLoadPercent() async {
+    try {
+      return (await _channel.invokeMethod<double>('cpuLoadPercent') ?? 0.0)
+          .clamp(0, 100)
+          .toDouble();
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
+  static Future<double> memoryUsagePercent() async {
+    try {
+      return (await _channel.invokeMethod<double>('memoryUsagePercent') ?? 0.0)
+          .clamp(0, 100)
+          .toDouble();
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
   static Future<bool> setSafetyLimiter(bool enabled) async {
     try {
       return await _channel.invokeMethod<bool>('setSafetyLimiter', {

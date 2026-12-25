@@ -376,6 +376,7 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
     final isLandscape = screen.width > screen.height;
     final isWide = screen.width >= 700 || isLandscape;
     final shortLandscape = isLandscape && screen.height < 520;
+    final compactMeters = screen.width < 720;
 
     final onModeChange = (rig.RigMode mode) => setState(() => _rigMode = mode);
     final rigPage = switch (_rigMode) {
@@ -433,6 +434,14 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
                 ),
                 SizedBox(width: shortLandscape ? 6 : 10),
               ],
+              _SystemMeters(
+                input: widget.controller.inputPeak,
+                output: widget.controller.peak,
+                cpu: widget.controller.cpuLoad,
+                memory: widget.controller.memoryUsage,
+                compact: compactMeters,
+              ),
+              SizedBox(width: shortLandscape ? 6 : 10),
               Padding(
                 padding: EdgeInsets.only(right: shortLandscape ? ToneSpacing.dense : ToneSpacing.cardInset),
                 child: Container(
@@ -2790,6 +2799,156 @@ class _EmptyState extends StatelessWidget {
               style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SystemMeters extends StatelessWidget {
+  const _SystemMeters({
+    required this.input,
+    required this.output,
+    required this.cpu,
+    required this.memory,
+    required this.compact,
+  });
+
+  final double input;
+  final double output;
+  final double cpu;
+  final double memory;
+  final bool compact;
+
+  static const Color _hot = Color(0xFFFF8B80);
+
+  static double _unit(double value) =>
+      value.isFinite ? value.clamp(0.0, 1.0).toDouble() : 0.0;
+
+  static String _percent(double value) =>
+      '${(_unit(value) * 100).round()}%';
+
+  @override
+  Widget build(BuildContext context) {
+    final inputFill = _unit(input);
+    final outputFill = _unit(output);
+    final cpuFill = _unit(cpu / 100);
+    final memoryFill = _unit(memory / 100);
+    final width = compact ? 26.0 : 40.0;
+    final gap = compact ? ToneSpacing.xxs : ToneSpacing.tight;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? ToneSpacing.xxs : ToneSpacing.tight,
+        vertical: ToneSpacing.xxs,
+      ),
+      decoration: BoxDecoration(
+        color: _slate1.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(ToneRadii.control),
+        border: Border.all(color: _white.withValues(alpha: 0.08)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _SystemMeter(
+            id: 'in',
+            label: 'IN',
+            width: width,
+            value: inputFill,
+            color: inputFill >= 0.99 ? _hot : _teal,
+            readout: 'IN ${_percent(inputFill)}',
+          ),
+          SizedBox(width: gap),
+          _SystemMeter(
+            id: 'out',
+            label: 'OUT',
+            width: width,
+            value: outputFill,
+            color: outputFill >= 0.99 ? _hot : _teal,
+            readout: 'OUT ${_percent(outputFill)}',
+          ),
+          SizedBox(width: gap),
+          _SystemMeter(
+            id: 'cpu',
+            label: 'CPU',
+            width: width,
+            value: cpuFill,
+            color: cpuFill >= 0.85 ? _hot : _cyan,
+            readout: 'CPU ${_percent(cpuFill)}',
+          ),
+          SizedBox(width: gap),
+          _SystemMeter(
+            id: 'memory',
+            label: 'MEM',
+            width: width,
+            value: memoryFill,
+            color: memoryFill >= 0.9 ? _hot : _cyan,
+            readout: 'MEMORY ${_percent(memoryFill)}',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SystemMeter extends StatelessWidget {
+  const _SystemMeter({
+    required this.id,
+    required this.label,
+    required this.width,
+    required this.value,
+    required this.color,
+    required this.readout,
+  });
+
+  final String id;
+  final String label;
+  final double width;
+  final double value;
+  final Color color;
+  final String readout;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      key: ValueKey('meter-$id'),
+      message: readout,
+      child: Semantics(
+        label: readout,
+        child: SizedBox(
+          width: width,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                label,
+                maxLines: 1,
+                style: const TextStyle(
+                  color: _slate2,
+                  fontSize: ToneTypeScale.micro,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.3,
+                  height: 1.0,
+                ),
+              ),
+              const SizedBox(height: ToneSpacing.nano),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: SizedBox(
+                  height: 4,
+                  child: ColoredBox(
+                    color: const Color(0xFF0B1320),
+                    child: FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: value,
+                      heightFactor: 1,
+                      child: ColoredBox(color: color),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
