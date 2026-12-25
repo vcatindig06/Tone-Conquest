@@ -246,6 +246,11 @@ else()
     target_include_directories(tc_reverb_test PRIVATE src)
     target_link_libraries(tc_reverb_test PRIVATE tc_engine)
 
+    # Delay pedals: every control changes the sound.
+    add_executable(tc_delay_test tests/delay_test.cpp)
+    target_include_directories(tc_delay_test PRIVATE src)
+    target_link_libraries(tc_delay_test PRIVATE tc_engine)
+
     # Focused checks for native audio blocks.
     add_executable(tc_routing_test tests/routing_test.cpp)
     target_include_directories(tc_routing_test PRIVATE src)

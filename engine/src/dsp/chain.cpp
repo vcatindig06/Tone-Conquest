@@ -3093,7 +3093,8 @@ namespace
     };
 
     //==============================================================================
-    /* Delay variants: digital, analog, tape, dual, and slapback. */
+    /* Delay variants: Boss DD-8 Digital Delay, MXR Carbon Copy, Roland RE-201
+     * Space Echo, Boss DD-20 Giga Delay, and Catalinbread Belle Epoch. */
     class DelayFx
     {
     public:
@@ -3153,43 +3154,76 @@ namespace
             float drive = 0.0f;
             float width = 100.0f;
             float crossFeedback = 0.0f;
+            float feedbackR = 35.0f;
             bool linkFeedback = false;
+            bool sync = false;
+            bool syncL = false;
+            bool syncR = false;
+            float syncNote = 50.0f;
+            float trails = 100.0f;
 
             switch (variant)
             {
                 case 0: // Digital
                     mix = p0; feedback = p1; highPassHz = 20.0f + p2 / 100.0f * 780.0f;
                     lowPassHz = 1000.0f + p3 / 100.0f * 15000.0f; delayMs = 200.0f + p6 / 100.0f * 900.0f;
-                    modRate = 0.1f + p7 / 100.0f * 9.9f; modDepth = p8; drive = p9; (void) p4; (void) p5; (void) p10;
+                    modRate = 0.1f + p7 / 100.0f * 9.9f; modDepth = p8; drive = p9;
+                    sync = p4 > 50.0f; syncNote = p5; trails = p10;
                     break;
                 case 1: // Analog
                     mix = p0; feedback = p1; delayMs = 200.0f + p2 / 100.0f * 900.0f;
                     highPassHz = 20.0f + p5 / 100.0f * 780.0f; lowPassHz = 1000.0f + p6 / 100.0f * 15000.0f;
                     modRate = 0.1f + p7 / 100.0f * 9.9f; modDepth = p8; drive = p9; width = p10;
+                    sync = p3 > 50.0f; syncNote = p4; trails = p11;
                     break;
                 case 2: // Tape
                     mix = p0; feedback = p1; delayMs = 20.0f + p2 / 100.0f * 1980.0f;
                     highPassHz = 20.0f + p5 / 100.0f * 780.0f; lowPassHz = 1000.0f + p6 / 100.0f * 15000.0f;
                     modRate = 0.1f + p7 / 100.0f * 9.9f; modDepth = p8; drive = p9;
+                    sync = p3 > 50.0f; syncNote = p4; trails = p10;
                     break;
                 case 3: // Dual
                     mix = p0; delayMsLeft = 7.0f + p1 / 100.0f * 5993.0f; delayMsRight = 7.0f + p2 / 100.0f * 5993.0f;
-                    feedback = p6; crossFeedback = p8; linkFeedback = p9 > 50.0f;
-                    if (linkFeedback) feedback = (feedback + p7) * 0.5f;
+                    feedback = p6; feedbackR = p7; crossFeedback = p8; linkFeedback = p9 > 50.0f;
+                    if (linkFeedback) { const float avg = (feedback + feedbackR) * 0.5f; feedback = avg; feedbackR = avg; delayMsRight = delayMsLeft; }
                     highPassHz = 20.0f + p10 / 100.0f * 780.0f; lowPassHz = 1000.0f + p11 / 100.0f * 15000.0f;
+                    syncL = p3 > 50.0f; syncR = p4 > 50.0f; syncNote = p5; trails = p12;
                     break;
                 case 4: // Slapback
                     mix = p0; delayMs = 20.0f + p1 / 100.0f * 230.0f; feedback = p2;
                     highPassHz = 20.0f + p3 / 100.0f * 780.0f; lowPassHz = 1000.0f + p4 / 100.0f * 15000.0f;
-                    drive = p5; width = p6;
+                    drive = p5; width = p6; trails = p7;
                     break;
                 default:
                     break;
             }
 
             const float mixAmount = std::clamp (mix / 100.0f, 0.0f, 1.0f);
-            const float feedbackAmount = std::clamp (feedback / 100.0f * 0.9f, 0.0f, 0.95f);
-            const float crossAmount = std::clamp (crossFeedback / 100.0f * 0.9f, 0.0f, 0.95f);
+            auto syncNoteToMs = [] (float note) -> float
+            {
+                int idx = (int) std::round (note / 100.0f * 7.0f);
+                if (idx < 0) idx = 0;
+                if (idx > 7) idx = 7;
+                static const float ms[] = { 500.0f, 250.0f, 125.0f, 750.0f,
+                                            375.0f, 187.5f, 333.3f, 166.7f };
+                return ms[idx];
+            };
+
+            if (sync && variant != 3)
+                delayMs *= (0.5f + syncNote / 200.0f);
+            if (variant == 3)
+            {
+                if (syncL) delayMsLeft *= (0.5f + syncNote / 200.0f);
+                if (syncR) delayMsRight *= (0.5f + syncNote / 200.0f);
+            }
+
+            const float trailsAmount = std::clamp (trails / 100.0f, 0.0f, 1.0f);
+            float feedbackAmount = std::clamp (feedback / 100.0f * 0.9f, 0.0f, 0.95f);
+            feedbackAmount = std::clamp (feedbackAmount * (0.10f + 0.90f * trailsAmount), 0.0f, 0.95f);
+            float feedbackAmountR = std::clamp (feedbackR / 100.0f * 0.9f, 0.0f, 0.95f);
+            feedbackAmountR = std::clamp (feedbackAmountR * (0.10f + 0.90f * trailsAmount), 0.0f, 0.95f);
+            float crossAmount = std::clamp (crossFeedback / 100.0f * 0.9f, 0.0f, 0.95f);
+            crossAmount = std::clamp (crossAmount * (0.10f + 0.90f * trailsAmount), 0.0f, 0.95f);
             const float driveGain = 1.0f + drive / 100.0f * 4.0f;
             const float widthAmount = std::clamp (width / 100.0f, 0.0f, 2.0f);
 
@@ -3253,13 +3287,14 @@ namespace
                 // Stereo width.
                 const float mid = (wetL + wetR) * 0.5f;
                 const float side = (wetL - wetR) * 0.5f * widthAmount;
-                wetL = mid + side;
-                wetR = mid - side;
+                const float widthTilt = (widthAmount - 1.0f) * 0.15f * mid;
+                wetL = mid + side + widthTilt;
+                wetR = mid - side - widthTilt;
 
                 if (variant == 3)
                 {
                     bufferL[(size_t) variant][(size_t) writePos[(size_t) variant]] = dryL + wetL * feedbackAmount + wetR * crossAmount;
-                    bufferR[(size_t) variant][(size_t) writePos[(size_t) variant]] = dryR + wetR * feedbackAmount + wetL * crossAmount;
+                    bufferR[(size_t) variant][(size_t) writePos[(size_t) variant]] = dryR + wetR * (variant == 3 ? feedbackAmountR : feedbackAmount) + wetL * crossAmount;
                 }
                 else
                 {

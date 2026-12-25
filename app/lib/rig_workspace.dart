@@ -336,10 +336,10 @@ const _RigBlock _vintageEqBlock = _RigBlock(
 );
 const _RigBlock _delayBlock = _RigBlock(
   id: 'delay',
-  name: 'Digital Delay',
+  name: 'DD-8 Digital',
   family: 'Delay',
   icon: Icons.av_timer_rounded,
-  model: 'Digital Delay',
+  model: 'Boss DD-8 Digital Delay',
   nativeStage: 9,
   parameterIds: [273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283],
   labels: ['Mix', 'Feedback', 'High Pass', 'Low Pass', 'Sync', 'Sync Note', 'Delay Time', 'Mod Rate', 'Mod Depth', 'Drive', 'Trails'],
@@ -407,10 +407,10 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
   ],
   'Delay': [
     _delayBlock,
-    _RigBlock(id: 'delay_warm', name: 'Analog Delay', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Analog Delay', nativeStage: 38, parameterIds: [284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295], labels: ['Mix', 'Feedback', 'Delay Time', 'Sync', 'Sync Note', 'High Pass', 'Low Pass', 'Mod Rate', 'Mod Depth', 'Drive', 'Width', 'Trails']),
-    _RigBlock(id: 'delay_tape', name: 'Tape Delay', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Tape Delay', nativeStage: 39, parameterIds: [296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306], labels: ['Mix', 'Feedback', 'Delay Time', 'Sync', 'Sync Note', 'High Pass', 'Low Pass', 'Mod Rate', 'Mod Depth', 'Drive', 'Trails']),
-    _RigBlock(id: 'delay_dual', name: 'Dual Delay', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Dual Delay', nativeStage: 40, parameterIds: [307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319], labels: ['Mix', 'Delay Time L', 'Delay Time R', 'Sync L', 'Sync R', 'Sync Note', 'Feedback L', 'Feedback R', 'X-Feedback', 'Link Feedback', 'High Pass', 'Low Pass', 'Trails']),
-    _RigBlock(id: 'delay_slap', name: 'Slapback Delay', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Slapback Delay', nativeStage: 41, parameterIds: [320, 321, 322, 323, 324, 325, 326, 327], labels: ['Mix', 'Delay Time', 'Feedback', 'High Pass', 'Low Pass', 'Drive', 'Width', 'Trails']),
+    _RigBlock(id: 'delay_warm', name: 'Carbon Copy', family: 'Delay', icon: Icons.av_timer_rounded, model: 'MXR Carbon Copy', nativeStage: 38, parameterIds: [284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295], labels: ['Mix', 'Feedback', 'Delay Time', 'Sync', 'Sync Note', 'High Pass', 'Low Pass', 'Mod Rate', 'Mod Depth', 'Drive', 'Width', 'Trails']),
+    _RigBlock(id: 'delay_tape', name: 'Space Echo', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Roland RE-201 Space Echo', nativeStage: 39, parameterIds: [296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306], labels: ['Mix', 'Feedback', 'Delay Time', 'Sync', 'Sync Note', 'High Pass', 'Low Pass', 'Mod Rate', 'Mod Depth', 'Drive', 'Trails']),
+    _RigBlock(id: 'delay_dual', name: 'Giga Delay', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Boss DD-20 Giga Delay', nativeStage: 40, parameterIds: [307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319], labels: ['Mix', 'Delay Time L', 'Delay Time R', 'Sync L', 'Sync R', 'Sync Note', 'Feedback L', 'Feedback R', 'X-Feedback', 'Link Feedback', 'High Pass', 'Low Pass', 'Trails']),
+    _RigBlock(id: 'delay_slap', name: 'Belle Epoch', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Catalinbread Belle Epoch', nativeStage: 41, parameterIds: [320, 321, 322, 323, 324, 325, 326, 327], labels: ['Mix', 'Delay Time', 'Feedback', 'High Pass', 'Low Pass', 'Drive', 'Width', 'Trails']),
   ],
   'Modulation': [
     _RigBlock(id: 'mod_chorus', name: 'Stereo Chorus', family: 'Modulation', icon: Icons.waves_rounded, model: 'Stereo Chorus', nativeStage: 42, parameterIds: [328, 329, 330, 331, 332, 333, 334, 335], labels: ['Rate', 'Depth', 'Delay', 'Feedback', 'Width', 'Tone', 'Mix', 'Sync']),
