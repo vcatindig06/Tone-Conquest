@@ -1008,6 +1008,7 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
         id.startsWith('amp_') ||
         id == 'nam_amp' ||
         id.startsWith('cab_');
+    final hasArt = value.art != null;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -1053,29 +1054,32 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
                 splashColor: color.withValues(alpha: 0.24),
                 child: Stack(
                   children: [
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: CustomPaint(
-                          painter: _PedalTilePainter(
-                            color: color,
-                            enabled: value.enabled,
-                            selected: value.selected,
-                            cabinet: isCabinet,
+                    if (!hasArt)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: CustomPaint(
+                            painter: _PedalTilePainter(
+                              color: color,
+                              enabled: value.enabled,
+                              selected: value.selected,
+                              cabinet: isCabinet,
+                            ),
                           ),
                         ),
                       ),
-                    ),
                     Align(
-                      alignment: Alignment(0, isCabinet ? 0.06 : -0.08),
+                      alignment: hasArt
+                          ? Alignment.center
+                          : Alignment(0, isCabinet ? 0.06 : -0.08),
                       child: value.output
                           ? _FadersIcon(
                               color: iconColor,
                               size: widget.size * (isCabinet ? 0.39 : 0.43),
                             )
-                          : (value.art != null
+                          : (hasArt
                               ? SizedBox(
-                                  width: widget.size * (isCabinet ? 0.39 : 0.43),
-                                  height: widget.size * (isCabinet ? 0.39 : 0.43),
+                                  width: widget.size * 0.66,
+                                  height: widget.size * 0.66,
                                   child: value.art,
                                 )
                               : Icon(
