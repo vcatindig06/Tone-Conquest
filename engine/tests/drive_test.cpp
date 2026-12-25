@@ -105,7 +105,40 @@ namespace
         int id;
         const char* name;
         bool outputControl;
+        int toneDirection; // +1: higher control lifts the high end, -1: higher control darkens it, 0: not a tone control
     };
+
+    struct ToneBalance
+    {
+        double high = 0.0;
+        double low = 0.0;
+        double ratio() const { return high / std::max (1e-12, low); }
+    };
+
+    // Measure the energy of the 5 kHz and 9 kHz input tones against the 100 Hz
+    // and 400 Hz tones after the pedal has settled.
+    ToneBalance toneBalance (const std::vector<float>& samples)
+    {
+        const int count = sampleCount - settleSample;
+        auto magnitudeSquared = [&] (double frequency)
+        {
+            const double step = 2.0 * 3.14159265358979323846 * frequency / sampleRate;
+            double real = 0.0;
+            double imaginary = 0.0;
+            for (int i = settleSample; i < sampleCount; ++i)
+            {
+                const double phase = step * (double) i;
+                const double value = (double) samples[(size_t) i];
+                real += value * std::cos (phase);
+                imaginary += value * std::sin (phase);
+            }
+            return (real * real + imaginary * imaginary) / ((double) count * (double) count);
+        };
+        ToneBalance balance;
+        balance.high = magnitudeSquared (5000.0) + magnitudeSquared (9000.0);
+        balance.low = magnitudeSquared (100.0) + magnitudeSquared (400.0);
+        return balance;
+    }
 
     struct Pedal
     {
@@ -155,6 +188,24 @@ namespace
                 std::printf ("  [FAIL: output level did not rise]");
                 failed = true;
             }
+            if (control.toneDirection != 0)
+            {
+                const double lowRatio = toneBalance (low.left).ratio();
+                const double highRatio = toneBalance (high.left).ratio();
+                const bool rises = highRatio > lowRatio * 1.05;
+                const bool falls = highRatio < lowRatio * 0.95;
+                std::printf ("  high/low %8.5f -> %8.5f", lowRatio, highRatio);
+                if (control.toneDirection > 0 && ! rises)
+                {
+                    std::printf ("  [FAIL: high end did not rise]");
+                    failed = true;
+                }
+                if (control.toneDirection < 0 && ! falls)
+                {
+                    std::printf ("  [FAIL: high end did not fall]");
+                    failed = true;
+                }
+            }
             std::printf ("\n");
             if (failed)
                 ++failures;
@@ -171,49 +222,49 @@ int main()
             "Ibanez Tube Screamer TS808 (stage 4, drive)",
             tc::ToneChain::Block::drive,
             { { 8, 40.0f }, { 9, 50.0f }, { 10, 50.0f }, { 134, 50.0f } },
-            { { 8, "Drive", false }, { 9, "Tone", false }, { 10, "Level", true }, { 134, "Mid Push", false } }
+            { { 8, "Drive", false, 0 }, { 9, "Tone", false, 1 }, { 10, "Level", true, 0 }, { 134, "Mid Push", false, 0 } }
         },
         {
             "Klon Centaur (stage 23, goldDrive)",
             tc::ToneChain::Block::goldDrive,
             { { 135, 40.0f }, { 136, 50.0f }, { 137, 50.0f }, { 138, 50.0f }, { 139, 50.0f } },
-            { { 135, "Gain", false }, { 136, "Treble", false }, { 137, "Output", true },
-              { 138, "Clean Blend", false }, { 139, "Headroom", false } }
+            { { 135, "Gain", false, 0 }, { 136, "Treble", false, 1 }, { 137, "Output", true, 0 },
+              { 138, "Clean Blend", false, 0 }, { 139, "Headroom", false, 0 } }
         },
         {
             "Paul Cochrane Timmy Overdrive (stage 24, timmyDrive)",
             tc::ToneChain::Block::timmyDrive,
             { { 140, 40.0f }, { 141, 50.0f }, { 142, 50.0f }, { 143, 50.0f }, { 144, 50.0f } },
-            { { 140, "Drive", false }, { 141, "Tone", false }, { 142, "Presence", false },
-              { 143, "Clipping", false }, { 144, "Level", true } }
+            { { 140, "Drive", false, 0 }, { 141, "Tone", false, 1 }, { 142, "Presence", false, 1 },
+              { 143, "Clipping", false, 0 }, { 144, "Level", true, 0 } }
         },
         {
             "Pro Co RAT 2 (stage 25, ratDrive)",
             tc::ToneChain::Block::ratDrive,
             { { 145, 40.0f }, { 146, 50.0f }, { 147, 50.0f }, { 148, 50.0f } },
-            { { 145, "Distortion", false }, { 146, "Filter", false }, { 147, "Volume", true },
-              { 148, "Clipping", false } }
+            { { 145, "Distortion", false, 0 }, { 146, "Filter", false, -1 }, { 147, "Volume", true, 0 },
+              { 148, "Clipping", false, 0 } }
         },
         {
             "Dallas Arbiter Fuzz Face (stage 26, vintageFuzzDrive)",
             tc::ToneChain::Block::vintageFuzzDrive,
             { { 149, 60.0f }, { 150, 50.0f }, { 151, 50.0f }, { 152, 50.0f }, { 153, 30.0f } },
-            { { 149, "Fuzz", false }, { 150, "Tone", false }, { 151, "Volume", true },
-              { 152, "Bias", false }, { 153, "Cleanup", false } }
+            { { 149, "Fuzz", false, 0 }, { 150, "Tone", false, 1 }, { 151, "Volume", true, 0 },
+              { 152, "Bias", false, 0 }, { 153, "Cleanup", false, 0 } }
         },
         {
             "Electro-Harmonix Big Muff Pi (stage 27, sustainFuzzDrive)",
             tc::ToneChain::Block::sustainFuzzDrive,
             { { 154, 50.0f }, { 155, 50.0f }, { 156, 50.0f }, { 157, 50.0f }, { 158, 50.0f } },
-            { { 154, "Sustain", false }, { 155, "Tone", false }, { 156, "Compression", false },
-              { 157, "Texture", false }, { 158, "Level", true } }
+            { { 154, "Sustain", false, 0 }, { 155, "Tone", false, 1 }, { 156, "Compression", false, 0 },
+              { 157, "Texture", false, 0 }, { 158, "Level", true, 0 } }
         },
         {
             "Xotic RC Booster (stage 28, cleanBoosterDrive)",
             tc::ToneChain::Block::cleanBoosterDrive,
             { { 159, 40.0f }, { 160, 50.0f }, { 161, 50.0f }, { 162, 50.0f }, { 163, 50.0f } },
-            { { 159, "Boost", false }, { 160, "Bass", false }, { 161, "Treble", false },
-              { 162, "Headroom", false }, { 163, "Output", true } }
+            { { 159, "Boost", false, 0 }, { 160, "Bass", false, 0 }, { 161, "Treble", false, 1 },
+              { 162, "Headroom", false, 0 }, { 163, "Output", true, 0 } }
         }
     };
 

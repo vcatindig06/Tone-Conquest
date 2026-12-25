@@ -17,4 +17,6 @@ is not affiliated with any pedal maker named in its model metadata.
 
 The host test `engine/tests/drive_test.cpp` checks every control on every drive
 block. Each control must change the rendered output, and each level control
-must raise the RMS level.
+must raise the RMS level. Each Tone, Treble and Presence control must raise
+the high-end energy relative to the low end when turned up. The RAT Filter is
+a low-pass, so turning it up must lower the high-end energy instead.
