@@ -3472,27 +3472,28 @@ public:
             if (variant == 3) // Tremolo
             {
                 float ph = tremoloPhase[(size_t) variant];
-                auto wave = [waveform, symmetry] (float p) -> float
+                const float phaseOffset = stereoPhase / 180.0f * (float) juce::MathConstants<double>::pi;
+                const float phaseSpread = phaseOffset * 0.5f;
+                const float skew = (symmetry - 50.0f) / 50.0f;
+                auto wave = [waveform, skew] (float p) -> float
                 {
-                    float t = p / (float) (2.0 * juce::MathConstants<double>::pi);
+                    float pd = p + skew * std::sin (p);
+                    float t = pd / (float) (2.0 * juce::MathConstants<double>::pi);
                     while (t < 0.0f) t += 1.0f;
                     while (t >= 1.0f) t -= 1.0f;
-                    if (waveform == 0) return std::sin (p);
+                    if (waveform == 0) return std::sin (pd);
                     if (waveform == 1)
                     {
                         float tri = (t < 0.5f) ? (4.0f * t - 1.0f) : (3.0f - 4.0f * t);
                         return tri;
                     }
-                    return (t < (0.5f * (1.0f + (symmetry - 50.0f) / 50.0f))) ? 1.0f : -1.0f;
+                    return (t < (0.5f * (1.0f + skew * 0.5f))) ? 1.0f : -1.0f;
                 };
-                const float effectiveDepth = depth * (0.5f + symmetry / 200.0f);
-                const float modL = wave (ph);
-                const float phaseOffset = stereoPhase / 180.0f * (float) juce::MathConstants<double>::pi;
-                const float modR = wave (ph + phaseOffset);
-                const float gainL = (1.0f - effectiveDepth / 100.0f) + (effectiveDepth / 100.0f) * (0.5f + 0.5f * modL);
-                const float gainR = (1.0f - effectiveDepth / 100.0f) + (effectiveDepth / 100.0f) * (0.5f + 0.5f * modR);
-                const float leftGain = gainL * (0.9f + 0.1f * stereoPhase / 180.0f);
-                left[i] = inL * leftGain * levelGain;
+                const float modL = wave (ph - phaseSpread);
+                const float modR = wave (ph + phaseSpread);
+                const float gainL = (1.0f - depth / 100.0f) + (depth / 100.0f) * (0.5f + 0.5f * modL);
+                const float gainR = (1.0f - depth / 100.0f) + (depth / 100.0f) * (0.5f + 0.5f * modR);
+                left[i] = inL * gainL * levelGain;
                 right[i] = inR * gainR * levelGain;
                 tremoloPhase[(size_t) variant] = ph + lfoIncrement;
                 if (tremoloPhase[(size_t) variant] > (float) (2.0 * juce::MathConstants<double>::pi))
@@ -3503,18 +3504,23 @@ public:
             if (variant == 2) // Phaser
             {
                 float ph = phaserPhase[(size_t) variant];
-                float lfo = std::sin (ph);
-                float freq = std::clamp (centerHz * (1.0f + (depth / 100.0f) * lfo * 0.5f), 100.0f, 5000.0f);
-                float theta = std::tan ((float) juce::MathConstants<double>::pi * freq / (float) sampleRate);
-                float coeff = (theta - 1.0f) / (theta + 1.0f);
+                float stereoOffset = stereoWidth / 100.0f * (float) juce::MathConstants<double>::pi;
+                float lfoL = std::sin (ph);
+                float lfoR = std::sin (ph + stereoOffset);
+                float freqL = std::clamp (centerHz * (1.0f + (depth / 100.0f) * lfoL * 0.5f), 100.0f, 5000.0f);
+                float freqR = std::clamp (centerHz * (1.0f + (depth / 100.0f) * lfoR * 0.5f), 100.0f, 5000.0f);
+                float thetaL = std::tan ((float) juce::MathConstants<double>::pi * freqL / (float) sampleRate);
+                float thetaR = std::tan ((float) juce::MathConstants<double>::pi * freqR / (float) sampleRate);
+                float coeffL = (thetaL - 1.0f) / (thetaL + 1.0f);
+                float coeffR = (thetaR - 1.0f) / (thetaR + 1.0f);
                 float feedL = inL + feedbackAmount * lastOutL[(size_t) variant];
                 float feedR = inR + feedbackAmount * lastOutR[(size_t) variant];
                 float outL = feedL;
                 float outR = feedR;
                 for (int st = 0; st < stages; ++st)
                 {
-                    float newL = coeff * outL + phaserPrevInL[(size_t) variant][(size_t) st] - coeff * phaserPrevOutL[(size_t) variant][(size_t) st];
-                    float newR = coeff * outR + phaserPrevInR[(size_t) variant][(size_t) st] - coeff * phaserPrevOutR[(size_t) variant][(size_t) st];
+                    float newL = coeffL * outL + phaserPrevInL[(size_t) variant][(size_t) st] - coeffL * phaserPrevOutL[(size_t) variant][(size_t) st];
+                    float newR = coeffR * outR + phaserPrevInR[(size_t) variant][(size_t) st] - coeffR * phaserPrevOutR[(size_t) variant][(size_t) st];
                     phaserPrevInL[(size_t) variant][(size_t) st] = outL;
                     phaserPrevOutL[(size_t) variant][(size_t) st] = newL;
                     phaserPrevInR[(size_t) variant][(size_t) st] = outR;
@@ -3529,7 +3535,6 @@ public:
                 // stereo width mix between channels
                 float mixWetL = wetL * (1.0f - stereoWidth / 200.0f) + wetR * (stereoWidth / 200.0f);
                 float mixWetR = wetR * (1.0f - stereoWidth / 200.0f) + wetL * (stereoWidth / 200.0f);
-                mixWetL *= (0.9f + 0.2f * stereoWidth / 100.0f);
                 left[i] = inL * (1.0f - mixAmount) + mixWetL * mixAmount;
                 right[i] = inR * (1.0f - mixAmount) + mixWetR * mixAmount;
                 phaserPhase[(size_t) variant] = ph + lfoIncrement;
@@ -3560,6 +3565,7 @@ public:
             if (variant == 0) modDepthSamples = (depth / 100.0f) * 0.005f * (float) sampleRate;
             if (variant == 1) modDepthSamples = (depth / 100.0f) * 0.003f * (float) sampleRate;
             if (variant == 4) modDepthSamples = (depth / 100.0f) * 0.01f * (float) sampleRate;
+            if (variant == 4) modDepthSamples *= (0.5f + stereoWidth / 200.0f);
 
             const int baseSamples = std::clamp ((int) (baseDelayMs / 1000.0f * (float) sampleRate), 1, maxSamples - 2);
             float delayPosL = (float) (baseSamples) + lfo * modDepthSamples;
@@ -3610,11 +3616,15 @@ public:
                 wetR = toneStateR[(size_t) variant];
             }
 
-            // Stereo width must reach the left channel even for a mono input.
+            // Stereo width: mid/side scaling so the width control reaches both channels.
             if (variant == 0)
-                wetL *= (0.9f + 0.2f * width / 100.0f);
-            if (variant == 4)
-                wetL *= (0.9f + 0.2f * stereoWidth / 100.0f);
+            {
+                const float w = width / 100.0f;
+                float mid = (wetL + wetR) * 0.5f;
+                float side = (wetL - wetR) * 0.5f * w;
+                wetL = mid + side;
+                wetR = mid - side;
+            }
 
             // mix
             float outL = 0.0f, outR = 0.0f;
