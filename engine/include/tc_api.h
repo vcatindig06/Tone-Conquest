@@ -191,8 +191,8 @@ int tc_engine_set_grid_splitter(const int* splitColumns, const int* mixColumns,
 /* Parameter identifiers are stable across the C/JNI/Dart boundary.
  * Slider values are normalized 0..100; 50 is neutral for tone controls.
  *  0 input gain, 1 gate threshold
- *  2 optical threshold (-42..-6 dB), 3 ratio, 4 attack, 5 release,
- *  6 makeup gain, 7 parallel mix
+ *  2 optical sensitivity (-42..-6 dB), 3 recovery, 4 memory (attack),
+ *  5 low-end reject (HPF), 6 output trim, 7 parallel mix
  *  8 drive gain, 9 drive tone, 10 drive level
  * 11 amp gain (NAM input trim when a NAM model is loaded), 12 bass,
  * 13 mid, 14 treble, 15 presence, 16 amp level (NAM output trim when loaded)
@@ -201,20 +201,17 @@ int tc_engine_set_grid_splitter(const int* splitColumns, const int* mixColumns,
  * 27 delay time, 28 delay feedback, 29 delay mix
  * 30 reverb room, 31 reverb damping, 32 reverb mix
  * 33 master level
- * 34 vintage threshold (-42..-6 dB), 35 ratio, 36 attack, 37 release,
- * 38 vintage makeup gain, 39 vintage parallel mix
- * 40 studio threshold (-42..-6 dB), 41 ratio, 42 attack, 43 release,
- * 44 studio makeup gain, 45 studio parallel mix
- * 46 VCA threshold (-42..-6 dB), 47 ratio (1:1..20:1),
- * 48 attack (0.05..30 ms), 49 release (5..300 ms),
- * 50 VCA makeup gain, 51 VCA parallel mix
- * 52 Tube threshold (-42..-6 dB), 53 base ratio (1.25:1..4.75:1),
- * 54 attack (2..50 ms), 55 release (80..900 ms),
- * 56 makeup gain, 57 parallel mix
- * 58 Digital threshold (-48..-6 dB), 59 ratio (1:1..20:1),
- * 60 attack (0.1..50 ms), 61 release (10..1000 ms),
- * 62 makeup gain (0..18 dB), 63 parallel mix,
- * 64 detector mode (Peak 0 / RMS 100), 65 knee mode (Hard 0 / Soft 100)
+ * 34 vintage sustain (threshold and ratio), 35 pick attack, 36 tone,
+ * 37 color, 38 level, 39 blend
+ * 40 studio threshold (-36..0 dB), 41 ratio, 42 attack, 43 release,
+ * 44 knee, 45 makeup gain, 84 sidechain HPF
+ * 46 VCA clamp (threshold and ratio), 47 punch (attack),
+ * 48 snap (release), 49 max reduction, 50 detector HPF, 51 output
+ * 52 Tube input drive, 53 bias, 54 density (ratio and attack),
+ * 55 bloom (release), 56 harmonics, 57 output
+ * 58 Digital reduction (threshold -48..-6 dB), 59 response (attack),
+ * 60 return (release), 61 ahead (lookahead), 62 hold,
+ * 63 detector (Peak 0 / RMS 100), 64 transient keep, 65 output guard
  * 66 Utility Gate threshold (-72..-22 dB), 67 attack, 68 hold,
  * 69 release, 70 range attenuation (-80..0 dB), 71 hysteresis (2..20 dB)
  * 72 Adaptive Gate base threshold (-72..-22 dB), 73 sensitivity,
@@ -222,7 +219,6 @@ int tc_engine_set_grid_splitter(const int* splitColumns, const int* mixColumns,
  * 78 Sidechain Gate threshold (-80..0 dBFS), 79 sidechain source (Input/External/Internal),
  * 80 detector (Peak/RMS), 81 sidechain filter (20..2000 Hz),
  * 82 attack, 83 release
- * 84 Studio Sidechain HPF
  * 85 Simple Gate attack, 86 hold, 87 release, 88 depth
  * 394 NAM Gain (input trim, -12..+12 dB), 395 Bass, 396 Mid, 397 Treble
  *     (post-capture EQ, each -12..+12 dB)

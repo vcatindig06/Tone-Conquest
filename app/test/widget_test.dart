@@ -1266,18 +1266,18 @@ void main() {
     }
     expect(find.byKey(const ValueKey('fx-chooser-family-Routing')), findsNothing);
     expect(find.byTooltip('Add routing FX'), findsNothing);
-    expect(find.text('Optical Compressor'), findsOneWidget);
-    expect(find.text('Vintage Comp'), findsOneWidget);
-    expect(find.text('Studio Comp'), findsOneWidget);
-    expect(find.text('VCA Comp'), findsOneWidget);
-    expect(find.text('Tube Comp'), findsOneWidget);
-    expect(find.text('Digital Comp'), findsOneWidget);
-    expect(find.text('Gate'), findsOneWidget);
-    expect(find.text('Sidechain Gate'), findsOneWidget);
-    expect(find.text('Utility Gate'), findsOneWidget);
-    expect(find.text('Adaptive Gate'), findsOneWidget);
+    expect(find.text('Diamond Comp'), findsOneWidget);
+    expect(find.text('Dyna Comp'), findsOneWidget);
+    expect(find.text('Empress Comp'), findsOneWidget);
+    expect(find.text('M76 Comp'), findsOneWidget);
+    expect(find.text('PC-2A Comp'), findsOneWidget);
+    expect(find.text('Atlas Comp'), findsOneWidget);
+    expect(find.text('Decimator Gate'), findsOneWidget);
+    expect(find.text('Zuul Gate'), findsOneWidget);
+    expect(find.text('NS-2 Gate'), findsOneWidget);
+    expect(find.text('Sentry Gate'), findsOneWidget);
 
-    await tester.tap(find.text('Digital Comp'));
+    await tester.tap(find.text('Atlas Comp'));
     await tester.pump();
 
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
@@ -1304,7 +1304,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.enabled('gate_utility'), isFalse);
-    await tester.tap(find.text('Utility Gate'));
+    await tester.tap(find.text('NS-2 Gate'));
     await tester.pump();
     expect(find.byKey(const ValueKey('rig-block-gate_utility-0-1')), findsOneWidget);
     expect(controller.enabled('gate'), isFalse);
@@ -1338,7 +1338,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Adaptive Gate'));
+    await tester.tap(find.text('Sentry Gate'));
     await tester.pump();
     expect(find.byKey(const ValueKey('rig-block-gate_adaptive-0-1')), findsOneWidget);
     expect(controller.enabled('gate'), isFalse);
@@ -1369,7 +1369,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Sidechain Gate'));
+    await tester.tap(find.text('Zuul Gate'));
     await tester.pump();
     expect(find.byKey(const ValueKey('rig-block-gate_sidechain-0-1')), findsOneWidget);
     expect(controller.enabled('gate'), isFalse);
@@ -1401,14 +1401,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Utility Gate'));
+    await tester.tap(find.text('NS-2 Gate'));
     await tester.pump();
     expect(controller.enabled('gate_utility'), isTrue);
     expect(controller.enabled('gate'), isFalse);
 
     await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Adaptive Gate'));
+    await tester.tap(find.text('Sentry Gate'));
     await tester.pump();
     expect(controller.enabled('gate_adaptive'), isTrue);
     expect(controller.enabled('gate_utility'), isFalse);
@@ -1416,7 +1416,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sidechain Gate'));
+    await tester.tap(find.text('Zuul Gate'));
     await tester.pump();
     expect(controller.enabled('gate_sidechain'), isTrue);
     expect(controller.enabled('gate_adaptive'), isFalse);
@@ -1425,7 +1425,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Gate'));
+    await tester.tap(find.text('Decimator Gate'));
     await tester.pump();
     expect(controller.enabled('gate'), isTrue);
     expect(controller.enabled('gate_sidechain'), isFalse);
@@ -1445,7 +1445,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor-0-2')));
     await tester.pump();
 
-    expect(find.text('Optical Compressor'), findsOneWidget);
+    expect(find.text('Diamond Compressor CPR-1'), findsOneWidget);
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
     expect(find.text('GAIN REDUCTION'), findsOneWidget);
     for (final label in ['SENSITIVITY', 'RECOVERY', 'MEMORY', 'HPF', 'OUTPUT TRIM']) {
@@ -1548,7 +1548,7 @@ test('loading an older preset keeps newly added Gate variants bypassed', () asyn
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor_vintage-0-3')));
     await tester.pump();
 
-    expect(find.text('Vintage Compressor'), findsOneWidget);
+    expect(find.text('MXR Dyna Comp'), findsOneWidget);
     expect(find.text('NATIVE DSP PARAMETERS'), findsOneWidget);
     for (final label in ['SUSTAIN', 'PICK ATTACK', 'TONE', 'COLOR', 'LEVEL']) {
       expect(find.text(label), findsOneWidget);
@@ -1589,7 +1589,7 @@ test('version-2 presets retain their parameter ids and receive the vintage defau
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor_studio-8-2')));
     await tester.pump();
 
-    expect(find.text('Studio Compressor'), findsOneWidget);
+    expect(find.text('Empress Effects Compressor MkII'), findsOneWidget);
     expect(find.text('GAIN REDUCTION'), findsOneWidget);
     for (final label in ['THRESHOLD', 'RATIO', 'ATTACK', 'RELEASE', 'KNEE']) {
       expect(find.text(label), findsOneWidget);
@@ -1632,7 +1632,7 @@ test('version-3 presets retain existing controls and default the Studio stage by
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor_vca-0-4')));
     await tester.pump();
 
-    expect(find.text('VCA Compressor'), findsOneWidget);
+    expect(find.text('MXR M76 Studio Compressor'), findsOneWidget);
     for (final label in ['CLAMP', 'PUNCH', 'SNAP', 'MAX REDUCTION', 'DETECTOR HPF']) {
       expect(find.text(label), findsOneWidget);
     }
@@ -1672,7 +1672,7 @@ test('version-4 presets retain controls and default VCA bypassed', () {
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor_tube-0-5')));
     await tester.pump();
 
-    expect(find.text('Tube Compressor'), findsOneWidget);
+    expect(find.text('Effectrode PC-2A Tube Compressor'), findsOneWidget);
     for (final label in ['INPUT DRIVE', 'BIAS', 'DENSITY', 'BLOOM', 'HARMONICS']) {
       expect(find.text(label), findsOneWidget);
     }
@@ -1696,7 +1696,7 @@ testWidgets('digital compressor dropdown choices work across parameter pages',
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor_digital-0-6')));
     await tester.pump();
 
-    expect(find.text('Digital Compressor'), findsOneWidget);
+    expect(find.text('Source Audio Atlas Compressor'), findsOneWidget);
     for (final label in ['REDUCTION', 'RESPONSE', 'RETURN', 'AHEAD', 'HOLD']) {
       expect(find.text(label), findsOneWidget);
     }

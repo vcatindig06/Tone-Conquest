@@ -231,6 +231,11 @@ else()
     target_include_directories(tc_drive_test PRIVATE src)
     target_link_libraries(tc_drive_test PRIVATE tc_engine)
 
+    # Compressor and gate pedals: every control changes the sound.
+    add_executable(tc_dynamics_test tests/dynamics_test.cpp)
+    target_include_directories(tc_dynamics_test PRIVATE src)
+    target_link_libraries(tc_dynamics_test PRIVATE tc_engine)
+
     # Focused checks for native audio blocks.
     add_executable(tc_routing_test tests/routing_test.cpp)
     target_include_directories(tc_routing_test PRIVATE src)

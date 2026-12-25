@@ -105,9 +105,10 @@ namespace
     };
 
     //==============================================================================
-    /* Gate with hysteresis: it opens at the threshold and closes 6 dB below it,
-     * so a note that sits near the threshold does not chatter. A gain ramp of
-     * 3 ms attack and 120 ms release keeps the edges soft. */
+    /* ISP Technologies Decimator-style noise gate: a threshold opens the gate
+     * and a soft gain ramp with hold, attack and release keeps the edges quiet.
+     * Depth sets how far the closed gate attenuates. Original code model, not
+     * affiliated with ISP Technologies. */
     class Gate
     {
     public:
@@ -188,8 +189,9 @@ namespace
     };
 
     //==============================================================================
-    /* Utility Gate: conventional peak detector with user-set hysteresis and hold.
-     * Range sets maximum attenuation rather than forcing an abrupt hard mute. */
+    /* BOSS NS-2 Noise Suppressor-style utility gate: a conventional peak
+     * detector with user-set hysteresis, hold and a settable residual floor.
+     * Original code model, not affiliated with BOSS. */
     class UtilityGate
     {
     public:
@@ -278,9 +280,10 @@ namespace
     };
 
     //==============================================================================
-    /* Adaptive Gate: slow RMS noise-floor estimate while closed.
-     * Sensitivity controls the level margin above the measured floor. Floor
-     * tracking rises faster than it falls and freezes on a clearly open note. */
+    /* TC Electronic Sentry Noise Gate-style adaptive gate: a slow RMS noise-floor
+     * estimate runs while closed. Sensitivity sets the margin above the learned
+     * floor, and Noise Learn turns floor tracking on or off. Original code model,
+     * not affiliated with TC Electronic. */
     class AdaptiveGate
     {
     public:
@@ -327,7 +330,6 @@ namespace
             for (int i = 0; i < numSamples; ++i)
             {
                 const float input = data[i];
-                const float power = input * input;
                 const float magnitude = std::abs (input);
                 const float detectorCoefficient = magnitude > envelope
                     ? detectorAttack : detectorRelease;
@@ -335,13 +337,20 @@ namespace
                 const float detectorDb = 20.0f
                     * std::log10 (std::max (envelope, 1.0e-7f));
 
-                const float currentFloorDb = 10.0f
-                    * std::log10 (std::max (noiseFloorPower, 1.0e-12f));
-                if (noiseLearnEnabled && (! open || detectorDb < currentFloorDb + noiseMarginDb + 4.0f))
+                // Learn the floor only while the input is below the user
+                // threshold. A note above the threshold must not be mistaken
+                // for noise, or the gate would raise its threshold above the
+                // note and never open. Noise below the threshold is learned
+                // even if it is holding the gate open, so the gate can close.
+                if (noiseLearnEnabled && detectorDb < thresholdDbBase)
                 {
-                    const float floorCoefficient = power > noiseFloorPower
+                    // Use the detector envelope power, not raw sample power.
+                    // Raw power during a fast pick attack would look like a
+                    // high noise floor before the envelope has caught up.
+                    const float envelopePower = envelope * envelope;
+                    const float floorCoefficient = envelopePower > noiseFloorPower
                         ? floorRise : floorFall;
-                    noiseFloorPower += floorCoefficient * (power - noiseFloorPower);
+                    noiseFloorPower += floorCoefficient * (envelopePower - noiseFloorPower);
                 }
 
                 const float noiseFloorDb = 10.0f
@@ -389,8 +398,10 @@ namespace
     };
 
     //==============================================================================
-    /* Sidechain Gate: internal high-pass detector tap, independent from the
-     * full-band audio path. This does not yet expose an external sidechain input. */
+    /* Fortin Zuul Noise Gate-style keyed gate: a high-pass detector tap is
+     * independent from the full-band audio path, and the source control shifts
+     * the key sensitivity. This model does not yet expose an external key input.
+     * Original code model, not affiliated with Fortin. */
     class SidechainGate
     {
     public:
@@ -495,12 +506,14 @@ namespace
     };
 
     //==============================================================================
-    /* Optical-style compressor.
+    /* Diamond Compressor CPR-1-style optical compressor.
      *
-     * A smoothed peak detector drives a soft-knee static curve. Attack and
-     * release are sample-rate aware, and the wet/dry blend supports parallel
-     * compression. All detector state is owned by the audio thread; process()
-     * does not allocate, lock, or call into the UI.
+     * A smoothed peak detector drives a soft-knee static curve with optical
+     * attack memory and release recovery. Sensitivity sets the threshold,
+     * Low-End Reject is the detector high-pass, Output Trim is makeup gain and
+     * Parallel blends the dry signal. Original code model, not affiliated with
+     * Diamond. All detector state is owned by the audio thread; process() does
+     * not allocate, lock, or call into the UI.
      */
     class OpticalCompressor
     {
@@ -526,7 +539,7 @@ namespace
         {
             const float thresholdDb = -42.0f + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
             const float ratio = 3.0f;
-            const float attackMs = 0.5f + std::clamp (attackValue, 0.0f, 100.0f) * 1.495f;
+            const float attackMs = 0.5f + std::clamp (attackValue, 0.0f, 100.0f) * 0.995f;
             const float releaseMs = 80.0f + std::clamp (ratioValue, 0.0f, 100.0f) * 11.2f;
             const float lowEndHz = 20.0f + std::clamp (releaseValue, 0.0f, 100.0f) * 2.3f;
             const float hpfCoeff = (float) (1.0 - std::exp (-2.0 * 3.141592653589793 * lowEndHz / sampleRate));
@@ -592,15 +605,13 @@ namespace
     };
 
     //==============================================================================
-    /* Vintage-style compressor.
+    /* MXR Dyna Comp-style vintage OTA compressor.
      *
-     * Unlike the optical model's peak detector, this design uses two RMS
-     * detector time constants blended together. The fast path follows picking
-     * dynamics; the slow path supplies program-dependent recovery after a
-     * sustained note. A smoothed gain cell and restrained soft saturation add
-     * a little density without using the optical model's envelope curve.
-     *
-     * All state is prepared ahead of time and remains local to the audio thread.
+     * Two RMS detector time constants are blended for the Dyna Comp's squash
+     * and sustain. Sustain sets both threshold and ratio, Pick Attack sets the
+     * detector attack, Tone shapes the top end, Color adds gentle saturation,
+     * Level sets makeup gain and Blend mixes in the dry signal. Original code
+     * model, not affiliated with MXR.
      */
     class VintageCompressor
     {
@@ -618,6 +629,7 @@ namespace
             appliedGainDb = 0.0f;
             maximumReductionDb = 0.0f;
             blockGainReductionDb = 0.0f;
+            toneState = 0.0f;
         }
 
         void process (float* data, int numSamples,
@@ -625,27 +637,28 @@ namespace
                       float attackValue, float releaseValue,
                       float makeupValue, float mixValue)
         {
-            const float thresholdDb = -42.0f
-                + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
-            const float ratio = 1.0f
-                + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.07f;
-            const float attackMs = 1.0f
-                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.79f;
-            const float releaseMs = 60.0f
-                + std::clamp (attackValue, 0.0f, 100.0f) * 5.0f;
+            const float sustain = std::clamp (thresholdValue, 0.0f, 100.0f);
+            const float thresholdDb = -42.0f + sustain * 0.36f;
+            const float ratio = 2.0f + sustain * 0.08f;
+            const float attackMs = 0.5f
+                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.30f;
+            const float toneCutoffHz = 1200.0f
+                + std::clamp (attackValue, 0.0f, 100.0f) * 68.0f;
+            const float toneAlpha = (float) (1.0 - std::exp (
+                -2.0 * 3.14159265358979323846 * toneCutoffHz / sampleRate));
             const float colorAmount = std::clamp (releaseValue, 0.0f, 100.0f) * 0.01f;
             const float makeupDb = -12.0f + std::clamp (makeupValue, 0.0f, 100.0f) * 0.24f;
             const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.01f;
 
             const float attackCoefficient = onePoleCoefficient (sampleRate, attackMs * 0.001);
-            const float fastReleaseCoefficient = onePoleCoefficient (sampleRate, releaseMs * 0.001);
-            const float slowReleaseCoefficient = onePoleCoefficient (sampleRate, releaseMs * 0.0032);
+            const float fastReleaseCoefficient = onePoleCoefficient (sampleRate, 0.000160);
+            const float slowReleaseCoefficient = onePoleCoefficient (sampleRate, 0.000512);
             const float gainAttackCoefficient = onePoleCoefficient (sampleRate, 0.0035);
-            const float gainReleaseCoefficient = onePoleCoefficient (sampleRate, releaseMs * 0.0012);
+            const float gainReleaseCoefficient = onePoleCoefficient (sampleRate, 0.000192);
 
             constexpr float kneeWidthDb = 9.0f;
             constexpr float halfKneeDb = kneeWidthDb * 0.5f;
-            const float saturationDrive = 1.0f + colorAmount * 0.5f;
+            const float saturationDrive = 1.0f + colorAmount * 8.0f;
             const float compressionSlope = 1.0f - 1.0f / ratio;
             const float makeupGain = decibelsToGain (makeupDb);
 
@@ -695,9 +708,10 @@ namespace
                     * decibelsToGain (appliedGainDb)
                     * makeupGain;
 
-                // Gentle symmetric saturation on the gain-cell output.
+                // Dyna Comp-style colour: unity-gain saturation then a tone roll-off.
                 const float warm = std::tanh (compressed * saturationDrive) / saturationDrive;
-                data[i] = input + (warm - input) * mix;
+                toneState += toneAlpha * (warm - toneState);
+                data[i] = input + (toneState - input) * mix;
             }
 
             blockGainReductionDb = maximumReductionDb;
@@ -715,18 +729,17 @@ namespace
         float appliedGainDb = 0.0f;
         float maximumReductionDb = 0.0f;
         float blockGainReductionDb = 0.0f;
+        float toneState = 0.0f;
     };
 
     //==============================================================================
-    /* VCA-style peak compressor.
+    /* MXR M76 Studio Compressor-style VCA peak compressor.
      *
-     * This model is intentionally tighter than the Optical and Vintage designs:
-     * a fast rectified-peak envelope, a narrow knee, high ratio range and a
-     * separately smoothed VCA control signal. It sits before Drive in the mono
-     * preamp path, so it clamps pick transients before the clipping stages.
-     *
-     * It has no saturation stage; makeup gain and parallel blend are explicit.
-     * Detector and gain state stay on the audio thread.
+     * A fast rectified-peak envelope, narrow knee and separately smoothed VCA
+     * control signal clamp pick transients before the drive stages. Clamp sets
+     * threshold and ratio, Punch sets attack, Snap sets release, Max Reduction
+     * caps gain reduction, Detector HPF filters the detector and Output sets
+     * makeup gain. Original code model, not affiliated with MXR.
      */
     class VCACompressor
     {
@@ -751,15 +764,14 @@ namespace
                       float attackValue, float releaseValue,
                       float makeupValue, float mixValue)
         {
-            const float thresholdDb = -42.0f
-                + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
-            const float ratio = 1.0f
-                + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.19f;
-            const float attackMs = 0.1f
-                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.499f;
-            const float releaseMs = 10.0f
-                + std::clamp (attackValue, 0.0f, 100.0f) * 4.9f;
-            const float maxReductionDb = std::clamp (releaseValue, 0.0f, 100.0f) * 0.24f;
+            const float clampAmount = std::clamp (thresholdValue, 0.0f, 100.0f);
+            const float thresholdDb = -6.0f - clampAmount * 0.40f;
+            const float ratio = 1.5f + clampAmount * 0.16f;
+            const float attackMs = 0.05f
+                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.0295f;
+            const float releaseMs = 5.0f
+                + std::clamp (attackValue, 0.0f, 100.0f) * 2.95f;
+            const float maxReductionDb = std::clamp (releaseValue, 0.0f, 100.0f) * 0.14f;
             const float detectorHpfHz = std::clamp (makeupValue, 0.0f, 100.0f) < 1.0f
                 ? 0.0f : 20.0f + std::clamp (makeupValue, 0.0f, 100.0f) * 2.8f;
             const float hpfCoeff = detectorHpfHz <= 0.0f ? 0.0f :
@@ -843,17 +855,13 @@ namespace
 
     // Need gainReductionDb method in public section; add via separate edit below.
     //==============================================================================
-    /* Tube-style variable-mu-inspired compressor.
+    /* Effectrode PC-2A Tube Compressor-style tube compressor.
      *
-     * The ratio rises gradually with the amount of signal above threshold,
-     * rather than switching to one fixed ratio. Fast and slow RMS paths are
-     * blended for programme-dependent recovery: short peaks return faster,
-     * while sustained notes release more gently.
-     *
-     * A zero-centred asymmetric transfer adds restrained even-order harmonic
-     * content. Subtracting the transfer's zero-input bias keeps silence at
-     * zero, and normalising its small-signal slope avoids a needless level jump.
-     * This is an original DSP model, not a circuit emulation of a specific unit.
+     * The ratio rises gradually with signal above threshold, and fast/slow RMS
+     * paths give programme-dependent recovery. Input Drive is the tube input
+     * stage, Bias shifts the transfer curve, Density sets ratio and attack,
+     * Bloom sets release, Harmonics blends the saturated signal and Output sets
+     * the level. Original code model, not affiliated with Effectrode.
      */
     class TubeCompressor
     {
@@ -2412,28 +2420,13 @@ namespace
     };
 
     //==============================================================================
-    /* Studio VCA-style bus compressor.
+    /* Source Audio Atlas Compressor-style digital compressor.
      *
-     * Feed-forward RMS detection uses the louder of the left/right channel
-     * powers as a linked sidechain. One gain computer and one smoothed gain
-     * cell control both channels, so stereo balance is not pulled toward the
-     * louder side. The clean static curve deliberately avoids the Vintage
-     * model's saturation stage.
-     *
-     * The maximum gain reduction in the current audio block is published for
-     * the UI meter. No allocations, locks, or platform calls occur here.
-     */
-    //==============================================================================
-    /* Digital compressor with selectable peak/RMS detection and hard/soft knee.
-     *
-     * Peak mode tracks pick transients with a rectified envelope. RMS mode uses
-     * a power detector and square-root conversion for average programme level.
-     * Both detectors are maintained continuously so switching modes does not
-     * require allocation or a discontinuous detector reset.
-     *
-     * Hard knee applies the ratio immediately at threshold; soft knee blends
-     * into compression over a six-dB region. This is a clean digital model with
-     * explicit timing, makeup and parallel controls, not a hardware emulation.
+     * Reduction sets the threshold, Response sets attack, Return sets release,
+     * Ahead delays the audio against the detector for lookahead, Hold sets the
+     * hold time, Detector selects peak/RMS/blend, Transient Keep blends the dry
+     * signal back in and Output Guard sets the final safety trim. Original code
+     * model, not affiliated with Source Audio.
      */
     class DigitalCompressor
     {
@@ -2441,6 +2434,7 @@ namespace
         void prepare (double newSampleRate, int)
         {
             sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+            lookaheadBuffer.assign ((size_t) (sampleRate * 0.02) + 2, 0.0f);
             reset();
         }
 
@@ -2453,30 +2447,35 @@ namespace
             lastReductionDb = 0.0f;
             maximumReductionDb = 0.0f;
             blockGainReductionDb = 0.0f;
+            std::fill (lookaheadBuffer.begin(), lookaheadBuffer.end(), 0.0f);
+            lookaheadWrite = 0;
         }
 
         void process (float* data, int numSamples,
-                      float thresholdValue, float ratioValue,
-                      float attackValue, float releaseValue,
-                      float makeupValue, float mixValue,
-                      float detectorModeValue, float kneeModeValue)
+                      float reductionValue, float responseValue,
+                      float returnValue, float aheadValue,
+                      float holdValue, float detectorValue,
+                      float transientKeepValue, float outputGuardValue)
         {
-            const float thresholdDb = -6.0f - std::clamp (thresholdValue, 0.0f, 100.0f) * 1.0f;
-            const float ratio = 4.0f;
-            const float attackMs = std::max (0.1f,
-                0.1f + std::clamp (ratioValue, 0.0f, 100.0f) * 0.999f
-                - std::clamp (releaseValue, 0.0f, 100.0f) * 0.05f);
+            const float thresholdDb = std::clamp (
+                -6.0f - std::clamp (reductionValue, 0.0f, 100.0f), -48.0f, -6.0f);
+            constexpr float ratio = 4.0f;
+            const float attackMs = 0.1f + 30.0f
+                / (1.0f + std::clamp (responseValue, 0.0f, 100.0f) * 0.25f);
             const float releaseMs = 5.0f
-                + std::clamp (attackValue, 0.0f, 100.0f) * 19.95f;
-            const int holdSamples = (int) (std::clamp (makeupValue, 0.0f, 100.0f) * 5.0f * sampleRate / 1000.0f);
-            const float mix = std::clamp (mixValue, 0.0f, 100.0f) * 0.01f;
-            const int detectorMode = detectorModeValue < 25.0f ? 0 : (detectorModeValue < 75.0f ? 1 : 2);
-            const float outputGuardGain =
-                kneeModeValue < 12.5f ? 1.0f :
-                kneeModeValue < 37.5f ? decibelsToGain (-0.3f) :
-                kneeModeValue < 62.5f ? decibelsToGain (-1.0f) :
-                decibelsToGain (-3.0f);
+                + std::clamp (returnValue, 0.0f, 100.0f) * 9.95f;
+            const int holdSamples = (int) (std::clamp (holdValue, 0.0f, 100.0f)
+                * 5.0f * sampleRate / 1000.0f);
+            const float mix = 1.0f - std::clamp (transientKeepValue, 0.0f, 100.0f) * 0.01f;
+            const int detectorMode = detectorValue < 25.0f ? 0
+                : (detectorValue < 75.0f ? 1 : 2);
+            const float outputGuardGain = decibelsToGain (
+                -3.0f * std::clamp (outputGuardValue, 0.0f, 100.0f) * 0.01f);
 
+            const int bufferSize = (int) lookaheadBuffer.size();
+            const int lookaheadSamples = std::clamp (
+                (int) (std::clamp (aheadValue, 0.0f, 100.0f) * 0.05f * 0.001f * sampleRate),
+                0, bufferSize - 1);
 
             const float detectorAttack = onePoleCoefficient (sampleRate, attackMs * 0.001);
             const float detectorRelease = onePoleCoefficient (sampleRate, releaseMs * 0.001);
@@ -2491,6 +2490,14 @@ namespace
             for (int i = 0; i < numSamples; ++i)
             {
                 const float input = data[i];
+                lookaheadBuffer[(size_t) lookaheadWrite] = input;
+                int readIndex = lookaheadWrite - lookaheadSamples;
+                if (readIndex < 0)
+                    readIndex += bufferSize;
+                const float audioInput = lookaheadSamples > 0
+                    ? lookaheadBuffer[(size_t) readIndex] : input;
+                lookaheadWrite = (lookaheadWrite + 1) % bufferSize;
+
                 const float magnitude = std::abs (input);
                 const float inputPower = input * input;
 
@@ -2551,9 +2558,9 @@ namespace
                     : gainRelease;
                 appliedGainDb += gainCoefficient * (targetGainDb - appliedGainDb);
 
-                const float compressed = input
+                const float compressed = audioInput
                     * decibelsToGain (appliedGainDb);
-                data[i] = (input + (compressed - input) * mix) * outputGuardGain;
+                data[i] = (audioInput + (compressed - audioInput) * mix) * outputGuardGain;
             }
 
             blockGainReductionDb = maximumReductionDb;
@@ -2573,8 +2580,20 @@ namespace
         float lastReductionDb = 0.0f;
         float maximumReductionDb = 0.0f;
         float blockGainReductionDb = 0.0f;
+        std::vector<float> lookaheadBuffer;
+        int lookaheadWrite = 0;
     };
 
+    //==============================================================================
+    /* Empress Effects Compressor MkII-style studio bus compressor.
+     *
+     * Feed-forward RMS detection uses the louder of the left/right channel
+     * powers as a linked sidechain. One gain computer and one smoothed gain
+     * cell control both channels, so stereo balance is not pulled toward the
+     * louder side. Threshold, Ratio, Attack, Release, Knee, Makeup Gain and
+     * Sidechain HPF are exposed. Original code model, not affiliated with
+     * Empress Effects.
+     */
     class StudioCompressor
     {
     public:
