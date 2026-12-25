@@ -1995,7 +1995,7 @@ test('version-5 presets retain VCA controls and default Tube bypassed', () {
 
     expect(find.text('Add effect'), findsNothing);
     expect(find.byKey(const ValueKey('rig-block-mod_chorus-8-6')), findsOneWidget);
-    expect(find.byTooltip('Stereo Chorus'), findsOneWidget);
+    expect(find.byTooltip('CE-2 Chorus'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-7')));
     await tester.pumpAndSettle();
