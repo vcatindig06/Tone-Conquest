@@ -221,6 +221,11 @@ else()
     target_include_directories(tc_chain_test PRIVATE src)
     target_link_libraries(tc_chain_test PRIVATE tc_engine)
 
+    # Amp blocks and built-in cab blocks: every control and cab response.
+    add_executable(tc_amp_cab_test tests/amp_cab_test.cpp)
+    target_include_directories(tc_amp_cab_test PRIVATE src)
+    target_link_libraries(tc_amp_cab_test PRIVATE tc_engine)
+
     # Focused checks for native audio blocks.
     add_executable(tc_routing_test tests/routing_test.cpp)
     target_include_directories(tc_routing_test PRIVATE src)

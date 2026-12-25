@@ -142,10 +142,10 @@ int tc_engine_metronome_beat_count(void);
 int tc_engine_set_bypass(int block, int bypassed);
 
 /* Number of native DSP blocks in a chain order. */
-#define TC_BLOCK_COUNT 67
+#define TC_BLOCK_COUNT 68
 
 /* Set the order in which the native blocks process audio. blocks holds
- * TC_BLOCK_COUNT block IDs (0..66), each exactly once. The order takes effect
+ * TC_BLOCK_COUNT block IDs (0..67), each exactly once. The order takes effect
  * on the next audio callback. Call from the UI thread. Returns 0 on success. */
 int tc_engine_set_chain_order(const int* blocks, int count);
 
@@ -228,6 +228,10 @@ int tc_engine_set_grid_splitter(const int* splitColumns, const int* mixColumns,
  *     (post-capture EQ, each -12..+12 dB)
  * 398 NAM Low Cut (20..500 Hz, logarithmic), 399 High Cut (2..20 kHz, logarithmic)
  * 400 NAM Volume (post-capture output, -18..+12 dB)
+ * 401 Orange cab HPF, 402 Orange cab LPF, 403 Orange cab Colour,
+ * 404 Orange cab Speaker Edge, 405 Orange cab Room,
+ * 406..409 Orange cab Mic 1 position/proximity/level/pan,
+ * 410..413 Orange cab Mic 2 position/proximity/level/pan
  * All values are normalized 0..100. NAM neutral gain/EQ is 50; Low Cut 43.1
  * is 80 Hz; High Cut 69.9 is 10 kHz; Volume 60 is 0 dB.
  */

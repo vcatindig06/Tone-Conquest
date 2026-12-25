@@ -249,39 +249,39 @@ const _RigBlock _chimeCabBlock = _RigBlock(
   name: 'Vox AC30 2x12',
   family: 'Cab',
   icon: Icons.speaker_group_rounded,
-  model: 'Vox AC30 Alnico Blue 2x12',
+  model: 'Vox AC30 2x12',
   nativeStage: 20,
   parameterIds: [95, 96, 99, 17, 100, 101, 102, 103, 104, 105, 106, 107],
   labels: ['HPF', 'LPF', 'Room', 'Output', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
 );
 const _RigBlock _americanCabBlock = _RigBlock(
   id: 'cab_american',
-  name: 'Marshall G12M 4x12',
+  name: 'Fender Deluxe 1x12',
   family: 'Cab',
   icon: Icons.speaker_group_rounded,
-  model: 'Marshall 1960AX 4x12 G12M Greenback',
+  model: 'Fender Deluxe 1x12',
   nativeStage: 21,
   parameterIds: [108, 109, 112, 17, 113, 114, 115, 116, 117, 118, 119, 120],
   labels: ['HPF', 'LPF', 'Room', 'Output', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
 );
 const _RigBlock _britishCabBlock = _RigBlock(
   id: 'cab_british',
-  name: 'Fender Deluxe 1x12',
+  name: 'Marshall 1960 4x12',
   family: 'Cab',
   icon: Icons.speaker_group_rounded,
-  model: "Fender '65 Deluxe Reverb 1x12",
+  model: 'Marshall 1960 4x12',
   nativeStage: 22,
   parameterIds: [121, 122, 125, 17, 126, 127, 128, 129, 130, 131, 132, 133],
   labels: ['HPF', 'LPF', 'Room', 'Output', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
 );
 const _RigBlock _orangeCabBlock = _RigBlock(
   id: 'cab_orange',
-  name: 'Orange PPC 2x12',
+  name: 'Orange PPC212V 2x12',
   family: 'Cab',
   icon: Icons.speaker_group_rounded,
-  model: 'Orange PPC212OB 2x12',
-  nativeStage: 20,
-  parameterIds: [95, 96, 99, 17, 100, 101, 102, 103, 104, 105, 106, 107],
+  model: 'Orange PPC212V 2x12 Neo Creamback',
+  nativeStage: 67,
+  parameterIds: [401, 402, 405, 17, 406, 407, 408, 409, 410, 411, 412, 413],
   labels: ['HPF', 'LPF', 'Room', 'Output', 'Mic1 Position', 'Mic1 Proximity', 'Mic1 Level', 'Mic1 Pan', 'Mic2 Position', 'Mic2 Proximity', 'Mic2 Level', 'Mic2 Pan'],
 );
 const _RigBlock _studioCompressorBlock = _RigBlock(

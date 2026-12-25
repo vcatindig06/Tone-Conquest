@@ -657,6 +657,7 @@ class ToneController extends ChangeNotifier {
     'cab_chime',
     'cab_american',
     'cab_british',
+    'cab_orange',
     'eq_parametric',
     'eq_dynamic',
     'eq_tonestack',
@@ -899,6 +900,20 @@ class ToneController extends ChangeNotifier {
     398: 43.1, // NAM Low Cut: 80 Hz
     399: 69.9, // NAM High Cut: 10 kHz
     400: 60, // NAM Volume: 0 dB
+    // Orange PPC212V cab controls.
+    401: 12.5, // HPF
+    402: 33.3, // LPF
+    403: 55, // Colour (engine only)
+    404: 25, // Speaker Edge (engine only)
+    405: 10, // Room
+    406: 50, // Mic 1 Position
+    407: 50, // Mic 1 Proximity
+    408: 50, // Mic 1 Level
+    409: 50, // Mic 1 Pan
+    410: 50, // Mic 2 Position
+    411: 50, // Mic 2 Proximity
+    412: 50, // Mic 2 Level
+    413: 50, // Mic 2 Pan
   };
 
   static List<String?> _chain(List<String> blocks) {
@@ -1928,6 +1943,7 @@ class ToneController extends ChangeNotifier {
     'blend',
     'doubler',
     'nam_amp',
+    'cab_orange',
   ];
 
   int? _nativeBlockIndex(String block) {

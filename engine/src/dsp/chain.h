@@ -32,7 +32,7 @@ namespace tc
         static constexpr int maxBlockSize = 256;
 
         /* Number of native processing blocks (one entry per Block value). */
-        static constexpr int blockCount = 67;
+        static constexpr int blockCount = 68;
 
         /* Every native processing stage has an independent bypass. The host
          * test compares renders with a stage active and bypassed. */
@@ -104,7 +104,8 @@ namespace tc
             phaseDoctor,           // Native phase doctor.
             blend,                 // Native blend utility.
             doubler,               // Native doubler utility.
-            namAmp                  // Independent Neural Amp Modeler stage.
+            namAmp,                 // Independent Neural Amp Modeler stage.
+            orangeCab               // Appended to preserve bypass IDs 0..66.
         };
 
         ToneChain();
@@ -159,7 +160,7 @@ namespace tc
         void activatePendingImpulseResponse();
         bool isImpulseResponseLoaded() const;
 
-        static constexpr int parameterCount = 401;
+        static constexpr int parameterCount = 414;
 
         /* Processes numSamples (at most maxBlockSize).
          *

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -24,6 +25,41 @@ const String _legalNote =
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    yield const LicenseEntryWithLineBreaks(
+      ['Cabinet impulse responses (Vox, Fender, Marshall)'],
+      'IR: CabImpulse by Roger Chen.\n'
+      'The Vox AC30 2x12, Fender Deluxe 1x12 and Marshall 1960 4x12 responses are '
+      'measured SM57 impulse responses from the CabImpulse project: '
+      'https://github.com/DCisHurt/CabImpulse\n'
+      'MIT License\n'
+      'Copyright (c) 2024 Roger Chen\n'
+      'Permission is hereby granted, free of charge, to any person obtaining a copy '
+      'of this software and associated documentation files (the "Software"), to '
+      'deal in the Software without restriction, including without limitation the '
+      'rights to use, copy, modify, merge, publish, distribute, sublicense, and/or '
+      'sell copies of the Software, and to permit persons to whom the Software is '
+      'furnished to do so, subject to the following conditions:\n'
+      'The above copyright notice and this permission notice shall be included in '
+      'all copies or substantial portions of the Software.\n'
+      'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR '
+      'IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, '
+      'FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE '
+      'AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER '
+      'LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, '
+      'OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE '
+      'SOFTWARE.\n'
+      'Changes: converted from 24-bit PCM to 16-bit PCM and embedded in the engine.',
+    );
+    yield const LicenseEntryWithLineBreaks(
+      ['Cabinet impulse response (Orange)'],
+      "IR: Darwin's Cat, darwinscat.com.\n"
+      'The Orange PPC212V 2x12 response is a measured impulse response from the '
+      "Darwin's Cat Orange PPC212V pack (Event Horizon).\n"
+      'Licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/\n'
+      'Changes: converted from 24-bit WAV to 16-bit PCM and embedded in the engine.',
+    );
+  });
   await SystemChrome.setPreferredOrientations(const [
     DeviceOrientation.landscapeLeft,
     DeviceOrientation.landscapeRight,

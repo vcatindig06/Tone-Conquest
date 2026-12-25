@@ -2697,10 +2697,10 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
       null,
     ]);
 
-    expect(order.length, 67);
-    expect(order.toSet().length, 67);
+    expect(order.length, 68);
+    expect(order.toSet().length, 68);
     expect(order.sublist(0, 6), [0, 14, 2, 5, 4, 6]);
-    expect(order.last, 66);
+    expect(order.last, 67);
     expect(order.indexOf(14), lessThan(order.indexOf(1)));
   });
 
@@ -2814,8 +2814,8 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     await tester.pumpAndSettle();
 
     expect(lastOrder, isNotNull);
-    expect(lastOrder!.length, 67);
-    expect(lastOrder!.toSet().length, 67);
+    expect(lastOrder!.length, 68);
+    expect(lastOrder!.toSet().length, 68);
     // Drive was moved from row 0 behind the regular Amp block (native ID 5).
     // Grit Amp (native ID 17) is not part of this seeded chain.
     expect(lastOrder!.indexOf(4), greaterThan(lastOrder!.indexOf(5)));
