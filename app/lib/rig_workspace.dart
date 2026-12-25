@@ -420,9 +420,9 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _RigBlock(id: 'mod_vibrato', name: 'VB-2 Vibrato', family: 'Modulation', icon: Icons.waves_rounded, model: 'Boss VB-2 Vibrato', nativeStage: 46, parameterIds: [359, 360, 361, 362, 363, 364, 365], labels: ['Rate', 'Pitch Depth', 'Waveform', 'Stereo Width', 'Tone', 'Mix', 'Sync']),
   ],
   'Pitch': [
-    _RigBlock(id: 'pitch_octave', name: 'Octaver', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Octaver', nativeStage: 47, parameterIds: [366, 367, 368, 369, 370], labels: ['Dry', 'Sub Octave', 'Octave Up', 'Octave -2', 'Tone']),
-    _RigBlock(id: 'pitch_chromatic', name: 'Pitch Shifter', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Pitch Shifter', nativeStage: 48, parameterIds: [371, 372, 373, 374, 375], labels: ['Pitch', 'Fine Tune', 'Mode', 'Mix', 'Level']),
-    _RigBlock(id: 'pitch_expression', name: 'Whammy', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Whammy', nativeStage: 49, parameterIds: [376, 377, 378, 379, 380, 381], labels: ['Heel Pitch', 'Toe Pitch', 'Pedal Position', 'Mix', 'Level', 'Pedal Curve']),
+    _RigBlock(id: 'pitch_octave', name: 'OC-2 Octaver', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Boss OC-2 Octaver', nativeStage: 47, parameterIds: [366, 367, 368, 369, 370], labels: ['Dry', 'Sub Octave', 'Octave Up', 'Octave -2', 'Tone']),
+    _RigBlock(id: 'pitch_chromatic', name: 'PS-6 Harmonist', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Boss PS-6 Harmonist', nativeStage: 48, parameterIds: [371, 372, 373, 374, 375], labels: ['Pitch', 'Fine Tune', 'Mode', 'Mix', 'Level']),
+    _RigBlock(id: 'pitch_expression', name: 'Whammy', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Digitech Whammy', nativeStage: 49, parameterIds: [376, 377, 378, 379, 380, 381], labels: ['Heel Pitch', 'Toe Pitch', 'Pedal Position', 'Mix', 'Level', 'Pedal Curve']),
   ],
   'Utility': [
     _RigBlock(id: 'volume', name: 'Volume', family: 'Utility', icon: Icons.volume_up_rounded, model: 'Volume', nativeStage: 61, parameterIds: [382], labels: ['Volume']),

@@ -256,6 +256,10 @@ else()
     target_include_directories(tc_modulation_test PRIVATE src)
     target_link_libraries(tc_modulation_test PRIVATE tc_engine)
 
+    add_executable(tc_pitch_test tests/pitch_test.cpp)
+    target_include_directories(tc_pitch_test PRIVATE src)
+    target_link_libraries(tc_pitch_test PRIVATE tc_engine)
+
     # Focused checks for native audio blocks.
     add_executable(tc_routing_test tests/routing_test.cpp)
     target_include_directories(tc_routing_test PRIVATE src)

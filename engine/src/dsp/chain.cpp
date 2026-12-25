@@ -3675,6 +3675,7 @@ private:
     //==============================================================================
     /* Modulation variants: Boss CE-2 Chorus, Electro-Harmonix Electric Mistress,
      * MXR Phase 90, Demeter Tremulator, and Boss VB-2 Vibrato. */
+    /* Pitch variants: Boss OC-2 Octaver, Boss PS-6 Harmonist, and Digitech Whammy. */
     /* Pitch effects: Octaver, Pitch Shifter, Whammy. Three variants sharing one
      * class, like DelayFx and ModulationFx. */
     class PitchFx
@@ -3811,6 +3812,8 @@ private:
                 bufferR[(size_t) variant][(size_t) wp] = inR;
 
                 float mod = std::sin (ph) * depthSamples;
+                if (! polyMode)
+                    mod = -mod;
                 float readPos = (float) (wp - delaySamples) + mod;
                 while (readPos < 0.0f) readPos += (float) maxSamples;
                 while (readPos >= (float) maxSamples) readPos -= (float) maxSamples;
