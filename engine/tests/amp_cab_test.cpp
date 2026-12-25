@@ -177,6 +177,13 @@ namespace
                 failed = true;
             }
 
+            const bool outputControl = control.id == 16 || control.id == 94;
+            if (outputControl && high.metrics.rms <= low.metrics.rms * 1.15)
+            {
+                std::printf ("  [FAIL: output level did not rise]");
+                failed = true;
+            }
+
             if (control.band >= 0)
             {
                 const double lowAmplitude = low.metrics.amplitude[(size_t) control.band];
@@ -272,7 +279,7 @@ int main()
     };
     std::vector<Control> cleanControls = ampCommon;
     cleanControls.push_back ({ 89, "Bright", 2, true });
-    testBlock ("Clean Amp (stage 5)", tc::ToneChain::Block::amp, cleanBase, cleanControls, input);
+    testBlock ("Fender Twin Reverb (stage 5)", tc::ToneChain::Block::amp, cleanBase, cleanControls, input);
 
     std::vector<std::pair<int, float>> gritBase = {
         { 11, 20.0f }, { 12, 50.0f }, { 13, 50.0f }, { 14, 50.0f },
@@ -281,7 +288,7 @@ int main()
     std::vector<Control> gritControls = ampCommon;
     gritControls.push_back ({ 90, "Sag", -1, false });
     gritControls.push_back ({ 91, "Breakup", -1, false });
-    testBlock ("Grit Amp (stage 17)", tc::ToneChain::Block::gritAmp, gritBase, gritControls, input);
+    testBlock ("Matchless DC-30 (stage 17)", tc::ToneChain::Block::gritAmp, gritBase, gritControls, input);
 
     std::vector<std::pair<int, float>> odBase = {
         { 11, 20.0f }, { 12, 50.0f }, { 13, 50.0f }, { 14, 50.0f },
@@ -290,7 +297,7 @@ int main()
     std::vector<Control> odControls = ampCommon;
     odControls.push_back ({ 92, "Resonance", 1, true });
     odControls.push_back ({ 93, "Tight", 0, false });
-    testBlock ("OD Amp (stage 18)", tc::ToneChain::Block::odAmp, odBase, odControls, input);
+    testBlock ("Vox AC30 (stage 18)", tc::ToneChain::Block::odAmp, odBase, odControls, input);
 
     std::vector<std::pair<int, float>> leadBase = {
         { 11, 20.0f }, { 12, 50.0f }, { 13, 50.0f }, { 14, 50.0f },
@@ -299,7 +306,40 @@ int main()
     std::vector<Control> leadControls = ampCommon;
     leadControls.push_back ({ 92, "Resonance", 1, true });
     leadControls.push_back ({ 94, "Lead Boost", -1, false });
-    testBlock ("Lead Amp (stage 19)", tc::ToneChain::Block::leadAmp, leadBase, leadControls, input);
+    testBlock ("Soldano SLO-100 (stage 19)", tc::ToneChain::Block::leadAmp, leadBase, leadControls, input);
+
+    std::printf ("\n=== Amp model comparison ===\n");
+    const Result twin = render (tc::ToneChain::Block::amp, cleanBase, input);
+    const Result matchless = render (tc::ToneChain::Block::gritAmp, gritBase, input);
+    const Result vox = render (tc::ToneChain::Block::odAmp, odBase, input);
+    const Result soldano = render (tc::ToneChain::Block::leadAmp, leadBase, input);
+    const Result* amps[] = { &twin, &matchless, &vox, &soldano };
+    const char* ampNames[] = {
+        "Fender Twin Reverb (stage 5)", "Matchless DC-30 (stage 17)",
+        "Vox AC30 (stage 18)", "Soldano SLO-100 (stage 19)" };
+    for (int i = 0; i < 4; ++i)
+    {
+        std::printf ("  %-30s RMS %.5f\n", ampNames[i], amps[i]->metrics.rms);
+        if (amps[i]->metrics.rms < 0.005)
+        {
+            std::printf ("  [FAIL: amp is silent]\n");
+            ++failures;
+        }
+    }
+    for (int a = 0; a < 4; ++a)
+    {
+        for (int b = a + 1; b < 4; ++b)
+        {
+            const double difference = differenceRatio (amps[a]->left, amps[b]->left);
+            std::printf ("  Difference %s / %s: %.2f%%\n", ampNames[a], ampNames[b],
+                         difference * 100.0);
+            if (difference < 0.01)
+            {
+                std::printf ("  [FAIL: two amp models produce the same response]\n");
+                ++failures;
+            }
+        }
+    }
 
     std::vector<std::pair<int, float>> chimeBase = { { 17, 65.0f } };
     for (int id = 95; id <= 107; ++id)

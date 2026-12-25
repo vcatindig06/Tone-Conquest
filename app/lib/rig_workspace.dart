@@ -226,10 +226,10 @@ const _RigBlock _driveBlock = _RigBlock(
 );
 const _RigBlock _ampBlock = _RigBlock(
   id: 'amp',
-  name: 'Clean Amp',
+  name: 'Twin Reverb',
   family: 'Amp',
   icon: Icons.speaker_rounded,
-  model: 'Clean Amp',
+  model: 'Fender Twin Reverb',
   nativeStage: 5,
   parameterIds: [11, 12, 13, 14, 15, 89, 16],
   labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Bright', 'Master'],
@@ -371,9 +371,9 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
   ],
   'Amp': [
     _ampBlock,
-    _RigBlock(id: 'amp_edge', name: 'Grit Amp', family: 'Amp', icon: Icons.speaker_rounded, model: 'Edge-of-breakup amp', nativeStage: 17, parameterIds: [11, 12, 13, 14, 15, 90, 91, 16], labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Sag', 'Breakup', 'Master']),
-    _RigBlock(id: 'amp_overdrive', name: 'OD Amp', family: 'Amp', icon: Icons.speaker_rounded, model: 'Overdriven amp', nativeStage: 18, parameterIds: [11, 12, 13, 14, 15, 92, 93, 16], labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Resonance', 'Tight', 'Master']),
-    _RigBlock(id: 'amp_lead', name: 'Lead Amp', family: 'Amp', icon: Icons.speaker_rounded, model: 'Lead amp', nativeStage: 19, parameterIds: [11, 12, 13, 14, 15, 92, 94, 16], labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Resonance', 'Lead Boost', 'Master']),
+    _RigBlock(id: 'amp_edge', name: 'Matchless DC-30', family: 'Amp', icon: Icons.speaker_rounded, model: 'Matchless DC-30', nativeStage: 17, parameterIds: [11, 12, 13, 14, 15, 90, 91, 16], labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Sag', 'Breakup', 'Master']),
+    _RigBlock(id: 'amp_overdrive', name: 'AC30 OD', family: 'Amp', icon: Icons.speaker_rounded, model: 'Vox AC30', nativeStage: 18, parameterIds: [11, 12, 13, 14, 15, 92, 93, 16], labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Resonance', 'Tight', 'Master']),
+    _RigBlock(id: 'amp_lead', name: 'SLO-100 Lead', family: 'Amp', icon: Icons.speaker_rounded, model: 'Soldano SLO-100', nativeStage: 19, parameterIds: [11, 12, 13, 14, 15, 92, 94, 16], labels: ['Gain', 'Bass', 'Mid', 'Treble', 'Presence', 'Resonance', 'Lead Boost', 'Master']),
   ],
   'Cab': [
     _chimeCabBlock,

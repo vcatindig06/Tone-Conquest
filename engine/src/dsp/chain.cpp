@@ -1407,9 +1407,10 @@ namespace
     };
 
     //==============================================================================
-    /* Built-in clean amp: a soft-clipping input stage and a four-band tone
-     * stack, at 2x the device rate. This is our own model; it carries no brand
-     * name and is also the fallback when a .nam file will not load. */
+    /* Fender Twin Reverb-style clean amp: high headroom with a gentle tube
+     * stage, scooped Fender tone stack and a bright switch that lifts treble and
+     * presence. Also the fallback when a .nam file will not load. Original code
+     * model, not affiliated with Fender. */
     class CleanAmp
     {
     public:
@@ -1451,17 +1452,18 @@ namespace
                 return decibelsToGain ((std::clamp (value, 0.0f, 100.0f) - 50.0f) * 0.24f);
             };
 
-            const float bassGain = dbGain (bassValue);
-            const float midGain = dbGain (midValue);
-            const float brightOn = std::clamp (brightValue, 0.0f, 100.0f) >= 50.0f ? 2.0f : 1.0f;
-            const float trebleGain = dbGain (trebleValue) * brightOn;
-            const float presenceGain = dbGain (presenceValue) * brightOn;
-            const float inputGain = 0.8f + std::clamp (gainValue, 0.0f, 100.0f) * 0.04f;
+            const float bright = std::clamp (brightValue, 0.0f, 100.0f) * 0.01f;
+            const float bassGain = dbGain (bassValue) * 1.05f;
+            const float midGain = dbGain (midValue) * 0.86f;
+            const float trebleGain = dbGain (trebleValue) * (1.0f + bright * 1.10f);
+            const float presenceGain = dbGain (presenceValue) * (1.0f + bright * 0.90f);
+            const float inputGain = 0.65f + std::clamp (gainValue, 0.0f, 100.0f) * 0.045f;
             const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 65.0f;
 
             for (int i = 0; i < count; ++i)
             {
-                const float driven = std::tanh (samples[i] * inputGain);
+                const float x = samples[i] * inputGain;
+                const float driven = std::tanh (x * 0.90f) + 0.03f * std::tanh (x * 2.0f);
                 low120 += a120 * (driven - low120);
                 mid750 += a750 * (driven - mid750);
                 high6000 += a6000 * (driven - high6000);
@@ -1485,7 +1487,9 @@ namespace
     };
 
     //==============================================================================
-    /* Grit Amp: edge-of-breakup amp with sag and breakup controls. */
+    /* Matchless DC-30-style edge-of-breakup amp: EL84 asymmetric clipping,
+     * chimey top end and a dynamic power-supply sag compressor. Original code
+     * model, not affiliated with Matchless. */
     class GritAmp
     {
     public:
@@ -1495,12 +1499,14 @@ namespace
             oversampling = std::make_unique<juce::dsp::Oversampling<float>> (1, 1, juce::dsp::Oversampling<float>::FilterType::filterHalfBandPolyphaseIIR, true);
             oversampling->initProcessing ((size_t) maxBlockSize);
             low120 = mid750 = high6000 = 0.0f;
+            sagEnvelope = 0.0f;
             reset();
         }
         void reset()
         {
             if (oversampling != nullptr) oversampling->reset();
             low120 = mid750 = high6000 = 0.0f;
+            sagEnvelope = 0.0f;
         }
         void process (float* data, int numSamples,
                       float gainValue, float bassValue, float midValue,
@@ -1517,17 +1523,27 @@ namespace
             const float a750 = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 750.0 / rate));
             const float a6000 = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 6000.0 / rate));
             const auto dbGain = [] (float value) { return decibelsToGain ((std::clamp (value, 0.0f, 100.0f) - 50.0f) * 0.24f); };
-            const float bassGain = dbGain (bassValue);
-            const float midGain = dbGain (midValue);
-            const float trebleGain = dbGain (trebleValue);
+            const float bassGain = dbGain (bassValue) * 1.02f;
+            const float midGain = dbGain (midValue) * 0.94f;
+            const float trebleGain = dbGain (trebleValue) * 1.05f;
             const float presenceGain = dbGain (presenceValue);
-            const float breakupDrive = 1.0f + std::clamp (breakupValue, 0.0f, 100.0f) * 0.08f;
-            const float inputGain = 0.8f + std::clamp (gainValue, 0.0f, 100.0f) * 0.04f + std::clamp (breakupValue, 0.0f, 100.0f) * 0.03f;
-            const float sagAmount = std::clamp (sagValue, 0.0f, 100.0f) / 100.0f;
-            const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 65.0f * (1.0f - sagAmount * 0.35f);
+            const float breakup = std::clamp (breakupValue, 0.0f, 100.0f) * 0.01f;
+            const float breakupDrive = 1.0f + breakup * 1.80f;
+            const float inputGain = 0.80f + std::clamp (gainValue, 0.0f, 100.0f) * 0.05f;
+            const float sagAmount = std::clamp (sagValue, 0.0f, 100.0f) * 0.01f;
+            const float sagAttack = onePoleCoefficient (rate, 0.006);
+            const float sagRelease = onePoleCoefficient (rate, 0.180);
+            const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 65.0f;
             for (int i = 0; i < count; ++i)
             {
-                const float driven = std::tanh (samples[i] * inputGain * breakupDrive);
+                const float x = samples[i] * inputGain * breakupDrive;
+                const float clipped = x >= 0.0f
+                    ? std::tanh (x * 1.15f)
+                    : std::tanh (x * 0.80f) * 0.90f;
+                const float magnitude = std::abs (clipped);
+                const float sagCoefficient = magnitude > sagEnvelope ? sagAttack : sagRelease;
+                sagEnvelope += sagCoefficient * (magnitude - sagEnvelope);
+                const float driven = clipped / (1.0f + sagAmount * sagEnvelope * 2.5f);
                 low120 += a120 * (driven - low120);
                 mid750 += a750 * (driven - mid750);
                 high6000 += a6000 * (driven - high6000);
@@ -1544,11 +1560,13 @@ namespace
     private:
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
         double sampleRate = 48000.0;
-        float low120 = 0.0f, mid750 = 0.0f, high6000 = 0.0f;
+        float low120 = 0.0f, mid750 = 0.0f, high6000 = 0.0f, sagEnvelope = 0.0f;
     };
 
     //==============================================================================
-    /* OD Amp: overdriven amp with resonance and tight controls. */
+    /* Vox AC30 Top Boost-style overdrive amp: tight low-end cut, mid-focused
+     * resonance and asymmetrical EL84 clipping into a chimey tone stack.
+     * Original code model, not affiliated with Vox. */
     class ODAmp
     {
     public:
@@ -1586,16 +1604,20 @@ namespace
             const auto dbGain = [] (float value) { return decibelsToGain ((std::clamp (value, 0.0f, 100.0f) - 50.0f) * 0.24f); };
             const float resonanceBoost = 1.0f + std::clamp (resonanceValue, 0.0f, 100.0f) * 0.015f;
             const float bassGain = dbGain (bassValue);
-            const float midGain = dbGain (midValue) * resonanceBoost;
-            const float trebleGain = dbGain (trebleValue);
+            const float midGain = dbGain (midValue) * resonanceBoost * 1.06f;
+            const float trebleGain = dbGain (trebleValue) * 1.04f;
             const float presenceGain = dbGain (presenceValue);
-            const float inputGain = 1.2f + std::clamp (gainValue, 0.0f, 100.0f) * 0.06f;
+            const float inputGain = 1.6f + std::clamp (gainValue, 0.0f, 100.0f) * 0.08f;
             const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 65.0f;
             for (int i = 0; i < count; ++i)
             {
                 tightState += tightAlpha * (samples[i] - tightState);
                 const float tighted = samples[i] - tightState;
-                const float driven = std::tanh (tighted * inputGain);
+                const float x = tighted * inputGain;
+                const float stage = x >= 0.0f
+                    ? std::tanh (x * 1.10f)
+                    : std::tanh (x * 0.72f) * 0.92f;
+                const float driven = std::tanh (stage * 1.25f + 0.04f * x);
                 low120 += a120 * (driven - low120);
                 mid750 += a750 * (driven - mid750);
                 high6000 += a6000 * (driven - high6000);
@@ -1616,7 +1638,9 @@ namespace
     };
 
     //==============================================================================
-    /* Lead Amp: lead amp with resonance and lead boost. */
+    /* Soldano SLO-100-style lead amp: cascaded high-gain stages, asymmetric
+     * cold clipping, mid-focused resonance and an output lead boost. Original
+     * code model, not affiliated with Soldano. */
     class LeadAmp
     {
     public:
@@ -1649,16 +1673,23 @@ namespace
             const float a6000 = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 6000.0 / rate));
             const auto dbGain = [] (float value) { return decibelsToGain ((std::clamp (value, 0.0f, 100.0f) - 50.0f) * 0.24f); };
             const float resonanceBoost = 1.0f + std::clamp (resonanceValue, 0.0f, 100.0f) * 0.015f;
-            const float bassGain = dbGain (bassValue);
-            const float midGain = dbGain (midValue) * resonanceBoost;
-            const float trebleGain = dbGain (trebleValue);
+            const float bassGain = dbGain (bassValue) * 1.04f;
+            const float midGain = dbGain (midValue) * resonanceBoost * 0.92f;
+            const float trebleGain = dbGain (trebleValue) * 1.04f;
             const float presenceGain = dbGain (presenceValue);
-            const float inputGain = 1.4f + std::clamp (gainValue, 0.0f, 100.0f) * 0.07f;
+            const float inputGain = 2.2f + std::clamp (gainValue, 0.0f, 100.0f) * 0.11f;
+            const float leadDrive = 1.0f + std::clamp (leadBoostValue, 0.0f, 100.0f) * 0.02f;
             const float leadBoostGain = decibelsToGain (std::clamp (leadBoostValue, 0.0f, 100.0f) * 0.12f);
-            const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 60.0f * leadBoostGain;
+            const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 60.0f * leadBoostGain * 0.12f;
             for (int i = 0; i < count; ++i)
             {
-                const float driven = std::tanh (samples[i] * inputGain);
+                const float x = samples[i] * inputGain * leadDrive;
+                const float stage1 = std::tanh (x);
+                const float stage2 = std::tanh (stage1 * 2.40f);
+                const float cold = stage2 >= 0.0f
+                    ? std::tanh (stage2 * 1.25f)
+                    : std::tanh (stage2 * 0.85f) * 0.92f;
+                const float driven = std::tanh (cold * 1.50f);
                 low120 += a120 * (driven - low120);
                 mid750 += a750 * (driven - mid750);
                 high6000 += a6000 * (driven - high6000);

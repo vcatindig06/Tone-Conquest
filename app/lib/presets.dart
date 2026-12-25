@@ -724,18 +724,18 @@ class ToneController extends ChangeNotifier {
     8: 10, // Drive gain
     9: 50, // Drive tone
     10: 50, // Drive level
-    11: 35, // Clean Amp gain
-    12: 50, // Clean Amp bass
-    13: 50, // Clean Amp mid
-    14: 55, // Clean Amp treble
-    15: 45, // Clean Amp presence
-    16: 70, // Clean Amp master
-    89: 0, // Clean Amp bright
-    90: 40, // Grit Amp sag
-    91: 50, // Grit Amp breakup
-    92: 45, // OD/Lead Amp resonance
-    93: 55, // OD Amp tight
-    94: 33, // Lead Amp lead boost
+    11: 35, // Fender Twin Reverb gain
+    12: 50, // Fender Twin Reverb bass
+    13: 50, // Fender Twin Reverb mid
+    14: 55, // Fender Twin Reverb treble
+    15: 45, // Fender Twin Reverb presence
+    16: 70, // Fender Twin Reverb master
+    89: 0, // Fender Twin Reverb bright
+    90: 40, // Matchless DC-30 sag
+    91: 50, // Matchless DC-30 breakup
+    92: 45, // Vox AC30 / Soldano SLO-100 resonance
+    93: 55, // Vox AC30 tight
+    94: 33, // Soldano SLO-100 lead boost
     17: 65, // Cab level
     18: 50,
     19: 50,
