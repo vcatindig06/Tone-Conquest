@@ -2983,6 +2983,18 @@ class _SystemMeter extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(height: ToneSpacing.nano),
+              Text(
+                readout.split(' ').last,
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: _slate2,
+                  fontSize: ToneTypeScale.micro,
+                  fontWeight: FontWeight.w700,
+                  height: 1.0,
+                ),
+              ),
             ],
           ),
         ),

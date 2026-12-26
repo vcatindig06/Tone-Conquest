@@ -24,3 +24,6 @@ key.properties
 .vscode/
 *.iml
 .DS_Store
+
+# Kotlin/Gradle build artifacts
+.kotlin/

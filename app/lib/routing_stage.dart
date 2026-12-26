@@ -137,6 +137,8 @@ class RoutingStage extends StatelessWidget {
     this.litSwitches = const {},
     this.allBanksLabel = 'All',
     this.allBanksSubLabel = 'BANKS',
+    this.saveMode = false,
+    this.onSaveTargetSelected,
   });
 
   final List<RoutingStageBlock?> chain;
@@ -171,6 +173,8 @@ class RoutingStage extends StatelessWidget {
   final Set<String> litSwitches;
   final String allBanksLabel;
   final String allBanksSubLabel;
+  final bool saveMode;
+  final ValueChanged<String>? onSaveTargetSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -221,6 +225,8 @@ class RoutingStage extends StatelessWidget {
                           litSwitches: litSwitches,
                           allBanksLabel: allBanksLabel,
                           allBanksSubLabel: allBanksSubLabel,
+                          saveMode: saveMode,
+                          onSaveTargetSelected: onSaveTargetSelected,
                           triggerKey: triggerKey,
                           onPresetTap: onPresetTap,
                           onSave: onSave,
@@ -635,6 +641,8 @@ class _RoutingTopBar extends StatelessWidget {
     required this.onBankSelected,
     required this.onAllBanks,
     required this.onMenuAction,
+    this.saveMode = false,
+    this.onSaveTargetSelected,
   });
 
   final _StageLayout layout;
@@ -645,6 +653,8 @@ class _RoutingTopBar extends StatelessWidget {
   final Set<String> litSwitches;
   final String allBanksLabel;
   final String allBanksSubLabel;
+  final bool saveMode;
+  final ValueChanged<String>? onSaveTargetSelected;
   final GlobalKey triggerKey;
   final VoidCallback onPresetTap;
   final VoidCallback onSave;
@@ -756,28 +766,6 @@ class _RoutingTopBar extends StatelessWidget {
             iconSize: compact ? 21 : 19,
           ),
           const SizedBox(width: ToneSpacing.micro),
-          Material(
-            color: _stageAccent.withValues(alpha: 0.13),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(ToneRadii.small),
-              side: BorderSide(color: _stageAccent.withValues(alpha: 0.34)),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              key: const ValueKey('rig-add-effect-button'),
-              onTap: onAddTap,
-              child: SizedBox(
-                width: compact ? 36 : 30,
-                height: barHeight,
-                child: Icon(
-                  Icons.add_rounded,
-                  color: _stageAccent,
-                  size: compact ? 23 : 20,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: ToneSpacing.micro),
           SizedBox(
             width: menuWidth,
             height: barHeight,
@@ -833,6 +821,47 @@ class _RoutingTopBar extends StatelessWidget {
             color: const Color(0x1FFFFFFF),
             margin: const EdgeInsets.only(left: ToneSpacing.fine, right: ToneSpacing.tight),
           ),
+          SizedBox(
+            width: compact ? 28 : 26,
+            height: allHeight,
+            child: PopupMenuButton<String>(
+              key: const ValueKey('preset-save-target-button'),
+              tooltip: 'Save to bank, scene, or stomp',
+              padding: EdgeInsets.zero,
+              position: PopupMenuPosition.under,
+              color: const Color(0xFF1B1B1B),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(ToneRadii.control),
+              ),
+              icon: Icon(
+                Icons.save_alt_rounded,
+                color: const Color(0xFFBDBDBD),
+                size: compact ? 18 : 17,
+              ),
+              onSelected: (value) => onSaveTargetSelected?.call(value),
+              itemBuilder: (context) => const [
+                PopupMenuItem<String>(
+                  key: ValueKey('save-to-bank'),
+                  value: 'bank',
+                  height: 38,
+                  child: Text('Save to Bank', style: TextStyle(fontSize: ToneTypeScale.bodySmall)),
+                ),
+                PopupMenuItem<String>(
+                  key: ValueKey('save-to-scene'),
+                  value: 'scene',
+                  height: 38,
+                  child: Text('Save to Scene', style: TextStyle(fontSize: ToneTypeScale.bodySmall)),
+                ),
+                PopupMenuItem<String>(
+                  key: ValueKey('save-to-stomp'),
+                  value: 'stomp',
+                  height: 38,
+                  child: Text('Save to Stomp', style: TextStyle(fontSize: ToneTypeScale.bodySmall)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: ToneSpacing.micro),
           Material(
             color: showAllBanks ? const Color(0xFF2B2B2B) : Colors.transparent,
             borderRadius: BorderRadius.circular(ToneRadii.tiny),
@@ -885,11 +914,14 @@ class _RoutingTopBar extends StatelessWidget {
   Widget _bankButton(String letter, double width, double height, bool compact) {
     final selected = !showAllBanks && selectedBank == letter;
     final lit = !selected && litSwitches.contains(letter);
-    final background = selected
-        ? _stageAccent
-        : lit
-            ? _stageLit
-            : const Color(0xFF262626);
+    final saveGlow = saveMode;
+    final background = saveGlow
+        ? _stageLit
+        : selected
+            ? _stageAccent
+            : lit
+                ? _stageLit
+                : const Color(0xFF262626);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.hairlinePlus),
       child: Material(

@@ -486,6 +486,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   int _selectedPresetSlot = 0;
   String _selectedBank = 'A';
   bool _showAllBanks = false;
+  String? _pendingSaveTarget;
   double _paramsHeight = 0.36;
   int _appliedRigRevision = 0;
   final List<_RigHistoryEntry> _undoHistory = [];
@@ -995,6 +996,60 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         _selectScene(index);
       case RigMode.stomp:
         _toggleStompSwitch(index);
+    }
+  }
+
+  void _handleBankSelected(String letter) {
+    if (_pendingSaveTarget != null) {
+      _performSaveTo(_pendingSaveTarget!, letter);
+      return;
+    }
+    _handleFootswitch(letter);
+  }
+
+  Future<void> _performSaveTo(String target, String letter) async {
+    final index = letter.codeUnitAt(0) - 65;
+    try {
+      if (target == 'bank') {
+        setState(() {
+          _selectedBank = letter;
+          _showAllBanks = false;
+        });
+        await _savePreset();
+        if (mounted) _showRigNotice(context, 'Saved to Bank $letter');
+      } else if (target == 'scene') {
+        if (index < 0 || index >= _scenes.length) {
+          throw StateError('Invalid scene slot');
+        }
+        _scenes[index] = _captureSnapshot();
+        setState(() => _activeScene = index);
+        _syncRigState();
+        if (mounted) _showRigNotice(context, 'Saved to Scene $letter');
+      } else if (target == 'stomp') {
+        final block = _selectedBlock;
+        if (block == null || !block.hasBypass) {
+          if (mounted) {
+            _showRigNotice(
+              context,
+              'Select a DSP effect block to save to stomp.',
+            );
+          }
+        } else {
+          if (index < 0 || index >= _stompAssignments.length) {
+            throw StateError('Invalid stomp slot');
+          }
+          _stompAssignments[index] = [block.id];
+          setState(() {});
+          _syncRigState();
+          if (mounted) {
+            _showRigNotice(context, 'Saved ${block.name} to Stomp $letter');
+          }
+        }
+      }
+    } catch (error) {
+      if (mounted) _showRigNotice(context, 'Could not save: $error');
+    } finally {
+      if (mounted) setState(() => _pendingSaveTarget = null);
     }
   }
 
@@ -1547,6 +1602,8 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               activeName: displayName,
               selectedBank: selectedBank,
               showAllBanks: widget.mode == RigMode.preset && _showAllBanks,
+              saveMode: _pendingSaveTarget != null,
+              onSaveTargetSelected: (target) => setState(() => _pendingSaveTarget = target),
               litSwitches: litSwitches,
               allBanksLabel: allBanksLabel,
               allBanksSubLabel: allBanksSubLabel,
@@ -1569,7 +1626,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               onSave: _savePreset,
               onPrevious: () => _stepPreset(-1),
               onNext: () => _stepPreset(1),
-              onBankSelected: _handleFootswitch,
+              onBankSelected: _handleBankSelected,
               onAllBanks: _handleAllBanksAction,
               onMenuAction: _handleMenuAction,
               onMoveSlot: _moveBlock,
@@ -2435,6 +2492,22 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
   }
 }
 
+double _parameterArtSize(String family, bool fullScreen) {
+  // Normalize the rendered height across pedal/amp/cab art so the parameter
+  // panel header row keeps a consistent height regardless of block family.
+  final targetHeight = fullScreen ? 60.0 : 48.0;
+  switch (family) {
+    case 'Amp':
+      return targetHeight; // AmpHeadArt height == size
+    case 'Cab':
+      return targetHeight / 1.25; // CabArt height == size * 1.25
+    case 'NAM':
+      return targetHeight / 1.40; // NamArt height == size * 1.40
+    default:
+      return targetHeight / 1.38; // PedalArt height == size * 1.38
+  }
+}
+
 class _BottomParameterPanel extends StatefulWidget {
   const _BottomParameterPanel({
     required this.block,
@@ -2575,19 +2648,11 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
         children: [
           Row(
             children: [
-              Container(
-                width: widget.fullScreen ? ToneControlMetrics.fxBlockSize - 10 : 34,
-                height: widget.fullScreen ? ToneControlMetrics.fxBlockSize - 10 : 34,
-                decoration: BoxDecoration(
-                  color: _rigCyan.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(ToneRadii.tile),
-                ),
-                child: blockArt(
-                  family: block.family,
-                  name: block.name,
-                  color: _routingColor(block),
-                  size: widget.fullScreen ? 23 : 19,
-                ),
+              blockArt(
+                family: block.family,
+                name: block.name,
+                color: _routingColor(block),
+                size: _parameterArtSize(block.family, widget.fullScreen),
               ),
               const SizedBox(width: ToneSpacing.sm),
               Expanded(
@@ -4761,11 +4826,6 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Quad Cortex style scenes',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
             Expanded(
               child: GridView.builder(
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -4891,11 +4951,6 @@ class _StompModeScreenState extends State<StompModeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Quad Cortex style stomps',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
             Expanded(
               child: GridView.builder(
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(

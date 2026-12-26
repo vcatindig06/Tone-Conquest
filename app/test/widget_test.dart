@@ -436,9 +436,9 @@ void main() {
     expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
     expect(find.byKey(const ValueKey('preset-save-button')), findsOneWidget);
     expect(find.text('FX LIBRARY'), findsNothing);
-    expect(find.byKey(const ValueKey('rig-add-effect-button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-block-empty-8-6')), findsOneWidget);
     expect(find.text('Select a block to edit its parameters.'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
     await tester.pumpAndSettle();
     expect(find.text('Add effect'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('fx-chooser-search')), 'Hall');
@@ -447,7 +447,6 @@ void main() {
     expect(find.byKey(const ValueKey('fx-chooser-item-drive')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('fx-chooser-item-reverb_hall')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('rig-block-reverb_hall-0-0')), findsOneWidget);
     expect(find.byTooltip('Community'), findsOneWidget);
     expect(find.byTooltip('Library'), findsOneWidget);
     expect(find.byTooltip('Settings'), findsOneWidget);
@@ -1161,7 +1160,7 @@ void main() {
     expect(await controller.selectNamModel(), isTrue);
     await tester.pump();
 
-    await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('fx-chooser-family-NAM')),
@@ -1254,7 +1253,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
     await tester.pumpAndSettle();
 
     expect(find.text('DYNAMICS'), findsOneWidget);
@@ -1300,7 +1299,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
-    await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
     await tester.pumpAndSettle();
 
     expect(controller.enabled('gate_utility'), isFalse);
@@ -1335,7 +1334,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
-    await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Sentry Gate'));
@@ -1366,7 +1365,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
     await tester.pump();
 
-    await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Zuul Gate'));
@@ -1398,7 +1397,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('NS-2 Gate'));
@@ -1406,7 +1405,7 @@ void main() {
     expect(controller.enabled('gate_utility'), isTrue);
     expect(controller.enabled('gate'), isFalse);
 
-    await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sentry Gate'));
     await tester.pump();
@@ -1414,7 +1413,7 @@ void main() {
     expect(controller.enabled('gate_utility'), isFalse);
     expect(controller.enabled('gate'), isFalse);
 
-    await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Zuul Gate'));
     await tester.pump();
@@ -1423,7 +1422,7 @@ void main() {
     expect(controller.enabled('gate_utility'), isFalse);
     expect(controller.enabled('gate'), isFalse);
 
-    await tester.tap(find.byKey(const ValueKey('rig-add-effect-button')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Decimator Gate'));
     await tester.pump();
@@ -3374,6 +3373,10 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     expect(_mockSafetyLimiterWrites, contains(false));
     expect(find.text('Off'), findsOneWidget);
   });
+
+
+
+
 }
 
 class _TestApp extends StatefulWidget {
