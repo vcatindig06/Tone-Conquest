@@ -806,47 +806,6 @@ class _RoutingTopBar extends StatelessWidget {
             color: const Color(0x1FFFFFFF),
             margin: const EdgeInsets.only(left: ToneSpacing.fine, right: ToneSpacing.tight),
           ),
-          SizedBox(
-            width: compact ? 28 : 26,
-            height: allHeight,
-            child: PopupMenuButton<String>(
-              key: const ValueKey('preset-save-target-button'),
-              tooltip: 'Save to bank, scene, or stomp',
-              padding: EdgeInsets.zero,
-              position: PopupMenuPosition.under,
-              color: const Color(0xFF1B1B1B),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(ToneRadii.control),
-              ),
-              icon: Icon(
-                Icons.save_alt_rounded,
-                color: const Color(0xFFBDBDBD),
-                size: compact ? 18 : 17,
-              ),
-              onSelected: (value) => onSaveTargetSelected?.call(value),
-              itemBuilder: (context) => const [
-                PopupMenuItem<String>(
-                  key: ValueKey('save-to-bank'),
-                  value: 'bank',
-                  height: 38,
-                  child: Text('Save to Bank', style: TextStyle(fontSize: ToneTypeScale.bodySmall)),
-                ),
-                PopupMenuItem<String>(
-                  key: ValueKey('save-to-scene'),
-                  value: 'scene',
-                  height: 38,
-                  child: Text('Save to Scene', style: TextStyle(fontSize: ToneTypeScale.bodySmall)),
-                ),
-                PopupMenuItem<String>(
-                  key: ValueKey('save-to-stomp'),
-                  value: 'stomp',
-                  height: 38,
-                  child: Text('Save to Stomp', style: TextStyle(fontSize: ToneTypeScale.bodySmall)),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: ToneSpacing.micro),
           Material(
             color: showAllBanks ? const Color(0xFF2B2B2B) : Colors.transparent,
             borderRadius: BorderRadius.circular(ToneRadii.tiny),
@@ -888,6 +847,47 @@ class _RoutingTopBar extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
+          ),
+          const SizedBox(width: ToneSpacing.micro),
+          SizedBox(
+            width: compact ? 28 : 26,
+            height: allHeight,
+            child: PopupMenuButton<String>(
+              key: const ValueKey('preset-save-target-button'),
+              tooltip: 'Save to bank, scene, or stomp',
+              padding: EdgeInsets.zero,
+              position: PopupMenuPosition.under,
+              color: const Color(0xFF1B1B1B),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(ToneRadii.control),
+              ),
+              icon: Icon(
+                Icons.save_alt_rounded,
+                color: const Color(0xFFBDBDBD),
+                size: compact ? 18 : 17,
+              ),
+              onSelected: (value) => onSaveTargetSelected?.call(value),
+              itemBuilder: (context) => const [
+                PopupMenuItem<String>(
+                  key: ValueKey('save-to-bank'),
+                  value: 'bank',
+                  height: 38,
+                  child: Text('Save to Bank', style: TextStyle(fontSize: ToneTypeScale.bodySmall)),
+                ),
+                PopupMenuItem<String>(
+                  key: ValueKey('save-to-scene'),
+                  value: 'scene',
+                  height: 38,
+                  child: Text('Save to Scene', style: TextStyle(fontSize: ToneTypeScale.bodySmall)),
+                ),
+                PopupMenuItem<String>(
+                  key: ValueKey('save-to-stomp'),
+                  value: 'stomp',
+                  height: 38,
+                  child: Text('Save to Stomp', style: TextStyle(fontSize: ToneTypeScale.bodySmall)),
+                ),
+              ],
             ),
           ),
           SizedBox(width: compact ? 3 : 4),

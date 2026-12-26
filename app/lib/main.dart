@@ -398,7 +398,11 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
 
   Future<void> _restoreSession() async {
     await widget.controller.loadPresets();
-    await widget.controller.restoreLastSession();
+    if (widget.initialChain != null) {
+      await widget.controller.restoreLastSession();
+      return;
+    }
+    await widget.controller.restoreStartupPreset();
   }
 
   void _selectDestination(int index, bool isWide) {
@@ -461,6 +465,8 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
     final shortLandscape = isLandscape && screen.height < 520;
     final compactMeters = screen.width < 720;
 
+    final narrow = screen.width < 700;
+    final showMeters = screen.width >= 560;
     final onModeChange = (rig.RigMode mode) => setState(() => _rigMode = mode);
     final rigPage = switch (_rigMode) {
       rig.RigMode.preset => rig.RigWorkspaceScreen(
@@ -468,9 +474,6 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
           mode: rig.RigMode.preset,
           initialChain: widget.controller.chainLayout,
           onModeChange: onModeChange,
-          onTuner: () => _openToolDialog('tuner'),
-          onMetronome: () => _openToolDialog('metronome'),
-          onRecord: _toggleRigRecording,
         ),
       rig.RigMode.scene => rig.SceneModeScreen(
           controller: widget.controller,
@@ -497,63 +500,82 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
         return Scaffold(
           appBar: AppBar(
             toolbarHeight: shortLandscape ? 48 : kToolbarHeight,
+            titleSpacing: narrow ? 0 : null,
             title: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 ToneConquestMark(size: shortLandscape ? 21 : 25),
-                const SizedBox(width: ToneSpacing.inline),
-                Text(
-                  _labels[_selectedIndex],
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: shortLandscape ? 15 : null,
+                if (!narrow || _selectedIndex != 0) ...[
+                  const SizedBox(width: ToneSpacing.inline),
+                  Text(
+                    _labels[_selectedIndex],
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: shortLandscape ? 15 : null,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
             actions: [
               if (_selectedIndex == 0) ...[
                 _RigModeSwitch(
                   mode: _rigMode,
+                  compact: narrow,
                   onChanged: (mode) => setState(() => _rigMode = mode),
+                ),
+                const SizedBox(width: ToneSpacing.xxs),
+                _RigQuickTools(
+                  recording: widget.controller.recording,
+                  recordingBusy: widget.controller.recordingBusy,
+                  onTuner: () => _openToolDialog('tuner'),
+                  onMetronome: () => _openToolDialog('metronome'),
+                  onRecord: _toggleRigRecording,
+                ),
+                SizedBox(width: shortLandscape ? 4 : 8),
+              ],
+              if (showMeters) ...[
+                _SystemMeters(
+                  input: widget.controller.inputPeak,
+                  output: widget.controller.peak,
+                  cpu: widget.controller.cpuLoad,
+                  memory: widget.controller.memoryUsage,
+                  compact: compactMeters,
                 ),
                 SizedBox(width: shortLandscape ? 6 : 10),
               ],
-              _SystemMeters(
-                input: widget.controller.inputPeak,
-                output: widget.controller.peak,
-                cpu: widget.controller.cpuLoad,
-                memory: widget.controller.memoryUsage,
-                compact: compactMeters,
-              ),
-              SizedBox(width: shortLandscape ? 6 : 10),
               Padding(
-                padding: EdgeInsets.only(right: shortLandscape ? ToneSpacing.dense : ToneSpacing.cardInset),
-                child: Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: shortLandscape ? ToneSpacing.inline : ToneSpacing.densePlus,
-                    vertical: shortLandscape ? ToneSpacing.xxs : ToneSpacing.tightPlus,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _slate1,
-                    borderRadius: BorderRadius.circular(ToneRadii.pill),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.circle,
-                        color: audioReady ? _teal : _slate2,
-                        size: shortLandscape ? 7 : 8,
+                padding: EdgeInsets.only(
+                  right: shortLandscape
+                      ? ToneSpacing.tight
+                      : narrow
+                          ? ToneSpacing.sm
+                          : ToneSpacing.cardInset,
+                ),
+                child: Tooltip(
+                  message: audioReady ? 'Audio online' : 'Audio offline',
+                  child: Semantics(
+                    label: audioReady ? 'Audio online' : 'Audio offline',
+                    child: Container(
+                      key: const ValueKey('audio-status-indicator'),
+                      width: shortLandscape ? 10 : 12,
+                      height: shortLandscape ? 10 : 12,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: audioReady
+                            ? const Color(0xFF34C759)
+                            : const Color(0xFFE5484D),
+                        boxShadow: [
+                          BoxShadow(
+                            color: (audioReady
+                                    ? const Color(0xFF34C759)
+                                    : const Color(0xFFE5484D))
+                                .withValues(alpha: 0.45),
+                            blurRadius: 6,
+                          ),
+                        ],
                       ),
-                      SizedBox(width: shortLandscape ? 5 : 7),
-                      Text(
-                        audioReady ? 'Audio ready' : 'Audio offline',
-                        style: TextStyle(
-                          color: _slate2,
-                          fontSize: shortLandscape ? 11 : 12,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -594,11 +616,82 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
   }
 }
 
+class _RigQuickTools extends StatelessWidget {
+  const _RigQuickTools({
+    required this.recording,
+    required this.recordingBusy,
+    required this.onTuner,
+    required this.onMetronome,
+    required this.onRecord,
+  });
+
+  final bool recording;
+  final bool recordingBusy;
+  final VoidCallback onTuner;
+  final VoidCallback onMetronome;
+  final VoidCallback onRecord;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tool({
+      required Key key,
+      required String tooltip,
+      required IconData icon,
+      required Color color,
+      required VoidCallback? onPressed,
+    }) {
+      return IconButton(
+        key: key,
+        tooltip: tooltip,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 32, height: 40),
+        iconSize: 20,
+        onPressed: onPressed,
+        icon: Icon(icon, color: color),
+      );
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        tool(
+          key: const ValueKey('rig-tuner-button'),
+          tooltip: 'Tuner',
+          icon: Icons.speed_rounded,
+          color: _slate2,
+          onPressed: onTuner,
+        ),
+        tool(
+          key: const ValueKey('rig-metronome-button'),
+          tooltip: 'Metronome',
+          icon: Icons.av_timer_rounded,
+          color: _slate2,
+          onPressed: onMetronome,
+        ),
+        tool(
+          key: const ValueKey('rig-record-button'),
+          tooltip: recording ? 'Stop recording' : 'Record',
+          icon: recording
+              ? Icons.stop_circle_rounded
+              : Icons.fiber_manual_record_rounded,
+          color: recording ? const Color(0xFFE5484D) : _slate2,
+          onPressed: recordingBusy ? null : onRecord,
+        ),
+      ],
+    );
+  }
+}
+
 class _RigModeSwitch extends StatelessWidget {
-  const _RigModeSwitch({required this.mode, required this.onChanged});
+  const _RigModeSwitch({
+    required this.mode,
+    required this.onChanged,
+    this.compact = false,
+  });
 
   final rig.RigMode mode;
   final ValueChanged<rig.RigMode> onChanged;
+  final bool compact;
 
   static const _modes = [
     (rig.RigMode.preset, 'PRESET', 'rig-mode-preset', Icons.layers_rounded),
@@ -641,30 +734,32 @@ class _RigModeSwitch extends StatelessWidget {
                     onTap: () => onChanged(entry.$1),
                     borderRadius: BorderRadius.circular(ToneRadii.compact),
                     child: SizedBox(
-                      width: ToneControlMetrics.modeSegmentWidth,
-                      height: ToneControlMetrics.modeSegmentHeight,
+                      width: compact ? 30 : ToneControlMetrics.modeSegmentWidth,
+                      height: compact ? 40 : ToneControlMetrics.modeSegmentHeight,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
                             entry.$4,
-                            size: 11,
+                            size: compact ? 15 : 11,
                             color: mode == entry.$1 ? _cyan : _slate2,
                           ),
-                          const SizedBox(width: ToneSpacing.xxs),
-                          Flexible(
-                            child: Text(
-                              entry.$2,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: mode == entry.$1 ? _white : _slate2,
-                                fontSize: ToneTypeScale.caption,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.2,
+                          if (!compact) ...[
+                            const SizedBox(width: ToneSpacing.xxs),
+                            Flexible(
+                              child: Text(
+                                entry.$2,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: mode == entry.$1 ? _white : _slate2,
+                                  fontSize: ToneTypeScale.caption,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.2,
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),
@@ -3336,6 +3431,7 @@ Future<String?> _promptForText(
   final result = await showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
+      scrollable: true,
       title: Text(title),
       content: TextField(
         controller: controller,

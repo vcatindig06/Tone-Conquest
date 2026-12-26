@@ -458,18 +458,12 @@ class RigWorkspaceScreen extends StatefulWidget {
     this.mode = RigMode.preset,
     this.initialChain,
     this.onModeChange,
-    this.onTuner,
-    this.onMetronome,
-    this.onRecord,
   });
 
   final ToneController controller;
   final RigMode mode;
   final List<String?>? initialChain;
   final ValueChanged<RigMode>? onModeChange;
-  final VoidCallback? onTuner;
-  final VoidCallback? onMetronome;
-  final VoidCallback? onRecord;
 
   @override
   State<RigWorkspaceScreen> createState() => _RigWorkspaceScreenState();
@@ -609,6 +603,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               parameters: Map<int, double>.from(scene.parameters),
               enabled: Map<String, bool>.from(scene.enabled),
               name: scene.name,
+              color: scene.color,
             );
     }
     final assignments = controller.stompAssignments;
@@ -635,6 +630,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               parameters: Map<int, double>.from(scene.parameters),
               enabled: Map<String, bool>.from(scene.enabled),
               name: scene.name,
+              color: scene.color,
             );
     }
     final assignments = widget.controller.stompAssignments;
@@ -745,6 +741,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       parameters: widget.controller.captureParameterState(),
       enabled: widget.controller.captureEnabledState(),
       name: existing?.name ?? '',
+      color: existing?.color,
     );
   }
 
@@ -1548,57 +1545,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     );
   }
 
-  Widget _quickTools() {
-    if (widget.onTuner == null &&
-        widget.onMetronome == null &&
-        widget.onRecord == null) {
-      return const SizedBox.shrink();
-    }
-    final controller = widget.controller;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (widget.onTuner != null)
-          IconButton(
-            key: const ValueKey('rig-tuner-button'),
-            tooltip: 'Tuner',
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
-            iconSize: 18,
-            onPressed: widget.onTuner,
-            icon: const Icon(Icons.graphic_eq_rounded, color: _rigMuted),
-          ),
-        if (widget.onMetronome != null)
-          IconButton(
-            key: const ValueKey('rig-metronome-button'),
-            tooltip: 'Metronome',
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
-            iconSize: 18,
-            onPressed: widget.onMetronome,
-            icon: const Icon(Icons.timer_outlined, color: _rigMuted),
-          ),
-        if (widget.onRecord != null)
-          IconButton(
-            key: const ValueKey('rig-record-button'),
-            tooltip: controller.recording ? 'Stop recording' : 'Record',
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
-            iconSize: 18,
-            onPressed: controller.recordingBusy ? null : widget.onRecord,
-            icon: Icon(
-              controller.recording
-                  ? Icons.stop_circle_rounded
-                  : Icons.fiber_manual_record_rounded,
-              color: controller.recording
-                  ? const Color(0xFFE5484D)
-                  : _rigMuted,
-            ),
-          ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final modeScreenKey = switch (widget.mode) {
@@ -1762,19 +1708,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               return Stack(
                 children: [
                   Positioned.fill(child: stage),
-                  if (widget.onTuner != null ||
-                      widget.onMetronome != null ||
-                      widget.onRecord != null)
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: Material(
-                        color: _rigDock.withValues(alpha: 0.88),
-                        borderRadius: BorderRadius.circular(ToneRadii.control),
-                        clipBehavior: Clip.antiAlias,
-                        child: _quickTools(),
-                      ),
-                    ),
                   if (selected != null)
                     Positioned(
                       left: 0,
@@ -1833,7 +1766,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                         height: 48,
                         child: Row(
                           children: [
-                            _quickTools(),
+                            const SizedBox(width: ToneSpacing.xxs),
                             IconButton(
                               key: const ValueKey('rig-undo'),
                               tooltip: 'Undo rig change',
@@ -1980,6 +1913,7 @@ class _PresetNameDialogState extends State<_PresetNameDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       backgroundColor: const Color(0xFF171717),
       title: Text(
         widget.title,
@@ -4998,6 +4932,136 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _showSceneMenu(int index) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF172433),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              key: const ValueKey('scene-option-rename'),
+              leading: const Icon(Icons.edit_rounded, color: Colors.white),
+              title: const Text(
+                'Rename scene',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+              ),
+              onTap: () => Navigator.of(sheetContext).pop('rename'),
+            ),
+            ListTile(
+              key: const ValueKey('scene-option-color'),
+              leading: const Icon(Icons.palette_rounded, color: Colors.white),
+              title: const Text(
+                'Modify scene color',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+              ),
+              onTap: () => Navigator.of(sheetContext).pop('color'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (choice == 'rename') await _renameScene(index);
+    if (choice == 'color') await _modifySceneColor(index);
+  }
+
+  static const List<int> _sceneColors = [
+    0xFFE5484D,
+    0xFFF07832,
+    0xFFF5A524,
+    0xFFE8D44D,
+    0xFF34C759,
+    0xFF2AB3A6,
+    0xFF1FD7CE,
+    0xFF206CFF,
+    0xFF5E5CE6,
+    0xFF9B59B6,
+    0xFFE056A0,
+    0xFF64748B,
+  ];
+
+  Future<void> _modifySceneColor(int index) async {
+    final controller = widget.controller;
+    final scenes = controller.scenes;
+    final existing = index < scenes.length ? scenes[index] : null;
+    final current = existing ??
+        PresetScene(
+          parameters: controller.captureParameterState(),
+          enabled: controller.captureEnabledState(),
+        );
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        backgroundColor: const Color(0xFF171717),
+        title: const Text(
+          'Modify scene color',
+          style: TextStyle(
+            color: _rigText,
+            fontSize: ToneTypeScale.titleEmphasis,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        content: SingleChildScrollView(
+          child: Wrap(
+            spacing: ToneSpacing.sm,
+            runSpacing: ToneSpacing.sm,
+            children: [
+              for (final value in _sceneColors)
+                GestureDetector(
+                  key: ValueKey('scene-color-$value'),
+                  onTap: () => Navigator.of(dialogContext).pop(value),
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: Color(value),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: current.color == value
+                            ? Colors.white
+                            : Colors.white24,
+                        width: current.color == value ? 3 : 1,
+                      ),
+                    ),
+                    child: current.color == value
+                        ? const Icon(Icons.check_rounded, color: Colors.white, size: 22)
+                        : null,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('scene-color-default'),
+            onPressed: () => Navigator.of(dialogContext).pop(-1),
+            child: const Text('Default'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || picked == null) return;
+    final updated = List<PresetScene?>.from(scenes);
+    while (updated.length <= index) {
+      updated.add(null);
+    }
+    updated[index] = PresetScene(
+      parameters: Map<int, double>.from(current.parameters),
+      enabled: Map<String, bool>.from(current.enabled),
+      name: current.name,
+      color: picked == -1 ? null : picked,
+    );
+    controller.updateRigState(scenes: updated);
+    if (mounted) setState(() {});
+  }
+
   Future<void> _renameScene(int index) async {
     final controller = widget.controller;
     final scenes = controller.scenes;
@@ -5026,6 +5090,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
       parameters: Map<int, double>.from(current.parameters),
       enabled: Map<String, bool>.from(current.enabled),
       name: name.trim(),
+      color: current.color,
     );
     controller.updateRigState(scenes: updated);
     if (mounted) setState(() {});
@@ -5053,6 +5118,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
             final has = i < controller.scenes.length &&
                 controller.scenes[i] != null;
             final customName = has ? controller.scenes[i]!.name.trim() : '';
+            final customColor = has ? controller.scenes[i]!.color : null;
             final name = customName.isNotEmpty
                 ? customName
                 : has
@@ -5061,12 +5127,14 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
             return GestureDetector(
               key: ValueKey('scene-tile-$i'),
               onTap: () => _selectScene(i),
-              onLongPress: () => _renameScene(i),
+              onLongPress: () => _showSceneMenu(i),
               child: Container(
                 decoration: BoxDecoration(
-                  color: active
-                      ? const Color(0xFFF07832)
-                      : const Color(0xFF172433),
+                  color: customColor != null
+                      ? Color(customColor)
+                      : active
+                          ? const Color(0xFFF07832)
+                          : const Color(0xFF172433),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: active

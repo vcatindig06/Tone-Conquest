@@ -819,7 +819,7 @@ void main() {
     expect(find.textContaining('+0.0 cents'), findsOneWidget);
   });
 
-  testWidgets('wide rig exposes an empty 4x8 routing grid',
+  testWidgets('wide rig opens the Clean preset with the 4x8 routing grid',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
@@ -830,19 +830,33 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ToneConquestShell(controller: controller)),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    expect(find.text('1A'), findsNWidgets(1));
+    expect(controller.currentPresetName, 'Clean');
     expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
-    for (final row in [0, 8]) {
-      for (var i = 0; i < 8; i++) {
-        final key = 'rig-block-empty-$row-$i';
-        expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
-      }
+    expect(controller.chainLayout.length, 16);
+    expect(
+      controller.chainLayout.take(6).toList(),
+      [
+        'compressor',
+        'amp',
+        'cab_chime',
+        'drive_clean_booster',
+        'eq_parametric',
+        'reverb_hall',
+      ],
+    );
+    for (var i = 6; i < 16; i++) {
+      expect(controller.chainLayout[i], isNull, reason: 'slot $i');
+    }
+    for (var i = 0; i < 8; i++) {
+      expect(
+        find.byKey(ValueKey('rig-block-empty-8-$i')),
+        findsOneWidget,
+        reason: 'row 8 slot $i',
+      );
     }
     expect(find.byKey(const ValueKey('rig-block-empty-0-7')), findsOneWidget);
-    expect(controller.chainLayout.length, 16);
-    expect(controller.chainLayout.every((id) => id == null), isTrue);
 
     await tester.tap(find.byTooltip('Choose preset'));
     await tester.pumpAndSettle();
@@ -1800,7 +1814,7 @@ testWidgets('I/O endpoints are fixed hardware ports with no routing FX picker',
   );
   await tester.pump();
 
-  expect(controller.chainLayout.every((id) => id == null), isTrue);
+  expect(controller.chainLayout.every((id) => id == null), isFalse);
   await tester.tap(find.byKey(const ValueKey('rig-input-0')));
   await tester.pump();
   expect(find.text('Input 1'), findsOneWidget);

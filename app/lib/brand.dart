@@ -200,32 +200,9 @@ class _ToneConquestMarkPainter extends CustomPainter {
       ..strokeWidth = 3
       ..strokeJoin = StrokeJoin.round);
 
-    final headstock = Path()
-      ..moveTo(43, 13)
-      ..cubicTo(40, 9, 46, 7, 50, 7)
-      ..cubicTo(54, 7, 60, 9, 57, 13)
-      ..lineTo(56, 25)
-      ..lineTo(53, 31)
-      ..lineTo(53, 42)
-      ..lineTo(47, 42)
-      ..lineTo(47, 31)
-      ..lineTo(44, 25)
-      ..close();
-    canvas.drawPath(headstock, Paint()..color = toneConquestIvory);
-    final pegPaint = Paint()
-      ..color = toneConquestIvory
-      ..strokeWidth = 1.8
-      ..strokeCap = StrokeCap.round;
-    for (final y in [15.0, 22.0, 29.0]) {
-      canvas.drawLine(Offset(43, y), Offset(38, y), pegPaint);
-      canvas.drawLine(Offset(57, y), Offset(62, y), pegPaint);
-      canvas.drawCircle(Offset(37, y), 2.3, Paint()..color = toneConquestIvory);
-      canvas.drawCircle(Offset(63, y), 2.3, Paint()..color = toneConquestIvory);
-    }
-
     final monogram = TextPainter(
       text: const TextSpan(text: 'TC', style: TextStyle(
-        color: toneConquestIvory,
+        color: toneConquestOrange,
         fontSize: ToneTypeScale.emblem,
         fontWeight: FontWeight.w900,
         letterSpacing: -4.5,
@@ -234,25 +211,10 @@ class _ToneConquestMarkPainter extends CustomPainter {
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.center,
     )..layout(maxWidth: 78);
-    monogram.paint(canvas, Offset((100 - monogram.width) / 2, 35));
-
-    final signalPaint = Paint()
-      ..color = toneConquestOrange
-      ..strokeWidth = 2.7
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    canvas.drawLine(const Offset(15, 62), const Offset(85, 62), signalPaint);
-    const bars = <(double, double)>[
-      (23, 5), (30, 9), (37, 14), (44, 8), (50, 19),
-      (56, 8), (63, 14), (70, 9), (77, 5),
-    ];
-    for (final bar in bars) {
-      canvas.drawLine(
-        Offset(bar.$1, 62 - bar.$2),
-        Offset(bar.$1, 62 + bar.$2),
-        signalPaint,
-      );
-    }
+    monogram.paint(
+      canvas,
+      Offset((100 - monogram.width) / 2, (100 - monogram.height) / 2),
+    );
     canvas.restore();
   }
 

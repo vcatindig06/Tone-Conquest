@@ -52,16 +52,22 @@ class PresetScene {
     required this.parameters,
     required this.enabled,
     this.name = '',
+    this.color,
   });
 
   final Map<int, double> parameters;
   final Map<String, bool> enabled;
   final String name;
 
+  /// Optional custom scene color as a 32-bit ARGB value.
+  final int? color;
+
   factory PresetScene.fromJson(Map<Object?, Object?> raw) {
     final parameters = <int, double>{};
     final enabled = <String, bool>{};
     final name = (raw['name'] as String?)?.trim() ?? '';
+    final rawColor = raw['color'];
+    final color = rawColor is num ? rawColor.toInt() : null;
     final parametersJson = raw['parameters'];
     if (parametersJson is Map) {
       for (final entry in parametersJson.entries) {
@@ -83,12 +89,18 @@ class PresetScene {
         }
       }
     }
-    return PresetScene(parameters: parameters, enabled: enabled, name: name);
+    return PresetScene(
+      parameters: parameters,
+      enabled: enabled,
+      name: name,
+      color: color,
+    );
   }
 
   Map<String, Object?> toJson() {
     return {
       if (name.trim().isNotEmpty) 'name': name.trim(),
+      if (color != null) 'color': color,
       'parameters': {
         for (final entry in parameters.entries)
           entry.key.toString(): entry.value,
@@ -1257,6 +1269,48 @@ class ToneController extends ChangeNotifier {
   }
 
   static const String _sessionKey = 'rig_last_session_v1';
+  static const String _lastPresetKey = 'tone_conquest_last_preset';
+
+  Future<void> _rememberLastPreset(String id) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_lastPresetKey, id);
+    } catch (_) {
+      // Preferences are optional in tests and preview hosts.
+    }
+  }
+
+  /// Loads the preset that was open last time the app ran. A fresh install
+  /// opens the Clean factory preset instead of an empty rig.
+  Future<void> restoreStartupPreset() async {
+    String? remembered;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      remembered = prefs.getString(_lastPresetKey);
+    } catch (_) {
+      remembered = null;
+    }
+    if (remembered == null || remembered.isEmpty) {
+      await restoreLastSession();
+      remembered = _currentPresetId;
+    }
+    final available = <String>{
+      ..._builtinPresets.keys,
+      ..._presets.map((preset) => preset.id),
+    };
+    if (remembered != null &&
+        remembered.isNotEmpty &&
+        available.contains(remembered) &&
+        !_deletedBuiltinPresetIds.contains(remembered)) {
+      try {
+        await loadPreset(remembered);
+        return;
+      } catch (_) {
+        // Fall through to the Clean preset when the stored preset is gone.
+      }
+    }
+    await loadPreset('builtin_clean');
+  }
 
   void _persistSession() {
     final snapshot = _currentSnapshot(_currentPresetName ?? 'Last rig');
@@ -2159,6 +2213,7 @@ class ToneController extends ChangeNotifier {
     await _repository.save(id, trimmed, snapshot.toJson());
     _currentPresetId = id;
     _currentPresetName = trimmed;
+    await _rememberLastPreset(id);
     _persistSession();
     await loadPresets();
   }
@@ -2185,6 +2240,7 @@ class ToneController extends ChangeNotifier {
     await _repository.save(id, trimmed, snapshot.toJson());
     _currentPresetId = id;
     _currentPresetName = trimmed;
+    await _rememberLastPreset(id);
     _persistSession();
     await loadPresets();
   }
@@ -2294,6 +2350,7 @@ class ToneController extends ChangeNotifier {
     _presetRigRevision++;
     _currentPresetId = id;
     _currentPresetName = preset.name;
+    await _rememberLastPreset(id);
     _persistSession();
     await syncControls();
     notifyListeners();

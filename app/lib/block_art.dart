@@ -586,7 +586,6 @@ void _paintPedal(
     Paint()..color = spec.led,
   );
 
-  var labelCenterY = h * 0.46;
   if (spec.display) {
     final screen = RRect.fromRectAndRadius(
       Rect.fromCenter(
@@ -612,7 +611,6 @@ void _paintPedal(
       Offset(screen.outerRect.right - w * 0.16, sy),
       glow..color = spec.led.withValues(alpha: 0.45),
     );
-    labelCenterY = h * 0.52;
   }
 
   if (spec.stars) {
@@ -637,15 +635,6 @@ void _paintPedal(
     }
   }
 
-  // Blank label plate. The effect name is not drawn on the pedal art.
-  final barRect = Rect.fromCenter(
-    center: Offset(w / 2, labelCenterY),
-    width: w * 0.78,
-    height: h * 0.11,
-  );
-  final bar = RRect.fromRectAndRadius(barRect, Radius.circular(h * 0.03));
-  final barColor = spec.bar ?? _mix(color, Colors.white, 0.38);
-  canvas.drawRRect(bar, Paint()..color = barColor);
 
   if (spec.whammy) {
     // Expression pedal treadle.
