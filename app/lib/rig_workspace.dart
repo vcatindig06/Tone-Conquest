@@ -737,11 +737,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     }
   }
 
-  PresetScene _captureSnapshot() => PresetScene(
-        parameters: widget.controller.captureParameterState(),
-        enabled: widget.controller.captureEnabledState(),
-      );
-
   /// Captures the current rig into a scene slot and keeps its custom name.
   PresetScene _snapshotForScene(int index) {
     final existing =
