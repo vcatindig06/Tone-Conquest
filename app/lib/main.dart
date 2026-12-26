@@ -169,6 +169,18 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
           ),
         ),
       ),
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: media.textScaler.clamp(
+              minScaleFactor: 0.9,
+              maxScaleFactor: 1.25,
+            ),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: StartupScreen(controller: _controller),
     );
   }
@@ -1932,7 +1944,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
             const SizedBox(height: ToneSpacing.medium),
             Row(
               children: [
-                const Flexible(
+                const Expanded(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
@@ -1947,22 +1959,32 @@ class _ToolsScreenState extends State<ToolsScreen> {
                     ),
                   ),
                 ),
-                const Spacer(),
-                Text(
-                  'A4 · ${_a4Reference.round()} Hz',
-                  key: const ValueKey('tuner-a4-value'),
-                  style: const TextStyle(
-                    color: _cyan,
-                    fontSize: ToneTypeScale.caption,
-                    fontWeight: FontWeight.w800,
+                const SizedBox(width: ToneSpacing.xs),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'A4 · ${_a4Reference.round()} Hz',
+                      key: const ValueKey('tuner-a4-value'),
+                      style: const TextStyle(
+                        color: _cyan,
+                        fontSize: ToneTypeScale.caption,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
                 ),
-                TextButton(
-                  key: const ValueKey('tuner-a4-reset'),
-                  onPressed: _a4Reference == 440
-                      ? null
-                      : () => _changeA4Reference(440),
-                  child: const Text('Reset'),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: TextButton(
+                      key: const ValueKey('tuner-a4-reset'),
+                      onPressed: _a4Reference == 440
+                          ? null
+                          : () => _changeA4Reference(440),
+                      child: const Text('Reset'),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -2075,24 +2097,41 @@ class _ToolsScreenState extends State<ToolsScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  _bpm.round().toString(),
-                  style: const TextStyle(
-                    color: _white, fontSize: ToneTypeScale.meter, height: 1,
-                    fontWeight: FontWeight.w800,
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.bottomLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          _bpm.round().toString(),
+                          style: const TextStyle(
+                            color: _white, fontSize: ToneTypeScale.meter, height: 1,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.only(left: ToneSpacing.tightPlus, bottom: ToneSpacing.fine),
+                          child: Text('BPM', style: TextStyle(
+                            color: _slate2, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w700,
+                          )),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const Padding(
-                  padding: EdgeInsets.only(left: ToneSpacing.tightPlus, bottom: ToneSpacing.fine),
-                  child: Text('BPM', style: TextStyle(
-                    color: _slate2, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w700,
-                  )),
-                ),
-                const Spacer(),
-                OutlinedButton.icon(
-                  onPressed: _tapTempo,
-                  icon: const Icon(Icons.touch_app_rounded, size: 16),
-                  label: const Text('Tap tempo'),
+                const SizedBox(width: ToneSpacing.xs),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: OutlinedButton.icon(
+                      onPressed: _tapTempo,
+                      icon: const Icon(Icons.touch_app_rounded, size: 16),
+                      label: const Text('Tap tempo'),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -2210,10 +2249,17 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   ],
                 ),
                 Flexible(
-                  child: SingleChildScrollView(
-                    child: widget.tool == 'tuner'
-                        ? _buildTunerCard()
-                        : _buildMetronomeCard(),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.topCenter,
+                      child: SizedBox(
+                        width: constraints.maxWidth,
+                        child: widget.tool == 'tuner'
+                            ? _buildTunerCard()
+                            : _buildMetronomeCard(),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -2260,6 +2306,7 @@ class SettingsScreen extends StatelessWidget {
   final ToneController controller;
 
   Future<void> _refresh(BuildContext context) async {
+    controller.markAudioSearching();
     await controller.refreshStatus();
     await EngineChannel.refreshAudioDevices();
     await controller.refreshAudioDevices();
@@ -2422,17 +2469,38 @@ class SettingsScreen extends StatelessWidget {
                         children: [
                           Icon(Icons.usb_rounded, color: _cyan),
                           SizedBox(width: ToneSpacing.dense),
-                          Text(
-                            'Audio connection',
-                            style: TextStyle(
-                              color: _white,
-                              fontSize: ToneTypeScale.title,
-                              fontWeight: FontWeight.w700,
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'Audio connection',
+                                style: TextStyle(
+                                  color: _white,
+                                  fontSize: ToneTypeScale.title,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: ToneSpacing.cardInset),
+                      _AudioConnectionStateCard(
+                        controller: controller,
+                        onConnect: () async {
+                          final connected = await controller.connect();
+                          if (!context.mounted) return;
+                          _showNotice(
+                            context,
+                            connected
+                                ? 'Audio engine started.'
+                                : 'Could not start the audio engine. Check the interface and retry.',
+                          );
+                        },
+                        onSearch: () => _refresh(context),
+                      ),
+                      const SizedBox(height: ToneSpacing.mdPlus),
                       _InfoRow(
                         label: 'Engine',
                         value: status == null
@@ -2631,12 +2699,18 @@ class SettingsScreen extends StatelessWidget {
                         children: [
                           Icon(Icons.fiber_manual_record_rounded, color: _cyan),
                           SizedBox(width: ToneSpacing.dense),
-                          Text(
-                            'Output recording',
-                            style: TextStyle(
-                              color: _white,
-                              fontSize: ToneTypeScale.title,
-                              fontWeight: FontWeight.w700,
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'Output recording',
+                                style: TextStyle(
+                                  color: _white,
+                                  fontSize: ToneTypeScale.title,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -2699,12 +2773,18 @@ class SettingsScreen extends StatelessWidget {
                         children: [
                           Icon(Icons.shield_rounded, color: _cyan),
                           SizedBox(width: ToneSpacing.dense),
-                          Text(
-                            'Real-time safety',
-                            style: TextStyle(
-                              color: _white,
-                              fontSize: ToneTypeScale.title,
-                              fontWeight: FontWeight.w700,
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'Real-time safety',
+                                style: TextStyle(
+                                  color: _white,
+                                  fontSize: ToneTypeScale.title,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -3418,6 +3498,134 @@ class _InfoRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _AudioConnectionStateCard extends StatelessWidget {
+  const _AudioConnectionStateCard({
+    required this.controller,
+    required this.onConnect,
+    required this.onSearch,
+  });
+
+  final ToneController controller;
+  final VoidCallback onConnect;
+  final VoidCallback onSearch;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = controller.audioConnectionState;
+    final (icon, color) = switch (state) {
+      AudioConnectionState.disconnected => (
+          Icons.cable_rounded,
+          const Color(0xFFFFB86B),
+        ),
+      AudioConnectionState.searching => (
+          Icons.sync_rounded,
+          _teal,
+        ),
+      AudioConnectionState.permissionRequired => (
+          Icons.lock_outline_rounded,
+          const Color(0xFFFFC36B),
+        ),
+      AudioConnectionState.connected => (
+          Icons.usb_rounded,
+          _teal,
+        ),
+      AudioConnectionState.initializing => (
+          Icons.hourglass_bottom_rounded,
+          _teal,
+        ),
+      AudioConnectionState.ready => (
+          Icons.check_circle_rounded,
+          const Color(0xFF34C759),
+        ),
+      AudioConnectionState.unsupported => (
+          Icons.error_outline_rounded,
+          const Color(0xFFFF8B80),
+        ),
+      AudioConnectionState.connectionLost => (
+          Icons.link_off_rounded,
+          const Color(0xFFFF8B80),
+        ),
+      AudioConnectionState.audioError => (
+          Icons.warning_amber_rounded,
+          const Color(0xFFFF8B80),
+        ),
+    };
+    final busy = state == AudioConnectionState.searching ||
+        state == AudioConnectionState.initializing ||
+        state == AudioConnectionState.connected;
+    final actionable = state != AudioConnectionState.searching &&
+        state != AudioConnectionState.initializing &&
+        state != AudioConnectionState.connected;
+    final connectAction = state == AudioConnectionState.permissionRequired ||
+        state == AudioConnectionState.connectionLost ||
+        state == AudioConnectionState.audioError;
+    return Container(
+      key: const ValueKey('audio-connection-state'),
+      padding: const EdgeInsets.all(ToneSpacing.smPlus),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(ToneRadii.tile),
+        border: Border.all(color: color.withValues(alpha: 0.36)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(width: ToneSpacing.tight),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      controller.audioConnectionTitle,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: ToneTypeScale.bodySmall,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: ToneSpacing.nano),
+                    Text(
+                      controller.audioConnectionDetail,
+                      style: const TextStyle(
+                        color: _white,
+                        fontSize: ToneTypeScale.caption,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (actionable) ...[
+            const SizedBox(height: ToneSpacing.tightPlus),
+            Align(
+              alignment: Alignment.centerRight,
+              child: connectAction
+                  ? FilledButton.tonalIcon(
+                      key: const ValueKey('audio-connection-action'),
+                      onPressed: busy ? null : onConnect,
+                      icon: const Icon(Icons.cable_rounded, size: 16),
+                      label: Text(controller.audioConnectionRecovery),
+                    )
+                  : OutlinedButton.icon(
+                      key: const ValueKey('audio-connection-action'),
+                      onPressed: busy ? null : onSearch,
+                      icon: const Icon(Icons.search_rounded, size: 16),
+                      label: Text(controller.audioConnectionRecovery),
+                    ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

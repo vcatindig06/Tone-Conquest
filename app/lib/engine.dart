@@ -389,6 +389,16 @@ class EngineChannel {
     }
   }
 
+  /// True when Android has granted the microphone permission used to open the
+  /// audio input. Returns null when the host cannot report it.
+  static Future<bool?> audioPermissionGranted() async {
+    try {
+      return await _channel.invokeMethod<bool>('audioPermissionGranted');
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Opens the Android document picker and imports a NAM capture.
   /// Cancellation returns null; validation and load errors propagate.
   static Future<String?> selectNamModel() {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -22,9 +23,18 @@ const Color _rigTeal = Color(0xFF50ACB8);
 enum RigMode { preset, scene, stomp }
 
 class _RigHistoryEntry {
-  const _RigHistoryEntry({required this.mode, required this.chain});
+  const _RigHistoryEntry({
+    required this.mode,
+    required this.chain,
+    required this.scenes,
+    required this.stompAssignments,
+    required this.activeScene,
+  });
   final RigMode mode;
   final List<String?> chain;
+  final List<PresetScene?> scenes;
+  final List<List<String>> stompAssignments;
+  final int activeScene;
 }
 
 class _FxFamily {
@@ -656,15 +666,76 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     _recordHistory();
   }
 
+  List<PresetScene?> _copyScenes(List<PresetScene?> source) => [
+        for (final scene in source)
+          scene == null
+              ? null
+              : PresetScene(
+                  parameters: Map<int, double>.from(scene.parameters),
+                  enabled: Map<String, bool>.from(scene.enabled),
+                  name: scene.name,
+                  color: scene.color,
+                ),
+      ];
+
+  List<List<String>> _copyStomps(List<List<String>> source) => [
+        for (final ids in source) List<String>.from(ids),
+      ];
+
+  bool _sameSceneList(List<PresetScene?> a, List<PresetScene?> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final left = a[i];
+      final right = b[i];
+      if (left == null || right == null) {
+        if (left != right) return false;
+        continue;
+      }
+      if (left.name != right.name || left.color != right.color) return false;
+      if (left.parameters.length != right.parameters.length ||
+          left.enabled.length != right.enabled.length) {
+        return false;
+      }
+      for (final entry in left.parameters.entries) {
+        if (right.parameters[entry.key] != entry.value) return false;
+      }
+      for (final entry in left.enabled.entries) {
+        if (right.enabled[entry.key] != entry.value) return false;
+      }
+    }
+    return true;
+  }
+
+  bool _sameStompList(List<List<String>> a, List<List<String>> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].length != b[i].length) return false;
+      for (var j = 0; j < a[i].length; j++) {
+        if (a[i][j] != b[i][j]) return false;
+      }
+    }
+    return true;
+  }
+
   void _recordHistory() {
     if (_isUndoing) return;
-    final snapshot = _chainIds();
+    final snapshot = _RigHistoryEntry(
+      mode: widget.mode,
+      chain: _chainIds(),
+      scenes: _copyScenes(_scenes),
+      stompAssignments: _copyStomps(_stompAssignments),
+      activeScene: _activeScene,
+    );
     if (_undoHistory.isNotEmpty) {
       final last = _undoHistory.last;
-      var same = last.mode == widget.mode && last.chain.length == snapshot.length;
+      var same = last.mode == snapshot.mode &&
+          last.chain.length == snapshot.chain.length &&
+          last.activeScene == snapshot.activeScene &&
+          _sameSceneList(last.scenes, snapshot.scenes) &&
+          _sameStompList(last.stompAssignments, snapshot.stompAssignments);
       if (same) {
         for (var i = 0; i < last.chain.length; i++) {
-          if (last.chain[i] != snapshot[i]) {
+          if (last.chain[i] != snapshot.chain[i]) {
             same = false;
             break;
           }
@@ -675,8 +746,24 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     if (_undoIndex < _undoHistory.length - 1) {
       _undoHistory.removeRange(_undoIndex + 1, _undoHistory.length);
     }
-    _undoHistory.add(_RigHistoryEntry(mode: widget.mode, chain: snapshot));
+    _undoHistory.add(snapshot);
     _undoIndex = _undoHistory.length - 1;
+  }
+
+  void _applyHistoryEntry(_RigHistoryEntry entry) {
+    for (var i = 0; i < _chain.length && i < entry.chain.length; i++) {
+      _chain[i] = _blockById(entry.chain[i]);
+    }
+    final restoredScenes = _copyScenes(entry.scenes);
+    for (var i = 0; i < _scenes.length; i++) {
+      _scenes[i] = i < restoredScenes.length ? restoredScenes[i] : null;
+    }
+    final restoredStomps = _copyStomps(entry.stompAssignments);
+    for (var i = 0; i < _stompAssignments.length; i++) {
+      _stompAssignments[i] =
+          i < restoredStomps.length ? restoredStomps[i] : <String>[];
+    }
+    _activeScene = entry.activeScene;
   }
 
   void _undo() {
@@ -685,14 +772,18 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     _isUndoing = true;
     _undoIndex--;
     final entry = _undoHistory[_undoIndex];
-    for (var i = 0; i < _chain.length && i < entry.chain.length; i++) {
-      _chain[i] = _blockById(entry.chain[i]);
-    }
+    _applyHistoryEntry(entry);
     if (entry.mode != widget.mode) {
       widget.onModeChange?.call(entry.mode);
     }
     setState(() {});
-    _syncRigState();
+    // Keep the controller in sync without recording the restored state again.
+    widget.controller.updateRigState(
+      chainLayout: _chainIds(),
+      scenes: _scenes,
+      stompAssignments: _stompAssignments,
+      activeScene: _activeScene,
+    );
     _isUndoing = false;
   }
 
@@ -702,14 +793,17 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     _isUndoing = true;
     _undoIndex++;
     final entry = _undoHistory[_undoIndex];
-    for (var i = 0; i < _chain.length && i < entry.chain.length; i++) {
-      _chain[i] = _blockById(entry.chain[i]);
-    }
+    _applyHistoryEntry(entry);
     if (entry.mode != widget.mode) {
       widget.onModeChange?.call(entry.mode);
     }
     setState(() {});
-    _syncRigState();
+    widget.controller.updateRigState(
+      chainLayout: _chainIds(),
+      scenes: _scenes,
+      stompAssignments: _stompAssignments,
+      activeScene: _activeScene,
+    );
     _isUndoing = false;
   }
 
@@ -1675,6 +1769,18 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               return Stack(
                 children: [
                   Positioned.fill(child: stage),
+                  Positioned(
+                    top: ToneSpacing.xs,
+                    left: ToneSpacing.xs,
+                    child: SafeArea(
+                      child: _HistoryButtons(
+                        canUndo: _undoIndex > 0,
+                        canRedo: _undoIndex < _undoHistory.length - 1,
+                        onUndo: _undo,
+                        onRedo: _redo,
+                      ),
+                    ),
+                  ),
                   Positioned.fill(
                     child: _BottomParameterPanel(
                       block: selected,
@@ -1708,6 +1814,18 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               return Stack(
                 children: [
                   Positioned.fill(child: stage),
+                  Positioned(
+                    top: ToneSpacing.xs,
+                    left: ToneSpacing.xs,
+                    child: SafeArea(
+                      child: _HistoryButtons(
+                        canUndo: _undoIndex > 0,
+                        canRedo: _undoIndex < _undoHistory.length - 1,
+                        onUndo: _undo,
+                        onRedo: _redo,
+                      ),
+                    ),
+                  ),
                   if (selected != null)
                     Positioned(
                       left: 0,
@@ -1853,6 +1971,52 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       },
     ),
   );
+  }
+}
+
+class _HistoryButtons extends StatelessWidget {
+  const _HistoryButtons({
+    required this.canUndo,
+    required this.canRedo,
+    required this.onUndo,
+    required this.onRedo,
+  });
+
+  final bool canUndo;
+  final bool canRedo;
+  final VoidCallback onUndo;
+  final VoidCallback onRedo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xCC0E1724),
+        borderRadius: BorderRadius.circular(ToneRadii.control),
+        border: Border.all(color: const Color(0x33FFFFFF)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: const ValueKey('rig-undo'),
+            tooltip: 'Undo rig change',
+            icon: const Icon(Icons.undo_rounded, size: 17),
+            onPressed: canUndo ? onUndo : null,
+            color: _rigText,
+            disabledColor: _rigMuted.withValues(alpha: 0.35),
+          ),
+          IconButton(
+            key: const ValueKey('rig-redo'),
+            tooltip: 'Redo rig change',
+            icon: const Icon(Icons.redo_rounded, size: 17),
+            onPressed: canRedo ? onRedo : null,
+            color: _rigText,
+            disabledColor: _rigMuted.withValues(alpha: 0.35),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -3313,50 +3477,52 @@ class _BottomParameter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasValue = !_choiceOptions.containsKey(id) &&
-        !_eqBandTypeIds.contains(id);
+    final hasChoice = _choiceOptions.containsKey(id) ||
+        _eqBandTypeIds.contains(id);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.max,
       children: [
-        Row(
-          children: [
-            Expanded(
+        // Hierarchy: parameter name, then value and unit, then slider/buttons.
+        // The name scales down instead of clipping long labels.
+        SizedBox(
+          height: 14,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              label.toUpperCase(),
+              maxLines: 1,
+              style: const TextStyle(
+                color: _rigMuted,
+                fontSize: ToneTypeScale.caption,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.35,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: ToneSpacing.micro),
+        if (!hasChoice) ...[
+          SizedBox(
+            height: 18,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
               child: Text(
-                label.toUpperCase(),
+                _displayValue,
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: _rigMuted,
-                  fontSize: ToneTypeScale.caption,
+                  color: _rigText,
+                  fontSize: ToneTypeScale.bodySmall,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: 0.35,
                 ),
               ),
             ),
-            if (hasValue)
-              Flexible(
-                flex: 2,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: ToneSpacing.fine),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      _displayValue,
-                      maxLines: 1,
-                      style: TextStyle(
-                        color: accentColor,
-                        fontSize: ToneTypeScale.bodySmall,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: ToneSpacing.tight),
+          ),
+          const SizedBox(height: ToneSpacing.tight),
+        ] else
+          const SizedBox(height: ToneSpacing.xs),
         Expanded(
           child: _eqBandTypeIds.contains(id)
               ? Center(child: _EqBandTypeSelector(value: value, onChanged: onChanged))
@@ -4680,7 +4846,7 @@ class _BarParameterState extends State<_BarParameter> {
   }
 }
 
-class _StepButton extends StatelessWidget {
+class _StepButton extends StatefulWidget {
   const _StepButton({
     super.key,
     required this.icon,
@@ -4693,9 +4859,42 @@ class _StepButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_StepButton> createState() => _StepButtonState();
+}
+
+class _StepButtonState extends State<_StepButton> {
+  Timer? _delayTimer;
+  Timer? _repeatTimer;
+
+  void _startHold() {
+    _stopHold();
+    widget.onTap();
+    _delayTimer = Timer(const Duration(milliseconds: 420), () {
+      _repeatTimer = Timer.periodic(
+        const Duration(milliseconds: 60),
+        (_) => widget.onTap(),
+      );
+    });
+  }
+
+  void _stopHold() {
+    _delayTimer?.cancel();
+    _delayTimer = null;
+    _repeatTimer?.cancel();
+    _repeatTimer = null;
+  }
+
+  @override
+  void dispose() {
+    _stopHold();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: tooltip,
+      message: widget.tooltip,
+      triggerMode: TooltipTriggerMode.manual,
       child: Material(
         color: const Color(0xFF152233),
         shape: RoundedRectangleBorder(
@@ -4704,11 +4903,13 @@ class _StepButton extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onTap,
+          onTapDown: (_) => _startHold(),
+          onTapUp: (_) => _stopHold(),
+          onTapCancel: _stopHold,
           child: SizedBox(
             width: 30,
             height: 30,
-            child: Icon(icon, size: 17, color: _rigText),
+            child: Icon(widget.icon, size: 17, color: _rigText),
           ),
         ),
       ),
@@ -4877,7 +5078,17 @@ class SceneModeScreen extends StatefulWidget {
   State<SceneModeScreen> createState() => _SceneModeScreenState();
 }
 
+class _SceneHistoryEntry {
+  const _SceneHistoryEntry({required this.scenes, required this.activeScene});
+  final List<PresetScene?> scenes;
+  final int activeScene;
+}
+
 class _SceneModeScreenState extends State<SceneModeScreen> {
+  final List<_SceneHistoryEntry> _history = [];
+  int _historyIndex = -1;
+  String? _historyPresetId;
+
   @override
   void initState() {
     super.initState();
@@ -4885,6 +5096,8 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
     if (widget.initialChain != null) {
       widget.controller.updateRigState(chainLayout: widget.initialChain);
     }
+    _historyPresetId = widget.controller.currentPresetId;
+    _recordSceneHistory();
   }
 
   @override
@@ -4893,7 +5106,114 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
     super.dispose();
   }
 
-  void _rebuild() => setState(() {});
+  void _rebuild() {
+    final presetId = widget.controller.currentPresetId;
+    if (presetId != _historyPresetId && !widget.fullscreen) {
+      _historyPresetId = presetId;
+      _history.clear();
+      _historyIndex = -1;
+      _recordSceneHistory();
+    } else if (_history.isEmpty) {
+      _recordSceneHistory();
+    }
+    setState(() {});
+  }
+
+  _SceneHistoryEntry _captureSceneHistory() {
+    final controller = widget.controller;
+    return _SceneHistoryEntry(
+      scenes: [
+        for (final scene in controller.scenes)
+          scene == null
+              ? null
+              : PresetScene(
+                  parameters: Map<int, double>.from(scene.parameters),
+                  enabled: Map<String, bool>.from(scene.enabled),
+                  name: scene.name,
+                  color: scene.color,
+                ),
+      ],
+      activeScene: controller.activeScene,
+    );
+  }
+
+  bool _sameSceneHistory(_SceneHistoryEntry a, _SceneHistoryEntry b) {
+    if (a.activeScene != b.activeScene || a.scenes.length != b.scenes.length) {
+      return false;
+    }
+    for (var i = 0; i < a.scenes.length; i++) {
+      final left = a.scenes[i];
+      final right = b.scenes[i];
+      if (left == null || right == null) {
+        if (left != right) return false;
+        continue;
+      }
+      if (left.name != right.name || left.color != right.color) return false;
+      if (left.parameters.length != right.parameters.length ||
+          left.enabled.length != right.enabled.length) {
+        return false;
+      }
+      for (final entry in left.parameters.entries) {
+        if (right.parameters[entry.key] != entry.value) return false;
+      }
+      for (final entry in left.enabled.entries) {
+        if (right.enabled[entry.key] != entry.value) return false;
+      }
+    }
+    return true;
+  }
+
+  void _recordSceneHistory() {
+    final next = _captureSceneHistory();
+    if (_historyIndex >= 0 && _historyIndex < _history.length) {
+      if (_sameSceneHistory(_history[_historyIndex], next)) return;
+      if (_historyIndex < _history.length - 1) {
+        _history.removeRange(_historyIndex + 1, _history.length);
+      }
+    } else {
+      _history.clear();
+    }
+    _history.add(next);
+    _historyIndex = _history.length - 1;
+  }
+
+  Future<void> _applySceneHistory(_SceneHistoryEntry entry) async {
+    final controller = widget.controller;
+    final scenes = [
+      for (final scene in entry.scenes)
+        scene == null
+            ? null
+            : PresetScene(
+                parameters: Map<int, double>.from(scene.parameters),
+                enabled: Map<String, bool>.from(scene.enabled),
+                name: scene.name,
+                color: scene.color,
+              ),
+    ];
+    controller.updateRigState(scenes: scenes, activeScene: entry.activeScene);
+    final active = entry.activeScene < scenes.length
+        ? scenes[entry.activeScene]
+        : null;
+    if (active != null) {
+      await controller.applyState(
+        parameters: active.parameters,
+        enabledStates: active.enabled,
+      );
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _undoScene() {
+    if (_historyIndex <= 0) return;
+    _historyIndex--;
+    _applySceneHistory(_history[_historyIndex]);
+  }
+
+  void _redoScene() {
+    if (_historyIndex >= _history.length - 1) return;
+    _historyIndex++;
+    _applySceneHistory(_history[_historyIndex]);
+  }
 
   void _openFullscreen() {
     Navigator.of(context).push(
@@ -4929,6 +5249,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
       );
       controller.updateRigState(activeScene: index);
     }
+    _recordSceneHistory();
     if (mounted) setState(() {});
   }
 
@@ -4969,17 +5290,29 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
 
   static const List<int> _sceneColors = [
     0xFFE5484D,
-    0xFFF07832,
-    0xFFF5A524,
-    0xFFE8D44D,
-    0xFF34C759,
-    0xFF2AB3A6,
-    0xFF1FD7CE,
-    0xFF206CFF,
-    0xFF5E5CE6,
-    0xFF9B59B6,
+    0xFFD9365E,
     0xFFE056A0,
+    0xFFB14BE0,
+    0xFF7B3FE4,
+    0xFF5E5CE6,
+    0xFF3B6EF5,
+    0xFF206CFF,
+    0xFF0EA5E9,
+    0xFF1FD7CE,
+    0xFF2AB3A6,
+    0xFF14B87A,
+    0xFF34C759,
+    0xFF7BD33B,
+    0xFFB7D63C,
+    0xFFE8D44D,
+    0xFFF5A524,
+    0xFFF07832,
+    0xFFE8552B,
+    0xFFD9483B,
+    0xFFA8552F,
+    0xFF8B6B4A,
     0xFF64748B,
+    0xFF94A3B8,
   ];
 
   Future<void> _modifySceneColor(int index) async {
@@ -4993,59 +5326,126 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
         );
     final picked = await showDialog<int>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        scrollable: true,
-        backgroundColor: const Color(0xFF171717),
-        title: const Text(
-          'Modify scene color',
-          style: TextStyle(
-            color: _rigText,
-            fontSize: ToneTypeScale.titleEmphasis,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        content: SingleChildScrollView(
-          child: Wrap(
-            spacing: ToneSpacing.sm,
-            runSpacing: ToneSpacing.sm,
-            children: [
-              for (final value in _sceneColors)
-                GestureDetector(
-                  key: ValueKey('scene-color-$value'),
-                  onTap: () => Navigator.of(dialogContext).pop(value),
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: Color(value),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: current.color == value
-                            ? Colors.white
-                            : Colors.white24,
-                        width: current.color == value ? 3 : 1,
+      builder: (dialogContext) {
+        var hue = 210.0;
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final customColor =
+                HSVColor.fromAHSV(1, hue, 0.78, 0.95).toColor();
+            return AlertDialog(
+              scrollable: true,
+              backgroundColor: const Color(0xFF171717),
+              title: const Text(
+                'Scene color palette',
+                style: TextStyle(
+                  color: _rigText,
+                  fontSize: ToneTypeScale.titleEmphasis,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: ToneSpacing.sm,
+                      runSpacing: ToneSpacing.sm,
+                      children: [
+                        for (final value in _sceneColors)
+                          GestureDetector(
+                            key: ValueKey('scene-color-$value'),
+                            onTap: () => Navigator.of(dialogContext).pop(value),
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: Color(value),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: current.color == value
+                                      ? Colors.white
+                                      : Colors.white30,
+                                  width: current.color == value ? 3 : 1,
+                                ),
+                              ),
+                              child: current.color == value
+                                  ? Icon(
+                                      Icons.check_rounded,
+                                      color:
+                                          ThemeData.estimateBrightnessForColor(
+                                                    Color(value),
+                                                  ) ==
+                                                  Brightness.dark
+                                              ? Colors.white
+                                              : Colors.black,
+                                      size: 20,
+                                    )
+                                  : null,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: ToneSpacing.md),
+                    const Text(
+                      'CUSTOM COLOR',
+                      style: TextStyle(
+                        color: _rigMuted,
+                        fontSize: ToneTypeScale.caption,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
                       ),
                     ),
-                    child: current.color == value
-                        ? const Icon(Icons.check_rounded, color: Colors.white, size: 22)
-                        : null,
-                  ),
+                    const SizedBox(height: ToneSpacing.xs),
+                    Row(
+                      children: [
+                        Container(
+                          key: const ValueKey('scene-color-preview'),
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: customColor,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white70),
+                          ),
+                        ),
+                        Expanded(
+                          child: Slider(
+                            key: const ValueKey('scene-color-hue'),
+                            value: hue,
+                            min: 0,
+                            max: 360,
+                            activeColor: customColor,
+                            onChanged: (value) =>
+                                setDialogState(() => hue = value),
+                          ),
+                        ),
+                        FilledButton(
+                          key: const ValueKey('scene-color-custom'),
+                          onPressed: () => Navigator.of(dialogContext)
+                              .pop(customColor.toARGB32()),
+                          child: const Text('Use'),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            key: const ValueKey('scene-color-default'),
-            onPressed: () => Navigator.of(dialogContext).pop(-1),
-            child: const Text('Default'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-        ],
-      ),
+              ),
+              actions: [
+                TextButton(
+                  key: const ValueKey('scene-color-default'),
+                  onPressed: () => Navigator.of(dialogContext).pop(-1),
+                  child: const Text('Default'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
     if (!mounted || picked == null) return;
     final updated = List<PresetScene?>.from(scenes);
@@ -5059,6 +5459,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
       color: picked == -1 ? null : picked,
     );
     controller.updateRigState(scenes: updated);
+    _recordSceneHistory();
     if (mounted) setState(() {});
   }
 
@@ -5093,6 +5494,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
       color: current.color,
     );
     controller.updateRigState(scenes: updated);
+    _recordSceneHistory();
     if (mounted) setState(() {});
   }
 
@@ -5124,33 +5526,42 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                 : has
                     ? 'Scene ${String.fromCharCode(65 + i)}'
                     : 'Empty ${String.fromCharCode(65 + i)}';
+            final tileColor = customColor != null
+                ? Color(customColor)
+                : active
+                    ? const Color(0xFFF07832)
+                    : const Color(0xFF172433);
+            final darkTile =
+                ThemeData.estimateBrightnessForColor(tileColor) ==
+                    Brightness.dark;
+            final textColor = darkTile ? Colors.white : Colors.black87;
             return GestureDetector(
               key: ValueKey('scene-tile-$i'),
               onTap: () => _selectScene(i),
               onLongPress: () => _showSceneMenu(i),
               child: Container(
                 decoration: BoxDecoration(
-                  color: customColor != null
-                      ? Color(customColor)
-                      : active
-                          ? const Color(0xFFF07832)
-                          : const Color(0xFF172433),
+                  color: tileColor,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: active
                         ? const Color(0xFFFFFFFF)
                         : has
-                            ? const Color(0xFF50ACB8)
+                            ? const Color(0xCCFFFFFF)
                             : Colors.white24,
-                    width: active ? 2 : 1,
+                    width: active ? 2.5 : 1,
                   ),
                 ),
                 alignment: Alignment.center,
-                child: Text(
-                  name,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: active ? FontWeight.w900 : FontWeight.bold,
+                padding: const EdgeInsets.all(ToneSpacing.xs),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    name,
+                    style: TextStyle(
+                      color: textColor,
+                      fontWeight: active ? FontWeight.w900 : FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
@@ -5172,14 +5583,51 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
               Positioned(
                 top: 0,
                 right: 0,
-                child: IconButton(
-                  key: const ValueKey('scene-mode-fullscreen'),
-                  tooltip: 'Exit full-screen',
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const Icon(
-                    Icons.fullscreen_exit_rounded,
-                    color: Colors.white,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      key: const ValueKey('scene-palette-button'),
+                      tooltip: 'Scene color palette',
+                      onPressed: () => _modifySceneColor(
+                        widget.controller.activeScene,
+                      ),
+                      icon: const Icon(Icons.palette_rounded, color: Colors.white),
+                    ),
+                    IconButton(
+                      key: const ValueKey('scene-undo'),
+                      tooltip: 'Undo scene change',
+                      onPressed: _historyIndex > 0 ? _undoScene : null,
+                      icon: Icon(
+                        Icons.undo_rounded,
+                        color: _historyIndex > 0
+                            ? Colors.white
+                            : Colors.white30,
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('scene-redo'),
+                      tooltip: 'Redo scene change',
+                      onPressed: _historyIndex < _history.length - 1
+                          ? _redoScene
+                          : null,
+                      icon: Icon(
+                        Icons.redo_rounded,
+                        color: _historyIndex < _history.length - 1
+                            ? Colors.white
+                            : Colors.white30,
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('scene-mode-fullscreen'),
+                      tooltip: 'Exit full-screen',
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(
+                        Icons.fullscreen_exit_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
                 ),
               ),
           ],
@@ -5198,6 +5646,24 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
         title: const Text('Scene Mode'),
         automaticallyImplyLeading: false,
         actions: [
+          IconButton(
+            key: const ValueKey('scene-palette-button'),
+            tooltip: 'Scene color palette',
+            onPressed: () => _modifySceneColor(widget.controller.activeScene),
+            icon: const Icon(Icons.palette_rounded),
+          ),
+          IconButton(
+            key: const ValueKey('scene-undo'),
+            tooltip: 'Undo scene change',
+            onPressed: _historyIndex > 0 ? _undoScene : null,
+            icon: const Icon(Icons.undo_rounded),
+          ),
+          IconButton(
+            key: const ValueKey('scene-redo'),
+            tooltip: 'Redo scene change',
+            onPressed: _historyIndex < _history.length - 1 ? _redoScene : null,
+            icon: const Icon(Icons.redo_rounded),
+          ),
           IconButton(
             key: const ValueKey('scene-mode-fullscreen'),
             tooltip: 'Full-screen',
@@ -5325,40 +5791,47 @@ class _StompModeScreenState extends State<StompModeScreen> {
                   ),
                 ),
                 alignment: Alignment.center,
-                padding: const EdgeInsets.all(8),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Switch ${String.fromCharCode(65 + i)}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      on ? 'ON' : 'OFF',
-                      style: TextStyle(
-                        color: on ? Colors.white : Colors.white54,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    if (labels.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        labels,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 10,
+                padding: const EdgeInsets.all(4),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: SizedBox(
+                    width: (cellW - 8).clamp(0.0, double.infinity),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Switch ${String.fromCharCode(65 + i)}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                    ],
-                  ],
+                        const SizedBox(height: 4),
+                        Text(
+                          on ? 'ON' : 'OFF',
+                          style: TextStyle(
+                            color: on ? Colors.white : Colors.white54,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        if (labels.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            labels,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             );

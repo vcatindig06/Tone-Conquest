@@ -221,6 +221,11 @@ else()
     target_include_directories(tc_chain_test PRIVATE src)
     target_link_libraries(tc_chain_test PRIVATE tc_engine)
 
+    # Long-session stability, CPU, processing time, peaks, and rig changes.
+    add_executable(tc_stability_test tests/stability_test.cpp)
+    target_include_directories(tc_stability_test PRIVATE src)
+    target_link_libraries(tc_stability_test PRIVATE tc_engine)
+
     # Amp blocks and built-in cab blocks: every control and cab response.
     add_executable(tc_amp_cab_test tests/amp_cab_test.cpp)
     target_include_directories(tc_amp_cab_test PRIVATE src)

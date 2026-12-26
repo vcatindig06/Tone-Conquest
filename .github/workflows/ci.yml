@@ -29,6 +29,9 @@ jobs:
       - name: Run the tone chain test
         run: build/host/tc_chain_test
 
+      - name: Run the engine stability test
+        run: build/host/tc_stability_test
+
       - name: Run the routing test
         run: build/host/tc_routing_test
 

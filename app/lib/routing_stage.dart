@@ -998,10 +998,13 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
   Widget build(BuildContext context) {
     final value = widget.block;
     if (value == null) {
-      return _AddTile(
-        onTap: widget.onTap,
-        tooltip: 'Add an effect',
-        size: widget.size,
+      return _withLabel(
+        _AddTile(
+          onTap: widget.onTap,
+          tooltip: 'Add an effect',
+          size: widget.size,
+        ),
+        null,
       );
     }
 
@@ -1027,7 +1030,7 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
         id.startsWith('cab_');
     final hasArt = value.art != null;
     if (hasArt) {
-      return MouseRegion(
+      return _withLabel(MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
@@ -1058,10 +1061,12 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
             ),
           ),
         ),
+      ),
+      value,
       );
     }
 
-    return MouseRegion(
+    return _withLabel(MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -1146,6 +1151,37 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
           ),
         ),
       ),
+    ), value);
+  }
+
+  Widget _withLabel(Widget tile, RoutingStageBlock? value) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(width: widget.size, height: widget.size, child: tile),
+        const SizedBox(height: 2),
+        SizedBox(
+          width: widget.size,
+          height: 10,
+          child: value == null
+              ? null
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    value.label.toUpperCase(),
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: Colors.white.withValues(
+                        alpha: value.enabled ? 0.86 : 0.36,
+                      ),
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.w700,
+                      height: 1,
+                    ),
+                  ),
+                ),
+        ),
+      ],
     );
   }
 }

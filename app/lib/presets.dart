@@ -562,6 +562,19 @@ class PresetRepository {
   }
 }
 
+/// Connection states shown in Settings for the audio interface.
+enum AudioConnectionState {
+  disconnected,
+  searching,
+  permissionRequired,
+  connected,
+  initializing,
+  ready,
+  unsupported,
+  connectionLost,
+  audioError,
+}
+
 class ToneController extends ChangeNotifier {
   ToneController({PresetRepository? repository})
       : _repository = repository ?? PresetRepository() {
@@ -1131,8 +1144,91 @@ class ToneController extends ChangeNotifier {
   String? _backingTrackError;
   List<AudioDevice> _audioInputs = const [];
   List<AudioDevice> _audioOutputs = const [];
+  bool _audioSearching = false;
+  bool _audioInitializing = false;
+  bool _audioReady = false;
+  bool _hadAudioOpen = false;
+  bool _connectionLost = false;
+  bool? _audioPermissionGranted;
+  String? _audioError;
 
   EngineStatus? get status => _status;
+  bool get audioSearching => _audioSearching;
+  bool? get audioPermissionGranted => _audioPermissionGranted;
+  String? get audioErrorMessage => _audioError;
+
+  /// The one audio connection state the UI displays.
+  AudioConnectionState get audioConnectionState {
+    final current = _status;
+    if (_audioSearching) return AudioConnectionState.searching;
+    if (current == null) return AudioConnectionState.searching;
+    if (!current.available) return AudioConnectionState.unsupported;
+    if (_audioInitializing) return AudioConnectionState.initializing;
+    if (_audioError != null) return AudioConnectionState.audioError;
+    if (_connectionLost) return AudioConnectionState.connectionLost;
+    if (current.audioOpen) {
+      return _audioReady
+          ? AudioConnectionState.ready
+          : AudioConnectionState.connected;
+    }
+    if (_audioPermissionGranted == false) {
+      return AudioConnectionState.permissionRequired;
+    }
+    return AudioConnectionState.disconnected;
+  }
+
+  String get audioConnectionTitle => switch (audioConnectionState) {
+        AudioConnectionState.disconnected => 'No audio interface detected',
+        AudioConnectionState.searching => 'Searching for audio devices',
+        AudioConnectionState.permissionRequired => 'Permission required',
+        AudioConnectionState.connected => 'Connected',
+        AudioConnectionState.initializing => 'Preparing audio engine',
+        AudioConnectionState.ready => 'Audio engine ready',
+        AudioConnectionState.unsupported => 'Device not supported',
+        AudioConnectionState.connectionLost => 'Connection lost',
+        AudioConnectionState.audioError => 'Audio error',
+      };
+
+  String get audioConnectionDetail {
+    final current = _status;
+    final device = current != null && current.deviceName.isNotEmpty
+        ? current.deviceName
+        : '';
+    return switch (audioConnectionState) {
+      AudioConnectionState.disconnected =>
+        'No audio interface is detected. Connect a USB audio interface, then search again.',
+      AudioConnectionState.searching =>
+        'Searching for audio devices. This takes a moment.',
+      AudioConnectionState.permissionRequired =>
+        'Request USB audio access so the app can open the interface input.',
+      AudioConnectionState.connected => device.isEmpty
+          ? 'Device connected. Preparing the audio engine.'
+          : '$device connected. Preparing the audio engine.',
+      AudioConnectionState.initializing =>
+        'Preparing the audio engine and loading rig settings.',
+      AudioConnectionState.ready => current != null && current.sampleRate > 0
+          ? '${device.isEmpty ? 'Audio device' : device} is ready at ${current.sampleRate} Hz.'
+          : '${device.isEmpty ? 'Audio device' : device} is ready.',
+      AudioConnectionState.unsupported =>
+        'This device cannot run the audio engine. Update the app or use a supported Android device.',
+      AudioConnectionState.connectionLost =>
+        'The audio interface was disconnected. Reconnect it, then retry the connection.',
+      AudioConnectionState.audioError =>
+        _audioError ?? 'The audio engine reported a problem. Check the interface and retry.',
+    };
+  }
+
+  String get audioConnectionRecovery => switch (audioConnectionState) {
+        AudioConnectionState.disconnected => 'Search devices',
+        AudioConnectionState.searching => 'Searching…',
+        AudioConnectionState.permissionRequired => 'Request USB audio access',
+        AudioConnectionState.connected => 'Connecting…',
+        AudioConnectionState.initializing => 'Preparing…',
+        AudioConnectionState.ready => 'Search devices',
+        AudioConnectionState.unsupported => 'Search devices',
+        AudioConnectionState.connectionLost => 'Reconnect audio',
+        AudioConnectionState.audioError => 'Retry audio',
+      };
   List<AudioDevice> get audioInputs => List.unmodifiable(_audioInputs);
   List<AudioDevice> get audioOutputs => List.unmodifiable(_audioOutputs);
   bool get namModelBusy => _namModelBusy;
@@ -1242,6 +1338,7 @@ class ToneController extends ChangeNotifier {
     List<List<String>>? stompAssignments,
     int? activeScene,
   }) {
+    var memoryChanged = false;
     if (chainLayout != null) {
       final next = List<String?>.from(chainLayout);
       final changed = !listEquals(_chainLayout, next);
@@ -1257,19 +1354,121 @@ class ToneController extends ChangeNotifier {
       }
     }
     if (scenes != null) {
+      if (!_sameSceneList(_scenes, scenes)) memoryChanged = true;
       _scenes = List<PresetScene?>.from(scenes);
     }
     if (stompAssignments != null) {
+      if (!_sameStompAssignments(_stompAssignments, stompAssignments)) {
+        memoryChanged = true;
+      }
       _stompAssignments = [
         for (final ids in stompAssignments) List<String>.from(ids),
       ];
     }
-    if (activeScene != null) _activeScene = activeScene.clamp(0, 7);
+    if (activeScene != null) {
+      final clamped = activeScene.clamp(0, 7);
+      if (clamped != _activeScene) memoryChanged = true;
+      _activeScene = clamped;
+    }
     _persistSession();
+    if (memoryChanged) unawaited(_savePresetMemory());
+  }
+
+  static bool _sameSceneList(
+    List<PresetScene?> a,
+    List<PresetScene?> b,
+  ) {
+    final length = a.length > b.length ? a.length : b.length;
+    for (var i = 0; i < length; i++) {
+      final left = i < a.length ? a[i] : null;
+      final right = i < b.length ? b[i] : null;
+      if (identical(left, right)) continue;
+      if (left == null || right == null) return false;
+      return false;
+    }
+    return true;
+  }
+
+  static bool _sameStompAssignments(
+    List<List<String>> a,
+    List<List<String>> b,
+  ) {
+    final length = a.length > b.length ? a.length : b.length;
+    for (var i = 0; i < length; i++) {
+      final left = i < a.length ? a[i] : const <String>[];
+      final right = i < b.length ? b[i] : const <String>[];
+      if (!listEquals(left, right)) return false;
+    }
+    return true;
   }
 
   static const String _sessionKey = 'rig_last_session_v1';
   static const String _lastPresetKey = 'tone_conquest_last_preset';
+  static const String _presetMemoryPrefix = 'tone_conquest_preset_memory_';
+
+  /// Saves scenes and stomp assignments per preset so switching presets or
+  /// restarting the app keeps the saved scenes and stomps of each preset.
+  Future<void> _savePresetMemory() async {
+    final id = _currentPresetId;
+    if (id == null || id.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        '$_presetMemoryPrefix$id',
+        jsonEncode({
+          'scenes': [for (final scene in _scenes) scene?.toJson()],
+          'stompAssignments': _stompAssignments,
+          'activeScene': _activeScene,
+        }),
+      );
+    } catch (_) {
+      // Preset memory is optional in tests and preview hosts.
+    }
+  }
+
+  Future<void> _applyPresetMemory(String id) async {
+    if (id.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('$_presetMemoryPrefix$id');
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      final scenesRaw = decoded['scenes'];
+      if (scenesRaw is List) {
+        final scenes = List<PresetScene?>.filled(8, null);
+        for (var i = 0; i < scenesRaw.length && i < 8; i++) {
+          final entry = scenesRaw[i];
+          if (entry is Map) {
+            scenes[i] = PresetScene.fromJson(Map<Object?, Object?>.from(entry));
+          }
+        }
+        _scenes = scenes;
+      }
+      final stompsRaw = decoded['stompAssignments'];
+      if (stompsRaw is List) {
+        final stomps = <List<String>>[];
+        for (var i = 0; i < 8; i++) {
+          final ids = <String>[];
+          if (i < stompsRaw.length && stompsRaw[i] is List) {
+            for (final item in stompsRaw[i] as List) {
+              if (item is String &&
+                  stompAssignmentIds.contains(item) &&
+                  !ids.contains(item)) {
+                ids.add(item);
+              }
+            }
+          }
+          stomps.add(ids);
+        }
+        _stompAssignments = stomps;
+      }
+      final activeRaw = decoded['activeScene'];
+      if (activeRaw is num) _activeScene = activeRaw.toInt().clamp(0, 7);
+    } catch (_) {
+      // Fall back to the scenes stored inside the preset.
+    }
+  }
 
   Future<void> _rememberLastPreset(String id) async {
     try {
@@ -1393,8 +1592,26 @@ class ToneController extends ChangeNotifier {
   double parameter(int id) => _parameters[id] ?? 50;
   bool enabled(String block) => _enabled[block] ?? true;
 
+  /// Marks the audio search state from a user action, never during build.
+  void markAudioSearching() {
+    _audioSearching = true;
+    notifyListeners();
+  }
+
   Future<void> refreshStatus() async {
+    _audioSearching = true;
+    try {
     _status = await EngineChannel.probe();
+    _audioPermissionGranted = await EngineChannel.audioPermissionGranted();
+    if (_status != null && _status!.available) {
+      if (_status!.running && _status!.audioOpen) {
+        _hadAudioOpen = true;
+        _connectionLost = false;
+      } else if (_hadAudioOpen && !_status!.running) {
+        _connectionLost = true;
+        _audioReady = false;
+      }
+    }
     await refreshAudioDevices(notify: false);
     _namModelLoaded = await EngineChannel.namModelLoaded();
     final restoredNamName = await EngineChannel.currentNamModelName();
@@ -1428,7 +1645,10 @@ class ToneController extends ChangeNotifier {
     } else if (!_backingTrackLoaded) {
       _backingTrackName = null;
     }
-    notifyListeners();
+    } finally {
+      _audioSearching = false;
+      notifyListeners();
+    }
   }
 
   Future<void> refreshAudioDevices({bool notify = true}) async {
@@ -1498,15 +1718,36 @@ class ToneController extends ChangeNotifier {
   Future<bool> connect() async {
     if (_busy) return false;
     _busy = true;
+    _audioError = null;
+    _connectionLost = false;
+    _audioInitializing = true;
+    _audioReady = false;
     notifyListeners();
     try {
       final started = _status?.running == true || await EngineChannel.start();
-      await refreshStatus();
+      if (started) {
+        _audioSearching = false;
+        await refreshStatus();
+      }
       if (started && isRunning) {
         await syncControls();
+        _audioReady = true;
+        _audioInitializing = false;
         _startMeterPolling();
+        notifyListeners();
         return true;
       }
+      _audioInitializing = false;
+      if (!started) {
+        _audioError =
+            'The audio engine could not start. Check the interface connection, then retry.';
+      }
+      notifyListeners();
+      return false;
+    } catch (error) {
+      _audioInitializing = false;
+      _audioError = 'The audio engine failed to start: $error';
+      notifyListeners();
       return false;
     } finally {
       _busy = false;
@@ -1520,6 +1761,10 @@ class ToneController extends ChangeNotifier {
     final stopped = await EngineChannel.stop();
     _recording = false;
     _recordingBusy = false;
+    _audioReady = false;
+    _hadAudioOpen = false;
+    _connectionLost = false;
+    _audioError = null;
     await refreshStatus();
     return stopped;
   }
@@ -2347,6 +2592,7 @@ class ToneController extends ChangeNotifier {
       preset.mixerOutputLevels ?? _defaultMixerOutputLevels,
     );
     _applySplitterFromPreset(preset);
+    await _applyPresetMemory(id);
     _presetRigRevision++;
     _currentPresetId = id;
     _currentPresetName = preset.name;
@@ -2421,6 +2667,12 @@ class ToneController extends ChangeNotifier {
   }
 
   Future<void> deletePreset(String id) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('$_presetMemoryPrefix$id');
+    } catch (_) {
+      // No stored memory to remove.
+    }
     if (_builtinPresets.containsKey(id)) {
       try {
         await _repository.delete(id);

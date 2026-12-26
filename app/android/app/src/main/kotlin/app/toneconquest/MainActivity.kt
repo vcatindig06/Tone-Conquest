@@ -100,6 +100,10 @@ class MainActivity : FlutterActivity() {
                         "juceVersion" -> result.success(EngineNative.nativeJuceVersion())
                         "start" -> startWithPermission(result)
                         "stop" -> result.success(EngineNative.nativeStop() == 0)
+                        "audioPermissionGranted" -> result.success(
+                            checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                                PackageManager.PERMISSION_GRANTED
+                        )
                         "isRunning" -> result.success(EngineNative.nativeIsRunning() == 1)
                         "audioDeviceName" -> result.success(EngineNative.nativeAudioDeviceName())
                         "audioSampleRate" -> result.success(EngineNative.nativeAudioSampleRate())
