@@ -505,7 +505,6 @@ void _paintPedal(
   Rect rect,
   _PedalSpec spec,
   int nameKnobs,
-  String name,
 ) {
   final w = rect.width;
   final h = rect.height;
@@ -638,7 +637,7 @@ void _paintPedal(
     }
   }
 
-  // Lighter horizontal label bar that carries the effect name.
+  // Blank label plate. The effect name is not drawn on the pedal art.
   final barRect = Rect.fromCenter(
     center: Offset(w / 2, labelCenterY),
     width: w * 0.78,
@@ -647,47 +646,6 @@ void _paintPedal(
   final bar = RRect.fromRectAndRadius(barRect, Radius.circular(h * 0.03));
   final barColor = spec.bar ?? _mix(color, Colors.white, 0.38);
   canvas.drawRRect(bar, Paint()..color = barColor);
-  final textColor = barColor.computeLuminance() > 0.5
-      ? const Color(0xFF14181C)
-      : const Color(0xFFFFFFFF);
-
-  final label = name.trim().toUpperCase();
-  if (label.isNotEmpty) {
-    final maxWidth = barRect.width - w * 0.08;
-    final maxHeight = barRect.height * 0.72;
-    var fontSize = maxHeight;
-    TextPainter build() => TextPainter(
-          text: TextSpan(
-            text: label,
-            style: TextStyle(
-              color: textColor,
-              fontSize: fontSize,
-              fontWeight: FontWeight.w800,
-              height: 1.0,
-            ),
-          ),
-          textAlign: TextAlign.center,
-          textDirection: TextDirection.ltr,
-          maxLines: 1,
-        );
-    var tp = build();
-    tp.layout();
-    if (tp.width > maxWidth && tp.width > 0) {
-      fontSize *= maxWidth / tp.width;
-      tp = build();
-      tp.layout();
-    }
-    canvas.save();
-    canvas.clipRRect(bar);
-    tp.paint(
-      canvas,
-      Offset(
-        barRect.center.dx - tp.width / 2,
-        barRect.center.dy - tp.height / 2,
-      ),
-    );
-    canvas.restore();
-  }
 
   if (spec.whammy) {
     // Expression pedal treadle.
@@ -772,7 +730,6 @@ class PedalArt extends StatelessWidget {
       painter: _PedalArtPainter(
         spec: _pedalSpec('$model $name'.toLowerCase(), color),
         knobs: _knobCount,
-        name: name,
       ),
     );
   }
@@ -782,25 +739,22 @@ class _PedalArtPainter extends CustomPainter {
   const _PedalArtPainter({
     required this.spec,
     required this.knobs,
-    required this.name,
   });
 
   final _PedalSpec spec;
   final int knobs;
-  final String name;
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = _fitRect(size, 0.72);
     if (rect.isEmpty) return;
-    _paintPedal(canvas, rect, spec, knobs, name);
+    _paintPedal(canvas, rect, spec, knobs);
   }
 
   @override
   bool shouldRepaint(covariant _PedalArtPainter old) =>
       old.spec.body != spec.body ||
-      old.knobs != knobs ||
-      old.name != name;
+      old.knobs != knobs;
 }
 
 class _AmpSpec {
@@ -1388,21 +1342,27 @@ class _NamArtPainter extends CustomPainter {
       badge: _mix(color, Colors.white, 0.42),
       cone: const Color(0xFF262B30),
     );
-    final ampArea = Rect.fromLTWH(
-      outer.left,
-      outer.top,
-      outer.width,
-      outer.height * 0.42,
+    // Balance the amp head and the cab: both use the same width, and the
+    // amp head stays shorter than the cab.
+    final sharedWidth = outer.width * 0.88;
+    final ampHeight = outer.height * 0.36;
+    final cabHeight = outer.height * 0.54;
+    final gap = outer.height * 0.08;
+    final totalHeight = ampHeight + gap + cabHeight;
+    final top = outer.top + (outer.height - totalHeight) / 2;
+    final ampRect = Rect.fromLTWH(
+      outer.center.dx - sharedWidth / 2,
+      top,
+      sharedWidth,
+      ampHeight,
     );
-    final cabArea = Rect.fromLTWH(
-      outer.left,
-      outer.top + outer.height * 0.46,
-      outer.width,
-      outer.height * 0.54,
+    final cabRect = Rect.fromLTWH(
+      outer.center.dx - sharedWidth / 2,
+      top + ampHeight + gap,
+      sharedWidth,
+      cabHeight,
     );
-    final ampRect = _fitRectIn(ampArea, 1.55);
     if (!ampRect.isEmpty) _paintAmpHead(canvas, ampRect, ampSpec, compact: true);
-    final cabRect = _fitRectIn(cabArea, 0.86);
     if (!cabRect.isEmpty) _paintCab(canvas, cabRect, cabSpec, compact: true);
   }
 

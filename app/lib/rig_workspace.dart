@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'brand.dart';
 import 'block_art.dart';
+import 'engine.dart';
 
 import 'presets.dart';
 import 'routing_stage.dart';
@@ -43,6 +44,7 @@ class _RigBlock {
     this.nativeStage,
     this.parameterIds = const [],
     this.labels = const [],
+    this.sourceId,
   });
 
   final String id;
@@ -53,6 +55,9 @@ class _RigBlock {
   final int? nativeStage;
   final List<int> parameterIds;
   final List<String> labels;
+
+  /// Local NAM capture file id when this block represents an uploaded NAM.
+  final String? sourceId;
 
   bool get isNative => nativeStage != null;
   bool get hasBypass => nativeStage != null;
@@ -236,7 +241,7 @@ const _RigBlock _ampBlock = _RigBlock(
 );
 const _RigBlock _namAmpBlock = _RigBlock(
   id: 'nam_amp',
-  name: 'NAM Amp + Cab',
+  name: 'NAM Capture',
   family: 'NAM',
   icon: Icons.graphic_eq_rounded,
   model: 'Neural Amp Modeler capture',
@@ -244,6 +249,19 @@ const _RigBlock _namAmpBlock = _RigBlock(
   parameterIds: [394, 395, 396, 397, 398, 399, 400],
   labels: ['Gain', 'Bass', 'Mid', 'Treble', 'HPF', 'LPF', 'Volume'],
 );
+
+/// Builds a FX catalog entry for an uploaded NAM capture.
+_RigBlock _namCaptureBlock(NamModelSummary model) => _RigBlock(
+      id: 'nam_amp',
+      name: model.name,
+      family: 'NAM',
+      icon: Icons.graphic_eq_rounded,
+      model: model.name,
+      nativeStage: 66,
+      parameterIds: _namAmpBlock.parameterIds,
+      labels: _namAmpBlock.labels,
+      sourceId: model.id,
+    );
 const _RigBlock _chimeCabBlock = _RigBlock(
   id: 'cab_chime',
   name: 'Vox AC30 2x12',
@@ -381,7 +399,7 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _britishCabBlock,
     _orangeCabBlock,
   ],
-  'NAM': [_namAmpBlock],
+  'NAM': [],
   'EQ': [
     _parametricEqBlock,
     _dynamicEqBlock,
@@ -440,12 +458,18 @@ class RigWorkspaceScreen extends StatefulWidget {
     this.mode = RigMode.preset,
     this.initialChain,
     this.onModeChange,
+    this.onTuner,
+    this.onMetronome,
+    this.onRecord,
   });
 
   final ToneController controller;
   final RigMode mode;
   final List<String?>? initialChain;
   final ValueChanged<RigMode>? onModeChange;
+  final VoidCallback? onTuner;
+  final VoidCallback? onMetronome;
+  final VoidCallback? onRecord;
 
   @override
   State<RigWorkspaceScreen> createState() => _RigWorkspaceScreenState();
@@ -504,7 +528,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     }
     _applyControllerSceneState();
     if (widget.mode == RigMode.scene && _scenes[_activeScene] == null) {
-      _scenes[_activeScene] = _captureSnapshot();
+      _scenes[_activeScene] = _snapshotForScene(_activeScene);
     }
     _syncRigState();
     _loadParamsHeight();
@@ -549,6 +573,12 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     if (id == null) return null;
     // Keep the legacy slot-zero input sentinel when reading older saved rigs.
     if (id == 'input') return _inputBlock;
+    if (id == 'nam_amp') {
+      for (final model in widget.controller.namModels) {
+        if (model.loaded || model.selected) return _namCaptureBlock(model);
+      }
+      return _namAmpBlock;
+    }
     for (final block in _initialRig) {
       if (block.id == id) return block;
     }
@@ -578,6 +608,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
           : PresetScene(
               parameters: Map<int, double>.from(scene.parameters),
               enabled: Map<String, bool>.from(scene.enabled),
+              name: scene.name,
             );
     }
     final assignments = controller.stompAssignments;
@@ -603,6 +634,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
           : PresetScene(
               parameters: Map<int, double>.from(scene.parameters),
               enabled: Map<String, bool>.from(scene.enabled),
+              name: scene.name,
             );
     }
     final assignments = widget.controller.stompAssignments;
@@ -700,7 +732,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     if (widget.mode == RigMode.scene &&
         oldWidget.mode != RigMode.scene &&
         _scenes[_activeScene] == null) {
-      _scenes[_activeScene] = _captureSnapshot();
+      _scenes[_activeScene] = _snapshotForScene(_activeScene);
       _syncRigState();
     }
   }
@@ -709,6 +741,17 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         parameters: widget.controller.captureParameterState(),
         enabled: widget.controller.captureEnabledState(),
       );
+
+  /// Captures the current rig into a scene slot and keeps its custom name.
+  PresetScene _snapshotForScene(int index) {
+    final existing =
+        index >= 0 && index < _scenes.length ? _scenes[index] : null;
+    return PresetScene(
+      parameters: widget.controller.captureParameterState(),
+      enabled: widget.controller.captureEnabledState(),
+      name: existing?.name ?? '',
+    );
+  }
 
   void _resetScenes() {
     for (var i = 0; i < _scenes.length; i++) {
@@ -846,7 +889,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   Future<void> _selectScene(int index) async {
     final snapshot = _scenes[index];
     if (snapshot == null) {
-      _scenes[index] = _captureSnapshot();
+      _scenes[index] = _snapshotForScene(index);
       setState(() => _activeScene = index);
       _syncRigState();
       return;
@@ -860,7 +903,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 
   void _saveActiveScene() {
-    _scenes[_activeScene] = _captureSnapshot();
+    _scenes[_activeScene] = _snapshotForScene(_activeScene);
     setState(() {});
     _syncRigState();
   }
@@ -1021,7 +1064,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         if (index < 0 || index >= _scenes.length) {
           throw StateError('Invalid scene slot');
         }
-        _scenes[index] = _captureSnapshot();
+        _scenes[index] = _snapshotForScene(index);
         setState(() => _activeScene = index);
         _syncRigState();
         if (mounted) _showRigNotice(context, 'Saved to Scene $letter');
@@ -1510,6 +1553,57 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     );
   }
 
+  Widget _quickTools() {
+    if (widget.onTuner == null &&
+        widget.onMetronome == null &&
+        widget.onRecord == null) {
+      return const SizedBox.shrink();
+    }
+    final controller = widget.controller;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.onTuner != null)
+          IconButton(
+            key: const ValueKey('rig-tuner-button'),
+            tooltip: 'Tuner',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+            iconSize: 18,
+            onPressed: widget.onTuner,
+            icon: const Icon(Icons.graphic_eq_rounded, color: _rigMuted),
+          ),
+        if (widget.onMetronome != null)
+          IconButton(
+            key: const ValueKey('rig-metronome-button'),
+            tooltip: 'Metronome',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+            iconSize: 18,
+            onPressed: widget.onMetronome,
+            icon: const Icon(Icons.timer_outlined, color: _rigMuted),
+          ),
+        if (widget.onRecord != null)
+          IconButton(
+            key: const ValueKey('rig-record-button'),
+            tooltip: controller.recording ? 'Stop recording' : 'Record',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+            iconSize: 18,
+            onPressed: controller.recordingBusy ? null : widget.onRecord,
+            icon: Icon(
+              controller.recording
+                  ? Icons.stop_circle_rounded
+                  : Icons.fiber_manual_record_rounded,
+              color: controller.recording
+                  ? const Color(0xFFE5484D)
+                  : _rigMuted,
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final modeScreenKey = switch (widget.mode) {
@@ -1556,7 +1650,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               RigMode.preset => active.name,
               RigMode.scene => _scenes[_activeScene] == null
                   ? 'Empty scene · tap a switch to capture'
-                  : 'Saved scene snapshot',
+                  : _scenes[_activeScene]!.name.trim().isNotEmpty
+                      ? _scenes[_activeScene]!.name
+                      : 'Saved scene snapshot',
               RigMode.stomp => 'Footswitch control',
             };
             final litSwitches = switch (widget.mode) {
@@ -1671,6 +1767,19 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               return Stack(
                 children: [
                   Positioned.fill(child: stage),
+                  if (widget.onTuner != null ||
+                      widget.onMetronome != null ||
+                      widget.onRecord != null)
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: Material(
+                        color: _rigDock.withValues(alpha: 0.88),
+                        borderRadius: BorderRadius.circular(ToneRadii.control),
+                        clipBehavior: Clip.antiAlias,
+                        child: _quickTools(),
+                      ),
+                    ),
                   if (selected != null)
                     Positioned(
                       left: 0,
@@ -1729,6 +1838,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                         height: 48,
                         child: Row(
                           children: [
+                            _quickTools(),
                             IconButton(
                               key: const ValueKey('rig-undo'),
                               tooltip: 'Undo rig change',
@@ -2074,10 +2184,20 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
   @override
   Widget build(BuildContext context) {
     final query = _query.trim().toLowerCase();
+    // Uploaded NAM captures replace the old static NAM entry in the catalog.
+    final catalog = <String, List<_RigBlock>>{
+      for (final entry in widget.catalog.entries)
+        entry.key: entry.key == 'NAM'
+            ? [
+                for (final model in widget.controller.namModels)
+                  _namCaptureBlock(model),
+              ]
+            : entry.value,
+    };
     final variants = query.isEmpty
-        ? widget.catalog[_family] ?? const <_RigBlock>[]
+        ? catalog[_family] ?? const <_RigBlock>[]
         : [
-            for (final family in widget.catalog.entries)
+            for (final family in catalog.entries)
               for (final block in family.value)
                 if (block.name.toLowerCase().contains(query) ||
                     block.model.toLowerCase().contains(query) ||
@@ -2212,36 +2332,46 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                   if (_family == 'NAM')
                     Padding(
                       padding: const EdgeInsets.only(bottom: ToneSpacing.dense),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final model in widget.controller.namModels)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: ToneSpacing.tight),
-                              child: OutlinedButton.icon(
-                                onPressed: () async {
-                                  await widget.controller.loadNamModel(model.id);
-                                  if (context.mounted) {
-                                    Navigator.of(context).pop(_namAmpBlock);
-                                  }
-                                },
-                                icon: const Icon(Icons.memory_rounded, size: 17),
-                                label: Text(model.name),
-                              ),
-                            ),
-                          FilledButton.tonalIcon(
-                            onPressed: () async {
-                              try {
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FilledButton.tonalIcon(
+                          key: const ValueKey('fx-chooser-upload-nam'),
+                          onPressed: () async {
+                            final uploaded =
                                 await widget.controller.selectNamModel();
-                              } catch (_) {}
-                              if (context.mounted) {
-                                Navigator.of(context).pop(_namAmpBlock);
+                            if (uploaded) {
+                              await widget.controller.refreshNamModels();
+                            }
+                            if (!context.mounted) return;
+                            if (!uploaded) {
+                              final error = widget.controller.namModelError;
+                              if (error != null && error.isNotEmpty) {
+                                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                                  SnackBar(
+                                    content: Text(error),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
                               }
-                            },
-                            icon: const Icon(Icons.file_upload_outlined, size: 17),
-                            label: const Text('Upload NAM'),
-                          ),
-                        ],
+                              return;
+                            }
+                            NamModelSummary? selected;
+                            for (final model in widget.controller.namModels) {
+                              if (model.selected ||
+                                  model.name == widget.controller.namModelName) {
+                                selected = model;
+                                break;
+                              }
+                            }
+                            Navigator.of(context).pop(
+                              selected == null
+                                  ? _namAmpBlock
+                                  : _namCaptureBlock(selected),
+                            );
+                          },
+                          icon: const Icon(Icons.file_upload_outlined, size: 17),
+                          label: const Text('Upload NAM'),
+                        ),
                       ),
                     ),
                   Expanded(
@@ -2378,10 +2508,35 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                       clipBehavior: Clip.antiAlias,
                                       child: InkWell(
                                         key: ValueKey(
-                                          'fx-chooser-item-${block.id}',
+                                          'fx-chooser-item-${block.id}${block.sourceId != null ? '-${block.sourceId}' : ''}',
                                         ),
-                                        onTap: () =>
-                                            Navigator.of(context).pop(block),
+                                        onTap: () async {
+                                          final sourceId = block.sourceId;
+                                          if (sourceId != null) {
+                                            final loaded = await widget
+                                                .controller
+                                                .loadNamModel(sourceId);
+                                            if (!context.mounted) return;
+                                            if (!loaded) {
+                                              final error = widget
+                                                  .controller
+                                                  .namModelError;
+                                              if (error != null &&
+                                                  error.isNotEmpty) {
+                                                ScaffoldMessenger.maybeOf(context)
+                                                    ?.showSnackBar(
+                                                  SnackBar(
+                                                    content: Text(error),
+                                                    behavior: SnackBarBehavior
+                                                        .floating,
+                                                  ),
+                                                );
+                                              }
+                                              return;
+                                            }
+                                          }
+                                          Navigator.of(context).pop(block);
+                                        },
                                         child: ConstrainedBox(
                                           constraints: const BoxConstraints(
                                             minHeight: 52,
@@ -2613,7 +2768,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
     final pageLabels = isCab
         ? (page == 0 ? labels.take(4).toList(growable: false) : const <String>[])
         : labels.skip(first).take(5).toList(growable: false);
-    final title = isNamAmp ? 'NAM Amp + Cab' : (block.model.isEmpty ? block.name : block.model);
+    final title = block.model.isEmpty ? block.name : block.model;
 
     Widget parameterControl(int index) {
       final id = pageIds[index];
@@ -4833,7 +4988,9 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
         enabled: controller.captureEnabledState(),
       );
       final updated = List<PresetScene?>.from(scenes);
-      while (updated.length <= index) updated.add(null);
+      while (updated.length <= index) {
+        updated.add(null);
+      }
       updated[index] = newScene;
       controller.updateRigState(scenes: updated, activeScene: index);
     } else {
@@ -4843,6 +5000,39 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
       );
       controller.updateRigState(activeScene: index);
     }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _renameScene(int index) async {
+    final controller = widget.controller;
+    final scenes = controller.scenes;
+    final existing = index < scenes.length ? scenes[index] : null;
+    final current = existing ??
+        PresetScene(
+          parameters: controller.captureParameterState(),
+          enabled: controller.captureEnabledState(),
+        );
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _PresetNameDialog(
+        title: 'Rename scene',
+        initialName: current.name.trim().isNotEmpty
+            ? current.name
+            : 'Scene ${String.fromCharCode(65 + index)}',
+        confirmLabel: 'Rename',
+      ),
+    );
+    if (!mounted || name == null) return;
+    final updated = List<PresetScene?>.from(scenes);
+    while (updated.length <= index) {
+      updated.add(null);
+    }
+    updated[index] = PresetScene(
+      parameters: Map<int, double>.from(current.parameters),
+      enabled: Map<String, bool>.from(current.enabled),
+      name: name.trim(),
+    );
+    controller.updateRigState(scenes: updated);
     if (mounted) setState(() {});
   }
 
@@ -4867,11 +5057,16 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
             final active = controller.activeScene == i;
             final has = i < controller.scenes.length &&
                 controller.scenes[i] != null;
-            final name = has
-                ? 'Scene ${String.fromCharCode(65 + i)}'
-                : 'Empty ${String.fromCharCode(65 + i)}';
+            final customName = has ? controller.scenes[i]!.name.trim() : '';
+            final name = customName.isNotEmpty
+                ? customName
+                : has
+                    ? 'Scene ${String.fromCharCode(65 + i)}'
+                    : 'Empty ${String.fromCharCode(65 + i)}';
             return GestureDetector(
+              key: ValueKey('scene-tile-$i'),
               onTap: () => _selectScene(i),
+              onLongPress: () => _renameScene(i),
               child: Container(
                 decoration: BoxDecoration(
                   color: active

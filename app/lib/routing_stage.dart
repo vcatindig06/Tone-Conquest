@@ -11,10 +11,8 @@ const Color _stageLit = Color(0xFF58B7A7);
 
 const double _blockSize = ToneControlMetrics.fxBlockSize;
 const double _topBarLeft = 6;
-const double _cardLeft = 16;
 const double _cardWidth = 46;
 const double _cardHeight = ToneControlMetrics.endpointHeight;
-const double _wireStartX = _cardLeft + _cardWidth;
 
 /// Two balanced coordinate sets for the routing canvas. Both rows use the
 /// same eight column centres so row A and row B line up exactly. The compact
@@ -45,6 +43,14 @@ class _StageLayout {
   double get topBarWidth => width - _topBarLeft * 2;
   double get topBarHeight => isCompact ? 44 : 40;
   double get outputLabelWidth => width - outputLabelX - 12;
+  double get _firstTileLeft => columnCenters.first - tileSize / 2;
+  double get _lastTileRight => columnCenters.last + tileSize / 2;
+
+  /// Same gap between IN and the first FX tile as between the last FX tile
+  /// and OUT, so both signal chain lines have equal length.
+  double get edgeGap => outputLabelX - _lastTileRight;
+  double get inputCardLeft => _firstTileLeft - edgeGap - _cardWidth;
+  double get wireStartX => inputCardLeft + _cardWidth;
   double boundaryX(int column) {
     final index = column.clamp(0, columnCenters.length).toInt();
     if (index <= 0) return columnCenters.first - pitch / 2;
@@ -254,6 +260,7 @@ class RoutingStage extends StatelessWidget {
                       _laneCard(
                         0,
                         layout.main0Y,
+                        layout: layout,
                         selected: selectedInput == 0,
                         onTap: () => onInputTap(0),
                       ),
@@ -367,11 +374,12 @@ class RoutingStage extends StatelessWidget {
   Widget _laneCard(
     int inputIndex,
     double centerY, {
+    required _StageLayout layout,
     required VoidCallback onTap,
     bool selected = false,
   }) {
     return Positioned(
-      left: _cardLeft,
+      left: layout.inputCardLeft,
       top: centerY - _cardHeight / 2,
       width: _cardWidth,
       height: _cardHeight,
@@ -1400,7 +1408,7 @@ class _RoutingWirePainter extends CustomPainter {
     // Main path runs straight from In to Out. The parallel path drops down at
     // the movable splitter and returns at the movable mixer.
     canvas.drawLine(
-      Offset(_wireStartX, mainY),
+      Offset(layout.wireStartX, mainY),
       Offset(layout.outputLabelX, mainY),
       wire,
     );

@@ -370,7 +370,7 @@ class ToneConquestShell extends StatefulWidget {
 }
 
 class _ToneConquestShellState extends State<ToneConquestShell> {
-  static const _labels = ['Rig', 'Community', 'Library', 'Settings', 'Tools'];
+  static const _labels = ['Rig', 'Community', 'Library', 'Settings'];
   int _selectedIndex = 0;
   rig.RigMode _rigMode = rig.RigMode.preset;
 
@@ -406,6 +406,53 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
     if (!isWide) Navigator.of(context).pop();
   }
 
+  Future<void> _openToolDialog(String tool) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: const Color(0xFF0B111A),
+        insetPadding: const EdgeInsets.all(ToneSpacing.md),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 560,
+            maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.85,
+          ),
+          child: ToolsScreen(
+            controller: widget.controller,
+            active: true,
+            tool: tool,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _toggleRigRecording() async {
+    final controller = widget.controller;
+    if (controller.recording) {
+      final stopped = await controller.stopRecording();
+      if (!mounted) return;
+      final path = controller.recordingPath;
+      _showNotice(
+        context,
+        stopped
+            ? (path != null && path.isNotEmpty
+                ? 'Recording saved to $path.'
+                : 'Recording stopped.')
+            : 'Recording could not be stopped.',
+      );
+    } else {
+      final started = await controller.startRecording();
+      if (!mounted) return;
+      _showNotice(
+        context,
+        started
+            ? 'Recording started.'
+            : 'Recording could not start. Start the audio engine first.',
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
@@ -421,6 +468,9 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
           mode: rig.RigMode.preset,
           initialChain: widget.controller.chainLayout,
           onModeChange: onModeChange,
+          onTuner: () => _openToolDialog('tuner'),
+          onMetronome: () => _openToolDialog('metronome'),
+          onRecord: _toggleRigRecording,
         ),
       rig.RigMode.scene => rig.SceneModeScreen(
           controller: widget.controller,
@@ -438,7 +488,6 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
       CommunityScreen(controller: widget.controller),
       LibraryScreen(controller: widget.controller),
       SettingsScreen(controller: widget.controller),
-      ToolsScreen(controller: widget.controller, active: _selectedIndex == 4),
     ];
 
     return AnimatedBuilder(
@@ -643,7 +692,6 @@ class _Sidebar extends StatelessWidget {
     ('Community', Icons.people_alt_outlined),
     ('Library', Icons.library_music_outlined),
     ('Settings', Icons.settings_outlined),
-    ('Tools', Icons.tune_rounded),
   ];
 
   @override
@@ -932,6 +980,41 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  Future<void> _importAmpModel() async {
+    await _runNamLibraryAction(
+      widget.controller.selectNamModel,
+      'Amp capture uploaded and selected.',
+    );
+  }
+
+  Future<void> _loadIr() async {
+    final loaded = await widget.controller.selectIr();
+    if (!mounted) return;
+    if (loaded) {
+      final name = widget.controller.irName;
+      _showNotice(
+        context,
+        name == null || name.isEmpty
+            ? 'Impulse response loaded.'
+            : 'Loaded impulse response $name.',
+      );
+    } else {
+      final error = widget.controller.irError;
+      if (error != null && error.isNotEmpty) _showNotice(context, error);
+    }
+  }
+
+  Future<void> _unloadIr() async {
+    final unloaded = await widget.controller.unloadIr();
+    if (!mounted) return;
+    if (unloaded) {
+      _showNotice(context, 'Built-in cabinet impulse restored.');
+    } else {
+      final error = widget.controller.irError;
+      if (error != null && error.isNotEmpty) _showNotice(context, error);
+    }
+  }
+
   Future<void> _loadNamModel(NamModelSummary model) async {
     await _runNamLibraryAction(
       () => widget.controller.loadNamModel(model.id),
@@ -1194,6 +1277,87 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const ListTile(
+                      leading: Icon(Icons.category_rounded, color: _cyan),
+                      title: Text(
+                        'AMP / CAB / NAM',
+                        style: TextStyle(color: _white, fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        'Upload amps, cabinet impulse responses and NAM captures',
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                      ),
+                    ),
+                    const Divider(height: 1, color: Color(0x1AFFFFFF)),
+                    ListTile(
+                      leading: const Icon(Icons.speaker_rounded, color: _cyan),
+                      title: const Text('Amp upload'),
+                      subtitle: const Text(
+                        'Upload a NAM amp capture (.nam, .aidax or .json). It appears in NAM in the FX catalog.',
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                      ),
+                      trailing: FilledButton.tonalIcon(
+                        key: const ValueKey('amp-upload-button'),
+                        onPressed: widget.controller.namModelBusy
+                            ? null
+                            : _importAmpModel,
+                        icon: const Icon(Icons.file_upload_outlined, size: 17),
+                        label: const Text('Upload amp'),
+                      ),
+                    ),
+                    const Divider(height: 1, color: Color(0x1AFFFFFF)),
+                    ListTile(
+                      leading: const Icon(Icons.waves_rounded, color: _cyan),
+                      title: const Text('Cab impulse response'),
+                      subtitle: Text(
+                        widget.controller.irStatusLabel,
+                        style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                      ),
+                      trailing: Wrap(
+                        spacing: ToneSpacing.tight,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          FilledButton.tonalIcon(
+                            key: const ValueKey('ir-load-button'),
+                            onPressed: widget.controller.irBusy ? null : _loadIr,
+                            icon: const Icon(Icons.file_upload_outlined, size: 17),
+                            label: Text(
+                              widget.controller.irName == null ? 'Load .wav' : 'Change .wav',
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            key: const ValueKey('ir-unload-button'),
+                            onPressed: (!widget.controller.irBusy &&
+                                    (widget.controller.irLoaded ||
+                                        widget.controller.irName != null))
+                                ? _unloadIr
+                                : null,
+                            icon: const Icon(Icons.restart_alt_rounded, size: 17),
+                            label: const Text('Use built-in'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (widget.controller.irBusy)
+                      const LinearProgressIndicator(minHeight: 2),
+                    if (widget.controller.irError != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          ToneSpacing.cardInset,
+                          ToneSpacing.tight,
+                          ToneSpacing.cardInset,
+                          ToneSpacing.tight,
+                        ),
+                        child: Text(
+                          widget.controller.irError!,
+                          key: const ValueKey('ir-error'),
+                          style: const TextStyle(
+                            color: Color(0xFFFF8B80),
+                            fontSize: ToneTypeScale.caption,
+                          ),
+                        ),
+                      ),
+                    const Divider(height: 1, color: Color(0x1AFFFFFF)),
                     ListTile(
                       leading: const Icon(Icons.graphic_eq_rounded, color: _cyan),
                       title: const Text('NAM captures'),
@@ -1324,15 +1488,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             ],
                           ),
                         ),
-                    const Divider(height: 1, color: Color(0x1AFFFFFF)),
-                    ListTile(
-                      leading: const Icon(Icons.waves_rounded, color: _cyan),
-                      title: const Text('Impulse responses'),
-                      subtitle: Text(
-                        '${widget.controller.irStatusLabel} · manage in Settings',
-                        style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -1350,10 +1505,15 @@ class ToolsScreen extends StatefulWidget {
     super.key,
     required this.controller,
     required this.active,
+    this.tool,
   });
 
   final ToneController controller;
   final bool active;
+
+  /// When set to 'tuner' or 'metronome', shows only that tool in a compact
+  /// dialog opened from the Rig workspace.
+  final String? tool;
 
   @override
   State<ToolsScreen> createState() => _ToolsScreenState();
@@ -1375,12 +1535,14 @@ class _ToolsScreenState extends State<ToolsScreen> {
   static const _a4ReferencePrefsKey = 'tone_conquest_a4_reference';
   static const _tunerMutePrefsKey = 'tone_conquest_tuner_mute';
 
+  bool get _tunerActive => widget.active && widget.tool != 'metronome';
+
   @override
   void initState() {
     super.initState();
     _loadA4Reference();
     _loadTunerMute();
-    _syncTuner(widget.active);
+    _syncTuner(_tunerActive);
   }
 
   Future<void> _loadA4Reference() async {
@@ -1438,8 +1600,8 @@ class _ToolsScreenState extends State<ToolsScreen> {
   @override
   void didUpdateWidget(covariant ToolsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.active != widget.active) {
-      _syncTuner(widget.active);
+    if (oldWidget.active != widget.active || oldWidget.tool != widget.tool) {
+      _syncTuner(_tunerActive);
     }
   }
 
@@ -1477,7 +1639,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
   }
 
   Future<void> _pollTools() async {
-    if (_pollPending || !widget.active) return;
+    if (_pollPending || !_tunerActive) return;
     _pollPending = true;
     try {
       final frequency = await EngineChannel.tunerFrequencyHz();
@@ -1675,13 +1837,19 @@ class _ToolsScreenState extends State<ToolsScreen> {
             const SizedBox(height: ToneSpacing.medium),
             Row(
               children: [
-                const Text(
-                  'REFERENCE PITCH',
-                  style: TextStyle(
-                    color: _slate2,
-                    fontSize: ToneTypeScale.caption,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
+                const Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'REFERENCE PITCH',
+                      style: TextStyle(
+                        color: _slate2,
+                        fontSize: ToneTypeScale.caption,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
                   ),
                 ),
                 const Spacer(),
@@ -1919,6 +2087,44 @@ class _ToolsScreenState extends State<ToolsScreen> {
     return AnimatedBuilder(
       animation: widget.controller,
       builder: (context, _) {
+        if (widget.tool != null) {
+          final title = widget.tool == 'tuner' ? 'Tuner' : 'Metronome';
+          return Padding(
+            padding: const EdgeInsets.all(ToneSpacing.md),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: const TextStyle(
+                          color: _white,
+                          fontSize: ToneTypeScale.title,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.close_rounded, color: _slate2),
+                    ),
+                  ],
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: widget.tool == 'tuner'
+                        ? _buildTunerCard()
+                        : _buildMetronomeCard(),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
         return LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 760;
@@ -1975,34 +2181,6 @@ class SettingsScreen extends StatelessWidget {
       context,
       changed ? 'Input selection updated.' : 'Input selection could not be changed.',
     );
-  }
-
-  Future<void> _loadIr(BuildContext context) async {
-    final loaded = await controller.selectIr();
-    if (!context.mounted) return;
-    if (loaded) {
-      final name = controller.irName;
-      _showNotice(
-        context,
-        name == null || name.isEmpty
-            ? 'Impulse response loaded.'
-            : 'Loaded impulse response $name.',
-      );
-    } else {
-      final error = controller.irError;
-      if (error != null && error.isNotEmpty) _showNotice(context, error);
-    }
-  }
-
-  Future<void> _unloadIr(BuildContext context) async {
-    final unloaded = await controller.unloadIr();
-    if (!context.mounted) return;
-    if (unloaded) {
-      _showNotice(context, 'Built-in cabinet impulse restored.');
-    } else {
-      final error = controller.irError;
-      if (error != null && error.isNotEmpty) _showNotice(context, error);
-    }
   }
 
   Future<void> _loadBackingTrack(BuildContext context) async {
@@ -2342,82 +2520,6 @@ class SettingsScreen extends StatelessWidget {
                               label: const Text('Start engine'),
                             ),
                         ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: ToneSpacing.md),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(ToneSpacing.cardInset),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.waves_rounded, color: _cyan),
-                          SizedBox(width: ToneSpacing.dense),
-                          Text(
-                            'Cab impulse response',
-                            style: TextStyle(
-                              color: _white,
-                              fontSize: ToneTypeScale.title,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: ToneSpacing.cardInset),
-                      _InfoRow(
-                        label: 'Current',
-                        value: controller.irStatusLabel,
-                      ),
-                      if (controller.irBusy) ...[
-                        const SizedBox(height: ToneSpacing.smPlus),
-                        const LinearProgressIndicator(minHeight: 2),
-                      ],
-                      if (controller.irError != null) ...[
-                        const SizedBox(height: ToneSpacing.smPlus),
-                        Text(
-                          controller.irError!,
-                          key: const ValueKey('ir-error'),
-                          style: const TextStyle(
-                            color: Color(0xFFFF8B80),
-                            fontSize: ToneTypeScale.caption,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: ToneSpacing.mdPlus),
-                      Wrap(
-                        spacing: ToneSpacing.dense,
-                        runSpacing: ToneSpacing.xs,
-                        children: [
-                          FilledButton.tonalIcon(
-                            key: const ValueKey('ir-load-button'),
-                            onPressed: controller.irBusy
-                                ? null
-                                : () => _loadIr(context),
-                            icon: const Icon(Icons.file_upload_outlined, size: 17),
-                            label: Text(
-                              controller.irName == null ? 'Load .wav' : 'Change .wav',
-                            ),
-                          ),
-                          OutlinedButton.icon(
-                            key: const ValueKey('ir-unload-button'),
-                            onPressed: (!controller.irBusy &&
-                                    (controller.irLoaded || controller.irName != null))
-                                ? () => _unloadIr(context)
-                                : null,
-                            icon: const Icon(Icons.restart_alt_rounded, size: 17),
-                            label: const Text('Use built-in'),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: ToneSpacing.smPlus),
-                      const Text(
-                        'Load a mono or stereo .wav impulse response. The engine trims silence, resamples to the device rate and limits it to 2 seconds.',
-                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                       ),
                     ],
                   ),

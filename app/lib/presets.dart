@@ -48,14 +48,20 @@ class PresetSummary {
 }
 
 class PresetScene {
-  const PresetScene({required this.parameters, required this.enabled});
+  const PresetScene({
+    required this.parameters,
+    required this.enabled,
+    this.name = '',
+  });
 
   final Map<int, double> parameters;
   final Map<String, bool> enabled;
+  final String name;
 
   factory PresetScene.fromJson(Map<Object?, Object?> raw) {
     final parameters = <int, double>{};
     final enabled = <String, bool>{};
+    final name = (raw['name'] as String?)?.trim() ?? '';
     final parametersJson = raw['parameters'];
     if (parametersJson is Map) {
       for (final entry in parametersJson.entries) {
@@ -77,11 +83,12 @@ class PresetScene {
         }
       }
     }
-    return PresetScene(parameters: parameters, enabled: enabled);
+    return PresetScene(parameters: parameters, enabled: enabled, name: name);
   }
 
   Map<String, Object?> toJson() {
     return {
+      if (name.trim().isNotEmpty) 'name': name.trim(),
       'parameters': {
         for (final entry in parameters.entries)
           entry.key.toString(): entry.value,

@@ -532,7 +532,7 @@ void main() {
     expect(find.text('1536 frames · 32.0 ms'), findsOneWidget);
   });
 
-  testWidgets('settings can load and unload a wav cab impulse',
+  testWidgets('library can load and unload a wav cab impulse',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
@@ -546,8 +546,9 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byTooltip('Library'));
     await tester.pumpAndSettle();
+    expect(find.text('AMP / CAB / NAM'), findsOneWidget);
     expect(find.text('Cab impulse response'), findsOneWidget);
     expect(find.text('Built-in cabinet impulse'), findsOneWidget);
 
@@ -733,7 +734,7 @@ void main() {
       MaterialApp(home: ToneConquestShell(controller: controller)),
     );
     await tester.pump();
-    await tester.tap(find.byTooltip('Tools'));
+    await tester.tap(find.byKey(const ValueKey('rig-tuner-button')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
 
@@ -753,8 +754,8 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('tone_conquest_tuner_mute'), isFalse);
 
-    await tester.tap(find.byTooltip('Settings'));
-    await tester.pump();
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 40));
     expect(_tunerEnabledWrites.last, isFalse);
     expect(_tunerMuteWrites.last, isFalse);
@@ -776,7 +777,7 @@ void main() {
       MaterialApp(home: ToneConquestShell(controller: controller)),
     );
     await tester.pump();
-    await tester.tap(find.byTooltip('Tools'));
+    await tester.tap(find.byKey(const ValueKey('rig-tuner-button')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
 
@@ -798,7 +799,7 @@ void main() {
       MaterialApp(home: ToneConquestShell(controller: controller)),
     );
     await tester.pump();
-    await tester.tap(find.byTooltip('Tools'));
+    await tester.tap(find.byKey(const ValueKey('rig-tuner-button')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
     expect(find.text('440.0 Hz  ·  +0.0 cents'), findsOneWidget);
@@ -876,7 +877,7 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('Tools exposes a live tuner and independent metronome controls',
+  testWidgets('rig exposes a live tuner and independent metronome buttons',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
@@ -889,16 +890,24 @@ void main() {
       MaterialApp(home: ToneConquestShell(controller: controller)),
     );
     await tester.pump();
+    expect(find.byTooltip('Tools'), findsNothing);
+    expect(find.byKey(const ValueKey('rig-record-button')), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Tools'));
+    await tester.tap(find.byKey(const ValueKey('rig-tuner-button')));
     await tester.pump();
     expect(find.text('TUNER'), findsOneWidget);
-    expect(find.text('METRONOME'), findsOneWidget);
+    expect(find.text('METRONOME'), findsNothing);
 
     await tester.pump(const Duration(milliseconds: 40));
     expect(find.text('A4'), findsOneWidget);
     expect(find.text('440.0 Hz  ·  +0.0 cents'), findsOneWidget);
 
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('rig-metronome-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('METRONOME'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('metronome-toggle')));
     await tester.pump();
     expect(_testEngineRunning, isTrue);
