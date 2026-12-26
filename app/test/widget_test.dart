@@ -3393,10 +3393,79 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     await tester.tap(limiterSwitch);
     await tester.pumpAndSettle();
 
-    expect(_mockSafetyLimiterWrites, contains(false));
+        expect(_mockSafetyLimiterWrites, contains(false));
     expect(find.text('Off'), findsOneWidget);
   });
 
+  testWidgets('primary screens and tool dialogs fit supported sizes',
+      (WidgetTester tester) async {
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+
+    for (final size in const <Size>[
+      Size(360, 640),
+      Size(640, 360),
+      Size(800, 480),
+      Size(1280, 800),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(home: _SeededRigShell(controller: controller)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Tool dialogs must show all content without scrolling.
+      await tester.tap(find.byKey(const ValueKey('rig-tuner-button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('tuner-mute-toggle')), findsOneWidget);
+      final tunerText = find.textContaining('Pitch is measured');
+      expect(tunerText, findsOneWidget);
+      expect(tester.getRect(tunerText).bottom, lessThanOrEqualTo(size.height));
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('rig-metronome-button')));
+      await tester.pumpAndSettle();
+      final metronomeText = find.textContaining('mixed after the rig');
+      expect(metronomeText, findsOneWidget);
+      expect(
+        tester.getRect(metronomeText).bottom,
+        lessThanOrEqualTo(size.height),
+      );
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+
+      // Scene mode and its color palette.
+      await tester.tap(find.byKey(const ValueKey('rig-mode-scene')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('scene-palette-button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Scene color palette'), findsOneWidget);
+      await tester.tap(find.byKey(ValueKey('scene-color-${0xFFE056A0}')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('rig-mode-stomp')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('rig-mode-preset')));
+      await tester.pumpAndSettle();
+
+      // Navigation tabs at wide and narrow layouts.
+      final narrow = size.width < 700;
+      for (final label in const <String>['Library', 'Settings', 'Rig']) {
+        if (narrow) {
+          tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byTooltip(label).last);
+        await tester.pumpAndSettle();
+      }
+    }
+  });
 
 
 
