@@ -96,6 +96,13 @@ object EngineNative {
     external fun nativeTakePeakLevel(): Float
     external fun nativeTakeInputPeakLevel(): Float
     external fun nativeTakeFeedbackLevel(): Float
+    external fun nativeTakeInputClipCount(): Int
+    external fun nativeTakeOutputClipCount(): Int
+    external fun nativeTakeNonFiniteSampleCount(): Int
+    external fun nativeTakeMissedBlockDeadlineCount(): Int
+    external fun nativeTakeAvgBlockTimeMs(): Double
+    external fun nativeTakeMaxBlockTimeMs(): Double
+    external fun nativeSessionSeconds(): Double
     external fun nativeSetSafetyLimiter(enabled: Boolean): Int
     external fun nativeTakeStudioGainReductionDb(): Float
     external fun nativeTakeOpticalGainReductionDb(): Float

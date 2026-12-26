@@ -356,6 +356,21 @@ class MainActivity : FlutterActivity() {
                         "takePeakLevel" -> result.success(EngineNative.nativeTakePeakLevel().toDouble())
                         "takeInputPeakLevel" -> result.success(EngineNative.nativeTakeInputPeakLevel().toDouble())
                         "takeFeedbackLevel" -> result.success(EngineNative.nativeTakeFeedbackLevel().toDouble())
+                        "takeInputClipCount" -> result.success(EngineNative.nativeTakeInputClipCount())
+                        "takeOutputClipCount" -> result.success(EngineNative.nativeTakeOutputClipCount())
+                        "takeNonFiniteSampleCount" -> result.success(EngineNative.nativeTakeNonFiniteSampleCount())
+                        "takeMissedBlockDeadlineCount" -> result.success(EngineNative.nativeTakeMissedBlockDeadlineCount())
+                        "takeAvgBlockTimeMs" -> result.success(EngineNative.nativeTakeAvgBlockTimeMs())
+                        "takeMaxBlockTimeMs" -> result.success(EngineNative.nativeTakeMaxBlockTimeMs())
+                        "sessionSeconds" -> result.success(EngineNative.nativeSessionSeconds())
+                        "writeSamplerCsv" -> {
+                            val content = call.argument<String>("content").orEmpty()
+                            val directory = File(filesDir, "audio-sampler").apply { if (!exists()) mkdirs() }
+                            val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+                            val file = File(directory, "tone-conquest-audio-$stamp.csv")
+                            file.writeText(content, Charsets.UTF_8)
+                            result.success(file.absolutePath)
+                        }
                         "setSafetyLimiter" -> result.success(EngineNative.nativeSetSafetyLimiter(call.argument<Boolean>("enabled") == true) == 0)
                         "takeStudioGainReductionDb" -> result.success(EngineNative.nativeTakeStudioGainReductionDb().toDouble())
                         "takeOpticalGainReductionDb" -> result.success(EngineNative.nativeTakeOpticalGainReductionDb().toDouble())

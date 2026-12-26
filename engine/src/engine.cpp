@@ -36,6 +36,7 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <cstdio>
@@ -193,6 +194,18 @@ namespace
             const float* source = chosen >= 0 ? inputChannelData[chosen] : nullptr;
             tuner.process(source, numSamples);
 
+            /* Count input-side clipping and non-finite samples for this block. */
+            if (source != nullptr)
+            {
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    if (! std::isfinite (source[i]))
+                        nonFiniteSampleCount.fetch_add (1, std::memory_order_relaxed);
+                    if (std::fabs (source[i]) >= 0.99f)
+                        inputClipCount.fetch_add (1, std::memory_order_relaxed);
+                }
+            }
+
             const bool hasRightChannel = numOutputChannels > 1 && outputChannelData[1] != nullptr;
             const bool muteOutput = tunerOutputMuted.load (std::memory_order_acquire)
                 && tuner.isEnabled();
@@ -201,6 +214,7 @@ namespace
             for (int done = 0; done < numSamples;)
             {
                 const int chunk = juce::jmin (tc::ToneChain::maxBlockSize, numSamples - done);
+                const auto blockStart = std::chrono::steady_clock::now();
 
                 float* left = outputChannelData[0] + done;
                 float* right = hasRightChannel ? outputChannelData[1] + done : rightScratch;
@@ -231,20 +245,57 @@ namespace
                         juce::FloatVectorOperations::clear(right, chunk);
                 }
 
+                /* Count output-side clipping and non-finite samples. */
+                for (int i = 0; i < chunk; ++i)
+                {
+                    const float l = left[i];
+                    const float r = hasRightChannel ? right[i] : rightScratch[i];
+                    if (! std::isfinite (l) || ! std::isfinite (r))
+                        nonFiniteSampleCount.fetch_add (1, std::memory_order_relaxed);
+                    if (std::fabs (l) >= 0.99f || std::fabs (r) >= 0.99f)
+                        outputClipCount.fetch_add (1, std::memory_order_relaxed);
+                }
+
                 /* Hand the processed block to the slow workers without waiting.
                  * The worker updates the level meter; the disk thread writes
                  * the recording when one is active. */
                 engineWorkQueue().pushBlock (
                     source != nullptr ? source + done : nullptr, left, right, chunk);
                 engineRecordingThread().pushBlock (left, right, chunk);
+
+                const auto blockEnd = std::chrono::steady_clock::now();
+                const auto elapsedUs = std::chrono::duration_cast<std::chrono::microseconds> (
+                    blockEnd - blockStart).count();
+                blockTimeSumUs.fetch_add (elapsedUs, std::memory_order_relaxed);
+                blockTimeCount.fetch_add (1, std::memory_order_relaxed);
+                long long currentMax = blockTimeMaxUs.load (std::memory_order_relaxed);
+                while (elapsedUs > currentMax &&
+                       ! blockTimeMaxUs.compare_exchange_weak (
+                           currentMax, elapsedUs, std::memory_order_relaxed))
+                {
+                }
+                const long long budgetUs = (long long) chunk * 1000000LL / 48000LL;
+                if (elapsedUs > budgetUs)
+                    missedBlockDeadlineCount.fetch_add (1, std::memory_order_relaxed);
+
                 done += chunk;
             }
+
+            sessionFrames.fetch_add ((long long) numSamples, std::memory_order_relaxed);
         }
 
         void audioDeviceAboutToStart (juce::AudioIODevice*) override
         {
             const std::lock_guard<std::mutex> lock (namControlMutex);
             callbackRunning = true;
+            inputClipCount.store (0, std::memory_order_relaxed);
+            outputClipCount.store (0, std::memory_order_relaxed);
+            nonFiniteSampleCount.store (0, std::memory_order_relaxed);
+            missedBlockDeadlineCount.store (0, std::memory_order_relaxed);
+            blockTimeSumUs.store (0, std::memory_order_relaxed);
+            blockTimeCount.store (0, std::memory_order_relaxed);
+            blockTimeMaxUs.store (0, std::memory_order_relaxed);
+            sessionFrames.store (0, std::memory_order_relaxed);
         }
 
         void audioDeviceStopped() override
@@ -253,6 +304,17 @@ namespace
             callbackRunning = false;
         }
 
+    private:
+        static inline std::atomic<long long> inputClipCount { 0 };
+        static inline std::atomic<long long> outputClipCount { 0 };
+        static inline std::atomic<long long> nonFiniteSampleCount { 0 };
+        static inline std::atomic<long long> missedBlockDeadlineCount { 0 };
+        static inline std::atomic<long long> blockTimeSumUs { 0 };
+        static inline std::atomic<long long> blockTimeCount { 0 };
+        static inline std::atomic<long long> blockTimeMaxUs { 0 };
+        static inline std::atomic<long long> sessionFrames { 0 };
+
+    public:
         void prepare (double sampleRate)
         {
             chain.prepare (sampleRate, tc::ToneChain::maxBlockSize);
@@ -704,6 +766,45 @@ namespace
         float takeFeedbackLevel()
         {
             return engineWorkQueue().takeFeedbackLevel();
+        }
+
+        int takeInputClipCount()
+        {
+            return (int) inputClipCount.exchange (0, std::memory_order_relaxed);
+        }
+
+        int takeOutputClipCount()
+        {
+            return (int) outputClipCount.exchange (0, std::memory_order_relaxed);
+        }
+
+        int takeNonFiniteSampleCount()
+        {
+            return (int) nonFiniteSampleCount.exchange (0, std::memory_order_relaxed);
+        }
+
+        int takeMissedBlockDeadlineCount()
+        {
+            return (int) missedBlockDeadlineCount.exchange (0, std::memory_order_relaxed);
+        }
+
+        double takeAvgBlockTimeMs()
+        {
+            const auto count = blockTimeCount.exchange (0, std::memory_order_relaxed);
+            const auto sum = blockTimeSumUs.exchange (0, std::memory_order_relaxed);
+            if (count == 0)
+                return 0.0;
+            return (sum / 1000.0) / (double) count;
+        }
+
+        double takeMaxBlockTimeMs()
+        {
+            return blockTimeMaxUs.exchange (0, std::memory_order_relaxed) / 1000.0;
+        }
+
+        double sessionSeconds()
+        {
+            return sessionFrames.load (std::memory_order_relaxed) / 48000.0;
         }
 
         void setSafetyLimiter (bool enabled)
@@ -1776,6 +1877,41 @@ extern "C"
     float tc_engine_take_feedback_level(void)
     {
         return outputCallback.takeFeedbackLevel();
+    }
+
+    int tc_engine_take_input_clip_count(void)
+    {
+        return outputCallback.takeInputClipCount();
+    }
+
+    int tc_engine_take_output_clip_count(void)
+    {
+        return outputCallback.takeOutputClipCount();
+    }
+
+    int tc_engine_take_non_finite_sample_count(void)
+    {
+        return outputCallback.takeNonFiniteSampleCount();
+    }
+
+    int tc_engine_take_missed_block_deadline_count(void)
+    {
+        return outputCallback.takeMissedBlockDeadlineCount();
+    }
+
+    double tc_engine_take_avg_block_time_ms(void)
+    {
+        return outputCallback.takeAvgBlockTimeMs();
+    }
+
+    double tc_engine_take_max_block_time_ms(void)
+    {
+        return outputCallback.takeMaxBlockTimeMs();
+    }
+
+    double tc_engine_session_seconds(void)
+    {
+        return outputCallback.sessionSeconds();
     }
 
     int tc_engine_set_safety_limiter(int enabled)

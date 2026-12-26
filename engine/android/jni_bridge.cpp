@@ -559,6 +559,48 @@ extern "C"
     }
 
     JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeTakeInputClipCount (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_take_input_clip_count();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeTakeOutputClipCount (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_take_output_clip_count();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeTakeNonFiniteSampleCount (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_take_non_finite_sample_count();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeTakeMissedBlockDeadlineCount (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_take_missed_block_deadline_count();
+    }
+
+    JNIEXPORT jdouble JNICALL
+    Java_app_toneconquest_EngineNative_nativeTakeAvgBlockTimeMs (JNIEnv*, jobject)
+    {
+        return (jdouble) tc_engine_take_avg_block_time_ms();
+    }
+
+    JNIEXPORT jdouble JNICALL
+    Java_app_toneconquest_EngineNative_nativeTakeMaxBlockTimeMs (JNIEnv*, jobject)
+    {
+        return (jdouble) tc_engine_take_max_block_time_ms();
+    }
+
+    JNIEXPORT jdouble JNICALL
+    Java_app_toneconquest_EngineNative_nativeSessionSeconds (JNIEnv*, jobject)
+    {
+        return (jdouble) tc_engine_session_seconds();
+    }
+
+    JNIEXPORT jint JNICALL
     Java_app_toneconquest_EngineNative_nativeSetSafetyLimiter (JNIEnv*, jobject, jboolean enabled)
     {
         return (jint) tc_engine_set_safety_limiter (enabled == JNI_TRUE ? 1 : 0);

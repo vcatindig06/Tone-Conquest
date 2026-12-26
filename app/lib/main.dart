@@ -10,6 +10,7 @@ import 'brand.dart';
 
 import 'rig_workspace.dart' as rig;
 
+import 'audio_sampler.dart';
 import 'engine.dart';
 import 'presets.dart';
 
@@ -2852,10 +2853,92 @@ class SettingsScreen extends StatelessWidget {
                         'The limiter prevents the final output from exceeding 0 dBFS. Input clipping and feedback are detected from live audio levels.',
                         style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                       ),
-                    ],
+                                          ],
                   ),
                 ),
               ),
+                              if (!kReleaseMode) ...[
+                const SizedBox(height: ToneSpacing.md),
+                StatefulBuilder(
+                  builder: (context, setLocalState) => Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(ToneSpacing.cardInset),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.bug_report_rounded, color: _cyan),
+                            SizedBox(width: ToneSpacing.dense),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'Debug audio sampler',
+                                  style: TextStyle(
+                                    color: _white,
+                                    fontSize: ToneTypeScale.title,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: ToneSpacing.cardInset),
+                        Text(
+                          'Records one row of audio metrics per second to a CSV file in app storage.',
+                          style: const TextStyle(
+                            color: _slate2,
+                            fontSize: ToneTypeScale.caption,
+                          ),
+                        ),
+                        const SizedBox(height: ToneSpacing.smPlus),
+                        Wrap(
+                          spacing: ToneSpacing.sm,
+                          runSpacing: ToneSpacing.sm,
+                          children: [
+                            FilledButton(
+                              onPressed: () => setLocalState(() {
+                                AudioSampler.instance.start();
+                              }),
+                              child: const Text('Start'),
+                            ),
+                            OutlinedButton(
+                              onPressed: AudioSampler.instance.isRunning
+                                  ? () async {
+                                      final path =
+                                          await AudioSampler.instance.stop();
+                                      if (!context.mounted) return;
+                                      _showNotice(
+                                        context,
+                                        path == null
+                                            ? 'Could not save the CSV file.'
+                                            : 'Saved sampler CSV to $path',
+                                      );
+                                      setLocalState(() {});
+                                    }
+                                  : null,
+                              child: const Text('Stop and save'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: ToneSpacing.smPlus),
+                        Text(
+                          'Samples: ${AudioSampler.instance.sampleCount}'
+                          '${AudioSampler.instance.lastPath == null ? '' : '\n${AudioSampler.instance.lastPath}'}',
+                          style: const TextStyle(
+                            color: _slate2,
+                            fontSize: ToneTypeScale.caption,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                ),
+              ],
               const SizedBox(height: ToneSpacing.md),
               Card(
                 child: Padding(

@@ -646,6 +646,72 @@ class EngineChannel {
     }
   }
 
+  static Future<int> takeInputClipCount() async {
+    try {
+      return await _channel.invokeMethod<int>('takeInputClipCount') ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  static Future<int> takeOutputClipCount() async {
+    try {
+      return await _channel.invokeMethod<int>('takeOutputClipCount') ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  static Future<int> takeNonFiniteSampleCount() async {
+    try {
+      return await _channel.invokeMethod<int>('takeNonFiniteSampleCount') ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  static Future<int> takeMissedBlockDeadlineCount() async {
+    try {
+      return await _channel.invokeMethod<int>('takeMissedBlockDeadlineCount') ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  static Future<double> takeAvgBlockTimeMs() async {
+    try {
+      return await _channel.invokeMethod<double>('takeAvgBlockTimeMs') ?? 0.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
+  static Future<double> takeMaxBlockTimeMs() async {
+    try {
+      return await _channel.invokeMethod<double>('takeMaxBlockTimeMs') ?? 0.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
+  static Future<double> sessionSeconds() async {
+    try {
+      return await _channel.invokeMethod<double>('sessionSeconds') ?? 0.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
+  static Future<String?> writeSamplerCsv(String content) async {
+    try {
+      return await _channel.invokeMethod<String>('writeSamplerCsv', {
+        'content': content,
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<double> cpuLoadPercent() async {
     try {
       return (await _channel.invokeMethod<double>('cpuLoadPercent') ?? 0.0)

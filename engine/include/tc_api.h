@@ -325,6 +325,17 @@ float tc_engine_take_input_peak_level(void);
  * sustained high-level tone that may be feedback. */
 float tc_engine_take_feedback_level(void);
 
+/* Counters since the previous read. Each call resets its counter. */
+int tc_engine_take_input_clip_count(void);
+int tc_engine_take_output_clip_count(void);
+int tc_engine_take_non_finite_sample_count(void);
+int tc_engine_take_missed_block_deadline_count(void);
+double tc_engine_take_avg_block_time_ms(void);
+double tc_engine_take_max_block_time_ms(void);
+
+/* Audio seconds since the engine started. Not reset by reads. */
+double tc_engine_session_seconds(void);
+
 /* Enable or disable the output safety limiter. Returns 0 on success. */
 int tc_engine_set_safety_limiter(int enabled);
 
