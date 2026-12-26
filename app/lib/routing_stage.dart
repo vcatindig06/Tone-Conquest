@@ -55,7 +55,7 @@ class _StageLayout {
   static const regular = _StageLayout(
     width: 1000,
     height: 288,
-    tileSize: 52,
+    tileSize: 68,
     main0Y: 120,
     branch0Y: 210,
     outputLabelX: 906,
@@ -66,7 +66,7 @@ class _StageLayout {
   static const compact = _StageLayout(
     width: 760,
     height: 224,
-    tileSize: 50,
+    tileSize: 62,
     main0Y: 104,
     branch0Y: 178,
     outputLabelX: 706,
@@ -252,10 +252,8 @@ class RoutingStage extends StatelessWidget {
                         ),
                       ),
                       _laneCard(
-                        'In',
-                        '1',
+                        0,
                         layout.main0Y,
-                        inputIndex: 0,
                         selected: selectedInput == 0,
                         onTap: () => onInputTap(0),
                       ),
@@ -317,27 +315,25 @@ class RoutingStage extends StatelessWidget {
     );
   }
 
-  Widget _laneCard(
-    String topLabel,
-    String bottomLabel,
-    double centerY, {
-    required int inputIndex,
+  Widget _endpointCard({
+    required String label,
+    required Key key,
+    required String tooltip,
     required VoidCallback onTap,
     bool selected = false,
   }) {
-    return Positioned(
-      left: _cardLeft,
-      top: centerY - _cardHeight / 2,
-      width: _cardWidth,
-      height: _cardHeight,
+    return Tooltip(
+      message: tooltip,
       child: Material(
         color: _stageCard,
         borderRadius: BorderRadius.circular(ToneRadii.tile),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          key: ValueKey('rig-input-$inputIndex'),
+          key: key,
           onTap: onTap,
           child: Container(
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.xxs),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
@@ -350,24 +346,41 @@ class RoutingStage extends StatelessWidget {
                 width: selected ? 1.6 : 1,
               ),
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(topLabel, style: const TextStyle(
-                  color: Color(0xFFD4D4D4),
-                  fontSize: ToneTypeScale.caption,
-                  fontWeight: FontWeight.w600,
-                )),
-                Text(bottomLabel, style: const TextStyle(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: const TextStyle(
                   color: Color(0xFFF2F2F2),
-                  fontSize: ToneTypeScale.label,
+                  fontSize: ToneTypeScale.caption,
                   fontWeight: FontWeight.w800,
-                  height: 1.08,
-                )),
-              ],
+                  letterSpacing: 0.4,
+                ),
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _laneCard(
+    int inputIndex,
+    double centerY, {
+    required VoidCallback onTap,
+    bool selected = false,
+  }) {
+    return Positioned(
+      left: _cardLeft,
+      top: centerY - _cardHeight / 2,
+      width: _cardWidth,
+      height: _cardHeight,
+      child: _endpointCard(
+        label: 'IN',
+        key: ValueKey('rig-input-$inputIndex'),
+        tooltip: 'Select IN routing',
+        selected: selected,
+        onTap: onTap,
       ),
     );
   }
@@ -474,54 +487,18 @@ class RoutingStage extends StatelessWidget {
     final output = outputs[group];
     return Positioned(
       left: layout.outputLabelX,
-      top: centerY - 18,
-      width: layout.outputLabelWidth,
-      height: 36,
-      child: Tooltip(
-        message: 'Select ${output.label} routing',
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            key: ValueKey('rig-output-$group'),
-            borderRadius: BorderRadius.circular(ToneRadii.compact),
-            onTap: () => onOutputTap(group),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Container(
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.xxs),
-                decoration: BoxDecoration(
-                  color: output.selected
-                      ? _stageAccent.withValues(alpha: 0.16)
-                      : const Color(0xFF172433),
-                  borderRadius: BorderRadius.circular(ToneRadii.compact),
-                  border: Border.all(
-                    color: output.selected
-                        ? _stageAccent
-                        : const Color(0x30FFFFFF),
-                  ),
-                ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    output.label,
-                    style: TextStyle(
-                      color: output.selected
-                          ? _stageAccent
-                          : const Color(0xFFF2F2F2),
-                      fontSize: ToneTypeScale.caption,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+      top: centerY - _cardHeight / 2,
+      width: _cardWidth,
+      height: _cardHeight,
+      child: _endpointCard(
+        label: 'OUT',
+        key: ValueKey('rig-output-$group'),
+        tooltip: 'Select ${output.label} routing',
+        selected: output.selected,
+        onTap: () => onOutputTap(group),
       ),
     );
   }
-
 }
 
 /// A draggable S/M node that snaps to column boundaries. Tapping opens the
@@ -1041,6 +1018,40 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
         id == 'nam_amp' ||
         id.startsWith('cab_');
     final hasArt = value.art != null;
+    if (hasArt) {
+      return MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: Tooltip(
+          message: value.label,
+          waitDuration: const Duration(milliseconds: 420),
+          child: AnimatedScale(
+            scale: _hovered ? 1.04 : 1,
+            duration: const Duration(milliseconds: 130),
+            curve: Curves.easeOutCubic,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: widget.onTap,
+                borderRadius: BorderRadius.circular(ToneRadii.surface),
+                splashColor: color.withValues(alpha: 0.20),
+                child: SizedBox(
+                  width: widget.size,
+                  height: widget.size,
+                  child: FittedBox(
+                    fit: BoxFit.contain,
+                    child: value.enabled
+                        ? value.art!
+                        : Opacity(opacity: 0.35, child: value.art!),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,

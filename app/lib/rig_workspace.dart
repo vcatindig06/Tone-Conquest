@@ -1489,6 +1489,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     String? id,
   }) {
     final isOutput = output || block.id == 'output' || block.id.startsWith('output_');
+    final isRouting = isOutput || block.family == 'Routing';
     return RoutingStageBlock(
       id: id ?? block.id,
       label: block.name,
@@ -1496,11 +1497,12 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       enabled: block.hasBypass ? controller.enabled(block.id) : true,
       selected: selected,
       icon: isOutput ? null : _blockIcon(block),
-      art: isOutput
+      art: isRouting
           ? null
           : blockArt(
               family: block.family,
               name: block.name,
+              model: block.model,
               color: _routingColor(block),
               size: 19,
             ),
@@ -1975,6 +1977,16 @@ const Map<String, Color> _blockColors = {
 };
 
 Color _routingColor(_RigBlock block) {
+  final base = _baseRoutingColor(block);
+  return blockArtColor(
+    family: block.family,
+    model: block.model,
+    name: block.name,
+    fallback: base,
+  );
+}
+
+Color _baseRoutingColor(_RigBlock block) {
   if (block.id.startsWith('output_')) return const Color(0xFF206CFF);
   final explicit = _blockColors[block.id];
   if (explicit != null) return explicit;
@@ -2384,6 +2396,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                                 blockArt(
                                                   family: block.family,
                                                   name: block.name,
+                                                  model: block.model,
                                                   color: _routingColor(block),
                                                   size: 19,
                                                 ),
@@ -2648,13 +2661,16 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
         children: [
           Row(
             children: [
-              blockArt(
-                family: block.family,
-                name: block.name,
-                color: _routingColor(block),
-                size: _parameterArtSize(block.family, widget.fullScreen),
-              ),
-              const SizedBox(width: ToneSpacing.sm),
+              if (block.family != 'Routing') ...[
+                blockArt(
+                  family: block.family,
+                  name: block.name,
+                  model: block.model,
+                  color: _routingColor(block),
+                  size: _parameterArtSize(block.family, widget.fullScreen),
+                ),
+                const SizedBox(width: ToneSpacing.sm),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -4765,11 +4781,13 @@ class SceneModeScreen extends StatefulWidget {
     required this.controller,
     this.initialChain,
     this.onModeChange,
+    this.fullscreen = false,
   });
 
   final ToneController controller;
   final List<String?>? initialChain;
   final ValueChanged<RigMode>? onModeChange;
+  final bool fullscreen;
 
   @override
   State<SceneModeScreen> createState() => _SceneModeScreenState();
@@ -4792,6 +4810,18 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
   }
 
   void _rebuild() => setState(() {});
+
+  void _openFullscreen() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SceneModeScreen(
+          controller: widget.controller,
+          onModeChange: widget.onModeChange,
+          fullscreen: true,
+        ),
+      ),
+    );
+  }
 
   Future<void> _selectScene(int index) async {
     final controller = widget.controller;
@@ -4816,64 +4846,109 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
     if (mounted) setState(() {});
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final controller = widget.controller;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Scene Mode')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: GridView.builder(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
+  Widget _fitGrid(BuildContext context, {required double spacing}) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cellW = (constraints.maxWidth - spacing * 3) / 4;
+        final cellH = (constraints.maxHeight - spacing) / 2;
+        final ratio = cellW <= 0 || cellH <= 0 ? 1.0 : cellW / cellH;
+        return GridView.builder(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            mainAxisSpacing: spacing,
+            crossAxisSpacing: spacing,
+            childAspectRatio: ratio,
+          ),
+          itemCount: 8,
+          itemBuilder: (context, i) {
+            final controller = widget.controller;
+            final active = controller.activeScene == i;
+            final has = i < controller.scenes.length &&
+                controller.scenes[i] != null;
+            final name = has
+                ? 'Scene ${String.fromCharCode(65 + i)}'
+                : 'Empty ${String.fromCharCode(65 + i)}';
+            return GestureDetector(
+              onTap: () => _selectScene(i),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: active
+                      ? const Color(0xFFF07832)
+                      : const Color(0xFF172433),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: active
+                        ? const Color(0xFFFFFFFF)
+                        : has
+                            ? const Color(0xFF50ACB8)
+                            : Colors.white24,
+                    width: active ? 2 : 1,
+                  ),
                 ),
-                itemCount: 8,
-                itemBuilder: (context, i) {
-                  final active = controller.activeScene == i;
-                  final has = i < controller.scenes.length &&
-                      controller.scenes[i] != null;
-                  final name = has
-                      ? 'Scene ${String.fromCharCode(65 + i)}'
-                      : 'Empty ${String.fromCharCode(65 + i)}';
-                  return GestureDetector(
-                    onTap: () => _selectScene(i),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: active
-                            ? const Color(0xFFF07832)
-                            : const Color(0xFF172433),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: active
-                              ? const Color(0xFFFFFFFF)
-                              : has
-                                  ? const Color(0xFF50ACB8)
-                                  : Colors.white24,
-                          width: active ? 2 : 1,
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        name,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: active ? FontWeight.w900 : FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  );
-                },
+                alignment: Alignment.center,
+                child: Text(
+                  name,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: active ? FontWeight.w900 : FontWeight.bold,
+                  ),
+                ),
               ),
-            ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _body(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Stack(
+          children: [
+            Positioned.fill(child: _fitGrid(context, spacing: 12)),
+            if (widget.fullscreen)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: IconButton(
+                  key: const ValueKey('scene-mode-fullscreen'),
+                  tooltip: 'Exit full-screen',
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: const Icon(
+                    Icons.fullscreen_exit_rounded,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
           ],
         ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.fullscreen) {
+      return Scaffold(body: _body(context));
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Scene Mode'),
+        automaticallyImplyLeading: false,
+        actions: [
+          IconButton(
+            key: const ValueKey('scene-mode-fullscreen'),
+            tooltip: 'Full-screen',
+            onPressed: _openFullscreen,
+            icon: const Icon(Icons.fullscreen_rounded),
+          ),
+        ],
+      ),
+      body: _body(context),
     );
   }
 }
@@ -4884,11 +4959,13 @@ class StompModeScreen extends StatefulWidget {
     required this.controller,
     this.initialChain,
     this.onModeChange,
+    this.fullscreen = false,
   });
 
   final ToneController controller;
   final List<String?>? initialChain;
   final ValueChanged<RigMode>? onModeChange;
+  final bool fullscreen;
 
   @override
   State<StompModeScreen> createState() => _StompModeScreenState();
@@ -4911,6 +4988,18 @@ class _StompModeScreenState extends State<StompModeScreen> {
   }
 
   void _rebuild() => setState(() {});
+
+  void _openFullscreen() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StompModeScreen(
+          controller: widget.controller,
+          onModeChange: widget.onModeChange,
+          fullscreen: true,
+        ),
+      ),
+    );
+  }
 
   List<String> _blocksForSwitch(int index) {
     final result = <String>[];
@@ -4941,89 +5030,132 @@ class _StompModeScreenState extends State<StompModeScreen> {
     if (mounted) setState(() {});
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final controller = widget.controller;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Stomp Mode')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: GridView.builder(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
+  Widget _fitGrid(BuildContext context, {required double spacing}) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cellW = (constraints.maxWidth - spacing * 3) / 4;
+        final cellH = (constraints.maxHeight - spacing) / 2;
+        final ratio = cellW <= 0 || cellH <= 0 ? 1.0 : cellW / cellH;
+        return GridView.builder(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            mainAxisSpacing: spacing,
+            crossAxisSpacing: spacing,
+            childAspectRatio: ratio,
+          ),
+          itemCount: 8,
+          itemBuilder: (context, i) {
+            final controller = widget.controller;
+            final blocks = _blocksForSwitch(i);
+            final on = blocks.any((id) => controller.enabled(id));
+            final labels = blocks
+                .map((id) => _rigBlockById(id)?.name ?? id)
+                .join(', ');
+            return GestureDetector(
+              onTap: () => _toggle(i),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: on
+                      ? const Color(0xFF50ACB8)
+                      : const Color(0xFF172433),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: on ? const Color(0xFFFFFFFF) : Colors.white24,
+                    width: on ? 2 : 1,
+                  ),
                 ),
-                itemCount: 8,
-                itemBuilder: (context, i) {
-                  final blocks = _blocksForSwitch(i);
-                  final on = blocks.any((id) => controller.enabled(id));
-                  final labels = blocks
-                      .map((id) => _rigBlockById(id)?.name ?? id)
-                      .join(', ');
-                  return GestureDetector(
-                    onTap: () => _toggle(i),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: on
-                            ? const Color(0xFF50ACB8)
-                            : const Color(0xFF172433),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: on
-                              ? const Color(0xFFFFFFFF)
-                              : Colors.white24,
-                          width: on ? 2 : 1,
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.all(8),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Switch ${String.fromCharCode(65 + i)}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            on ? 'ON' : 'OFF',
-                            style: TextStyle(
-                              color: on ? Colors.white : Colors.white54,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          if (labels.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              labels,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 10,
-                              ),
-                            ),
-                          ],
-                        ],
+                alignment: Alignment.center,
+                padding: const EdgeInsets.all(8),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'Switch ${String.fromCharCode(65 + i)}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                  );
-                },
+                    const SizedBox(height: 4),
+                    Text(
+                      on ? 'ON' : 'OFF',
+                      style: TextStyle(
+                        color: on ? Colors.white : Colors.white54,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (labels.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        labels,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _body(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Stack(
+          children: [
+            Positioned.fill(child: _fitGrid(context, spacing: 12)),
+            if (widget.fullscreen)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: IconButton(
+                  key: const ValueKey('stomp-mode-fullscreen'),
+                  tooltip: 'Exit full-screen',
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: const Icon(
+                    Icons.fullscreen_exit_rounded,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
           ],
         ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.fullscreen) {
+      return Scaffold(body: _body(context));
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Stomp Mode'),
+        automaticallyImplyLeading: false,
+        actions: [
+          IconButton(
+            key: const ValueKey('stomp-mode-fullscreen'),
+            tooltip: 'Full-screen',
+            onPressed: _openFullscreen,
+            icon: const Icon(Icons.fullscreen_rounded),
+          ),
+        ],
+      ),
+      body: _body(context),
     );
   }
 }
