@@ -740,11 +740,10 @@ void main() {
       find.byKey(const ValueKey('backing-track-volume-slider')),
     );
     await tester.pumpAndSettle();
-    final sliderRect = tester.getRect(
+    expect(find.byType(Slider), findsNothing);
+    await tester.drag(
       find.byKey(const ValueKey('backing-track-volume-slider')),
-    );
-    await tester.tapAt(
-      Offset(sliderRect.left + sliderRect.width * 0.25, sliderRect.center.dy),
+      const Offset(0, 80),
     );
     await tester.pumpAndSettle();
     expect(controller.backingTrackVolume, lessThan(0.8));
@@ -876,10 +875,11 @@ void main() {
     expect(find.text('440.0 Hz  ·  +0.0 cents'), findsOneWidget);
     expect(find.text('A4 · 440 Hz'), findsOneWidget);
 
-    final slider = find.byKey(const ValueKey('tuner-a4-reference'));
-    await tester.ensureVisible(slider);
+    final knob = find.byKey(const ValueKey('tuner-a4-reference'));
+    await tester.ensureVisible(knob);
     await tester.pumpAndSettle();
-    await tester.drag(slider, const Offset(-1000, 0));
+    expect(find.byType(Slider), findsNothing);
+    await tester.drag(knob, const Offset(0, 300));
     await tester.pump();
     expect(find.text('430 Hz'), findsWidgets);
     expect(find.textContaining('+39.8 cents'), findsOneWidget);
@@ -3081,6 +3081,13 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     expect(find.byKey(const ValueKey('cab-mic-selector')), findsOneWidget);
     expect(find.byKey(const ValueKey('cab-mic-dot-0')), findsOneWidget);
     expect(find.byKey(const ValueKey('cab-mic-dot-1')), findsOneWidget);
+    expect(find.byType(Slider), findsNothing);
+    for (final label in ['position', 'proximity', 'level', 'pan']) {
+      expect(
+        find.byKey(ValueKey('cab-mic-$label-knob')),
+        findsOneWidget,
+      );
+    }
 
     await tester.tap(find.byKey(const ValueKey('cab-mic-selector')));
     await tester.pumpAndSettle();
@@ -3552,6 +3559,7 @@ test('controller sends grid layout, splitter and output routes to the engine', (
       await tester.tap(find.byKey(const ValueKey('rig-tuner-button')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('tuner-mute-toggle')), findsOneWidget);
+      expect(find.byType(Slider), findsNothing);
       final tunerText = find.textContaining('Pitch is measured');
       expect(tunerText, findsOneWidget);
       expect(tester.getRect(tunerText).bottom, lessThanOrEqualTo(size.height));
@@ -3562,6 +3570,9 @@ test('controller sends grid layout, splitter and output routes to the engine', (
       await tester.pumpAndSettle();
       final metronomeText = find.textContaining('mixed after the rig');
       expect(metronomeText, findsOneWidget);
+      expect(find.byType(Slider), findsNothing);
+      expect(find.byKey(const ValueKey('metronome-bpm-slider')), findsOneWidget);
+      expect(find.byKey(const ValueKey('metronome-level-slider')), findsOneWidget);
       expect(
         tester.getRect(metronomeText).bottom,
         lessThanOrEqualTo(size.height),

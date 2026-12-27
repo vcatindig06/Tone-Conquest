@@ -14,6 +14,7 @@ import 'audio_sampler.dart';
 import 'engine.dart';
 import 'name_prompt_dialog.dart';
 import 'presets.dart';
+import 'tone_knob.dart';
 
 const Color _slate0 = Color(0xFF0B1320);
 const Color _slate1 = Color(0xFF1E293B);
@@ -2199,14 +2200,22 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 ),
               ],
             ),
-            Slider(
-              key: const ValueKey('tuner-a4-reference'),
-              value: _a4Reference,
-              min: 430,
-              max: 450,
-              divisions: 20,
-              label: '${_a4Reference.round()} Hz',
-              onChanged: _changeA4Reference,
+            Center(
+              child: SizedBox(
+                width: 60,
+                height: 60,
+                child: ToneKnob(
+                  key: const ValueKey('tuner-a4-reference'),
+                  value: _a4Reference,
+                  min: 430,
+                  max: 450,
+                  divisions: 20,
+                  color: _cyan,
+                  label: 'Reference pitch',
+                  semanticValue: '${_a4Reference.round()} hertz',
+                  onChanged: _changeA4Reference,
+                ),
+              ),
             ),
             const Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2346,13 +2355,22 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 ),
               ],
             ),
-            Slider(
-              value: _bpm,
-              min: 40,
-              max: 240,
-              divisions: 200,
-              label: _bpm.round().toString() + ' BPM',
-              onChanged: _changeBpm,
+            Center(
+              child: SizedBox(
+                width: 60,
+                height: 60,
+                child: ToneKnob(
+                  key: const ValueKey('metronome-bpm-knob'),
+                  value: _bpm,
+                  min: 40,
+                  max: 240,
+                  divisions: 200,
+                  color: _cyan,
+                  label: 'Tempo',
+                  semanticValue: '${_bpm.round()} BPM',
+                  onChanged: _changeBpm,
+                ),
+              ),
             ),
             const Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2374,11 +2392,21 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 )),
               ],
             ),
-            Slider(
-              value: _level,
-              min: 0,
-              max: 100,
-              onChanged: _changeLevel,
+            Center(
+              child: SizedBox(
+                width: 60,
+                height: 60,
+                child: ToneKnob(
+                  key: const ValueKey('metronome-level-knob'),
+                  value: _level,
+                  min: 0,
+                  max: 100,
+                  color: _teal,
+                  label: 'Click level',
+                  semanticValue: '${_level.round()}%',
+                  onChanged: _changeLevel,
+                ),
+              ),
             ),
             const SizedBox(height: ToneSpacing.inline),
             Row(
@@ -2425,13 +2453,6 @@ class _ToolsScreenState extends State<ToolsScreen> {
         ),
       ),
     );
-  }
-
-  Widget _dialogSlider({
-    required Widget child,
-    double height = 32,
-  }) {
-    return SizedBox(height: height, child: child);
   }
 
   Widget _buildTunerDialogCard() {
@@ -2505,79 +2526,93 @@ class _ToolsScreenState extends State<ToolsScreen> {
         Text('SHARP', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
       ],
     );
-    final reference = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
+    final reference = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'REFERENCE PITCH',
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: _slate2,
-                    fontSize: ToneTypeScale.caption,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  'A4 · ${_a4Reference.round()} Hz',
-                  key: const ValueKey('tuner-a4-value'),
-                  maxLines: 1,
-                  style: const TextStyle(
-                    color: _cyan,
-                    fontSize: ToneTypeScale.caption,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-            SizedBox(
-              height: 34,
-              child: TextButton(
-                key: const ValueKey('tuner-a4-reset'),
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 7),
-                  minimumSize: const Size(0, 34),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                onPressed: _a4Reference == 440
-                    ? null
-                    : () => _changeA4Reference(440),
-                child: const Text('Reset'),
-              ),
-            ),
-          ],
-        ),
-        _dialogSlider(
-          child: Slider(
+        SizedBox(
+          width: 42,
+          height: 42,
+          child: ToneKnob(
             key: const ValueKey('tuner-a4-reference'),
             value: _a4Reference,
             min: 430,
             max: 450,
             divisions: 20,
-            label: '${_a4Reference.round()} Hz',
+            color: _cyan,
+            label: 'Reference pitch',
+            compact: true,
+            semanticValue: '${_a4Reference.round()} hertz',
             onChanged: _changeA4Reference,
           ),
         ),
-        const Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text('430 Hz', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
-            Text('450 Hz', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
-          ],
+        const SizedBox(width: 7),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'REFERENCE PITCH',
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: _slate2,
+                          fontSize: ToneTypeScale.caption,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'A4 · ${_a4Reference.round()} Hz',
+                        key: const ValueKey('tuner-a4-value'),
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: _cyan,
+                          fontSize: ToneTypeScale.caption,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Row(
+                children: [
+                  const Text('430 Hz', style: TextStyle(color: _slate2, fontSize: 9)),
+                  const SizedBox(width: 4),
+                  const Text('450 Hz', style: TextStyle(color: _slate2, fontSize: 9)),
+                  const Spacer(),
+                  SizedBox(
+                    height: 26,
+                    child: TextButton(
+                      key: const ValueKey('tuner-a4-reset'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: const Size(0, 26),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: _a4Reference == 440
+                          ? null
+                          : () => _changeA4Reference(440),
+                      child: const Text('Reset', style: TextStyle(fontSize: 11)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -2804,63 +2839,107 @@ class _ToolsScreenState extends State<ToolsScreen> {
         ),
       ],
     );
-    final bpmSlider = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
+    final bpmKnob = Row(
       children: [
-        _dialogSlider(
-          child: Slider(
+        SizedBox(
+          width: 44,
+          height: 44,
+          child: ToneKnob(
             key: const ValueKey('metronome-bpm-slider'),
             value: _bpm,
             min: 40,
             max: 240,
             divisions: 200,
-            label: '${_bpm.round()} BPM',
+            color: _cyan,
+            label: 'Tempo',
+            compact: true,
+            semanticValue: '${_bpm.round()} BPM',
             onChanged: _changeBpm,
           ),
         ),
-        const Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text('40', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
-            Text('240 BPM', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
-          ],
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  const Text(
+                    'TEMPO',
+                    style: TextStyle(
+                      color: _slate2,
+                      fontSize: ToneTypeScale.caption,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${_bpm.round()} BPM',
+                    style: const TextStyle(
+                      color: _cyan,
+                      fontSize: ToneTypeScale.caption,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              const Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('40', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+                  Text('240 BPM', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+                ],
+              ),
+            ],
+          ),
         ),
       ],
     );
-    final level = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
+    final level = Row(
       children: [
-        Row(
-          children: [
-            const Text(
-              'CLICK LEVEL',
-              style: TextStyle(
-                color: _slate2,
-                fontSize: ToneTypeScale.caption,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.6,
-              ),
-            ),
-            const Spacer(),
-            Text(
-              '${_level.round()}%',
-              style: const TextStyle(
-                color: _cyan,
-                fontSize: ToneTypeScale.caption,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-        _dialogSlider(
-          child: Slider(
+        SizedBox(
+          width: 44,
+          height: 44,
+          child: ToneKnob(
             key: const ValueKey('metronome-level-slider'),
             value: _level,
             min: 0,
             max: 100,
+            color: _teal,
+            label: 'Click level',
+            compact: true,
+            semanticValue: '${_level.round()}%',
             onChanged: _changeLevel,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'CLICK LEVEL',
+                style: TextStyle(
+                  color: _slate2,
+                  fontSize: ToneTypeScale.caption,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${_level.round()}%',
+                style: const TextStyle(
+                  color: _cyan,
+                  fontSize: ToneTypeScale.caption,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -2943,7 +3022,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        bpmSlider,
+                        bpmKnob,
                       ],
                     ),
                   ),
@@ -2972,7 +3051,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 header,
                 const SizedBox(height: 8),
                 SizedBox(height: 86, child: bpmRow),
-                bpmSlider,
+                bpmKnob,
                 const SizedBox(height: 12),
                 level,
                 const SizedBox(height: 8),
@@ -3821,14 +3900,30 @@ class SettingsScreen extends StatelessWidget {
                               'Volume',
                               style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                             ),
-                            Expanded(
-                              child: Slider(
+                            const SizedBox(width: ToneSpacing.xs),
+                            SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: ToneKnob(
                                 key: const ValueKey('backing-track-volume-slider'),
                                 value: controller.backingTrackVolume * 100,
                                 min: 0,
                                 max: 100,
+                                color: _cyan,
+                                label: 'Backing track volume',
+                                compact: true,
+                                semanticValue:
+                                    '${(controller.backingTrackVolume * 100).round()}%',
                                 onChanged: (value) =>
                                     controller.setBackingTrackVolume(value / 100),
+                              ),
+                            ),
+                            const SizedBox(width: ToneSpacing.xs),
+                            Text(
+                              '${(controller.backingTrackVolume * 100).round()}%',
+                              style: const TextStyle(
+                                color: _slate2,
+                                fontSize: ToneTypeScale.caption,
                               ),
                             ),
                           ],

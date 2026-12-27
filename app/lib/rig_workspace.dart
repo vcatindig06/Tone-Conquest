@@ -12,6 +12,7 @@ import 'name_prompt_dialog.dart';
 
 import 'presets.dart';
 import 'routing_stage.dart';
+import 'tone_knob.dart';
 
 const Color _rigPanel = Color(0xFF0A1019);
 const Color _rigCard = Color(0xFF111B28);
@@ -3982,29 +3983,37 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
   }
 
   Widget _micSlider(String label, int id) {
+    final value = widget.controller.parameter(id);
     return SizedBox(
-      height: 38,
+      height: 44,
       child: Row(
         children: [
           SizedBox(
-            width: 82,
+            width: 76,
             child: Text(
               label,
               style: const TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption),
             ),
           ),
-          Expanded(
-            child: Slider(
-              value: widget.controller.parameter(id),
+          SizedBox(
+            width: 40,
+            height: 40,
+            child: ToneKnob(
+              key: ValueKey('cab-mic-${label.toLowerCase()}-knob'),
+              value: value,
               min: 0,
               max: 100,
-              onChanged: (value) => widget.controller.setParameter(id, value),
+              color: _rigCyan,
+              label: label,
+              compact: true,
+              semanticValue: value.round().toString(),
+              onChanged: (next) => widget.controller.setParameter(id, next),
             ),
           ),
-          SizedBox(
-            width: ToneSpacing.pageInset,
+          const SizedBox(width: 8),
+          Expanded(
             child: Text(
-              widget.controller.parameter(id).round().toString(),
+              value.round().toString(),
               textAlign: TextAlign.end,
               style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.caption),
             ),
@@ -5382,7 +5391,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                     ),
                     const SizedBox(height: ToneSpacing.xs),
                     Text(
-                      'Drag the wheel for hue and saturation. Use the slider for brightness to reach every color, white, grey, and black.',
+                      'Drag the wheel for hue and saturation. Use the knob for brightness to reach every color, white, grey, and black.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: _rigMuted,
@@ -5403,19 +5412,23 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                           ),
                         ),
                         const SizedBox(width: ToneSpacing.xs),
-                        Expanded(
-                          child: Slider(
+                        SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: ToneKnob(
                             key: const ValueKey('scene-color-value'),
                             value: brightness * 100,
                             min: 0,
                             max: 100,
-                            activeColor: customColor,
-                            label: 'Brightness ${(brightness * 100).round()}%',
+                            color: customColor,
+                            label: 'Brightness',
+                            semanticValue: '${(brightness * 100).round()}%',
                             onChanged: (value) => setDialogState(
                               () => brightness = value / 100,
                             ),
                           ),
                         ),
+                        const SizedBox(width: ToneSpacing.xs),
                         FilledButton(
                           key: const ValueKey('scene-color-custom'),
                           onPressed: () => Navigator.of(dialogContext)
