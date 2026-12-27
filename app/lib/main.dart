@@ -579,11 +579,8 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
                 SizedBox(width: shortLandscape ? 4 : 8),
               ],
               if (showMeters) ...[
-                _SystemMeters(
-                  input: widget.controller.inputPeak,
-                  output: widget.controller.peak,
-                  cpu: widget.controller.cpuLoad,
-                  memory: widget.controller.memoryUsage,
+                _LiveSystemMeters(
+                  controller: widget.controller,
                   compact: compactMeters,
                 ),
                 SizedBox(width: shortLandscape ? 6 : 10),
@@ -3562,19 +3559,27 @@ class SettingsScreen extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: ToneSpacing.cardInset),
-                      _InfoRow(
-                        label: 'Status',
-                        value: controller.recording
-                            ? 'Recording · ${controller.recordingFrames > 0 && (status?.sampleRate ?? 0) > 0 ? '${(controller.recordingFrames / status!.sampleRate).toStringAsFixed(1)} s' : 'active'}'
-                            : (controller.recordingPath != null &&
-                                    controller.recordingPath!.isNotEmpty
-                                ? 'Saved · ${controller.recordingPath!.split('/').last}'
-                                : 'Idle'),
+                      ValueListenableBuilder<int>(
+                        valueListenable: controller.meterRevision,
+                        builder: (context, _, __) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _InfoRow(
+                              label: 'Status',
+                              value: controller.recording
+                                  ? 'Recording · ${controller.recordingFrames > 0 && (status?.sampleRate ?? 0) > 0 ? '${(controller.recordingFrames / status!.sampleRate).toStringAsFixed(1)} s' : 'active'}'
+                                  : (controller.recordingPath != null &&
+                                          controller.recordingPath!.isNotEmpty
+                                      ? 'Saved · ${controller.recordingPath!.split('/').last}'
+                                      : 'Idle'),
+                            ),
+                            if (controller.recording) ...[
+                              const SizedBox(height: ToneSpacing.smPlus),
+                              _RecordingMonitor(peak: controller.peak),
+                            ],
+                          ],
+                        ),
                       ),
-                      if (controller.recording) ...[
-                        const SizedBox(height: ToneSpacing.smPlus),
-                        _RecordingMonitor(peak: controller.peak),
-                      ],
                       const SizedBox(height: ToneSpacing.mdPlus),
                       Wrap(
                         spacing: ToneSpacing.dense,
@@ -3642,41 +3647,49 @@ class SettingsScreen extends StatelessWidget {
                             ? 'On · tanh soft clip at 0 dBFS'
                             : 'Off',
                       ),
-                      _InfoRow(
-                        label: 'Input peak',
-                        value: '${(controller.inputPeak * 100).toStringAsFixed(0)}%'
-                            '${controller.inputPeak >= 0.99 ? ' · CLIP' : ''}',
-                      ),
-                      _InfoRow(
-                        label: 'Output peak',
-                        value: '${(controller.peak * 100).toStringAsFixed(0)}%'
-                            '${controller.peak >= 0.99 ? ' · CLIP' : ''}',
-                      ),
-                      _InfoRow(
-                        label: 'Feedback risk',
-                        value: controller.feedbackLevel >= 0.75
-                            ? 'High'
-                            : controller.feedbackLevel >= 0.35
-                                ? 'Possible'
-                                : 'Low',
-                      ),
-                      if (controller.inputPeak >= 0.99 ||
-                          controller.peak >= 0.99 ||
-                          controller.feedbackLevel >= 0.75) ...[
-                        const SizedBox(height: ToneSpacing.smPlus),
-                        Text(
-                          controller.inputPeak >= 0.99
-                              ? 'Input is clipping. Lower input gain or move the mic.'
-                              : controller.feedbackLevel >= 0.75
-                                  ? 'Possible feedback. Lower volume or move away from speakers.'
-                                  : 'Output is clipping. Lower master or drive level.',
-                          key: const ValueKey('safety-warning'),
-                          style: const TextStyle(
-                            color: Color(0xFFFF8B80),
-                            fontSize: ToneTypeScale.caption,
-                          ),
+                      ValueListenableBuilder<int>(
+                        valueListenable: controller.meterRevision,
+                        builder: (context, _, __) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _InfoRow(
+                              label: 'Input peak',
+                              value: '${(controller.inputPeak * 100).toStringAsFixed(0)}%'
+                                  '${controller.inputPeak >= 0.99 ? ' · CLIP' : ''}',
+                            ),
+                            _InfoRow(
+                              label: 'Output peak',
+                              value: '${(controller.peak * 100).toStringAsFixed(0)}%'
+                                  '${controller.peak >= 0.99 ? ' · CLIP' : ''}',
+                            ),
+                            _InfoRow(
+                              label: 'Feedback risk',
+                              value: controller.feedbackLevel >= 0.75
+                                  ? 'High'
+                                  : controller.feedbackLevel >= 0.35
+                                      ? 'Possible'
+                                      : 'Low',
+                            ),
+                            if (controller.inputPeak >= 0.99 ||
+                                controller.peak >= 0.99 ||
+                                controller.feedbackLevel >= 0.75) ...[
+                              const SizedBox(height: ToneSpacing.smPlus),
+                              Text(
+                                controller.inputPeak >= 0.99
+                                    ? 'Input is clipping. Lower input gain or move the mic.'
+                                    : controller.feedbackLevel >= 0.75
+                                        ? 'Possible feedback. Lower volume or move away from speakers.'
+                                        : 'Output is clipping. Lower master or drive level.',
+                                key: const ValueKey('safety-warning'),
+                                style: const TextStyle(
+                                  color: Color(0xFFFF8B80),
+                                  fontSize: ToneTypeScale.caption,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                      ],
+                      ),
                       const SizedBox(height: ToneSpacing.mdPlus),
                       Row(
                         children: [
@@ -3827,10 +3840,13 @@ class SettingsScreen extends StatelessWidget {
                       ],
                       if (controller.backingTrackLoaded) ...[
                         const SizedBox(height: ToneSpacing.smPlus),
-                        LinearProgressIndicator(
-                          key: const ValueKey('backing-track-progress'),
-                          value: controller.backingTrackProgress,
-                          minHeight: 3,
+                        ValueListenableBuilder<int>(
+                          valueListenable: controller.meterRevision,
+                          builder: (context, _, __) => LinearProgressIndicator(
+                            key: const ValueKey('backing-track-progress'),
+                            value: controller.backingTrackProgress,
+                            minHeight: 3,
+                          ),
                         ),
                       ],
                       const SizedBox(height: ToneSpacing.mdPlus),
@@ -4057,6 +4073,30 @@ class _EmptyState extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _LiveSystemMeters extends StatelessWidget {
+  const _LiveSystemMeters({
+    required this.controller,
+    required this.compact,
+  });
+
+  final ToneController controller;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: controller.meterRevision,
+      builder: (context, _, __) => _SystemMeters(
+        input: controller.inputPeak,
+        output: controller.peak,
+        cpu: controller.cpuLoad,
+        memory: controller.memoryUsage,
+        compact: compact,
       ),
     );
   }

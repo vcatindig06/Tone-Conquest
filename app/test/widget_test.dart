@@ -50,7 +50,7 @@ final List<bool> _tunerEnabledWrites = [];
 final List<bool> _tunerMuteWrites = [];
 
 
-class _SeededRigShell extends StatelessWidget {
+class _SeededRigShell extends StatefulWidget {
   const _SeededRigShell({
     required this.controller,
     this.initialChain = const [
@@ -75,10 +75,21 @@ class _SeededRigShell extends StatelessWidget {
   final List<String?> initialChain;
 
   @override
+  State<_SeededRigShell> createState() => _SeededRigShellState();
+}
+
+class _SeededRigShellState extends State<_SeededRigShell> {
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ToneConquestShell(
-      controller: controller,
-      initialChain: initialChain,
+      controller: widget.controller,
+      initialChain: widget.initialChain,
     );
   }
 }
@@ -943,6 +954,7 @@ void main() {
 
   testWidgets('selecting a native signal block reveals its bottom parameters',
       (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -3385,6 +3397,57 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     await controller.setParameter(79, 65);
     expect(controller.parameter(79), 65);
     controller.dispose();
+  });
+
+  test('continuous controls avoid whole-screen notifications', () async {
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    var general = 0;
+    var controls = 0;
+    var meters = 0;
+    controller.addListener(() => general++);
+    controller.controlRevision.addListener(() => controls++);
+    controller.meterRevision.addListener(() => meters++);
+
+    await controller.setParameter(8, 61);
+    expect(controller.parameter(8), 61);
+    expect(general, 0);
+    expect(controls, 1);
+
+    await controller.setMixerLevel(0, 44);
+    await controller.setSplitterBalance(37);
+    expect(general, 0);
+    expect(controls, 3);
+    expect(meters, 0);
+  });
+
+  testWidgets('meter polling does not notify whole-controller listeners',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    _testEngineRunning = true;
+    _mockInputPeak = 0.42;
+    _mockOutputPeak = 0.64;
+    _mockCpuLoad = 31;
+    _mockMemoryUsage = 58;
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await controller.connect();
+    await tester.pumpWidget(
+      MaterialApp(home: ToneConquestShell(controller: controller)),
+    );
+    var general = 0;
+    var meters = 0;
+    controller.addListener(() => general++);
+    controller.meterRevision.addListener(() => meters++);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(meters, greaterThan(0));
+    expect(general, 0);
+    expect(find.byKey(const ValueKey('meter-in')), findsOneWidget);
   });
 
   testWidgets('safety monitor shows input, output, and feedback telemetry',

@@ -1119,6 +1119,13 @@ class ToneController extends ChangeNotifier {
   double _gateGainReductionDb = 0;
   Timer? _meterTimer;
   bool _meterReadPending = false;
+  final ValueNotifier<int> _meterRevision = ValueNotifier<int>(0);
+  final ValueNotifier<int> _controlRevision = ValueNotifier<int>(0);
+  Timer? _sessionPersistTimer;
+  bool _sessionPersistPending = false;
+  DateTime? _lastSessionFlush;
+  Timer? _mixerPushTimer;
+  Timer? _splitterPushTimer;
   bool _busy = false;
   bool _namModelBusy = false;
   bool _namModelLoaded = false;
@@ -1306,6 +1313,13 @@ class ToneController extends ChangeNotifier {
   double get tubeGainReductionDb => _tubeGainReductionDb;
   double get digitalGainReductionDb => _digitalGainReductionDb;
   double get gateGainReductionDb => _gateGainReductionDb;
+
+  /// Notifies meter widgets without rebuilding the whole rig or app shell.
+  ValueListenable<int> get meterRevision => _meterRevision;
+
+  /// Notifies continuous knob controls without rebuilding static screens.
+  ValueListenable<int> get controlRevision => _controlRevision;
+
   bool get busy => _busy;
   bool get isRunning => _status?.running ?? false;
   List<String?> get chainLayout => List.unmodifiable(_chainLayout);
@@ -1525,13 +1539,32 @@ class ToneController extends ChangeNotifier {
   }
 
   void _persistSession() {
+    _sessionPersistPending = true;
+    if (_sessionPersistTimer?.isActive ?? false) return;
+    var delayMs = 12;
+    final last = _lastSessionFlush;
+    if (last != null) {
+      final since = DateTime.now().difference(last).inMilliseconds;
+      if (since < 180 && 180 - since > delayMs) delayMs = 180 - since;
+    }
+    _sessionPersistTimer = Timer(
+      Duration(milliseconds: delayMs),
+      _flushSession,
+    );
+  }
+
+  void _flushSession() {
+    _sessionPersistTimer = null;
+    if (!_sessionPersistPending) return;
+    _sessionPersistPending = false;
+    _lastSessionFlush = DateTime.now();
     final snapshot = _currentSnapshot(_currentPresetName ?? 'Last rig');
     final presetJson = snapshot.toJson();
-    _writeSession(jsonEncode({
+    unawaited(_writeSession(jsonEncode({
       'presetId': _currentPresetId,
       'presetName': _currentPresetName,
       'preset': jsonDecode(presetJson),
-    }));
+    })));
   }
 
   Future<void> _writeSession(String raw) async {
@@ -2002,8 +2035,9 @@ class ToneController extends ChangeNotifier {
   Future<void> setParameter(int id, double value) async {
     if (id < 0 || id >= parameterCount) return;
     final normalized = value.clamp(0, 100).toDouble();
+    if (_parameters[id] == normalized) return;
     _parameters[id] = normalized;
-    notifyListeners();
+    _controlRevision.value++;
     _persistSession();
     await EngineChannel.setParameter(id, normalized);
   }
@@ -2074,20 +2108,36 @@ class ToneController extends ChangeNotifier {
         frequencies: [_splitterFrequency],
       );
 
+  void _scheduleMixerPush() {
+    if (_mixerPushTimer?.isActive ?? false) return;
+    _mixerPushTimer = Timer(const Duration(milliseconds: 12), () {
+      _mixerPushTimer = null;
+      unawaited(_pushMixer());
+    });
+  }
+
+  void _scheduleSplitterPush() {
+    if (_splitterPushTimer?.isActive ?? false) return;
+    _splitterPushTimer = Timer(const Duration(milliseconds: 12), () {
+      _splitterPushTimer = null;
+      unawaited(_pushSplitter());
+    });
+  }
+
   Future<void> setMixerLevel(int row, double value) async {
     if (row < 0 || row > 3) return;
     _mixerLevels[row] = value.clamp(0, 100).toDouble();
-    notifyListeners();
+    _controlRevision.value++;
     _persistSession();
-    await _pushMixer();
+    _scheduleMixerPush();
   }
 
   Future<void> setMixerPan(int row, double value) async {
     if (row < 0 || row > 3) return;
     _mixerPans[row] = value.clamp(0, 100).toDouble();
-    notifyListeners();
+    _controlRevision.value++;
     _persistSession();
-    await _pushMixer();
+    _scheduleMixerPush();
   }
 
   Future<void> setMixerSeparateB(int pair, bool value) async {
@@ -2117,9 +2167,9 @@ class ToneController extends ChangeNotifier {
   Future<void> setMixerOutputLevel(int pair, double value) async {
     if (pair < 0 || pair > 1) return;
     _mixerOutputLevels[pair] = value.clamp(0, 100).toDouble();
-    notifyListeners();
+    _controlRevision.value++;
     _persistSession();
-    await _pushMixer();
+    _scheduleMixerPush();
   }
 
   Future<void> setSplitterColumn(int value) async {
@@ -2166,30 +2216,30 @@ class ToneController extends ChangeNotifier {
 
   Future<void> setSplitterBalance(double value) async {
     _splitterBalance = value.clamp(0, 100).toDouble();
-    notifyListeners();
+    _controlRevision.value++;
     _persistSession();
-    await _pushSplitter();
+    _scheduleSplitterPush();
   }
 
   Future<void> setSplitterLevelA(double value) async {
     _splitterLevelA = value.clamp(0, 100).toDouble();
-    notifyListeners();
+    _controlRevision.value++;
     _persistSession();
-    await _pushSplitter();
+    _scheduleSplitterPush();
   }
 
   Future<void> setSplitterLevelB(double value) async {
     _splitterLevelB = value.clamp(0, 100).toDouble();
-    notifyListeners();
+    _controlRevision.value++;
     _persistSession();
-    await _pushSplitter();
+    _scheduleSplitterPush();
   }
 
   Future<void> setSplitterFrequency(double value) async {
     _splitterFrequency = value.clamp(0, 100).toDouble();
-    notifyListeners();
+    _controlRevision.value++;
     _persistSession();
-    await _pushSplitter();
+    _scheduleSplitterPush();
   }
 
   // Must match ToneChain::Block in engine/src/dsp/chain.h exactly.
@@ -2807,7 +2857,7 @@ class ToneController extends ChangeNotifier {
       }
       _cpuLoad = await cpuFuture;
       _memoryUsage = await memoryFuture;
-      notifyListeners();
+      _meterRevision.value++;
     } finally {
       _meterReadPending = false;
     }
@@ -2830,6 +2880,12 @@ class ToneController extends ChangeNotifier {
   @override
   void dispose() {
     _meterTimer?.cancel();
+    _mixerPushTimer?.cancel();
+    _splitterPushTimer?.cancel();
+    _sessionPersistTimer?.cancel();
+    if (_sessionPersistPending) _flushSession();
+    _meterRevision.dispose();
+    _controlRevision.dispose();
     super.dispose();
   }
 }

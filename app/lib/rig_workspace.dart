@@ -2720,6 +2720,31 @@ class _BottomParameterPanel extends StatefulWidget {
 }
 
 class _BottomParameterPanelState extends State<_BottomParameterPanel> {
+  void _onControlsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.controlRevision.addListener(_onControlsChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _BottomParameterPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.controlRevision.removeListener(_onControlsChanged);
+      widget.controller.controlRevision.addListener(_onControlsChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.controlRevision.removeListener(_onControlsChanged);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final block = widget.block;
@@ -2756,23 +2781,6 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
       'compressor_digital',
       'compressor_studio',
     }.contains(block.id);
-    final gateReductionDb = controller.gateGainReductionDb.clamp(0.0, 80.0);
-    final gateStatus = !controller.isRunning
-        ? 'IDLE'
-        : !controller.enabled(block.id)
-            ? 'BYPASSED'
-            : gateReductionDb < 1.0
-                ? 'OPEN'
-                : 'REDUCING';
-    final compressorReductionDb = switch (block.id) {
-      'compressor' => controller.opticalGainReductionDb,
-      'compressor_vintage' => controller.vintageGainReductionDb,
-      'compressor_vca' => controller.vcaGainReductionDb,
-      'compressor_tube' => controller.tubeGainReductionDb,
-      'compressor_digital' => controller.digitalGainReductionDb,
-      'compressor_studio' => controller.studioGainReductionDb,
-      _ => 0.0,
-    };
     final ids = block.parameterIds;
     final labels = block.labels;
     // Cabinet tone uses one five-control page; its second page restores the
@@ -2936,65 +2944,93 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
 
           if (isGate && !widget.fullScreen) ...[
             const SizedBox(height: ToneSpacing.xxs),
-            Row(
-              children: [
-                const Text(
-                  'GATE REDUCTION',
-                  style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(width: ToneSpacing.dense),
-                Expanded(
-                  child: LinearProgressIndicator(
-                    value: gateStatus == 'OPEN' || gateStatus == 'REDUCING'
-                        ? gateReductionDb / 80.0
-                        : 0.0,
-                    minHeight: 5,
-                    backgroundColor: const Color(0xFF263345),
-                    color: _rigTeal,
-                  ),
-                ),
-                const SizedBox(width: ToneSpacing.xs),
-                Text(
-                  gateStatus == 'OPEN' || gateStatus == 'REDUCING'
-                      ? '${gateReductionDb.toStringAsFixed(1)} dB'
-                      : '-- dB',
-                  style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.caption),
-                ),
-                const SizedBox(width: ToneSpacing.xs),
-                Text(
-                  gateStatus,
-                  style: const TextStyle(
-                    color: _rigMuted,
-                    fontSize: ToneTypeScale.caption,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
+            ValueListenableBuilder<int>(
+              valueListenable: controller.meterRevision,
+              builder: (context, _, __) {
+                final gateReductionDb =
+                    controller.gateGainReductionDb.clamp(0.0, 80.0);
+                final gateStatus = !controller.isRunning
+                    ? 'IDLE'
+                    : !controller.enabled(block.id)
+                        ? 'BYPASSED'
+                        : gateReductionDb < 1.0
+                            ? 'OPEN'
+                            : 'REDUCING';
+                return Row(
+                  children: [
+                    const Text(
+                      'GATE REDUCTION',
+                      style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(width: ToneSpacing.dense),
+                    Expanded(
+                      child: LinearProgressIndicator(
+                        value: gateStatus == 'OPEN' || gateStatus == 'REDUCING'
+                            ? gateReductionDb / 80.0
+                            : 0.0,
+                        minHeight: 5,
+                        backgroundColor: const Color(0xFF263345),
+                        color: _rigTeal,
+                      ),
+                    ),
+                    const SizedBox(width: ToneSpacing.xs),
+                    Text(
+                      gateStatus == 'OPEN' || gateStatus == 'REDUCING'
+                          ? '${gateReductionDb.toStringAsFixed(1)} dB'
+                          : '-- dB',
+                      style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.caption),
+                    ),
+                    const SizedBox(width: ToneSpacing.xs),
+                    Text(
+                      gateStatus,
+                      style: const TextStyle(
+                        color: _rigMuted,
+                        fontSize: ToneTypeScale.caption,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ],
           if (isCompressor && !widget.fullScreen) ...[
             const SizedBox(height: ToneSpacing.xxs),
-            Row(
-              children: [
-                const Text(
-                  'GAIN REDUCTION',
-                  style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(width: ToneSpacing.dense),
-                Expanded(
-                  child: LinearProgressIndicator(
-                    value: (compressorReductionDb / 24).clamp(0.0, 1.0),
-                    minHeight: 5,
-                    backgroundColor: const Color(0xFF263345),
-                    color: _rigTeal,
-                  ),
-                ),
-                const SizedBox(width: ToneSpacing.xs),
-                Text(
-                  '${compressorReductionDb.toStringAsFixed(1)} dB',
-                  style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.caption),
-                ),
-              ],
+            ValueListenableBuilder<int>(
+              valueListenable: controller.meterRevision,
+              builder: (context, _, __) {
+                final compressorReductionDb = switch (block.id) {
+                  'compressor' => controller.opticalGainReductionDb,
+                  'compressor_vintage' => controller.vintageGainReductionDb,
+                  'compressor_vca' => controller.vcaGainReductionDb,
+                  'compressor_tube' => controller.tubeGainReductionDb,
+                  'compressor_digital' => controller.digitalGainReductionDb,
+                  'compressor_studio' => controller.studioGainReductionDb,
+                  _ => 0.0,
+                };
+                return Row(
+                  children: [
+                    const Text(
+                      'GAIN REDUCTION',
+                      style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(width: ToneSpacing.dense),
+                    Expanded(
+                      child: LinearProgressIndicator(
+                        value: (compressorReductionDb / 24).clamp(0.0, 1.0),
+                        minHeight: 5,
+                        backgroundColor: const Color(0xFF263345),
+                        color: _rigTeal,
+                      ),
+                    ),
+                    const SizedBox(width: ToneSpacing.xs),
+                    Text(
+                      '${compressorReductionDb.toStringAsFixed(1)} dB',
+                      style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.caption),
+                    ),
+                  ],
+                );
+              },
             ),
           ],
           if (block.id == 'gate_sidechain' && !widget.fullScreen)
@@ -4079,7 +4115,7 @@ class _SplitterControlsDialog extends StatelessWidget {
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: AnimatedBuilder(
-        animation: controller,
+        animation: Listenable.merge([controller, controller.controlRevision]),
         builder: (context, _) {
           final type = controller.splitterType;
           final stereo = controller.splitterStereo;
@@ -4318,7 +4354,7 @@ class _MixerControlsDialog extends StatelessWidget {
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: AnimatedBuilder(
-        animation: controller,
+        animation: Listenable.merge([controller, controller.controlRevision]),
         builder: (context, _) {
           final separate = controller.mixerSeparateB[pair];
           final phaseB = controller.mixerPhaseB[pair];
