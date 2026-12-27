@@ -12,11 +12,12 @@ import 'rig_workspace.dart' as rig;
 
 import 'audio_sampler.dart';
 import 'engine.dart';
+import 'name_prompt_dialog.dart';
 import 'presets.dart';
 
 const Color _slate0 = Color(0xFF0B1320);
 const Color _slate1 = Color(0xFF1E293B);
-const Color _slate2 = Color(0xFF94A3B8);
+const Color _slate2 = Color(0xFFA7B5C7);
 const Color _cyan = toneConquestOrange;
 const Color _teal = Color(0xFF50ACB8);
 const Color _white = Color(0xFFE2E8F0);
@@ -94,11 +95,16 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
         brightness: Brightness.dark,
         fontFamily: toneConquestFontFamily,
         scaffoldBackgroundColor: _slate0,
+        focusColor: _cyan.withValues(alpha: 0.22),
+        hoverColor: _white.withValues(alpha: 0.06),
         colorScheme: const ColorScheme.dark(
           surface: _slate0,
+          surfaceContainerHigh: Color(0xFF182433),
           primary: _cyan,
+          onPrimary: Color(0xFF130C07),
           secondary: _teal,
           onSurface: _white,
+          onSurfaceVariant: Color(0xFFB2C0D0),
         ),
         textTheme: const TextTheme(
           titleLarge: TextStyle(fontSize: ToneTypeScale.headline, fontWeight: FontWeight.w800),
@@ -151,9 +157,25 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
             side: BorderSide(color: _white.withValues(alpha: 0.06)),
           ),
         ),
+        tooltipTheme: const TooltipThemeData(
+          waitDuration: Duration(milliseconds: 450),
+          decoration: BoxDecoration(
+            color: Color(0xFF172231),
+            borderRadius: BorderRadius.all(Radius.circular(6)),
+          ),
+          textStyle: TextStyle(
+            color: _white,
+            fontSize: ToneTypeScale.bodySmall,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        dividerTheme: const DividerThemeData(
+          color: Color(0x1FFFFFFF),
+          thickness: 1,
+        ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: _slate0,
+          fillColor: const Color(0xFF0E1724),
           labelStyle: const TextStyle(color: _slate2),
           prefixIconColor: _slate2,
           border: OutlineInputBorder(
@@ -426,21 +448,29 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
   Future<void> _openToolDialog(String tool) async {
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: const Color(0xFF0B111A),
-        insetPadding: const EdgeInsets.all(ToneSpacing.md),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: 560,
-            maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.85,
+      builder: (dialogContext) {
+        final screen = MediaQuery.sizeOf(dialogContext);
+        final compact = screen.height < 460;
+        return Dialog(
+          backgroundColor: const Color(0xFF0B111A),
+          insetPadding: EdgeInsets.all(compact ? 8 : ToneSpacing.md),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: Color(0x24FFFFFF)),
           ),
-          child: ToolsScreen(
-            controller: widget.controller,
-            active: true,
-            tool: tool,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 920,
+              maxHeight: screen.height * (compact ? 0.94 : 0.90),
+            ),
+            child: ToolsScreen(
+              controller: widget.controller,
+              active: true,
+              tool: tool,
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -827,8 +857,13 @@ class _Sidebar extends StatelessWidget {
                   for (var i = 0; i < _items.length; i++)
                     Padding(
                       padding: EdgeInsets.symmetric(horizontal: compact ? ToneSpacing.xs : ToneSpacing.dense, vertical: ToneSpacing.micro),
-                      child: Tooltip(
+                      child: Semantics(
+                        button: true,
+                        selected: selectedIndex == i,
+                        label: _items[i].$1,
+                        child: Tooltip(
                         message: _items[i].$1,
+                        excludeFromSemantics: true,
                         child: Material(
                           color: selectedIndex == i
                               ? _cyan.withValues(alpha: 0.13)
@@ -883,6 +918,7 @@ class _Sidebar extends StatelessWidget {
                             ),
                           ),
                         ),
+                      ),
                       ),
                     ),
       
@@ -1052,8 +1088,11 @@ class LibraryScreen extends StatefulWidget {
   State<LibraryScreen> createState() => _LibraryScreenState();
 }
 
+enum _LibraryCategory { amp, cab, nam }
+
 class _LibraryScreenState extends State<LibraryScreen> {
   final TextEditingController _search = TextEditingController();
+  _LibraryCategory _category = _LibraryCategory.amp;
 
   @override
   void initState() {
@@ -1091,7 +1130,17 @@ class _LibraryScreenState extends State<LibraryScreen> {
   Future<void> _importAmpModel() async {
     await _runNamLibraryAction(
       widget.controller.selectNamModel,
-      'Amp capture uploaded and selected.',
+      'Amp capture loaded and selected.',
+    );
+  }
+
+  void _loadLibraryBlock(rig.ToneLibraryBlock block) {
+    final added = widget.controller.addBlockToRig(block.id);
+    _showNotice(
+      context,
+      added
+          ? 'Added ${block.name} to the rig.'
+          : 'The rig has no empty slot. Remove a block first.',
     );
   }
 
@@ -1385,37 +1434,115 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const ListTile(
-                      leading: Icon(Icons.category_rounded, color: _cyan),
-                      title: Text(
-                        'AMP / CAB / NAM',
-                        style: TextStyle(color: _white, fontWeight: FontWeight.w700),
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        ToneSpacing.cardInset,
+                        ToneSpacing.cardInset,
+                        ToneSpacing.cardInset,
+                        ToneSpacing.xs,
                       ),
-                      subtitle: Text(
-                        'Upload amps, cabinet impulse responses and NAM captures',
-                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                      child: Row(
+                        children: [
+                          Icon(Icons.category_rounded, color: _cyan),
+                          SizedBox(width: ToneSpacing.dense),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'AMP / CAB / NAM',
+                                  style: TextStyle(
+                                    color: _white,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: ToneTypeScale.title,
+                                  ),
+                                ),
+                                SizedBox(height: ToneSpacing.nano),
+                                Text(
+                                  'Choose one sound source to see only its captures.',
+                                  style: TextStyle(
+                                    color: _slate2,
+                                    fontSize: ToneTypeScale.caption,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        ToneSpacing.cardInset,
+                        0,
+                        ToneSpacing.cardInset,
+                        ToneSpacing.sm,
+                      ),
+                      child: _LibraryTabs(
+                        selected: _category,
+                        onChanged: (value) => setState(() => _category = value),
                       ),
                     ),
                     const Divider(height: 1, color: Color(0x1AFFFFFF)),
-                    ListTile(
-                      leading: const Icon(Icons.speaker_rounded, color: _cyan),
-                      title: const Text('Amp upload'),
-                      subtitle: const Text(
-                        'Upload a NAM amp capture (.nam, .aidax or .json). It appears in NAM in the FX catalog.',
-                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                    if (_category == _LibraryCategory.amp) ...[
+                      ListTile(
+                        leading: const Icon(Icons.speaker_rounded, color: _cyan),
+                        title: const Text('Amp captures'),
+                        subtitle: const Text(
+                          'Load a NAM or AIDA-X amp capture (.nam, .aidax or .json).',
+                          style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                        ),
+                        trailing: FilledButton.tonalIcon(
+                          key: const ValueKey('amp-upload-button'),
+                          onPressed: widget.controller.namModelBusy
+                              ? null
+                              : _importAmpModel,
+                          icon: const Icon(Icons.file_upload_outlined, size: 17),
+                          label: const Text('Load'),
+                        ),
                       ),
-                      trailing: FilledButton.tonalIcon(
-                        key: const ValueKey('amp-upload-button'),
-                        onPressed: widget.controller.namModelBusy
-                            ? null
-                            : _importAmpModel,
-                        icon: const Icon(Icons.file_upload_outlined, size: 17),
-                        label: const Text('Upload amp'),
+                      if (widget.controller.namModelBusy)
+                        const LinearProgressIndicator(minHeight: 2),
+                      const Divider(height: 1, color: Color(0x1AFFFFFF)),
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          ToneSpacing.cardInset,
+                          ToneSpacing.sm,
+                          ToneSpacing.cardInset,
+                          ToneSpacing.xxs,
+                        ),
+                        child: Text(
+                          'BUILT-IN AMP MODELS',
+                          style: TextStyle(
+                            color: _slate2,
+                            fontSize: ToneTypeScale.caption,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
                       ),
-                    ),
-                    const Divider(height: 1, color: Color(0x1AFFFFFF)),
-                    ListTile(
-                      leading: const Icon(Icons.waves_rounded, color: _cyan),
+                      for (final model in rig.toneLibraryAmpModels())
+                        ListTile(
+                          key: ValueKey('library-amp-row-${model.id}'),
+                          leading: const Icon(Icons.speaker_rounded, color: _cyan),
+                          title: Text(
+                            model.name,
+                            style: const TextStyle(color: _white, fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(
+                            model.model,
+                            style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                          ),
+                          trailing: FilledButton.tonal(
+                            key: ValueKey('library-amp-load-${model.id}'),
+                            onPressed: () => _loadLibraryBlock(model),
+                            child: const Text('Load'),
+                          ),
+                        ),
+                    ],
+                    if (_category == _LibraryCategory.cab) ...[
+                      ListTile(
+                        leading: const Icon(Icons.waves_rounded, color: _cyan),
                       title: const Text('Cab impulse response'),
                       subtitle: Text(
                         widget.controller.irStatusLabel,
@@ -1429,9 +1556,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             key: const ValueKey('ir-load-button'),
                             onPressed: widget.controller.irBusy ? null : _loadIr,
                             icon: const Icon(Icons.file_upload_outlined, size: 17),
-                            label: Text(
-                              widget.controller.irName == null ? 'Load .wav' : 'Change .wav',
-                            ),
+                            label: const Text('Load'),
                           ),
                           OutlinedButton.icon(
                             key: const ValueKey('ir-unload-button'),
@@ -1465,10 +1590,29 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           ),
                         ),
                       ),
-                    const Divider(height: 1, color: Color(0x1AFFFFFF)),
-                    ListTile(
-                      leading: const Icon(Icons.graphic_eq_rounded, color: _cyan),
-                      title: const Text('NAM captures'),
+                      for (final model in rig.toneLibraryCabModels())
+                        ListTile(
+                          key: ValueKey('library-cab-row-${model.id}'),
+                          leading: const Icon(Icons.waves_rounded, color: _cyan),
+                          title: Text(
+                            model.name,
+                            style: const TextStyle(color: _white, fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(
+                            model.model,
+                            style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                          ),
+                          trailing: FilledButton.tonal(
+                            key: ValueKey('library-cab-load-${model.id}'),
+                            onPressed: () => _loadLibraryBlock(model),
+                            child: const Text('Load'),
+                          ),
+                        ),
+                    ],
+                    if (_category == _LibraryCategory.nam) ...[
+                      ListTile(
+                        leading: const Icon(Icons.graphic_eq_rounded, color: _cyan),
+                        title: const Text('NAM captures'),
                       subtitle: Text(
                         '${widget.controller.namModels.length} installed · .nam, .aidax and .json models',
                         style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
@@ -1490,7 +1634,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                 ? null
                                 : _importNamModel,
                             icon: const Icon(Icons.file_upload_outlined, size: 17),
-                            label: const Text('Import'),
+                            label: const Text('Load'),
                           ),
                         ],
                       ),
@@ -1596,6 +1740,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             ],
                           ),
                         ),
+                    ],
                   ],
                 ),
               ),
@@ -1607,6 +1752,71 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 }
 
+
+class _LibraryTabs extends StatelessWidget {
+  const _LibraryTabs({required this.selected, required this.onChanged});
+
+  final _LibraryCategory selected;
+  final ValueChanged<_LibraryCategory> onChanged;
+
+  static const _items = [
+    (_LibraryCategory.amp, 'AMP', 'amp'),
+    (_LibraryCategory.cab, 'CAB', 'cab'),
+    (_LibraryCategory.nam, 'NAM', 'nam'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0E1724),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0x1FFFFFFF)),
+      ),
+      child: Row(
+        children: [
+          for (final item in _items)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Semantics(
+                  button: true,
+                  selected: selected == item.$1,
+                  label: '${item.$2} library',
+                  child: Material(
+                    color: selected == item.$1
+                        ? _cyan.withValues(alpha: 0.20)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(9),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: ValueKey('library-tab-${item.$3}'),
+                      onTap: () => onChanged(item.$1),
+                      child: SizedBox(
+                        height: 44,
+                        child: Center(
+                          child: Text(
+                            item.$2,
+                            style: TextStyle(
+                              color: selected == item.$1 ? _white : _slate2,
+                              fontSize: ToneTypeScale.bodySmall,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 class ToolsScreen extends StatefulWidget {
   const ToolsScreen({
@@ -2217,6 +2427,568 @@ class _ToolsScreenState extends State<ToolsScreen> {
     );
   }
 
+  Widget _dialogSlider({
+    required Widget child,
+    double height = 32,
+  }) {
+    return SizedBox(height: height, child: child);
+  }
+
+  Widget _buildTunerDialogCard() {
+    final pitch = _pitch;
+    final cents = pitch?.cents ?? 0.0;
+    final inTune = pitch != null && cents.abs() < 5;
+    final noteText = Text(
+      pitch?.note ?? '—',
+      textAlign: TextAlign.center,
+      style: const TextStyle(
+        color: _white,
+        fontSize: 128,
+        height: 0.92,
+        fontWeight: FontWeight.w900,
+        letterSpacing: -4,
+      ),
+    );
+    final subtitle = Text(
+      pitch == null
+          ? 'Play a note to tune'
+          : '${_frequencyHz.toStringAsFixed(1)} Hz  ·  '
+              '${cents >= 0 ? '+' : ''}${cents.toStringAsFixed(1)} cents',
+      textAlign: TextAlign.center,
+      style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall),
+    );
+    final meter = SizedBox(
+      height: 46,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final dotLeft = ((cents.clamp(-50.0, 50.0) + 50) / 100 *
+                  (constraints.maxWidth - 16))
+              .clamp(0.0, constraints.maxWidth - 16);
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                child: Container(
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: _slate0,
+                    borderRadius: BorderRadius.circular(ToneRadii.small),
+                  ),
+                ),
+              ),
+              Container(width: 3, height: 30, color: _slate2),
+              if (pitch != null)
+                Positioned(
+                  left: dotLeft,
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: inTune ? _teal : _cyan,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: _white, width: 2),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+    final meterLabels = const Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text('FLAT', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+        Text('IN TUNE', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+        Text('SHARP', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+      ],
+    );
+    final reference = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'REFERENCE PITCH',
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: _slate2,
+                    fontSize: ToneTypeScale.caption,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'A4 · ${_a4Reference.round()} Hz',
+                  key: const ValueKey('tuner-a4-value'),
+                  maxLines: 1,
+                  style: const TextStyle(
+                    color: _cyan,
+                    fontSize: ToneTypeScale.caption,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            SizedBox(
+              height: 34,
+              child: TextButton(
+                key: const ValueKey('tuner-a4-reset'),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 7),
+                  minimumSize: const Size(0, 34),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: _a4Reference == 440
+                    ? null
+                    : () => _changeA4Reference(440),
+                child: const Text('Reset'),
+              ),
+            ),
+          ],
+        ),
+        _dialogSlider(
+          child: Slider(
+            key: const ValueKey('tuner-a4-reference'),
+            value: _a4Reference,
+            min: 430,
+            max: 450,
+            divisions: 20,
+            label: '${_a4Reference.round()} Hz',
+            onChanged: _changeA4Reference,
+          ),
+        ),
+        const Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('430 Hz', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+            Text('450 Hz', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+          ],
+        ),
+      ],
+    );
+    final mute = Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'MUTE OUTPUT',
+                style: TextStyle(
+                  color: _slate2,
+                  fontSize: ToneTypeScale.caption,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                ),
+              ),
+              Text(
+                _tunerMute
+                    ? 'Silences output while tuning.'
+                    : 'Output stays on while tuning.',
+                style: const TextStyle(
+                  color: _slate2,
+                  fontSize: ToneTypeScale.caption,
+                ),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 34,
+          child: FittedBox(
+            fit: BoxFit.contain,
+            child: Switch(
+              key: const ValueKey('tuner-mute-toggle'),
+              value: _tunerMute,
+              onChanged: _setTunerMute,
+            ),
+          ),
+        ),
+      ],
+    );
+    final action = !widget.controller.isRunning
+        ? OutlinedButton.icon(
+            onPressed: () => _ensureAudio(),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 38),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            icon: const Icon(Icons.cable_rounded, size: 17),
+            label: const Text('Connect audio'),
+          )
+        : Text(
+            pitch == null
+                ? 'Listening to the selected guitar input'
+                : inTune
+                    ? 'IN TUNE'
+                    : cents < 0
+                        ? 'Tune up'
+                        : 'Tune down',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: inTune ? _teal : _slate2,
+              fontWeight: FontWeight.w800,
+              fontSize: ToneTypeScale.caption,
+              letterSpacing: 0.8,
+            ),
+          );
+    final footer = const Text(
+      'Pitch is measured from the selected input before gate, amp, and effects.',
+      textAlign: TextAlign.center,
+      style: TextStyle(color: _slate2, fontSize: 10, height: 1.15),
+    );
+    final header = const Row(
+      children: [
+        Icon(Icons.graphic_eq_rounded, color: _cyan, size: 20),
+        SizedBox(width: ToneSpacing.inline),
+        Text(
+          'TUNER',
+          style: TextStyle(
+            color: _white,
+            fontSize: ToneTypeScale.body,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.1,
+          ),
+        ),
+      ],
+    );
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >= 520) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        header,
+                        Expanded(
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: noteText,
+                            ),
+                          ),
+                        ),
+                        subtitle,
+                        const SizedBox(height: 8),
+                        meter,
+                        meterLabels,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 22),
+                  Expanded(
+                    flex: 4,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        reference,
+                        const Spacer(),
+                        mute,
+                        const SizedBox(height: 3),
+                        action,
+                        const SizedBox(height: 4),
+                        footer,
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                Expanded(
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: noteText,
+                    ),
+                  ),
+                ),
+                subtitle,
+                const SizedBox(height: 8),
+                meter,
+                meterLabels,
+                const SizedBox(height: 12),
+                reference,
+                const SizedBox(height: 8),
+                mute,
+                const SizedBox(height: 6),
+                action,
+                const SizedBox(height: 4),
+                footer,
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMetronomeDialogCard() {
+    final bpmRow = Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.bottomLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  _bpm.round().toString(),
+                  key: const ValueKey('metronome-bpm-value'),
+                  style: const TextStyle(
+                    color: _white,
+                    fontSize: 96,
+                    height: 0.9,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -3,
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(left: 8, bottom: 7),
+                  child: Text(
+                    'BPM',
+                    style: TextStyle(
+                      color: _slate2,
+                      fontSize: ToneTypeScale.caption,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        SizedBox(
+          height: 42,
+          child: OutlinedButton.icon(
+            key: const ValueKey('metronome-tap-tempo'),
+            onPressed: _tapTempo,
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              minimumSize: const Size(0, 42),
+            ),
+            icon: const Icon(Icons.touch_app_rounded, size: 17),
+            label: const Text('Tap tempo'),
+          ),
+        ),
+      ],
+    );
+    final bpmSlider = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _dialogSlider(
+          child: Slider(
+            key: const ValueKey('metronome-bpm-slider'),
+            value: _bpm,
+            min: 40,
+            max: 240,
+            divisions: 200,
+            label: '${_bpm.round()} BPM',
+            onChanged: _changeBpm,
+          ),
+        ),
+        const Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('40', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+            Text('240 BPM', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+          ],
+        ),
+      ],
+    );
+    final level = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            const Text(
+              'CLICK LEVEL',
+              style: TextStyle(
+                color: _slate2,
+                fontSize: ToneTypeScale.caption,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.6,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              '${_level.round()}%',
+              style: const TextStyle(
+                color: _cyan,
+                fontSize: ToneTypeScale.caption,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+        _dialogSlider(
+          child: Slider(
+            key: const ValueKey('metronome-level-slider'),
+            value: _level,
+            min: 0,
+            max: 100,
+            onChanged: _changeLevel,
+          ),
+        ),
+      ],
+    );
+    final beats = Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var beat = 0; beat < 4; beat++)
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 90),
+            width: beat == 0 ? 16 : 12,
+            height: beat == 0 ? 16 : 12,
+            margin: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: _metronomeEnabled && _beatCount % 4 == beat
+                  ? _cyan
+                  : _slate0,
+              border: Border.all(
+                color: beat == 0 ? _teal : _slate2.withValues(alpha: 0.4),
+              ),
+            ),
+          ),
+      ],
+    );
+    final start = FilledButton.icon(
+      key: const ValueKey('metronome-toggle'),
+      onPressed: _metronomeBusy ? null : _toggleMetronome,
+      style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+      icon: Icon(_metronomeEnabled
+          ? Icons.stop_rounded
+          : Icons.play_arrow_rounded),
+      label: Text(_metronomeBusy
+          ? 'Please wait'
+          : _metronomeEnabled
+              ? 'Stop'
+              : 'Start'),
+    );
+    final footer = const Text(
+      'The click is mixed after the rig, so it does not pass through your guitar effects.',
+      textAlign: TextAlign.center,
+      style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption, height: 1.35),
+    );
+    final header = const Row(
+      children: [
+        Icon(Icons.timer_outlined, color: _cyan, size: 20),
+        SizedBox(width: ToneSpacing.inline),
+        Text(
+          'METRONOME',
+          style: TextStyle(
+            color: _white,
+            fontSize: ToneTypeScale.body,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.1,
+          ),
+        ),
+      ],
+    );
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >= 520) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        header,
+                        const SizedBox(height: 6),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.bottomLeft,
+                            child: bpmRow,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        bpmSlider,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 24),
+                  Expanded(
+                    flex: 4,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        level,
+                        const SizedBox(height: 10),
+                        beats,
+                        const Spacer(),
+                        start,
+                        const SizedBox(height: 8),
+                        footer,
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                const SizedBox(height: 8),
+                SizedBox(height: 86, child: bpmRow),
+                bpmSlider,
+                const SizedBox(height: 12),
+                level,
+                const SizedBox(height: 8),
+                beats,
+                const SizedBox(height: 12),
+                start,
+                const SizedBox(height: 6),
+                footer,
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -2225,43 +2997,37 @@ class _ToolsScreenState extends State<ToolsScreen> {
         if (widget.tool != null) {
           final title = widget.tool == 'tuner' ? 'Tuner' : 'Metronome';
           return Padding(
-            padding: const EdgeInsets.all(ToneSpacing.md),
+            padding: const EdgeInsets.fromLTRB(16, 8, 12, 12),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: const TextStyle(
-                          color: _white,
-                          fontSize: ToneTypeScale.title,
-                          fontWeight: FontWeight.w800,
+                SizedBox(
+                  height: 44,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: const TextStyle(
+                            color: _white,
+                            fontSize: ToneTypeScale.title,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: 'Close',
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(Icons.close_rounded, color: _slate2),
-                    ),
-                  ],
-                ),
-                Flexible(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) => FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.topCenter,
-                      child: SizedBox(
-                        width: constraints.maxWidth,
-                        child: widget.tool == 'tuner'
-                            ? _buildTunerCard()
-                            : _buildMetronomeCard(),
+                      IconButton(
+                        tooltip: 'Close',
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.close_rounded, color: _slate2),
                       ),
-                    ),
+                    ],
                   ),
+                ),
+                const SizedBox(height: 4),
+                Expanded(
+                  child: widget.tool == 'tuner'
+                      ? _buildTunerDialogCard()
+                      : _buildMetronomeDialogCard(),
                 ),
               ],
             ),
@@ -3718,32 +4484,15 @@ Future<String?> _promptForText(
   String title,
   String initial,
 ) async {
-  final controller = TextEditingController(text: initial);
   final result = await showDialog<String>(
     context: context,
-    builder: (context) => AlertDialog(
-      scrollable: true,
-      title: Text(title),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        maxLength: 80,
-        decoration: const InputDecoration(labelText: 'Preset name'),
-        onSubmitted: (value) => Navigator.pop(context, value.trim()),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, controller.text.trim()),
-          child: const Text('Save'),
-        ),
-      ],
+    builder: (context) => ToneTextPromptDialog(
+      title: title,
+      initialValue: initial,
+      confirmLabel: 'Save',
+      fieldLabel: 'Preset name',
     ),
   );
-  controller.dispose();
   return result?.trim().isEmpty == true ? null : result;
 }
 

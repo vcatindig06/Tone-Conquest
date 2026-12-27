@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'brand.dart';
 import 'block_art.dart';
 import 'engine.dart';
+import 'name_prompt_dialog.dart';
 
 import 'presets.dart';
 import 'routing_stage.dart';
@@ -16,7 +17,7 @@ const Color _rigPanel = Color(0xFF0A1019);
 const Color _rigCard = Color(0xFF111B28);
 const Color _rigDock = Color(0xFF151C27);
 const Color _rigText = Color(0xFFE2E8F0);
-const Color _rigMuted = Color(0xFF94A3B8);
+const Color _rigMuted = Color(0xFFA7B5C7);
 const Color _rigCyan = toneConquestOrange;
 const Color _rigTeal = Color(0xFF50ACB8);
 
@@ -72,6 +73,41 @@ class _RigBlock {
   bool get isNative => nativeStage != null;
   bool get hasBypass => nativeStage != null;
 }
+
+/// Read-only catalog entry shown in the Library AMP and CAB tabs.
+class ToneLibraryBlock {
+  const ToneLibraryBlock({
+    required this.id,
+    required this.name,
+    required this.model,
+    required this.family,
+  });
+
+  final String id;
+  final String name;
+  final String model;
+  final String family;
+}
+
+List<ToneLibraryBlock> toneLibraryAmpModels() => [
+  for (final block in _fxCatalog['Amp'] ?? const <_RigBlock>[])
+    ToneLibraryBlock(
+      id: block.id,
+      name: block.name,
+      model: block.model,
+      family: block.family,
+    ),
+];
+
+List<ToneLibraryBlock> toneLibraryCabModels() => [
+  for (final block in _fxCatalog['Cab'] ?? const <_RigBlock>[])
+    ToneLibraryBlock(
+      id: block.id,
+      name: block.name,
+      model: block.model,
+      family: block.family,
+    ),
+];
 
 const List<_FxFamily> _fxFamilies = [
   _FxFamily('Dynamics', Icons.compress_rounded),
@@ -1762,6 +1798,11 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               onBankSelected: _handleBankSelected,
               onAllBanks: _handleAllBanksAction,
               onMenuAction: _handleMenuAction,
+              canUndo: _undoIndex > 0,
+              canRedo: _undoIndex < _undoHistory.length - 1,
+              onUndo: _undo,
+              onRedo: _redo,
+              showHistory: !_paramsFullscreen,
               onMoveSlot: _moveBlock,
             );
 
@@ -1769,18 +1810,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               return Stack(
                 children: [
                   Positioned.fill(child: stage),
-                  Positioned(
-                    top: ToneSpacing.xs,
-                    left: ToneSpacing.xs,
-                    child: SafeArea(
-                      child: _HistoryButtons(
-                        canUndo: _undoIndex > 0,
-                        canRedo: _undoIndex < _undoHistory.length - 1,
-                        onUndo: _undo,
-                        onRedo: _redo,
-                      ),
-                    ),
-                  ),
                   Positioned.fill(
                     child: _BottomParameterPanel(
                       block: selected,
@@ -1788,6 +1817,10 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                       parameterPage: _selectedParameterPage,
                       onParameterPageChanged: (page) => setState(() => _selectedParameterPage = page),
                       fullScreen: true,
+                      canUndo: _undoIndex > 0,
+                      canRedo: _undoIndex < _undoHistory.length - 1,
+                      onUndo: _undo,
+                      onRedo: _redo,
                       onRemove: canRemoveSelected ? _removeSelected : null,
                       onToggleFullscreen: () => setState(() => _paramsFullscreen = false),
                       onClose: () => setState(() {
@@ -1814,18 +1847,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               return Stack(
                 children: [
                   Positioned.fill(child: stage),
-                  Positioned(
-                    top: ToneSpacing.xs,
-                    left: ToneSpacing.xs,
-                    child: SafeArea(
-                      child: _HistoryButtons(
-                        canUndo: _undoIndex > 0,
-                        canRedo: _undoIndex < _undoHistory.length - 1,
-                        onUndo: _undo,
-                        onRedo: _redo,
-                      ),
-                    ),
-                  ),
                   if (selected != null)
                     Positioned(
                       left: 0,
@@ -1885,24 +1906,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                         child: Row(
                           children: [
                             const SizedBox(width: ToneSpacing.xxs),
-                            IconButton(
-                              key: const ValueKey('rig-undo'),
-                              tooltip: 'Undo rig change',
-                              icon: const Icon(Icons.undo_rounded, size: 17),
-                              onPressed: _undoIndex > 0 ? _undo : null,
-                              color: _rigMuted,
-                              disabledColor: _rigMuted.withValues(alpha: 0.28),
-                            ),
-                            IconButton(
-                              key: const ValueKey('rig-redo'),
-                              tooltip: 'Redo rig change',
-                              icon: const Icon(Icons.redo_rounded, size: 17),
-                              onPressed: _undoIndex < _undoHistory.length - 1
-                                  ? _redo
-                                  : null,
-                              color: _rigMuted,
-                              disabledColor: _rigMuted.withValues(alpha: 0.28),
-                            ),
                             IconButton(
                               key: const ValueKey('rig-mixer-0'),
                               tooltip: 'Mixer rows 1-2',
@@ -1974,52 +1977,6 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 }
 
-class _HistoryButtons extends StatelessWidget {
-  const _HistoryButtons({
-    required this.canUndo,
-    required this.canRedo,
-    required this.onUndo,
-    required this.onRedo,
-  });
-
-  final bool canUndo;
-  final bool canRedo;
-  final VoidCallback onUndo;
-  final VoidCallback onRedo;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xCC0E1724),
-        borderRadius: BorderRadius.circular(ToneRadii.control),
-        border: Border.all(color: const Color(0x33FFFFFF)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            key: const ValueKey('rig-undo'),
-            tooltip: 'Undo rig change',
-            icon: const Icon(Icons.undo_rounded, size: 17),
-            onPressed: canUndo ? onUndo : null,
-            color: _rigText,
-            disabledColor: _rigMuted.withValues(alpha: 0.35),
-          ),
-          IconButton(
-            key: const ValueKey('rig-redo'),
-            tooltip: 'Redo rig change',
-            icon: const Icon(Icons.redo_rounded, size: 17),
-            onPressed: canRedo ? onRedo : null,
-            color: _rigText,
-            disabledColor: _rigMuted.withValues(alpha: 0.35),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _PresetEntry {
   const _PresetEntry({
     required this.id,
@@ -2045,7 +2002,7 @@ class _PresetMenuResult {
   final _PresetMenuAction action;
 }
 
-class _PresetNameDialog extends StatefulWidget {
+class _PresetNameDialog extends StatelessWidget {
   const _PresetNameDialog({
     required this.title,
     required this.initialName,
@@ -2057,53 +2014,12 @@ class _PresetNameDialog extends StatefulWidget {
   final String confirmLabel;
 
   @override
-  State<_PresetNameDialog> createState() => _PresetNameDialogState();
-}
-
-class _PresetNameDialogState extends State<_PresetNameDialog> {
-  late final TextEditingController _nameController =
-      TextEditingController(text: widget.initialName);
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    Navigator.of(context).pop(_nameController.text.trim());
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      scrollable: true,
-      backgroundColor: const Color(0xFF171717),
-      title: Text(
-        widget.title,
-        style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.titleEmphasis, fontWeight: FontWeight.w700),
-      ),
-      content: SizedBox(
-        width: 320,
-        child: TextField(
-          controller: _nameController,
-          autofocus: true,
-          maxLength: 80,
-          style: const TextStyle(color: _rigText),
-          decoration: const InputDecoration(hintText: 'Preset name'),
-          onSubmitted: (_) => _submit(),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _submit,
-          child: Text(widget.confirmLabel),
-        ),
-      ],
+    return ToneTextPromptDialog(
+      title: title,
+      initialValue: initialName,
+      confirmLabel: confirmLabel,
+      hintText: 'Preset name',
     );
   }
 }
@@ -2779,6 +2695,10 @@ class _BottomParameterPanel extends StatefulWidget {
     this.onClose,
     this.fullScreen = false,
     this.onToggleFullscreen,
+    this.canUndo = false,
+    this.canRedo = false,
+    this.onUndo,
+    this.onRedo,
   });
 
   final _RigBlock? block;
@@ -2789,6 +2709,10 @@ class _BottomParameterPanel extends StatefulWidget {
   final VoidCallback? onClose;
   final bool fullScreen;
   final VoidCallback? onToggleFullscreen;
+  final bool canUndo;
+  final bool canRedo;
+  final VoidCallback? onUndo;
+  final VoidCallback? onRedo;
 
   @override
   State<_BottomParameterPanel> createState() => _BottomParameterPanelState();
@@ -2947,6 +2871,24 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                   ],
                 ),
               ),
+              if (widget.fullScreen && widget.onUndo != null)
+                IconButton(
+                  key: const ValueKey('rig-undo'),
+                  tooltip: 'Undo rig change',
+                  onPressed: widget.canUndo ? widget.onUndo : null,
+                  icon: const Icon(Icons.undo_rounded, color: _rigText),
+                  disabledColor: _rigMuted.withValues(alpha: 0.35),
+                  constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                ),
+              if (widget.fullScreen && widget.onRedo != null)
+                IconButton(
+                  key: const ValueKey('rig-redo'),
+                  tooltip: 'Redo rig change',
+                  onPressed: widget.canRedo ? widget.onRedo : null,
+                  icon: const Icon(Icons.redo_rounded, color: _rigText),
+                  disabledColor: _rigMuted.withValues(alpha: 0.35),
+                  constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                ),
               if (block.hasBypass && block.family != 'Routing')
                 IconButton(
                   key: const ValueKey('rig-power-toggle'),
@@ -3548,9 +3490,9 @@ class _BottomParameter extends StatelessWidget {
                             onChanged: onChanged,
                           ),
                         )
-                  : _SmartBar(
+                  : _KnobParameter(
                       key: ValueKey('rig-knob-$id'),
-                      id: id,
+                      label: label,
                       value: value,
                       color: accentColor,
                       onChanged: onChanged,
@@ -4680,43 +4622,76 @@ class _MixerLabeledBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(
-                  color: _rigMuted,
-                  fontSize: ToneTypeScale.caption,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+    return Container(
+      key: barKey,
+      padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0E1724),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0x1AFFFFFF)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 48,
+            height: 48,
+            child: _KnobParameter(
+              label: label,
+              value: value,
+              color: color,
+              onChanged: onChanged,
+              compact: true,
             ),
-            Text(
-              valueLabel,
-              textAlign: TextAlign.right,
-              style: const TextStyle(
-                color: _rigText,
-                fontSize: ToneTypeScale.captionEmphasis,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 3),
-        SizedBox(
-          height: 32,
-          child: _BarParameter(
-            key: barKey,
-            value: value,
-            color: color,
-            onChanged: onChanged,
           ),
-        ),
-      ],
+          const SizedBox(width: 7),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: _rigMuted,
+                    fontSize: ToneTypeScale.caption,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  valueLabel,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    color: _rigText,
+                    fontSize: ToneTypeScale.captionEmphasis,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    _StepButton(
+                      key: const ValueKey('rig-step-down'),
+                      icon: Icons.remove_rounded,
+                      tooltip: 'Decrease $label',
+                      onTap: () => onChanged((value - 1).clamp(0.0, 100.0)),
+                    ),
+                    const SizedBox(width: ToneSpacing.xxs),
+                    _StepButton(
+                      key: const ValueKey('rig-step-up'),
+                      icon: Icons.add_rounded,
+                      tooltip: 'Increase $label',
+                      onTap: () => onChanged((value + 1).clamp(0.0, 100.0)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -4762,86 +4737,79 @@ class _PowerChoiceToggle extends StatelessWidget {
   }
 }
 
-class _BarParameter extends StatefulWidget {
-  const _BarParameter({
+/// Quad Cortex style rotary parameter: drag vertically to change the value.
+class _KnobParameter extends StatefulWidget {
+  const _KnobParameter({
     super.key,
     required this.value,
     required this.color,
     required this.onChanged,
-    this.showStepButtons = true,
+    this.label = '',
+    this.compact = false,
   });
 
   final double value;
   final Color color;
   final ValueChanged<double> onChanged;
-  final bool showStepButtons;
+  final String label;
+  final bool compact;
 
   @override
-  State<_BarParameter> createState() => _BarParameterState();
+  State<_KnobParameter> createState() => _KnobParameterState();
 }
 
-class _BarParameterState extends State<_BarParameter> {
+class _KnobParameterState extends State<_KnobParameter> {
+  double _dragStartValue = 0;
+  double _dragDelta = 0;
+
   void _setValue(double value) {
     widget.onChanged(value.clamp(0.0, 100.0).toDouble());
   }
 
-  void _step(double delta) => _setValue(widget.value + delta);
-
-  void _setFromDx(double dx, double width) {
-    if (width <= 0) return;
-    _setValue(dx / width * 100.0);
-  }
-
-  Widget _track() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final trackHeight = constraints.hasBoundedHeight
-            ? constraints.maxHeight.clamp(28.0, 42.0).toDouble()
-            : 32.0;
-        return GestureDetector(
-          key: const ValueKey('rig-param-bar'),
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (details) =>
-              _setFromDx(details.localPosition.dx, constraints.maxWidth),
-          onHorizontalDragStart: (details) =>
-              _setFromDx(details.localPosition.dx, constraints.maxWidth),
-          onHorizontalDragUpdate: (details) =>
-              _setFromDx(details.localPosition.dx, constraints.maxWidth),
-          child: SizedBox(
-            height: trackHeight,
-            child: CustomPaint(
-              painter: _BarPainter(
-                value: widget.value,
-                color: widget.color,
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (!widget.showStepButtons) return _track();
-    return Row(
-      children: [
-        _StepButton(
-          key: const ValueKey('rig-step-down'),
-          icon: Icons.remove_rounded,
-          tooltip: 'Decrease',
-          onTap: () => _step(-1),
-        ),
-        const SizedBox(width: ToneSpacing.xxs),
-        Expanded(child: SizedBox(height: 32, child: _track())),
-        const SizedBox(width: ToneSpacing.xxs),
-        _StepButton(
-          key: const ValueKey('rig-step-up'),
-          icon: Icons.add_rounded,
-          tooltip: 'Increase',
-          onTap: () => _step(1),
-        ),
-      ],
+    return Semantics(
+      slider: true,
+      label: widget.label.isEmpty ? 'Parameter' : widget.label,
+      value: widget.value.round().toString(),
+      increasedValue: (widget.value + 1).clamp(0.0, 100.0).round().toString(),
+      decreasedValue: (widget.value - 1).clamp(0.0, 100.0).round().toString(),
+      onIncrease: () => _setValue(widget.value + 1),
+      onDecrease: () => _setValue(widget.value - 1),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.hasBoundedWidth ? constraints.maxWidth : 74.0;
+          final height = constraints.hasBoundedHeight ? constraints.maxHeight : 74.0;
+          final inset = widget.compact ? 2.0 : 5.0;
+          final diameter = math.max(
+            30.0,
+            math.min(width, height) - inset,
+          );
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onVerticalDragStart: (_) {
+              _dragStartValue = widget.value;
+              _dragDelta = 0;
+            },
+            onVerticalDragUpdate: (details) {
+              _dragDelta += details.primaryDelta ?? details.delta.dy;
+              _setValue(_dragStartValue - _dragDelta * 0.6);
+            },
+            child: Center(
+              child: SizedBox(
+                width: diameter,
+                height: diameter,
+                child: CustomPaint(
+                  painter: _QuadCortexKnobPainter(
+                    value: widget.value,
+                    color: widget.color,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -4892,9 +4860,13 @@ class _StepButtonState extends State<_StepButton> {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
+    return Semantics(
+      button: true,
+      label: widget.tooltip,
+      child: Tooltip(
       message: widget.tooltip,
       triggerMode: TooltipTriggerMode.manual,
+      excludeFromSemantics: true,
       child: Material(
         color: const Color(0xFF152233),
         shape: RoundedRectangleBorder(
@@ -4913,120 +4885,150 @@ class _StepButtonState extends State<_StepButton> {
           ),
         ),
       ),
+      ),
     );
   }
 }
 
-class _BarPainter extends CustomPainter {
-  const _BarPainter({required this.value, required this.color});
+/// Paints a dark metal knob with a 270-degree illuminated value arc and
+/// pointer, following the Quad Cortex parameter-editor knob design.
+class _QuadCortexKnobPainter extends CustomPainter {
+  const _QuadCortexKnobPainter({required this.value, required this.color});
 
   final double value;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final trackHeight = 7.0;
-    final y = (size.height - trackHeight) / 2;
-    final trackRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(0, y, size.width, trackHeight),
-      const Radius.circular(4),
-    );
-    canvas.drawRRect(trackRect, Paint()..color = const Color(0xFF263345));
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = math.min(size.width, size.height) / 2;
     final fraction = (value / 100).clamp(0.0, 1.0).toDouble();
-    final fillWidth = size.width * fraction;
-    if (fillWidth > 0) {
-      final fillRect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(0, y, fillWidth, trackHeight),
-        const Radius.circular(4),
-      );
-      canvas.drawRRect(
-        fillRect,
+    final startAngle = math.pi * 0.75;
+    final sweepAngle = math.pi * 1.5;
+    final bodyRadius = radius * 0.72;
+
+    // Soft shadow under the knob cap.
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: center.translate(0, radius * 0.10),
+        width: radius * 1.5,
+        height: radius * 1.25,
+      ),
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.40)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.12),
+    );
+
+    // Outer value track.
+    final arcRect = Rect.fromCircle(center: center, radius: radius - 2);
+    final trackWidth = math.max(3.0, size.width * 0.055);
+    canvas.drawArc(
+      arcRect,
+      startAngle,
+      sweepAngle,
+      false,
+      Paint()
+        ..color = const Color(0xFF26313C)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = trackWidth
+        ..strokeCap = StrokeCap.round,
+    );
+    if (fraction > 0.001) {
+      canvas.drawArc(
+        arcRect,
+        startAngle,
+        sweepAngle * fraction,
+        false,
         Paint()
-          ..shader = LinearGradient(
+          ..color = color.withValues(alpha: 0.22)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = trackWidth * 2.1
+          ..strokeCap = StrokeCap.round
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 2.2),
+      );
+      canvas.drawArc(
+        arcRect,
+        startAngle,
+        sweepAngle * fraction,
+        false,
+        Paint()
+          ..shader = SweepGradient(
+            startAngle: startAngle,
+            endAngle: startAngle + sweepAngle,
             colors: [Color.lerp(color, Colors.white, 0.25)!, color],
-          ).createShader(fillRect.outerRect),
+          ).createShader(arcRect)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = trackWidth
+          ..strokeCap = StrokeCap.round,
       );
     }
-    final thumbX = (size.width * fraction).clamp(7.0, size.width - 7.0).toDouble();
+
+    // Knurled metal cap with a top-left light source.
+    final capRect = Rect.fromCircle(center: center, radius: bodyRadius);
     canvas.drawCircle(
-      Offset(thumbX, size.height / 2),
-      6.5,
-      Paint()..color = const Color(0xFF06101B),
-    );
-    canvas.drawCircle(
-      Offset(thumbX, size.height / 2),
-      5.2,
-      Paint()..color = const Color(0xFFF8FAFC),
-    );
-    canvas.drawCircle(
-      Offset(thumbX, size.height / 2),
-      5.2,
+      center,
+      bodyRadius,
       Paint()
-        ..color = color
+        ..shader = const RadialGradient(
+          center: Alignment(-0.38, -0.48),
+          radius: 1.05,
+          colors: [
+            Color(0xFF5D6977),
+            Color(0xFF343D48),
+            Color(0xFF1B222B),
+            Color(0xFF0E1319),
+          ],
+          stops: [0.0, 0.42, 0.78, 1.0],
+        ).createShader(capRect),
+    );
+    canvas.drawCircle(
+      center,
+      bodyRadius,
+      Paint()
+        ..color = const Color(0x38FFFFFF)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0,
+        ..strokeWidth = 1.1,
+    );
+    canvas.drawCircle(
+      center,
+      bodyRadius * 0.86,
+      Paint()
+        ..color = const Color(0x22000000)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0,
+    );
+
+    // Pointer line from the cap edge toward the active arc position.
+    final angle = startAngle + sweepAngle * fraction;
+    final direction = Offset(math.cos(angle), math.sin(angle));
+    final pointerStart = center + direction * (bodyRadius * 0.34);
+    final pointerEnd = center + direction * (bodyRadius * 0.86);
+    canvas.drawLine(
+      pointerStart,
+      pointerEnd,
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.55)
+        ..strokeWidth = math.max(3.0, size.width * 0.052)
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawLine(
+      pointerStart,
+      pointerEnd,
+      Paint()
+        ..color = const Color(0xFFF8FAFC)
+        ..strokeWidth = math.max(2.0, size.width * 0.034)
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawCircle(
+      center,
+      math.max(2.0, bodyRadius * 0.10),
+      Paint()..color = color.withValues(alpha: 0.85),
     );
   }
 
   @override
-  bool shouldRepaint(covariant _BarPainter oldDelegate) =>
+  bool shouldRepaint(covariant _QuadCortexKnobPainter oldDelegate) =>
       oldDelegate.value != value || oldDelegate.color != color;
-}
-
-class _SmartBar extends StatelessWidget {
-  const _SmartBar({
-    super.key,
-    required this.id,
-    required this.value,
-    required this.color,
-    required this.onChanged,
-  });
-
-  final int id;
-  final double value;
-  final Color color;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final height = constraints.hasBoundedHeight
-            ? constraints.maxHeight.clamp(30.0, 40.0).toDouble()
-            : 34.0;
-        return SizedBox(
-          height: height,
-          child: Row(
-            key: ValueKey('rig-smart-bar-$id'),
-            children: [
-              _StepButton(
-                key: const ValueKey('rig-step-down'),
-                icon: Icons.remove_rounded,
-                tooltip: 'Decrease',
-                onTap: () => onChanged((value - 1).clamp(0.0, 100.0)),
-              ),
-              const SizedBox(width: ToneSpacing.xxs),
-              Expanded(
-                child: _BarParameter(
-                  value: value,
-                  color: color,
-                  onChanged: onChanged,
-                  showStepButtons: false,
-                ),
-              ),
-              const SizedBox(width: ToneSpacing.xxs),
-              _StepButton(
-                key: const ValueKey('rig-step-up'),
-                icon: Icons.add_rounded,
-                tooltip: 'Increase',
-                onTap: () => onChanged((value + 1).clamp(0.0, 100.0)),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
 }
 
 void _showRigNotice(BuildContext context, String message) {
@@ -5327,11 +5329,16 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
     final picked = await showDialog<int>(
       context: context,
       builder: (dialogContext) {
-        var hue = 210.0;
+        final initialHsv = HSVColor.fromColor(
+          current.color == null ? const Color(0xFFF07832) : Color(current.color!),
+        );
+        var hue = initialHsv.hue;
+        var saturation = initialHsv.saturation;
+        var brightness = initialHsv.value == 0 ? 0.95 : initialHsv.value;
         return StatefulBuilder(
           builder: (context, setDialogState) {
             final customColor =
-                HSVColor.fromAHSV(1, hue, 0.78, 0.95).toColor();
+                HSVColor.fromAHSV(1, hue, saturation, brightness).toColor();
             return AlertDialog(
               scrollable: true,
               backgroundColor: const Color(0xFF171717),
@@ -5346,19 +5353,99 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const Text(
+                      'COLOR WHEEL',
+                      style: TextStyle(
+                        color: _rigMuted,
+                        fontSize: ToneTypeScale.caption,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(height: ToneSpacing.xs),
+                    Center(
+                      child: _SceneColorWheel(
+                        key: const ValueKey('scene-color-wheel'),
+                        size: 210,
+                        hue: hue,
+                        saturation: saturation,
+                        value: brightness,
+                        onChanged: (nextHue, nextSaturation) {
+                          setDialogState(() {
+                            hue = nextHue;
+                            saturation = nextSaturation;
+                          });
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: ToneSpacing.xs),
+                    Text(
+                      'Drag the wheel for hue and saturation. Use the slider for brightness to reach every color, white, grey, and black.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: _rigMuted,
+                        fontSize: ToneTypeScale.caption,
+                      ),
+                    ),
+                    const SizedBox(height: ToneSpacing.xs),
+                    Row(
+                      children: [
+                        Container(
+                          key: const ValueKey('scene-color-preview'),
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: customColor,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white70),
+                          ),
+                        ),
+                        const SizedBox(width: ToneSpacing.xs),
+                        Expanded(
+                          child: Slider(
+                            key: const ValueKey('scene-color-value'),
+                            value: brightness * 100,
+                            min: 0,
+                            max: 100,
+                            activeColor: customColor,
+                            label: 'Brightness ${(brightness * 100).round()}%',
+                            onChanged: (value) => setDialogState(
+                              () => brightness = value / 100,
+                            ),
+                          ),
+                        ),
+                        FilledButton(
+                          key: const ValueKey('scene-color-custom'),
+                          onPressed: () => Navigator.of(dialogContext)
+                              .pop(customColor.toARGB32()),
+                          child: const Text('Use'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: ToneSpacing.sm),
+                    const Text(
+                      'QUICK PICKS',
+                      style: TextStyle(
+                        color: _rigMuted,
+                        fontSize: ToneTypeScale.caption,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(height: ToneSpacing.xs),
                     Wrap(
-                      spacing: ToneSpacing.sm,
-                      runSpacing: ToneSpacing.sm,
+                      spacing: ToneSpacing.tight,
+                      runSpacing: ToneSpacing.tight,
                       children: [
                         for (final value in _sceneColors)
                           GestureDetector(
                             key: ValueKey('scene-color-$value'),
                             onTap: () => Navigator.of(dialogContext).pop(value),
                             child: Container(
-                              width: 40,
-                              height: 40,
+                              width: 32,
+                              height: 32,
                               decoration: BoxDecoration(
                                 color: Color(value),
                                 shape: BoxShape.circle,
@@ -5379,53 +5466,11 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                                                   Brightness.dark
                                               ? Colors.white
                                               : Colors.black,
-                                      size: 20,
+                                      size: 17,
                                     )
                                   : null,
                             ),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: ToneSpacing.md),
-                    const Text(
-                      'CUSTOM COLOR',
-                      style: TextStyle(
-                        color: _rigMuted,
-                        fontSize: ToneTypeScale.caption,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    const SizedBox(height: ToneSpacing.xs),
-                    Row(
-                      children: [
-                        Container(
-                          key: const ValueKey('scene-color-preview'),
-                          width: 30,
-                          height: 30,
-                          decoration: BoxDecoration(
-                            color: customColor,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white70),
-                          ),
-                        ),
-                        Expanded(
-                          child: Slider(
-                            key: const ValueKey('scene-color-hue'),
-                            value: hue,
-                            min: 0,
-                            max: 360,
-                            activeColor: customColor,
-                            onChanged: (value) =>
-                                setDialogState(() => hue = value),
-                          ),
-                        ),
-                        FilledButton(
-                          key: const ValueKey('scene-color-custom'),
-                          onPressed: () => Navigator.of(dialogContext)
-                              .pop(customColor.toARGB32()),
-                          child: const Text('Use'),
-                        ),
                       ],
                     ),
                   ],
@@ -5889,4 +5934,135 @@ class _StompModeScreenState extends State<StompModeScreen> {
       body: _body(context),
     );
   }
+}
+
+class _SceneColorWheel extends StatelessWidget {
+  const _SceneColorWheel({
+    super.key,
+    required this.size,
+    required this.hue,
+    required this.saturation,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final double size;
+  final double hue;
+  final double saturation;
+  final double value;
+  final void Function(double hue, double saturation) onChanged;
+
+  void _pick(Offset local) {
+    final radius = size / 2;
+    final dx = local.dx - radius;
+    final dy = local.dy - radius;
+    final distance = math.sqrt(dx * dx + dy * dy);
+    final nextSaturation = (distance / radius).clamp(0.0, 1.0).toDouble();
+    var nextHue = math.atan2(dy, dx) * 180 / math.pi;
+    if (nextHue < 0) nextHue += 360;
+    onChanged(nextHue, nextSaturation);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      slider: true,
+      label: 'Color wheel',
+      value: 'Hue ${hue.round()} degrees, saturation ${(saturation * 100).round()} percent',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onPanDown: (details) => _pick(details.localPosition),
+        onPanUpdate: (details) => _pick(details.localPosition),
+        child: SizedBox.square(
+          dimension: size,
+          child: CustomPaint(
+            painter: _SceneColorWheelPainter(
+              hue: hue,
+              saturation: saturation,
+              value: value,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SceneColorWheelPainter extends CustomPainter {
+  const _SceneColorWheelPainter({
+    required this.hue,
+    required this.saturation,
+    required this.value,
+  });
+
+  final double hue;
+  final double saturation;
+  final double value;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = math.min(size.width, size.height) / 2 - 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..shader = SweepGradient(
+          colors: [
+            for (var step = 0; step <= 12; step++)
+              HSVColor.fromAHSV(1, (step * 30) % 360, 1, 1).toColor(),
+          ],
+        ).createShader(rect),
+    );
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Colors.white,
+            Colors.white.withValues(alpha: 0.0),
+          ],
+        ).createShader(rect),
+    );
+    if (value < 0.999) {
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()..color = Colors.black.withValues(alpha: 1 - value),
+      );
+    }
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = const Color(0x55FFFFFF)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+
+    final angle = hue * math.pi / 180;
+    final thumb = center +
+        Offset(math.cos(angle), math.sin(angle)) * (radius * saturation);
+    canvas.drawCircle(
+      thumb,
+      8,
+      Paint()..color = Colors.black.withValues(alpha: 0.65),
+    );
+    canvas.drawCircle(thumb, 6, Paint()..color = Colors.white);
+    canvas.drawCircle(
+      thumb,
+      4,
+      Paint()
+        ..color = HSVColor.fromAHSV(1, hue, saturation, value).toColor(),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _SceneColorWheelPainter oldDelegate) =>
+      oldDelegate.hue != hue ||
+      oldDelegate.saturation != saturation ||
+      oldDelegate.value != value;
 }

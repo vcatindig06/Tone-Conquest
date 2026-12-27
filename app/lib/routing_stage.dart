@@ -139,6 +139,11 @@ class RoutingStage extends StatelessWidget {
     required this.onBankSelected,
     required this.onAllBanks,
     required this.onMenuAction,
+    required this.canUndo,
+    required this.canRedo,
+    required this.onUndo,
+    required this.onRedo,
+    this.showHistory = true,
     this.onMoveSlot,
     this.litSwitches = const {},
     this.allBanksLabel = 'All',
@@ -175,6 +180,11 @@ class RoutingStage extends StatelessWidget {
   final ValueChanged<String> onBankSelected;
   final VoidCallback onAllBanks;
   final ValueChanged<String> onMenuAction;
+  final bool canUndo;
+  final bool canRedo;
+  final VoidCallback onUndo;
+  final VoidCallback onRedo;
+  final bool showHistory;
   final void Function(int from, int to)? onMoveSlot;
   final Set<String> litSwitches;
   final String allBanksLabel;
@@ -206,6 +216,9 @@ class RoutingStage extends StatelessWidget {
           final mixBoundary = mixColumn.clamp(1, 8).toInt();
           final splitX = layout.boundaryX(splitBoundary);
           final mixX = layout.boundaryX(mixBoundary);
+          final hasMainBlocks = chain.take(8).any((block) => block != null);
+          final hasBranchBlocks =
+              chain.skip(8).take(8).any((block) => block != null);
           return Padding(
             padding: EdgeInsets.all(layout.isCompact ? ToneSpacing.xxs : ToneSpacing.xs),
             child: Center(
@@ -242,6 +255,11 @@ class RoutingStage extends StatelessWidget {
                           onBankSelected: onBankSelected,
                           onAllBanks: onAllBanks,
                           onMenuAction: onMenuAction,
+                          canUndo: canUndo,
+                          canRedo: canRedo,
+                          onUndo: onUndo,
+                          onRedo: onRedo,
+                          showHistory: showHistory,
                         ),
                       ),
                       Positioned.fill(
@@ -253,10 +271,26 @@ class RoutingStage extends StatelessWidget {
                               splitX: splitX,
                               mixX: mixX,
                               separateB: separateB,
+                              hasMainBlocks: hasMainBlocks,
+                              hasBranchBlocks: hasBranchBlocks,
                             ),
                           ),
                         ),
                       ),
+                      if (hasBranchBlocks)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              key: const ValueKey('routing-wires-branch'),
+                              painter: _RoutingBranchWirePainter(
+                                layout: layout,
+                                splitX: splitX,
+                                mixX: mixX,
+                                separateB: separateB,
+                              ),
+                            ),
+                          ),
+                        ),
                       _laneCard(
                         0,
                         layout.main0Y,
@@ -626,6 +660,11 @@ class _RoutingTopBar extends StatelessWidget {
     required this.onBankSelected,
     required this.onAllBanks,
     required this.onMenuAction,
+    required this.canUndo,
+    required this.canRedo,
+    required this.onUndo,
+    required this.onRedo,
+    required this.showHistory,
     this.saveMode = false,
     this.onSaveTargetSelected,
   });
@@ -649,6 +688,11 @@ class _RoutingTopBar extends StatelessWidget {
   final ValueChanged<String> onBankSelected;
   final VoidCallback onAllBanks;
   final ValueChanged<String> onMenuAction;
+  final bool canUndo;
+  final bool canRedo;
+  final VoidCallback onUndo;
+  final VoidCallback onRedo;
+  final bool showHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -797,6 +841,27 @@ class _RoutingTopBar extends StatelessWidget {
               ],
             ),
           ),
+          if (showHistory) ...[
+            const SizedBox(width: 3),
+            _TopIconButton(
+              key: const ValueKey('rig-undo'),
+              icon: Icons.undo_rounded,
+              tooltip: 'Undo rig change',
+              onTap: canUndo ? onUndo : null,
+              width: compact ? 33 : 28,
+              height: barHeight,
+              iconSize: compact ? 18 : 17,
+            ),
+            _TopIconButton(
+              key: const ValueKey('rig-redo'),
+              icon: Icons.redo_rounded,
+              tooltip: 'Redo rig change',
+              onTap: canRedo ? onRedo : null,
+              width: compact ? 33 : 28,
+              height: barHeight,
+              iconSize: compact ? 18 : 17,
+            ),
+          ],
           SizedBox(width: compact ? 5 : 7),
           for (final letter in _bankLetters)
             _bankButton(letter, bankWidth, bankHeight, compact),
@@ -952,22 +1017,35 @@ class _TopIconButton extends StatelessWidget {
 
   final IconData icon;
   final String tooltip;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final double width;
   final double height;
   final double iconSize;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      height: height,
-      child: Tooltip(
-        message: tooltip,
-        child: InkWell(
-          onTap: onTap,
-          child: Center(
-            child: Icon(icon, size: iconSize, color: const Color(0xFFBDBDBD)),
+    final enabled = onTap != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: tooltip,
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Tooltip(
+          message: tooltip,
+          excludeFromSemantics: true,
+          child: InkWell(
+            onTap: onTap,
+            child: Center(
+              child: Icon(
+                icon,
+                size: iconSize,
+                color: enabled
+                    ? const Color(0xFFBDBDBD)
+                    : const Color(0x55BDBDBD),
+              ),
+            ),
           ),
         ),
       ),
@@ -1409,8 +1487,83 @@ class _FadersPainter extends CustomPainter {
       oldDelegate.color != color;
 }
 
+Paint _routingWirePaint(Color color) {
+  return Paint()
+    ..color = color
+    ..strokeWidth = 2.0
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round;
+}
+
 class _RoutingWirePainter extends CustomPainter {
   const _RoutingWirePainter({
+    required this.layout,
+    required this.separateB,
+    required this.splitX,
+    required this.mixX,
+    required this.hasMainBlocks,
+    required this.hasBranchBlocks,
+  });
+
+  final _StageLayout layout;
+  final List<bool> separateB;
+  final double splitX;
+  final double mixX;
+  final bool hasMainBlocks;
+  final bool hasBranchBlocks;
+
+  bool _isSeparate(int index) =>
+      index < separateB.length && separateB[index];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // A row only draws a signal line when it has at least one FX block.
+    // The main line always continues to the OUT block when the rig is in use.
+    if (!hasMainBlocks && !hasBranchBlocks) return;
+    final wire = _routingWirePaint(_stageWire);
+    final mainY = layout.main0Y;
+    if (hasMainBlocks) {
+      canvas.drawLine(
+        Offset(layout.wireStartX, mainY),
+        Offset(layout.outputLabelX, mainY),
+        wire,
+      );
+    } else {
+      final separate = _isSeparate(0);
+      canvas.drawLine(
+        Offset(layout.wireStartX, mainY),
+        Offset(splitX, mainY),
+        wire,
+      );
+      if (!separate) {
+        canvas.drawLine(
+          Offset(mixX, mainY),
+          Offset(layout.outputLabelX, mainY),
+          wire,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RoutingWirePainter oldDelegate) {
+    if (oldDelegate.splitX != splitX) return true;
+    if (oldDelegate.mixX != mixX) return true;
+    if (oldDelegate.layout != layout) return true;
+    if (oldDelegate.hasMainBlocks != hasMainBlocks) return true;
+    if (oldDelegate.hasBranchBlocks != hasBranchBlocks) return true;
+    if (oldDelegate.separateB.length != separateB.length) return true;
+    for (var i = 0; i < separateB.length; i++) {
+      if (oldDelegate.separateB[i] != separateB[i]) return true;
+    }
+    return false;
+  }
+}
+
+/// Draws the parallel row only while Path B has a placed FX block.
+class _RoutingBranchWirePainter extends CustomPainter {
+  const _RoutingBranchWirePainter({
     required this.layout,
     required this.separateB,
     required this.splitX,
@@ -1422,53 +1575,25 @@ class _RoutingWirePainter extends CustomPainter {
   final double splitX;
   final double mixX;
 
-  bool _isSeparate(int index) =>
-      index < separateB.length && separateB[index];
-
-  Paint _wirePaint(Color color) {
-    return Paint()
-      ..color = color
-      ..strokeWidth = 2.0
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
-    final wire = _wirePaint(_stageWire);
+    final wire = _routingWirePaint(_stageWire);
     final mainY = layout.main0Y;
     final branchY = layout.branch0Y;
-    final separate = _isSeparate(0);
-
-    // Main path runs straight from In to Out. The parallel path drops down at
-    // the movable splitter and returns at the movable mixer.
+    final separate = separateB.isNotEmpty && separateB[0];
+    final endX = separate ? layout.outputLabelX : mixX;
+    canvas.drawLine(Offset(splitX, mainY), Offset(splitX, branchY), wire);
+    canvas.drawLine(Offset(splitX, branchY), Offset(endX, branchY), wire);
+    // Both the merged path and the separate path end at the OUT block.
     canvas.drawLine(
-      Offset(layout.wireStartX, mainY),
-      Offset(layout.outputLabelX, mainY),
+      Offset(separate ? endX : mixX, branchY),
+      Offset(separate ? endX : mixX, mainY),
       wire,
     );
-    canvas.drawLine(
-      Offset(splitX, branchY),
-      Offset(separate ? layout.outputLabelX : mixX, branchY),
-      wire,
-    );
-    canvas.drawLine(
-      Offset(splitX, mainY),
-      Offset(splitX, branchY),
-      wire,
-    );
-    if (!separate) {
-      canvas.drawLine(
-        Offset(mixX, branchY),
-        Offset(mixX, mainY),
-        wire,
-      );
-    }
   }
 
   @override
-  bool shouldRepaint(covariant _RoutingWirePainter oldDelegate) {
+  bool shouldRepaint(covariant _RoutingBranchWirePainter oldDelegate) {
     if (oldDelegate.splitX != splitX) return true;
     if (oldDelegate.mixX != mixX) return true;
     if (oldDelegate.layout != layout) return true;

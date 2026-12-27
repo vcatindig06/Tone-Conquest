@@ -133,30 +133,48 @@ class ToneConquestBrandLockup extends StatelessWidget {
       children: [
         RichText(
           text: TextSpan(children: [
-            TextSpan(text: 'TONE ', style: TextStyle(
+            TextSpan(text: 'TONE', style: TextStyle(
               color: toneConquestIvory,
-              fontSize: vertical ? ToneTypeScale.brand : ToneTypeScale.brandCompact,
+              fontSize: vertical ? ToneTypeScale.display : ToneTypeScale.brandCompact,
               fontWeight: FontWeight.w900,
-              letterSpacing: vertical ? 2.2 : 1.1,
+              letterSpacing: vertical ? 4.0 : 1.7,
+              height: 1.0,
+            )),
+            TextSpan(text: vertical ? ' ' : ' ', style: TextStyle(
+              fontSize: vertical ? ToneTypeScale.brand : 1,
             )),
             TextSpan(text: 'CONQUEST', style: TextStyle(
               color: toneConquestOrange,
-              fontSize: vertical ? ToneTypeScale.brand : ToneTypeScale.brandCompact,
+              fontSize: vertical ? ToneTypeScale.display : ToneTypeScale.brandCompact,
               fontWeight: FontWeight.w900,
-              letterSpacing: vertical ? 2.2 : 1.1,
+              letterSpacing: vertical ? 3.2 : 1.25,
+              height: 1.05,
             )),
           ]),
         ),
+        if (vertical) ...[
+          const SizedBox(height: ToneSpacing.tight),
+          Container(
+            width: 56,
+            height: 2,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(2),
+              gradient: const LinearGradient(
+                colors: [toneConquestOrange, Color(0x00F07832)],
+              ),
+            ),
+          ),
+        ],
         if (showTagline) ...[
           const SizedBox(height: ToneSpacing.fine),
           Text(
             'GUITAR TONE WORKSTATION',
             textAlign: vertical ? TextAlign.center : TextAlign.start,
             style: TextStyle(
-              color: toneConquestIvory.withValues(alpha: 0.58),
+              color: toneConquestIvory.withValues(alpha: 0.64),
               fontSize: vertical ? ToneTypeScale.tiny : ToneTypeScale.micro,
               fontWeight: FontWeight.w700,
-              letterSpacing: 1.15,
+              letterSpacing: vertical ? 1.9 : 1.05,
             ),
           ),
         ],
@@ -186,34 +204,120 @@ class _ToneConquestMarkPainter extends CustomPainter {
     canvas.save();
     canvas.scale(size.width / 100, size.height / 100);
     final pick = Path()
-      ..moveTo(50, 4)
-      ..cubicTo(76, 4, 94, 11, 97, 26)
-      ..cubicTo(94, 57, 77, 83, 53, 97)
-      ..cubicTo(51, 98, 49, 98, 47, 97)
-      ..cubicTo(23, 83, 6, 57, 3, 26)
-      ..cubicTo(6, 11, 24, 4, 50, 4)
+      ..moveTo(50, 3)
+      ..cubicTo(75, 3, 93, 10, 97, 24)
+      ..cubicTo(96, 47, 82, 76, 55, 96)
+      ..cubicTo(52, 98, 48, 98, 45, 96)
+      ..cubicTo(18, 76, 4, 47, 3, 24)
+      ..cubicTo(7, 10, 25, 3, 50, 3)
       ..close();
-    canvas.drawPath(pick, Paint()..color = toneConquestCharcoal);
-    canvas.drawPath(pick, Paint()
-      ..color = toneConquestIvory
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeJoin = StrokeJoin.round);
 
-    final monogram = TextPainter(
-      text: const TextSpan(text: 'TC', style: TextStyle(
-        color: toneConquestOrange,
-        fontSize: ToneTypeScale.emblem,
-        fontWeight: FontWeight.w900,
-        letterSpacing: -4.5,
-        height: 1,
-      )),
-      textDirection: TextDirection.ltr,
-      textAlign: TextAlign.center,
-    )..layout(maxWidth: 78);
-    monogram.paint(
-      canvas,
-      Offset((100 - monogram.width) / 2, (100 - monogram.height) / 2),
+    // Deep enamel body with a warm edge highlight.
+    final bodyPaint = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF24303D), Color(0xFF111820), Color(0xFF070B10)],
+        stops: [0.0, 0.55, 1.0],
+      ).createShader(const Rect.fromLTWH(0, 0, 100, 100));
+    canvas.drawShadow(pick, Colors.black.withValues(alpha: 0.55), 2.5, false);
+    canvas.drawPath(pick, bodyPaint);
+
+    // Inner bevel line keeps the silhouette crisp at small app-bar sizes.
+    canvas.save();
+    canvas.clipPath(pick);
+    final bevel = Path()
+      ..moveTo(50, 7)
+      ..cubicTo(73, 7, 88, 13, 91, 25)
+      ..cubicTo(90, 45, 78, 70, 54, 89)
+      ..cubicTo(52, 90.5, 48, 90.5, 46, 89)
+      ..cubicTo(22, 70, 10, 45, 9, 25)
+      ..cubicTo(12, 13, 27, 7, 50, 7)
+      ..close();
+    canvas.drawPath(
+      bevel,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [toneConquestIvory, toneConquestOrange],
+        ).createShader(const Rect.fromLTWH(0, 0, 100, 100))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..strokeJoin = StrokeJoin.round,
+    );
+    canvas.restore();
+    canvas.drawPath(
+      pick,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF5EBDD), toneConquestOrange],
+        ).createShader(const Rect.fromLTWH(0, 0, 100, 100))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.6
+        ..strokeJoin = StrokeJoin.round,
+    );
+
+    // Interlocked custom TC monogram, built from paths so it stays sharp.
+    final tPath = Path()
+      ..moveTo(22, 37)
+      ..lineTo(49, 37)
+      ..moveTo(35.5, 37)
+      ..lineTo(35.5, 67);
+    final cPath = Path()
+      ..addArc(
+        const Rect.fromLTRB(45, 34, 80, 69),
+        0.62,
+        5.04,
+      );
+
+    final monogramPaint = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFFFC08A), toneConquestOrange],
+      ).createShader(const Rect.fromLTWH(20, 30, 64, 44))
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 8.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final shadowPaint = Paint()
+      ..color = Colors.black.withValues(alpha: 0.45)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 8.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.save();
+    canvas.translate(0, 1.8);
+    canvas.drawPath(tPath, shadowPaint);
+    canvas.drawPath(cPath, shadowPaint);
+    canvas.restore();
+    canvas.drawPath(tPath, monogramPaint);
+    canvas.drawPath(cPath, monogramPaint);
+
+    // Small signal spark above the monogram echoes a live audio chain.
+    canvas.drawCircle(
+      const Offset(50, 21),
+      2.2,
+      Paint()..color = toneConquestIvory.withValues(alpha: 0.9),
+    );
+    canvas.drawLine(
+      const Offset(38, 21),
+      const Offset(46, 21),
+      Paint()
+        ..color = toneConquestOrange.withValues(alpha: 0.75)
+        ..strokeWidth = 1.4
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawLine(
+      const Offset(54, 21),
+      const Offset(62, 21),
+      Paint()
+        ..color = toneConquestOrange.withValues(alpha: 0.75)
+        ..strokeWidth = 1.4
+        ..strokeCap = StrokeCap.round,
     );
     canvas.restore();
   }

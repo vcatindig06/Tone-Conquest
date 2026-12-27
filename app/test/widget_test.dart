@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:tone_conquest/brand.dart';
 import 'package:tone_conquest/main.dart';
+import 'package:tone_conquest/name_prompt_dialog.dart';
 import 'package:tone_conquest/presets.dart';
 import 'package:tone_conquest/block_art.dart';
 
@@ -549,8 +550,22 @@ void main() {
     await tester.tap(find.byTooltip('Library'));
     await tester.pumpAndSettle();
     expect(find.text('AMP / CAB / NAM'), findsOneWidget);
+    expect(find.text('Amp captures'), findsOneWidget);
+    expect(find.text('Cab impulse response'), findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('library-tab-cab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('library-tab-cab')));
+    await tester.pumpAndSettle();
     expect(find.text('Cab impulse response'), findsOneWidget);
+    expect(find.text('Amp captures'), findsNothing);
     expect(find.text('Built-in cabinet impulse'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('ir-load-button')),
+        matching: find.text('Load'),
+      ),
+      findsOneWidget,
+    );
 
     await tester.ensureVisible(find.byKey(const ValueKey('ir-load-button')));
     await tester.pumpAndSettle();
@@ -567,6 +582,62 @@ void main() {
     expect(controller.irName, isNull);
     expect(controller.irLoaded, isFalse);
     expect(find.text('Built-in cabinet impulse'), findsOneWidget);
+  });
+
+  testWidgets('library tabs show only AMP, CAB, or NAM content and load amps',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: LibraryScreen(controller: controller)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('library-tab-amp')), findsOneWidget);
+    expect(find.byKey(const ValueKey('library-tab-cab')), findsOneWidget);
+    expect(find.byKey(const ValueKey('library-tab-nam')), findsOneWidget);
+    expect(find.text('Amp captures'), findsOneWidget);
+    expect(find.text('Cab impulse response'), findsNothing);
+    expect(find.text('NAM captures'), findsNothing);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('library-tab-cab')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('library-tab-cab')));
+    await tester.pumpAndSettle();
+    expect(find.text('Cab impulse response'), findsOneWidget);
+    expect(find.text('Amp captures'), findsNothing);
+    expect(find.text('NAM captures'), findsNothing);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('library-tab-nam')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('library-tab-nam')));
+    await tester.pumpAndSettle();
+    expect(find.text('NAM captures'), findsOneWidget);
+    expect(find.text('Amp captures'), findsNothing);
+    expect(find.text('Cab impulse response'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('nam-model-import')),
+        matching: find.text('Load'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('library-tab-amp')));
+    await tester.pumpAndSettle();
+    final loadAmp = find.byKey(const ValueKey('library-amp-load-amp_edge'));
+    await tester.ensureVisible(loadAmp);
+    await tester.pumpAndSettle();
+    await tester.tap(loadAmp);
+    await tester.pumpAndSettle();
+    expect(controller.chainLayout.contains('amp_edge'), isTrue);
   });
 
   testWidgets('settings can start and stop output recording',
@@ -834,6 +905,7 @@ void main() {
 
     expect(controller.currentPresetName, 'Clean');
     expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
+    expect(find.byKey(const ValueKey('routing-wires-branch')), findsNothing);
     expect(controller.chainLayout.length, 16);
     expect(
       controller.chainLayout.take(6).toList(),
@@ -998,6 +1070,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('library-tab-nam')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('library-tab-nam')));
+    await tester.pumpAndSettle();
 
     expect(find.text('NAM captures'), findsOneWidget);
     expect(find.text('Clean Capture.nam'), findsOneWidget);
@@ -1056,8 +1132,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('library-tab-nam')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('library-tab-nam')));
+    await tester.pumpAndSettle();
     expect(find.text('No NAM captures yet'), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('nam-model-import')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('nam-model-import')));
     await tester.pumpAndSettle();
     expect(controller.namModels.length, 1);
@@ -1103,6 +1185,10 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('library-tab-nam')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('library-tab-nam')));
     await tester.pumpAndSettle();
     expect(
       find.text('2 installed · .nam, .aidax and .json models'),
@@ -2354,6 +2440,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('rig-block-drive-8-6')), findsOneWidget);
     expect(find.byKey(const ValueKey('rig-block-empty-0-7')), findsOneWidget);
+    expect(find.byKey(const ValueKey('routing-wires-branch')), findsOneWidget);
   });
 
   testWidgets('effect parameters use rotary knobs that change on drag',
@@ -2374,10 +2461,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     expect(knob, findsOneWidget);
     expect(find.byType(Slider), findsNothing);
     final before = controller.parameter(8);
-    await tester.tap(find.descendant(
-      of: knob,
-      matching: find.byKey(const ValueKey('rig-step-up')),
-    ));
+    await tester.drag(knob, const Offset(0, -40));
     await tester.pumpAndSettle();
     expect(controller.parameter(8), greaterThan(before));
   });
@@ -3397,6 +3481,51 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     expect(find.text('Off'), findsOneWidget);
   });
 
+  testWidgets('name dialog stays above the keyboard on short landscape screens',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 190);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+
+    String? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: FilledButton(
+                onPressed: () async {
+                  result = await showDialog<String>(
+                    context: context,
+                    builder: (_) => const ToneTextPromptDialog(
+                      title: 'Rename scene',
+                      initialValue: 'Scene A',
+                      confirmLabel: 'Rename',
+                    ),
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final field = find.byType(TextField);
+    expect(field, findsOneWidget);
+    expect(tester.getRect(field).bottom, lessThanOrEqualTo(360 - 190));
+    await tester.enterText(field, 'Lead');
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+    expect(result, 'Lead');
+  });
+
   testWidgets('primary screens and tool dialogs fit supported sizes',
       (WidgetTester tester) async {
     final controller = ToneController();
@@ -3446,7 +3575,13 @@ test('controller sends grid layout, splitter and output routes to the engine', (
       await tester.tap(find.byKey(const ValueKey('scene-palette-button')));
       await tester.pumpAndSettle();
       expect(find.text('Scene color palette'), findsOneWidget);
-      await tester.tap(find.byKey(ValueKey('scene-color-${0xFFE056A0}')));
+      expect(find.byKey(const ValueKey('scene-color-wheel')), findsOneWidget);
+      final wheel = find.byKey(const ValueKey('scene-color-wheel'));
+      await tester.tapAt(tester.getCenter(wheel) + const Offset(40, 0));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('scene-color-custom')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('scene-color-custom')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('rig-mode-stomp')));

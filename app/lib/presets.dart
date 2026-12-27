@@ -1374,6 +1374,19 @@ class ToneController extends ChangeNotifier {
     if (memoryChanged) unawaited(_savePresetMemory());
   }
 
+  /// Adds a library block to the first empty rig slot and refreshes the rig.
+  bool addBlockToRig(String blockId) {
+    if (!allVisibleBlockIds.contains(blockId)) return false;
+    final layout = List<String?>.from(_chainLayout);
+    final index = layout.indexWhere((slot) => slot == null);
+    if (index < 0) return false;
+    layout[index] = blockId;
+    updateRigState(chainLayout: layout);
+    _presetRigRevision++;
+    notifyListeners();
+    return true;
+  }
+
   static bool _sameSceneList(
     List<PresetScene?> a,
     List<PresetScene?> b,
