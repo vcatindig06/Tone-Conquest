@@ -441,6 +441,24 @@ class EngineChannel {
         false;
   }
 
+  /// Exports a local NAM or AIDA-X capture to a user-chosen file.
+  static Future<bool> exportNamModel(String id) async {
+    return await _channel.invokeMethod<bool>(
+          'exportNamModel',
+          {'id': id},
+        ) ??
+        false;
+  }
+
+  /// Opens the Android share sheet for a local NAM or AIDA-X capture.
+  static Future<bool> shareNamModel(String id) async {
+    return await _channel.invokeMethod<bool>(
+          'shareNamModel',
+          {'id': id},
+        ) ??
+        false;
+  }
+
   static Future<bool> unloadNamModel() async {
     return await _channel.invokeMethod<bool>('unloadNamModel') ?? false;
   }
@@ -469,6 +487,16 @@ class EngineChannel {
 
   static Future<bool> unloadIr() async {
     return await _channel.invokeMethod<bool>('unloadIr') ?? false;
+  }
+
+  /// Exports the active custom impulse response to a user-chosen file.
+  static Future<bool> exportIr() async {
+    return await _channel.invokeMethod<bool>('exportIr') ?? false;
+  }
+
+  /// Opens the Android share sheet for the active custom impulse response.
+  static Future<bool> shareIr() async {
+    return await _channel.invokeMethod<bool>('shareIr') ?? false;
   }
 
   static Future<bool> irLoaded() async {

@@ -5301,6 +5301,8 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
   }
 
   Future<void> _showSceneMenu(int index) async {
+    final hasScene = index < widget.controller.scenes.length &&
+        widget.controller.scenes[index] != null;
     final choice = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: const Color(0xFF172433),
@@ -5326,6 +5328,26 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
               ),
               onTap: () => Navigator.of(sheetContext).pop('color'),
             ),
+            if (hasScene) ...[
+              ListTile(
+                key: const ValueKey('scene-option-export'),
+                leading: const Icon(Icons.download_rounded, color: Colors.white),
+                title: const Text(
+                  'Export scene',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                ),
+                onTap: () => Navigator.of(sheetContext).pop('export'),
+              ),
+              ListTile(
+                key: const ValueKey('scene-option-share'),
+                leading: const Icon(Icons.ios_share_rounded, color: Colors.white),
+                title: const Text(
+                  'Share scene',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                ),
+                onTap: () => Navigator.of(sheetContext).pop('share'),
+              ),
+            ],
           ],
         ),
       ),
@@ -5333,6 +5355,106 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
     if (!mounted) return;
     if (choice == 'rename') await _renameScene(index);
     if (choice == 'color') await _modifySceneColor(index);
+    if (choice == 'export') await _exportScene(index);
+    if (choice == 'share') await _shareScene(index);
+  }
+
+  void _showSceneNotice(String message) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _exportScene(int index) async {
+    try {
+      await widget.controller.exportScene(index);
+      if (!mounted) return;
+      _showSceneNotice('Scene exported.');
+    } catch (error) {
+      if (!mounted) return;
+      _showSceneNotice('Export failed: $error');
+    }
+  }
+
+  Future<void> _shareScene(int index) async {
+    try {
+      await widget.controller.shareScene(index);
+      if (!mounted) return;
+      _showSceneNotice('Share sheet opened.');
+    } catch (error) {
+      if (!mounted) return;
+      _showSceneNotice('Share failed: $error');
+    }
+  }
+
+  Future<void> _importScene() async {
+    final controller = widget.controller;
+    final target = controller.activeScene;
+    final existing = target < controller.scenes.length
+        ? controller.scenes[target]
+        : null;
+    if (existing != null) {
+      final letter = String.fromCharCode(65 + target);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Replace scene?'),
+          content: Text(
+            'Importing replaces the saved scene in slot $letter. Continue?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const ValueKey('scene-import-replace'),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Replace'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    try {
+      final imported = await controller.importScene(slot: target);
+      if (!mounted) return;
+      if (!imported) return;
+      _recordSceneHistory();
+      setState(() {});
+      final letter = String.fromCharCode(65 + target);
+      _showSceneNotice('Scene imported into slot $letter.');
+    } catch (error) {
+      if (!mounted) return;
+      _showSceneNotice('Import failed: $error');
+    }
+  }
+
+  Widget _sceneExchangeMenu({Color iconColor = Colors.white}) {
+    return PopupMenuButton<String>(
+      key: const ValueKey('scene-exchange-menu'),
+      tooltip: 'Scene sharing',
+      icon: Icon(Icons.ios_share_rounded, color: iconColor),
+      onSelected: (action) {
+        switch (action) {
+          case 'export':
+            _exportScene(widget.controller.activeScene);
+          case 'share':
+            _shareScene(widget.controller.activeScene);
+          case 'import':
+            _importScene();
+        }
+      },
+      itemBuilder: (context) => const [
+        PopupMenuItem(value: 'export', child: Text('Export scene')),
+        PopupMenuItem(value: 'share', child: Text('Share scene')),
+        PopupMenuItem(value: 'import', child: Text('Import scene')),
+      ],
+    );
   }
 
   static const List<int> _sceneColors = [
@@ -5712,6 +5834,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                             : Colors.white30,
                       ),
                     ),
+                    _sceneExchangeMenu(),
                     IconButton(
                       key: const ValueKey('scene-mode-fullscreen'),
                       tooltip: 'Exit full-screen',
@@ -5758,6 +5881,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
             onPressed: _historyIndex < _history.length - 1 ? _redoScene : null,
             icon: const Icon(Icons.redo_rounded),
           ),
+          _sceneExchangeMenu(iconColor: Colors.white),
           IconButton(
             key: const ValueKey('scene-mode-fullscreen'),
             tooltip: 'Full-screen',

@@ -10,6 +10,7 @@ import 'package:tone_conquest/main.dart';
 import 'package:tone_conquest/name_prompt_dialog.dart';
 import 'package:tone_conquest/presets.dart';
 import 'package:tone_conquest/block_art.dart';
+import 'package:tone_conquest/rig_workspace.dart' as rig;
 
 const MethodChannel _engineChannel = MethodChannel('app.toneconquest/engine');
 bool _testEngineRunning = false;
@@ -18,6 +19,15 @@ String? _mockActiveNamModelId;
 bool _mockNamModelLoaded = false;
 String? _mockIrName;
 bool _mockIrLoaded = false;
+String? _mockImportedFile;
+String? _mockExportFilename;
+String? _mockExportJson;
+String? _mockSharedName;
+String? _mockSharedJson;
+final List<String> _mockNamExports = [];
+final List<String> _mockNamShares = [];
+int _mockIrExports = 0;
+int _mockIrShares = 0;
 String? _mockRecordingPath;
 bool _mockRecording = false;
 int _mockRecordingFrames = 0;
@@ -118,6 +128,15 @@ void main() {
     _mockNamModelLoaded = false;
     _mockIrName = null;
     _mockIrLoaded = false;
+    _mockImportedFile = null;
+    _mockExportFilename = null;
+    _mockExportJson = null;
+    _mockSharedName = null;
+    _mockSharedJson = null;
+    _mockNamExports.clear();
+    _mockNamShares.clear();
+    _mockIrExports = 0;
+    _mockIrShares = 0;
     _mockRecordingPath = null;
     _mockRecording = false;
     _mockRecordingFrames = 0;
@@ -198,6 +217,28 @@ void main() {
           return false;
         case 'listPresets':
           return <Map<String, Object?>>[];
+        case 'importPreset':
+          return _mockImportedFile;
+        case 'exportPreset':
+          final args = Map<Object?, Object?>.from(call.arguments as Map);
+          _mockExportFilename = args['filename'] as String?;
+          _mockExportJson = args['json'] as String?;
+          return true;
+        case 'sharePreset':
+          final args = Map<Object?, Object?>.from(call.arguments as Map);
+          _mockSharedName = args['name'] as String?;
+          _mockSharedJson = args['json'] as String?;
+          return true;
+        case 'exportNamModel':
+          _mockNamExports.add(
+            (call.arguments as Map<Object?, Object?>)['id'] as String,
+          );
+          return true;
+        case 'shareNamModel':
+          _mockNamShares.add(
+            (call.arguments as Map<Object?, Object?>)['id'] as String,
+          );
+          return true;
         case 'selectNamModel':
           final importName = _mockNamModelImportName;
           final importId = '12345678-1234-1234-1234-123456789012-$importName';
@@ -274,6 +315,12 @@ void main() {
           return _mockIrLoaded;
         case 'irName':
           return _mockIrName;
+        case 'exportIr':
+          _mockIrExports++;
+          return true;
+        case 'shareIr':
+          _mockIrShares++;
+          return true;
         case 'startRecording':
           _mockRecording = true;
           _mockRecordingFrames = 0;
@@ -3676,8 +3723,223 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     }
   });
 
+  test('scene files export and import, and the current rig includes scenes',
+      () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    controller.updateRigState(
+      scenes: [
+        const PresetScene(
+          parameters: {8: 35},
+          enabled: {'drive': true},
+          name: 'Verse',
+          color: 0xFF112233,
+        ),
+        for (var i = 1; i < 8; i++) null,
+      ],
+      activeScene: 0,
+    );
 
+    await controller.exportScene(0);
+    expect(_mockExportFilename, 'Verse.json');
+    final exportedScene =
+        jsonDecode(_mockExportJson!) as Map<String, dynamic>;
+    expect(exportedScene['type'], 'toneconquest-scene');
+    expect((exportedScene['scene'] as Map)['name'], 'Verse');
 
+    _mockImportedFile = jsonEncode({
+      'type': 'toneconquest-scene',
+      'schemaVersion': 1,
+      'name': 'Chorus',
+      'scene': {
+        'name': 'Chorus',
+        'color': 0xFF445566,
+        'parameters': {'8': 67},
+        'enabled': {'drive': false},
+      },
+    });
+    final imported = await controller.importScene(slot: 1);
+    expect(imported, isTrue);
+    expect(controller.scenes[1]!.name, 'Chorus');
+    expect(controller.scenes[1]!.color, 0xFF445566);
+    expect(controller.parameter(8), closeTo(67, 0.001));
+    expect(controller.enabled('drive'), isFalse);
+
+    _mockExportFilename = null;
+    _mockExportJson = null;
+    await controller.exportCurrentRig();
+    expect(_mockExportFilename, 'Tone-Conquest-rig.json');
+    final rigJson = jsonDecode(_mockExportJson!) as Map<String, dynamic>;
+    expect(rigJson['schemaVersion'], 9);
+    expect((rigJson['scenes'] as List)[0]['name'], 'Verse');
+    expect((rigJson['scenes'] as List)[1]['name'], 'Chorus');
+
+    await controller.shareCurrentRig();
+    expect(_mockSharedName, 'My Rig');
+    expect(_mockSharedJson, contains('"name":"Verse"'));
+
+    await controller.shareScene(0);
+    expect(_mockSharedName, 'Verse');
+    expect(_mockSharedJson, contains('"type":"toneconquest-scene"'));
+
+    await expectLater(
+      controller.importPreset(),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  testWidgets('library exports and shares custom IR and NAM captures',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    const modelId =
+        '12345678-1234-1234-1234-123456789012-Clean Capture.nam';
+    _mockNamModels.add({
+      'id': modelId,
+      'name': 'Clean Capture.nam',
+      'sizeBytes': 2048,
+      'updatedAt': DateTime(2026, 12, 19).millisecondsSinceEpoch,
+    });
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: LibraryScreen(controller: controller)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('library-tab-cab')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const ValueKey('ir-export-button')))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.byKey(const ValueKey('ir-load-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ir-export-button')));
+    await tester.pumpAndSettle();
+    expect(_mockIrExports, 1);
+    await tester.tap(find.byKey(const ValueKey('ir-share-button')));
+    await tester.pumpAndSettle();
+    expect(_mockIrShares, 1);
+
+    await tester.tap(find.byKey(const ValueKey('library-tab-nam')));
+    await tester.pumpAndSettle();
+    final exportNam = find.byKey(
+      const ValueKey('nam-model-export-$modelId'),
+    );
+    await tester.ensureVisible(exportNam);
+    await tester.pumpAndSettle();
+    await tester.tap(exportNam);
+    await tester.pumpAndSettle();
+    expect(_mockNamExports, [modelId]);
+    final shareNam = find.byKey(
+      const ValueKey('nam-model-share-$modelId'),
+    );
+    await tester.ensureVisible(shareNam);
+    await tester.pumpAndSettle();
+    await tester.tap(shareNam);
+    await tester.pumpAndSettle();
+    expect(_mockNamShares, [modelId]);
+  });
+
+  testWidgets('scene mode menu exports, shares, and imports scenes',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    controller.updateRigState(
+      scenes: [
+        const PresetScene(
+          parameters: {8: 40},
+          enabled: {'drive': true},
+          name: 'Lead',
+          color: 0xFFF07832,
+        ),
+        for (var i = 1; i < 8; i++) null,
+      ],
+      activeScene: 0,
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: rig.SceneModeScreen(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('scene-exchange-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Export scene'));
+    await tester.pumpAndSettle();
+    expect(_mockExportFilename, 'Lead.json');
+    final sceneJson = jsonDecode(_mockExportJson!) as Map<String, dynamic>;
+    expect(sceneJson['type'], 'toneconquest-scene');
+
+    await tester.tap(find.byKey(const ValueKey('scene-exchange-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share scene'));
+    await tester.pumpAndSettle();
+    expect(_mockSharedName, 'Lead');
+
+    _mockImportedFile = jsonEncode({
+      'type': 'toneconquest-scene',
+      'schemaVersion': 1,
+      'name': 'Imported Lead',
+      'scene': {
+        'name': 'Imported Lead',
+        'parameters': {'8': 80},
+        'enabled': {'drive': false},
+      },
+    });
+    await tester.tap(find.byKey(const ValueKey('scene-exchange-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import scene'));
+    await tester.pumpAndSettle();
+    expect(find.text('Replace scene?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('scene-import-replace')));
+    await tester.pumpAndSettle();
+    expect(controller.scenes[0]!.name, 'Imported Lead');
+    expect(controller.parameter(8), closeTo(80, 0.001));
+  });
+
+  testWidgets('community screen exports and shares the current rig',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: CommunityScreen(controller: controller))),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const ValueKey('community-export-current-rig')),
+    );
+    await tester.pumpAndSettle();
+    expect(_mockExportFilename, 'Tone-Conquest-rig.json');
+    expect(
+      (jsonDecode(_mockExportJson!) as Map<String, dynamic>)['schemaVersion'],
+      9,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('community-share-current-rig')),
+    );
+    await tester.pumpAndSettle();
+    expect(_mockSharedName, 'My Rig');
+  });
 }
 
 class _TestApp extends StatefulWidget {

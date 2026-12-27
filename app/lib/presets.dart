@@ -201,6 +201,11 @@ class TonePreset {
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('Preset file must contain a JSON object.');
     }
+    if (decoded['type'] == 'toneconquest-scene') {
+      throw const FormatException(
+        'This file contains a scene, not a preset. Import it in Scene Mode.',
+      );
+    }
 
     final schemaVersion = decoded['schemaVersion'];
     if (schemaVersion is! num ||
@@ -500,6 +505,17 @@ class TonePreset {
   }
 }
 
+String _shareFileStem(String? value, String fallback) {
+  final stem = (value ?? '')
+      .replaceAll(RegExp(r'[^A-Za-z0-9._ -]'), '')
+      .trim()
+      .replaceAll(RegExp(r'\s+'), '-')
+      .replaceAll(RegExp(r'-+'), '-')
+      .replaceAll(RegExp(r'^[-.]+|[-.]+$'), '');
+  if (stem.isEmpty) return fallback;
+  return stem.length > 70 ? stem.substring(0, 70) : stem;
+}
+
 class PresetRepository {
   static const MethodChannel _channel = MethodChannel('app.toneconquest/engine');
 
@@ -550,7 +566,7 @@ class PresetRepository {
       'filename': filename,
       'json': json,
     });
-    if (exported != true) throw StateError('Preset export was cancelled.');
+    if (exported != true) throw StateError('File export was cancelled.');
   }
 
   Future<void> share(String name, String json) async {
@@ -1859,6 +1875,28 @@ class ToneController extends ChangeNotifier {
     return unloaded == true;
   }
 
+  /// Exports the active custom impulse response to a user-chosen file.
+  Future<bool> exportIr() async {
+    if (!_irLoaded && (_irName == null || _irName!.isEmpty)) {
+      _irError = 'Load a custom impulse response first.';
+      notifyListeners();
+      return false;
+    }
+    final exported = await _runIrOperation<bool>(EngineChannel.exportIr);
+    return exported == true;
+  }
+
+  /// Opens the Android share sheet for the active custom impulse response.
+  Future<bool> shareIr() async {
+    if (!_irLoaded && (_irName == null || _irName!.isEmpty)) {
+      _irError = 'Load a custom impulse response first.';
+      notifyListeners();
+      return false;
+    }
+    final shared = await _runIrOperation<bool>(EngineChannel.shareIr);
+    return shared == true;
+  }
+
   Future<bool> startRecording() async {
     if (_recordingBusy || _recording) return false;
     _recordingBusy = true;
@@ -2003,6 +2041,22 @@ class ToneController extends ChangeNotifier {
     }
     if (selected == null) return false;
     return loadNamModel(selected.id);
+  }
+
+  /// Exports a local NAM or AIDA-X capture to a user-chosen file.
+  Future<bool> exportNamModel(String id) async {
+    final exported = await _runNamModelOperation<bool>(
+      () => EngineChannel.exportNamModel(id),
+    );
+    return exported == true;
+  }
+
+  /// Opens the Android share sheet for a local NAM or AIDA-X capture.
+  Future<bool> shareNamModel(String id) async {
+    final shared = await _runNamModelOperation<bool>(
+      () => EngineChannel.shareNamModel(id),
+    );
+    return shared == true;
   }
 
   Future<bool> deleteNamModel(String id) async {
@@ -2759,9 +2813,9 @@ class ToneController extends ChangeNotifier {
     await loadPresets();
   }
 
-  Future<void> importPreset() async {
+  Future<bool> importPreset() async {
     final raw = await _repository.importFile();
-    if (raw == null) return;
+    if (raw == null) return false;
     final imported = TonePreset.fromJson(raw);
     final id = 'import_${DateTime.now().microsecondsSinceEpoch}';
     final normalized = TonePreset(
@@ -2803,17 +2857,14 @@ class ToneController extends ChangeNotifier {
     );
     await _repository.save(id, imported.name, normalized.toJson());
     await loadPresets();
+    return true;
   }
 
   Future<void> exportPreset(String id) async {
     final raw = await _repository.load(id);
     final summary = _presets.firstWhere((preset) => preset.id == id);
-    final filename = summary.name
-        .replaceAll(RegExp(r'[^A-Za-z0-9._ -]'), '')
-        .trim()
-        .replaceAll(' ', '-');
     await _repository.exportFile(
-      filename.isEmpty ? 'Tone-Conquest-preset.json' : '$filename.json',
+      '${_shareFileStem(summary.name, 'Tone-Conquest-preset')}.json',
       raw,
     );
   }
@@ -2822,6 +2873,112 @@ class ToneController extends ChangeNotifier {
     final raw = await _repository.load(id);
     final summary = _presets.firstWhere((preset) => preset.id == id);
     await _repository.share(summary.name, raw);
+  }
+
+  /// Serializes the current rig, including scenes and routing, as preset JSON.
+  String currentRigJson() {
+    final stored = _currentPresetName?.trim();
+    final name = stored == null || stored.isEmpty ? 'My Rig' : stored;
+    return _currentSnapshot(name).toJson();
+  }
+
+  Future<void> exportCurrentRig() async {
+    final raw = currentRigJson();
+    final name = _currentPresetName?.trim();
+    await _repository.exportFile(
+      '${_shareFileStem(name, 'Tone-Conquest-rig')}.json',
+      raw,
+    );
+  }
+
+  Future<void> shareCurrentRig() async {
+    final raw = currentRigJson();
+    final name = _currentPresetName?.trim();
+    await _repository.share(
+      name == null || name.isEmpty ? 'My Rig' : name,
+      raw,
+    );
+  }
+
+  Map<String, Object?> _sceneSharePayload(int index) {
+    if (index < 0 || index >= _scenes.length || _scenes[index] == null) {
+      throw StateError('Save this scene before exporting it.');
+    }
+    final scene = _scenes[index]!;
+    final customName = scene.name.trim();
+    final name = customName.isEmpty
+        ? 'Scene ${String.fromCharCode(65 + index)}'
+        : customName;
+    return {
+      'type': 'toneconquest-scene',
+      'schemaVersion': 1,
+      'name': name,
+      if (_currentPresetName != null) 'presetName': _currentPresetName,
+      'scene': scene.toJson(),
+    };
+  }
+
+  /// Exports one saved scene as a portable JSON file.
+  Future<void> exportScene(int index) async {
+    final payload = _sceneSharePayload(index);
+    final name = payload['name'] as String;
+    await _repository.exportFile(
+      '${_shareFileStem(name, 'Tone-Conquest-scene')}.json',
+      jsonEncode(payload),
+    );
+  }
+
+  /// Shares one saved scene as a portable JSON file.
+  Future<void> shareScene(int index) async {
+    final payload = _sceneSharePayload(index);
+    await _repository.share(payload['name'] as String, jsonEncode(payload));
+  }
+
+  /// Imports a scene file into the active slot (or [slot]) and recalls it.
+  Future<bool> importScene({int? slot}) async {
+    final raw = await _repository.importFile();
+    if (raw == null) return false;
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map || decoded['type'] != 'toneconquest-scene') {
+      throw const FormatException('Select a Tone Conquest scene file.');
+    }
+    final sceneJson = decoded['scene'];
+    if (sceneJson is! Map) {
+      throw const FormatException('The scene file is missing its scene data.');
+    }
+    final parsed = PresetScene.fromJson(
+      Map<Object?, Object?>.from(sceneJson),
+    );
+    if (parsed.parameters.isEmpty && parsed.enabled.isEmpty) {
+      throw const FormatException('The scene file has no saved rig state.');
+    }
+    final envelopeName =
+        decoded['name'] is String ? (decoded['name'] as String).trim() : '';
+    final sceneName = parsed.name.trim().isNotEmpty
+        ? parsed.name.trim()
+        : envelopeName;
+    final imported = PresetScene(
+      parameters: {..._defaultParameters, ...parsed.parameters},
+      enabled: _normalizeGateSelection({
+        for (final block in nativeBlockIds)
+          block: parsed.enabled[block] ??
+              _defaultEnabledForPresetBlock(block),
+      }),
+      name: sceneName.length > 80 ? sceneName.substring(0, 80) : sceneName,
+      color: parsed.color,
+    );
+    final target = (slot ?? _activeScene).clamp(0, 7);
+    final scenes = List<PresetScene?>.from(_scenes);
+    while (scenes.length < 8) {
+      scenes.add(null);
+    }
+    scenes[target] = imported;
+    updateRigState(scenes: scenes, activeScene: target);
+    await applyState(
+      parameters: imported.parameters,
+      enabledStates: imported.enabled,
+    );
+    return true;
   }
 
   Future<void> _refreshPeak() async {

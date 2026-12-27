@@ -3,6 +3,7 @@ package app.toneconquest
 import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -16,6 +17,7 @@ import android.os.Debug
 import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
+import androidx.core.content.FileProvider
 import com.rmsl.juce.Java
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -41,6 +43,7 @@ class MainActivity : FlutterActivity() {
     private var pendingStart: MethodChannel.Result? = null
     private var pendingDocumentResult: MethodChannel.Result? = null
     private var pendingExportJson: String? = null
+    private var pendingExportFile: File? = null
     private var pendingDocumentImport = false
     private var pendingNamResult: MethodChannel.Result? = null
     private var pendingIrResult: MethodChannel.Result? = null
@@ -249,6 +252,17 @@ class MainActivity : FlutterActivity() {
                         "probeNamModel" -> probeNamModelById(call.argument<String>("id"), result)
                         "loadNamModel" -> loadNamModelById(call.argument<String>("id"), result)
                         "deleteNamModel" -> deleteNamModelById(call.argument<String>("id"), result)
+                        "exportNamModel" -> {
+                            val target = requireNamModelFile(call.argument<String>("id"))
+                            val name = namModelDisplayName(target.name)
+                            launchFileExport(name, target, namModelMime(target), result)
+                        }
+                        "shareNamModel" -> {
+                            val target = requireNamModelFile(call.argument<String>("id"))
+                            val name = namModelDisplayName(target.name)
+                            shareStoredFile(target, namModelMime(target), name)
+                            result.success(true)
+                        }
                         "unloadNamModel" -> {
                             val status = EngineNative.nativeUnloadNamModel()
                             if (status == 0) {
@@ -282,6 +296,24 @@ class MainActivity : FlutterActivity() {
                             getSharedPreferences(IR_PREFERENCES, MODE_PRIVATE)
                                 .getString(PREF_ACTIVE_IR_NAME, null)
                         )
+                        "exportIr" -> {
+                            val target = activeIrFile()
+                            launchFileExport(
+                                activeIrDisplayName(target),
+                                target,
+                                "audio/wav",
+                                result,
+                            )
+                        }
+                        "shareIr" -> {
+                            val target = activeIrFile()
+                            shareStoredFile(
+                                target,
+                                "audio/wav",
+                                activeIrDisplayName(target),
+                            )
+                            result.success(true)
+                        }
                         "selectBackingTrack" -> launchBackingTrackImport(result)
                         "unloadBackingTrack" -> {
                             val status = EngineNative.nativeUnloadBackingTrack()
@@ -768,9 +800,66 @@ class MainActivity : FlutterActivity() {
             putExtra(Intent.EXTRA_TITLE, filename)
         }
         pendingExportJson = json
+        pendingExportFile = null
         pendingDocumentResult = result
         pendingDocumentImport = false
         startActivityForResult(intent, REQUEST_EXPORT_PRESET)
+    }
+
+    private fun launchFileExport(
+        name: String,
+        source: File,
+        mimeType: String,
+        result: MethodChannel.Result,
+    ) {
+        require(pendingDocumentResult == null) { "A document operation is already open" }
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = mimeType
+            putExtra(Intent.EXTRA_TITLE, safeExportFileName(name, source.name))
+        }
+        pendingExportJson = null
+        pendingExportFile = source
+        pendingDocumentResult = result
+        pendingDocumentImport = false
+        startActivityForResult(intent, REQUEST_EXPORT_FILE)
+    }
+
+    private fun namModelMime(file: File): String {
+        return when (file.extension.lowercase(Locale.ROOT)) {
+            "json", "aidax" -> "application/json"
+            else -> "application/octet-stream"
+        }
+    }
+
+    private fun activeIrFile(): File {
+        val preferences = getSharedPreferences(IR_PREFERENCES, MODE_PRIVATE)
+        val path = preferences.getString(PREF_ACTIVE_IR_PATH, null)?.trim().orEmpty()
+        require(path.isNotEmpty()) { "No custom impulse response is loaded." }
+        val directory = irFilesDirectory().canonicalFile
+        val file = File(path).canonicalFile
+        require(
+            file.parentFile == directory && file.extension.equals("wav", ignoreCase = true)
+        ) { "The active impulse response is outside local IR storage." }
+        require(file.isFile) { "The active impulse response file was not found." }
+        return file
+    }
+
+    private fun activeIrDisplayName(file: File): String {
+        val stored = getSharedPreferences(IR_PREFERENCES, MODE_PRIVATE)
+            .getString(PREF_ACTIVE_IR_NAME, null)
+            ?.trim()
+            .orEmpty()
+        if (stored.isNotEmpty()) return stored
+        return stripImportPrefix(file.name).ifBlank { "cab-impulse.wav" }
+    }
+
+    private fun stripImportPrefix(fileName: String): String {
+        return if (fileName.length > 37 && fileName[36] == '-') {
+            fileName.substring(37)
+        } else {
+            fileName
+        }
     }
 
     private fun namModelsDirectory(): File {
@@ -779,11 +868,7 @@ class MainActivity : FlutterActivity() {
 
     private fun namModelDisplayName(fileName: String): String {
         // Imported file names are UUID-prefixed to avoid collisions.
-        val base = if (fileName.length > 37 && fileName[36] == '-') {
-            fileName.substring(37)
-        } else {
-            fileName
-        }
+        val base = stripImportPrefix(fileName)
         // Keep the Library display name normalized for .nam, .aidax and .json.
         val dot = base.lastIndexOf('.')
         if (dot > 0) {
@@ -1351,7 +1436,10 @@ class MainActivity : FlutterActivity() {
             importBackingTrack(uri, result)
             return
         }
-        if (requestCode != REQUEST_IMPORT_PRESET && requestCode != REQUEST_EXPORT_PRESET) return
+        if (requestCode != REQUEST_IMPORT_PRESET &&
+            requestCode != REQUEST_EXPORT_PRESET &&
+            requestCode != REQUEST_EXPORT_FILE
+        ) return
 
         val result = pendingDocumentResult ?: return
         pendingDocumentResult = null
@@ -1365,9 +1453,18 @@ class MainActivity : FlutterActivity() {
 
             if (requestCode == REQUEST_IMPORT_PRESET) {
                 val json = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                    ?: throw IllegalStateException("Could not read the selected preset")
+                    ?: throw IllegalStateException("Could not read the selected file")
                 JSONObject(json)
                 result.success(json)
+            } else if (requestCode == REQUEST_EXPORT_FILE) {
+                val source = pendingExportFile
+                    ?: throw IllegalStateException("No file to export")
+                contentResolver.openOutputStream(uri, "w")?.use { destination ->
+                    source.inputStream().buffered().use { input ->
+                        input.copyTo(destination, 64 * 1024)
+                    }
+                } ?: throw IllegalStateException("Could not write the selected destination")
+                result.success(true)
             } else {
                 val json = pendingExportJson ?: throw IllegalStateException("No preset to export")
                 contentResolver.openOutputStream(uri, "w")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(json) }
@@ -1375,19 +1472,35 @@ class MainActivity : FlutterActivity() {
                 result.success(true)
             }
         } catch (error: Throwable) {
-            result.error("preset_document_error", error.message ?: "Preset file operation failed", null)
+            result.error("preset_document_error", error.message ?: "File operation failed", null)
         } finally {
             pendingExportJson = null
+            pendingExportFile = null
         }
     }
 
     private fun sharePreset(json: String, name: String) {
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "application/json"
-            putExtra(Intent.EXTRA_SUBJECT, name)
-            putExtra(Intent.EXTRA_TEXT, json)
+        val directory = File(cacheDir, "share").apply {
+            if (!exists()) mkdirs()
         }
-        startActivity(Intent.createChooser(intent, "Share preset"))
+        val stem = safeExportFileName(name, "Tone-Conquest-preset")
+            .removeSuffix(".json")
+            .ifBlank { "Tone-Conquest-preset" }
+        val file = File(directory, "$stem.json")
+        file.writeText(json, Charsets.UTF_8)
+        shareStoredFile(file, "application/json", name)
+    }
+
+    private fun shareStoredFile(file: File, mimeType: String, title: String) {
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            clipData = ClipData.newRawUri(title, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(intent, "Share $title"))
     }
 
     private fun safeExportName(value: String?): String {
@@ -1396,6 +1509,16 @@ class MainActivity : FlutterActivity() {
             .take(70)
             .ifBlank { "Tone-Conquest-preset" }
         return if (clean.endsWith(".json", ignoreCase = true)) clean else "$clean.json"
+    }
+
+    private fun safeExportFileName(value: String?, fallback: String): String {
+        val clean = value?.trim().orEmpty()
+            .replace(Regex("[^A-Za-z0-9._ -]"), "")
+            .trim()
+            .replace(Regex("\\s+"), "-")
+            .take(90)
+        if (clean.isNotEmpty()) return clean
+        return fallback.trim().ifEmpty { "tone-conquest-file" }
     }
 
     override fun onDestroy() {
@@ -1414,6 +1537,7 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_IMPORT_NAM = 4004
         const val REQUEST_IMPORT_IR = 4005
         const val REQUEST_IMPORT_BACKING = 4006
+        const val REQUEST_EXPORT_FILE = 4007
         val actualAmpModelExtensions = setOf("nam", "aidax", "json")
         const val MAX_NAM_MODEL_BYTES = 512L * 1024L * 1024L
         const val MAX_BACKING_TRACK_BYTES = 256L * 1024L * 1024L

@@ -946,9 +946,11 @@ class CommunityScreen extends StatelessWidget {
 
   Future<void> _import(BuildContext context) async {
     try {
-      await controller.importPreset();
+      final imported = await controller.importPreset();
+      if (!imported || !context.mounted) return;
       _showNotice(context, 'Preset imported into your Library.');
     } catch (error) {
+      if (!context.mounted) return;
       _showNotice(context, 'Import failed: $error');
     }
   }
@@ -981,7 +983,7 @@ class CommunityScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: ToneSpacing.tight),
                       const Text(
-                        'Import a Tone Conquest preset file, export your own, or share a preset with another player.',
+                        'Import a Tone Conquest preset file, export or share a saved preset, or share the rig on screen with its scenes and routing. Scenes can also be sent from Scene Mode, and IRs and NAM captures from Library.',
                         style: TextStyle(color: _slate2, fontSize: ToneTypeScale.body),
                       ),
                       const SizedBox(height: ToneSpacing.md),
@@ -990,9 +992,32 @@ class CommunityScreen extends StatelessWidget {
                         runSpacing: ToneSpacing.dense,
                         children: [
                           FilledButton.icon(
+                            key: const ValueKey('community-import-preset'),
                             onPressed: () => _import(context),
                             icon: const Icon(Icons.file_upload_outlined),
                             label: const Text('Import preset'),
+                          ),
+                          OutlinedButton.icon(
+                            key: const ValueKey('community-export-current-rig'),
+                            onPressed: () => _runPresetAction(
+                              context,
+                              controller.exportCurrentRig,
+                              'Current rig exported.',
+                              silentSuccess: false,
+                            ),
+                            icon: const Icon(Icons.download_rounded),
+                            label: const Text('Export current rig'),
+                          ),
+                          OutlinedButton.icon(
+                            key: const ValueKey('community-share-current-rig'),
+                            onPressed: () => _runPresetAction(
+                              context,
+                              controller.shareCurrentRig,
+                              'Share sheet opened.',
+                              silentSuccess: false,
+                            ),
+                            icon: const Icon(Icons.ios_share_rounded),
+                            label: const Text('Share current rig'),
                           ),
                           OutlinedButton.icon(
                             onPressed: () => controller.loadPresets(),
@@ -1164,6 +1189,28 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (!mounted) return;
     if (unloaded) {
       _showNotice(context, 'Built-in cabinet impulse restored.');
+    } else {
+      final error = widget.controller.irError;
+      if (error != null && error.isNotEmpty) _showNotice(context, error);
+    }
+  }
+
+  Future<void> _exportIr() async {
+    final exported = await widget.controller.exportIr();
+    if (!mounted) return;
+    if (exported) {
+      _showNotice(context, 'Impulse response exported.');
+    } else {
+      final error = widget.controller.irError;
+      if (error != null && error.isNotEmpty) _showNotice(context, error);
+    }
+  }
+
+  Future<void> _shareIr() async {
+    final shared = await widget.controller.shareIr();
+    if (!mounted) return;
+    if (shared) {
+      _showNotice(context, 'Share sheet opened.');
     } else {
       final error = widget.controller.irError;
       if (error != null && error.isNotEmpty) _showNotice(context, error);
@@ -1566,6 +1613,32 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             icon: const Icon(Icons.restart_alt_rounded, size: 17),
                             label: const Text('Use built-in'),
                           ),
+                          IconButton(
+                            key: const ValueKey('ir-export-button'),
+                            tooltip: 'Export IR',
+                            onPressed: (!widget.controller.irBusy &&
+                                    (widget.controller.irLoaded ||
+                                        widget.controller.irName != null))
+                                ? _exportIr
+                                : null,
+                            icon: const Icon(
+                              Icons.download_rounded,
+                              color: _cyan,
+                            ),
+                          ),
+                          IconButton(
+                            key: const ValueKey('ir-share-button'),
+                            tooltip: 'Share IR',
+                            onPressed: (!widget.controller.irBusy &&
+                                    (widget.controller.irLoaded ||
+                                        widget.controller.irName != null))
+                                ? _shareIr
+                                : null,
+                            icon: const Icon(
+                              Icons.ios_share_rounded,
+                              color: _cyan,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -1727,6 +1800,30 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
+                              IconButton(
+                                key: ValueKey('nam-model-export-${model.id}'),
+                                tooltip: 'Export NAM capture',
+                                onPressed: widget.controller.namModelBusy
+                                    ? null
+                                    : () => _runNamLibraryAction(
+                                          () => widget.controller
+                                              .exportNamModel(model.id),
+                                          'NAM capture exported.',
+                                        ),
+                                icon: const Icon(Icons.download_rounded, color: _cyan),
+                              ),
+                              IconButton(
+                                key: ValueKey('nam-model-share-${model.id}'),
+                                tooltip: 'Share NAM capture',
+                                onPressed: widget.controller.namModelBusy
+                                    ? null
+                                    : () => _runNamLibraryAction(
+                                          () => widget.controller
+                                              .shareNamModel(model.id),
+                                          'Share sheet opened.',
+                                        ),
+                                icon: const Icon(Icons.ios_share_rounded, color: _cyan),
+                              ),
                               IconButton(
                                 key: ValueKey('nam-model-delete-${model.id}'),
                                 tooltip: 'Delete NAM capture',
