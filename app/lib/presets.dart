@@ -1138,6 +1138,7 @@ class ToneController extends ChangeNotifier {
   final ValueNotifier<int> _meterRevision = ValueNotifier<int>(0);
   final ValueNotifier<int> _controlRevision = ValueNotifier<int>(0);
   Timer? _sessionPersistTimer;
+  Future<void>? _sessionWrite;
   bool _sessionPersistPending = false;
   DateTime? _lastSessionFlush;
   Timer? _mixerPushTimer;
@@ -1576,11 +1577,19 @@ class ToneController extends ChangeNotifier {
     _lastSessionFlush = DateTime.now();
     final snapshot = _currentSnapshot(_currentPresetName ?? 'Last rig');
     final presetJson = snapshot.toJson();
-    unawaited(_writeSession(jsonEncode({
+    _sessionWrite = _writeSession(jsonEncode({
       'presetId': _currentPresetId,
       'presetName': _currentPresetName,
       'preset': jsonDecode(presetJson),
-    })));
+    }));
+  }
+
+  /// Writes any pending session snapshot immediately and waits for it.
+  Future<void> flushSession() async {
+    _sessionPersistTimer?.cancel();
+    _sessionPersistTimer = null;
+    if (_sessionPersistPending) _flushSession();
+    await _sessionWrite;
   }
 
   Future<void> _writeSession(String raw) async {

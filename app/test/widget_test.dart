@@ -3315,7 +3315,7 @@ test('controller sends grid layout, splitter and output routes to the engine', (
         'gate_adaptive': true,
       },
     );
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await first.flushSession();
     first.dispose();
 
     final restored = ToneController();
@@ -3338,7 +3338,7 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     await first.setMixerOutputLevel(0, 63);
     await first.setMixerPhaseB(0, true);
     await first.setMixerMute(1, true);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await first.flushSession();
     first.dispose();
 
     final second = ToneController();
