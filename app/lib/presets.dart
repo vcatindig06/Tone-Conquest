@@ -2622,6 +2622,24 @@ class ToneController extends ChangeNotifier {
         for (final id in nativeBlockIds) id: enabled(id),
       };
 
+  /// Loads the saved and built-in presets used by Tone DNA analysis.
+  Future<List<TonePreset>> loadToneDnaSamples() async {
+    final summaries = List<PresetSummary>.from(_presets);
+    if (summaries.isEmpty) summaries.addAll(builtinPresetSummaries);
+    final samples = <TonePreset>[];
+    for (final summary in summaries) {
+      try {
+        final builtin = _builtinPresets[summary.id];
+        samples.add(
+          builtin ?? TonePreset.fromJson(await _repository.load(summary.id)),
+        );
+      } catch (_) {
+        // Skip a preset that cannot be read.
+      }
+    }
+    return samples;
+  }
+
   Future<void> applyState({
     required Map<int, double> parameters,
     required Map<String, bool> enabledStates,
