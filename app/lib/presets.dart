@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -964,38 +965,559 @@ class ToneController extends ChangeNotifier {
     413: 50, // Mic 2 Pan
   };
 
-  static List<String?> _chain(List<String> blocks) {
+  static double _rangeValue(double value, double min, double max) =>
+      ((value - min) / (max - min) * 100).clamp(0, 100).toDouble();
+
+  static double _eqFrequency(double hz) =>
+      math.log(hz / 20) / math.log(1000) * 100;
+
+  static double _eqGain(double db) => 50 + db / 0.24;
+
+  static double _eqQ(double q) => (q - 0.1) / 0.99 * 100;
+
+  static double _levelPercent(double percent) {
+    final db = 20 * math.log(percent / 100) / math.ln10;
+    return ((db + 60) / 1.2).clamp(0, 100).toDouble();
+  }
+
+  static Map<int, double> _eqBands(
+    List<(String, double, double, double)> bands,
+  ) {
+    const typeValues = {
+      'Peak': 12.5,
+      'Low Shelf': 37.5,
+      'High Shelf': 62.5,
+    };
+    final result = <int, double>{204: 50};
+    for (var band = 0; band < 8; band++) {
+      result[164 + band * 5 + 4] = 0;
+    }
+    for (var i = 0; i < bands.length; i++) {
+      final (type, hz, db, q) = bands[i];
+      final base = 164 + i * 5;
+      result[base] = typeValues[type]!;
+      result[base + 1] = _eqFrequency(hz);
+      result[base + 2] = _eqGain(db);
+      result[base + 3] = _eqQ(q);
+      result[base + 4] = 100;
+    }
+    return result;
+  }
+
+  static Map<int, double> _micParameters(int firstId) => {
+        firstId: 65,
+        firstId + 1: 45,
+        firstId + 2: 60,
+        firstId + 3: 48,
+        firstId + 4: 35,
+        firstId + 5: 30,
+        firstId + 6: 43,
+        firstId + 7: 52,
+      };
+
+  static Map<int, double> _cabParameters({
+    required int hpfId,
+    required int lpfId,
+    required int roomId,
+    required int micBase,
+    required double hpf,
+    required double lpf,
+    required double room,
+  }) =>
+      {
+        hpfId: _rangeValue(hpf, 20, 500),
+        lpfId: _rangeValue(lpf, 2000, 20000),
+        roomId: room,
+        17: 55,
+        ..._micParameters(micBase),
+      };
+
+  static final Map<int, double> _cleanParameters = {
+    // Sentry Gate
+    73: 20,
+    77: 0,
+    74: _rangeValue(450, 10, 2000),
+    72: _rangeValue(-68, -80, 0),
+    75: _rangeValue(60, 0, 500),
+    76: _rangeValue(250, 5, 1500),
+    // Diamond Compressor
+    2: 28,
+    3: _rangeValue(360, 80, 1200),
+    4: 40,
+    5: _rangeValue(100, 20, 250),
+    6: _rangeValue(1.0, -12, 12),
+    7: 25,
+    // Twin Reverb
+    11: 24,
+    12: 42,
+    13: 51,
+    14: 48,
+    15: 42,
+    89: 0,
+    16: 70,
+    // Fender Deluxe 1x12
+    ..._cabParameters(
+      hpfId: 108,
+      lpfId: 109,
+      roomId: 112,
+      micBase: 113,
+      hpf: 85,
+      lpf: 8500,
+      room: 8,
+    ),
+    // Source Audio EQ2
+    ..._eqBands(const [
+      ('Low Shelf', 100, -1.0, 0.70),
+      ('Peak', 240, -1.5, 0.80),
+      ('Peak', 900, 0.7, 0.70),
+      ('Peak', 3200, -1.2, 0.85),
+      ('High Shelf', 7500, -1.0, 0.70),
+    ]),
+    // CE-2 Chorus
+    328: 15,
+    329: 18,
+    330: 36,
+    331: 8,
+    332: 78,
+    333: 58,
+    334: 100,
+    335: 0,
+    // DD-8 Digital Delay
+    273: 100,
+    274: 15,
+    275: 22,
+    276: 65,
+    277: 100,
+    278: 50,
+    279: 27.78,
+    280: 10,
+    281: 5,
+    282: 0,
+    283: 100,
+    // BigSky Hall
+    226: 28,
+    227: 22,
+    228: 35,
+    229: 62,
+    230: 65,
+    231: 85,
+    232: 100,
+  };
+
+  static final Map<int, double> _ambientParameters = {
+    // Diamond Compressor
+    2: 24,
+    3: _rangeValue(500, 80, 1200),
+    4: 38,
+    5: _rangeValue(120, 20, 250),
+    6: _rangeValue(1.0, -12, 12),
+    7: 35,
+    // Twin Reverb
+    11: 20,
+    12: 40,
+    13: 48,
+    14: 46,
+    15: 40,
+    89: 0,
+    16: 70,
+    // Fender Deluxe 1x12
+    ..._cabParameters(
+      hpfId: 108,
+      lpfId: 109,
+      roomId: 112,
+      micBase: 113,
+      hpf: 95,
+      lpf: 7800,
+      room: 12,
+    ),
+    // Source Audio EQ2
+    ..._eqBands(const [
+      ('Low Shelf', 120, -1.5, 0.70),
+      ('Peak', 300, -2.0, 0.80),
+      ('Peak', 1100, 0.7, 0.70),
+      ('Peak', 3000, -1.5, 0.90),
+      ('High Shelf', 6800, -2.0, 0.70),
+    ]),
+    // CE-2 Chorus
+    328: 14,
+    329: 30,
+    330: 40,
+    331: 12,
+    332: 100,
+    333: 58,
+    334: 100,
+    335: 0,
+    // Giga Delay
+    307: 100,
+    308: 6.14,
+    309: 8.23,
+    310: 100,
+    311: 100,
+    312: 10,
+    313: 36,
+    314: 42,
+    315: 25,
+    316: 0,
+    317: 28,
+    318: 65,
+    319: 100,
+    // Cloudburst
+    256: 84,
+    257: 88,
+    258: 90,
+    259: 40,
+    260: 22,
+    261: 62,
+    262: 0,
+    263: 100,
+  };
+
+  static final Map<int, double> _chorusParameters = {
+    // Sentry Gate
+    73: 22,
+    77: 0,
+    74: _rangeValue(450, 10, 2000),
+    72: _rangeValue(-66, -80, 0),
+    75: _rangeValue(60, 0, 500),
+    76: _rangeValue(220, 5, 1500),
+    // Diamond Compressor
+    2: 30,
+    3: _rangeValue(350, 80, 1200),
+    4: 42,
+    5: _rangeValue(100, 20, 250),
+    6: _rangeValue(1.0, -12, 12),
+    7: 25,
+    // Twin Reverb
+    11: 25,
+    12: 42,
+    13: 50,
+    14: 48,
+    15: 44,
+    89: 0,
+    16: 70,
+    // Fender Deluxe 1x12
+    ..._cabParameters(
+      hpfId: 108,
+      lpfId: 109,
+      roomId: 112,
+      micBase: 113,
+      hpf: 85,
+      lpf: 8500,
+      room: 8,
+    ),
+    // Source Audio EQ2
+    ..._eqBands(const [
+      ('Low Shelf', 100, -1.2, 0.70),
+      ('Peak', 280, -1.0, 0.80),
+      ('Peak', 1400, 0.5, 0.70),
+      ('Peak', 3500, -1.5, 0.90),
+      ('High Shelf', 7000, -1.0, 0.70),
+    ]),
+    // CE-2 Chorus
+    328: 20,
+    329: 34,
+    330: 35,
+    331: 10,
+    332: 100,
+    333: 55,
+    334: 100,
+    335: 0,
+    // DD-8 Digital Delay
+    273: 100,
+    274: 16,
+    275: 25,
+    276: 65,
+    277: 100,
+    278: 10,
+    279: 27.78,
+    280: 8,
+    281: 5,
+    282: 0,
+    283: 100,
+    // Empress Plate
+    233: 26,
+    234: 20,
+    235: 60,
+    236: 72,
+    237: 18,
+    238: 10,
+    239: 90,
+    240: 100,
+  };
+
+  static final Map<int, double> _overdriveParameters = {
+    // Decimator Gate
+    1: _rangeValue(-54, -80, 0),
+    85: _rangeValue(1.5, 0.1, 100),
+    86: _rangeValue(80, 0, 500),
+    87: _rangeValue(150, 5, 1000),
+    88: _rangeValue(55, 0, 80),
+    // M76 Compressor
+    46: 18,
+    47: _rangeValue(14, 0.1, 50),
+    48: _rangeValue(140, 10, 500),
+    49: _rangeValue(3.0, 0, 24),
+    50: _rangeValue(120, 20, 300),
+    51: _rangeValue(0.5, -12, 12),
+    // TS808 Drive
+    8: 16,
+    9: 46,
+    10: 72,
+    134: 62,
+    // Matchless DC-30
+    11: 48,
+    12: 42,
+    13: 55,
+    14: 48,
+    15: 42,
+    90: 52,
+    91: 50,
+    16: 68,
+    // Vox AC30 2x12
+    ..._cabParameters(
+      hpfId: 95,
+      lpfId: 96,
+      roomId: 99,
+      micBase: 100,
+      hpf: 90,
+      lpf: 9000,
+      room: 8,
+    ),
+    // Source Audio EQ2
+    ..._eqBands(const [
+      ('Low Shelf', 100, -1.0, 0.70),
+      ('Peak', 250, -2.0, 0.85),
+      ('Peak', 800, 1.0, 0.70),
+      ('Peak', 3200, -1.5, 0.90),
+      ('High Shelf', 6500, -1.5, 0.70),
+    ]),
+    // DD-8 Digital Delay
+    273: 100,
+    274: 18,
+    275: 25,
+    276: 65,
+    277: 100,
+    278: 10,
+    279: 27.78,
+    280: 8,
+    281: 5,
+    282: 0,
+    283: 100,
+    // Empress Plate
+    233: 28,
+    234: 18,
+    235: 60,
+    236: 70,
+    237: 15,
+    238: 8,
+    239: 85,
+    240: 100,
+  };
+
+  static final Map<int, double> _drivePlusParameters = {
+    // NS-2 Gate
+    66: _rangeValue(-48, -80, 0),
+    67: _rangeValue(1.0, 0.1, 100),
+    68: _rangeValue(75, 1, 500),
+    69: _rangeValue(160, 5, 1000),
+    70: _rangeValue(-65, -80, 0),
+    71: _rangeValue(8, 2, 20),
+    // TS808 Drive
+    8: 8,
+    9: 50,
+    10: 78,
+    134: 72,
+    // RAT Distortion
+    145: 32,
+    146: 58,
+    147: 62,
+    148: 0,
+    // AC30 OD
+    11: 48,
+    12: 40,
+    13: 57,
+    14: 48,
+    15: 40,
+    92: 42,
+    93: 60,
+    16: 66,
+    // Marshall 1960 4x12
+    ..._cabParameters(
+      hpfId: 121,
+      lpfId: 122,
+      roomId: 125,
+      micBase: 126,
+      hpf: 95,
+      lpf: 8500,
+      room: 6,
+    ),
+    // Source Audio EQ2
+    ..._eqBands(const [
+      ('Low Shelf', 100, -1.5, 0.70),
+      ('Peak', 300, -2.5, 0.85),
+      ('Peak', 1000, 1.0, 0.70),
+      ('Peak', 3800, -2.0, 0.95),
+      ('High Shelf', 7000, -1.5, 0.70),
+    ]),
+    // Giga Delay
+    307: 100,
+    308: 6.14,
+    309: 8.23,
+    310: 100,
+    311: 100,
+    312: 10,
+    313: 28,
+    314: 32,
+    315: 18,
+    316: 0,
+    317: 35,
+    318: 60,
+    319: 100,
+    // Empress Plate
+    233: 24,
+    234: 15,
+    235: 65,
+    236: 65,
+    237: 12,
+    238: 8,
+    239: 85,
+    240: 100,
+  };
+
+  static final Map<int, double> _leadSoloParameters = {
+    // Sentry Gate
+    73: 35,
+    77: 0,
+    74: _rangeValue(250, 10, 2000),
+    72: _rangeValue(-52, -80, 0),
+    75: _rangeValue(80, 0, 500),
+    76: _rangeValue(240, 5, 1500),
+    // Empress Compressor
+    40: _rangeValue(-22, -36, 0),
+    41: _rangeValue(3, 1.5, 10),
+    42: _rangeValue(18, 0.1, 100),
+    43: _rangeValue(160, 10, 1000),
+    44: _rangeValue(6, 0, 18),
+    45: _rangeValue(2, -12, 18),
+    84: _rangeValue(120, 20, 500),
+    // TS808 Drive
+    8: 9,
+    9: 52,
+    10: 82,
+    134: 70,
+    // SLO-100 Lead
+    11: 55,
+    12: 38,
+    13: 62,
+    14: 50,
+    15: 40,
+    92: 45,
+    94: 72,
+    16: 65,
+    // Marshall 1960 4x12
+    ..._cabParameters(
+      hpfId: 121,
+      lpfId: 122,
+      roomId: 125,
+      micBase: 126,
+      hpf: 95,
+      lpf: 8500,
+      room: 8,
+    ),
+    // Source Audio EQ2
+    ..._eqBands(const [
+      ('Low Shelf', 90, -1.5, 0.70),
+      ('Peak', 250, -2.0, 0.85),
+      ('Peak', 750, 1.5, 0.70),
+      ('Peak', 1600, 1.0, 0.80),
+      ('Peak', 3600, -1.5, 0.90),
+      ('High Shelf', 7000, -1.0, 0.70),
+    ]),
+    // Giga Delay
+    307: 100,
+    308: 6.14,
+    309: 8.23,
+    310: 100,
+    311: 100,
+    312: 50,
+    313: 28,
+    314: 36,
+    315: 22,
+    316: 0,
+    317: 30,
+    318: 65,
+    319: 100,
+    // Empress Plate
+    233: 32,
+    234: 25,
+    235: 58,
+    236: 78,
+    237: 20,
+    238: 10,
+    239: 95,
+    240: 100,
+  };
+
+  /// Places shared blocks in the main row and Path B blocks in the second row
+  /// after the splitter. Path A is the dry main-row signal between them.
+  static List<String?> _parallelChain(
+    List<String> before,
+    List<String> pathB,
+  ) {
     final layout = List<String?>.filled(16, null);
-    for (var i = 0; i < blocks.length && i < layout.length; i++) {
-      layout[i] = blocks[i];
+    for (var i = 0; i < before.length && i < 8; i++) {
+      layout[i] = before[i];
+    }
+    final start = before.length;
+    for (var i = 0; i < pathB.length && start + i < 8; i++) {
+      layout[8 + start + i] = pathB[i];
     }
     return layout;
   }
 
   static TonePreset _builtinPreset(
     String name,
-    List<String> blocks, {
-    bool stereo = false,
+    List<String?> chain, {
+    Map<int, double> parameters = const {},
+    List<double>? mixerLevels,
     List<double>? mixerPans,
+    int splitterColumn = _defaultSplitterColumn,
+    int mixerColumn = _defaultMixerColumn,
+    bool stereo = false,
   }) {
     final now = DateTime(2026);
     final enabled = <String, bool>{
       for (final id in ToneController.nativeBlockIds)
         id: ToneController._defaultEnabledForPresetBlock(id),
     };
-    for (final id in blocks) {
-      if (ToneController.nativeBlockIds.contains(id)) {
+    final chainGate = chain.firstWhere(
+      (id) => id != null && ToneController._gateBlockIds.contains(id),
+      orElse: () => null,
+    );
+    if (chainGate != null) {
+      for (final id in ToneController._gateBlockIds) {
+        enabled[id] = false;
+      }
+    }
+    for (final id in chain) {
+      if (id != null && ToneController.nativeBlockIds.contains(id)) {
         enabled[id] = true;
       }
     }
     return TonePreset(
       name: name,
-      parameters: Map<int, double>.from(ToneController._defaultParameters),
-      enabled: enabled,
+      parameters: {
+        ...ToneController._defaultParameters,
+        ...parameters,
+      },
+      enabled: ToneController._normalizeGateSelection(enabled),
       createdAt: now,
       updatedAt: now,
-      chainLayout: _chain(blocks),
+      chainLayout: chain,
+      mixerLevels: mixerLevels ?? const [50, 50],
       mixerPans: mixerPans ?? const [50, 50],
+      splitterColumn: splitterColumn,
+      mixerColumn: mixerColumn,
       splitterStereo: stereo,
     );
   }
@@ -1003,77 +1525,96 @@ class ToneController extends ChangeNotifier {
   static final Map<String, TonePreset> _builtinPresets = {
     'builtin_clean': _builtinPreset(
       'Clean',
-      const [
-        'compressor',
-        'amp',
-        'cab_chime',
-        'drive_clean_booster',
-        'eq_parametric',
-        'reverb_hall',
-      ],
+      _parallelChain(
+        const ['gate_adaptive', 'compressor', 'amp', 'cab_american', 'eq_parametric'],
+        const ['mod_chorus', 'delay', 'reverb_hall'],
+      ),
+      parameters: _cleanParameters,
+      mixerLevels: [_levelPercent(80), _levelPercent(20)],
+      splitterColumn: 5,
+      mixerColumn: 8,
+      stereo: true,
     ),
     'builtin_overdrive': _builtinPreset(
       'Overdrive',
-      const [
-        'compressor',
-        'amp_edge',
-        'cab_british',
-        'drive',
-        'eq_parametric',
-        'reverb_hall',
-        'delay',
-      ],
+      _parallelChain(
+        const [
+          'gate',
+          'compressor_vca',
+          'drive',
+          'amp_edge',
+          'cab_chime',
+          'eq_parametric',
+        ],
+        const ['delay', 'reverb_plate'],
+      ),
+      parameters: _overdriveParameters,
+      mixerLevels: [_levelPercent(85), _levelPercent(15)],
+      splitterColumn: 6,
+      mixerColumn: 8,
+      stereo: true,
     ),
     'builtin_drive_plus': _builtinPreset(
       'Drive+',
-      const [
-        'compressor',
-        'amp_overdrive',
-        'cab_american',
-        'drive',
-        'eq_parametric',
-        'reverb_hall',
-        'delay',
-      ],
+      _parallelChain(
+        const [
+          'gate_utility',
+          'drive',
+          'drive_rat',
+          'amp_overdrive',
+          'cab_british',
+          'eq_parametric',
+        ],
+        const ['delay_dual', 'reverb_plate'],
+      ),
+      parameters: _drivePlusParameters,
+      mixerLevels: [_levelPercent(88), _levelPercent(12)],
+      splitterColumn: 6,
+      mixerColumn: 8,
+      stereo: true,
     ),
     'builtin_lead_solo': _builtinPreset(
       'Lead Solo',
-      const [
-        'compressor',
-        'amp_lead',
-        'cab_british',
-        'drive',
-        'eq_parametric',
-        'reverb_hall',
-        'delay',
-      ],
+      _parallelChain(
+        const [
+          'gate_adaptive',
+          'compressor_studio',
+          'drive',
+          'amp_lead',
+          'cab_british',
+          'eq_parametric',
+        ],
+        const ['delay_dual', 'reverb_plate'],
+      ),
+      parameters: _leadSoloParameters,
+      mixerLevels: [_levelPercent(80), _levelPercent(20)],
+      splitterColumn: 6,
+      mixerColumn: 8,
+      stereo: true,
     ),
     'builtin_chorus': _builtinPreset(
       'Chorus',
-      const [
-        'compressor',
-        'amp',
-        'cab_chime',
-        'eq_parametric',
-        'mod_chorus',
-        'reverb_hall',
-        'delay',
-      ],
+      _parallelChain(
+        const ['gate_adaptive', 'compressor', 'amp', 'cab_american', 'eq_parametric'],
+        const ['mod_chorus', 'delay', 'reverb_plate'],
+      ),
+      parameters: _chorusParameters,
+      mixerLevels: [_levelPercent(70), _levelPercent(30)],
+      splitterColumn: 5,
+      mixerColumn: 8,
       stereo: true,
-      mixerPans: const [30, 70],
     ),
     'builtin_ambient': _builtinPreset(
       'Ambient',
-      const [
-        'compressor',
-        'amp_edge',
-        'cab_american',
-        'eq_parametric',
-        'reverb_cloud',
-        'delay',
-      ],
+      _parallelChain(
+        const ['compressor', 'amp', 'cab_american', 'eq_parametric'],
+        const ['mod_chorus', 'delay_dual', 'reverb_cloud'],
+      ),
+      parameters: _ambientParameters,
+      mixerLevels: [_levelPercent(65), _levelPercent(35)],
+      splitterColumn: 4,
+      mixerColumn: 7,
       stereo: true,
-      mixerPans: const [25, 75],
     ),
   };
 

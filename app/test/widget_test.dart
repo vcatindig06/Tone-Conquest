@@ -966,23 +966,26 @@ void main() {
 
     expect(controller.currentPresetName, 'Clean');
     expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
-    expect(find.byKey(const ValueKey('routing-wires-branch')), findsNothing);
+    expect(find.byKey(const ValueKey('routing-wires-branch')), findsOneWidget);
     expect(controller.chainLayout.length, 16);
     expect(
-      controller.chainLayout.take(6).toList(),
+      controller.chainLayout.take(5).toList(),
       [
+        'gate_adaptive',
         'compressor',
         'amp',
-        'cab_chime',
-        'drive_clean_booster',
+        'cab_american',
         'eq_parametric',
-        'reverb_hall',
       ],
     );
-    for (var i = 6; i < 16; i++) {
+    for (var i = 5; i < 13; i++) {
       expect(controller.chainLayout[i], isNull, reason: 'slot $i');
     }
-    for (var i = 0; i < 8; i++) {
+    expect(
+      controller.chainLayout.sublist(13),
+      ['mod_chorus', 'delay', 'reverb_hall'],
+    );
+    for (var i = 0; i < 5; i++) {
       expect(
         find.byKey(ValueKey('rig-block-empty-8-$i')),
         findsOneWidget,
