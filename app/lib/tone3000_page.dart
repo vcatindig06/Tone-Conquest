@@ -104,60 +104,38 @@ class _Tone3000PageState extends State<Tone3000Page> {
     }
   }
 
-  Future<void> _runBlobDownload(String url) async {
+  Future<void> _runJavaScript(String script) async {
     try {
-      final escaped = jsonEncode(url);
-      await _controller.runJavaScript('''
-        (function() {
-          var url = $escaped;
-          var blobs = window.__tcBlobs || new Map();
-          var blob = blobs.get(url);
-          if (blob) { window.__tcSendBlob(url.split('/').pop() || 'model.nam', blob); }
-        })();
-      ''');
+      await _controller.runJavaScript(script);
     } catch (_) {
       // Ignore; the page may have already released the blob.
     }
   }
 
-  Future<void> _fetchExternalDownload(String url, String fileName) async {
-    try {
-      final escapedUrl = jsonEncode(url);
-      final escapedName = jsonEncode(fileName);
-      await _controller.runJavaScript('''
-        (async function() {
-          try {
-            var response = await fetch($escapedUrl, { credentials: 'include' });
-            if (!response.ok) throw new Error('Download failed');
-            var blob = await response.blob();
-            window.__tcSendBlob($escapedName, blob);
-          } catch (error) {
-            Tone3000Bridge.postMessage(JSON.stringify({
-              type: 'error',
-              message: 'Download failed: ' + (error && error.message ? error.message : 'unknown error')
-            }));
-          }
-        })();
-      ''');
-    } catch (_) {
-      _showNotice('Download failed.');
-    }
+  Future<void> _runBlobDownload(String url) {
+    return _runJavaScript('''
+      (function() {
+        var blob = window.__tcBlobs && window.__tcBlobs.get(${jsonEncode(url)});
+        if (blob) window.__tcSendBlob('tone3000-model.nam', blob);
+      })();
+    ''');
   }
 
-  String _sanitizeDownloadName(String rawName) {
-    var name = rawName.trim();
-    if (name.isEmpty) name = 'tone3000-model.nam';
-    name = name.replaceAll(RegExp(r'[^A-Za-z0-9._ -]'), '_');
-    final dot = name.lastIndexOf('.');
-    final extension = dot > 0 ? name.substring(dot + 1).toLowerCase() : '';
-    if (extension.isEmpty) {
-      name = '$name.nam';
-    } else if (extension != 'nam' &&
-        extension != 'aidax' &&
-        extension != 'json') {
-      name = '${name.substring(0, dot)}.nam';
-    }
-    return name;
+  Future<void> _fetchExternalDownload(String url, String fileName) {
+    return _runJavaScript('''
+      (async function() {
+        try {
+          var response = await fetch(${jsonEncode(url)}, { credentials: 'include' });
+          if (!response.ok) throw new Error('Download failed');
+          window.__tcSendBlob(${jsonEncode(fileName)}, await response.blob());
+        } catch (error) {
+          window.Tone3000Bridge.postMessage(JSON.stringify({
+            type: 'error',
+            message: 'Download failed: ' + (error && error.message ? error.message : 'unknown error')
+          }));
+        }
+      })();
+    ''');
   }
 
   Future<void> _onBridgeMessage(JavaScriptMessage message) async {
@@ -176,27 +154,21 @@ class _Tone3000PageState extends State<Tone3000Page> {
       );
       return;
     }
+    final id = (data['id'] ?? '').toString();
     if (type == 'start') {
-      final id = (data['id'] ?? '').toString();
-      final name = _sanitizeDownloadName(
-        (data['name'] ?? 'tone3000-model.nam').toString(),
+      _downloads[id] = _PendingDownload(
+        name: (data['name'] ?? 'tone3000-model.nam').toString(),
       );
-      _downloads[id] = _PendingDownload(name: name);
       return;
     }
     if (type == 'chunk') {
-      final id = (data['id'] ?? '').toString();
-      final pending = _downloads[id];
-      if (pending == null) return;
-      pending.base64.write((data['data'] ?? '').toString());
+      _downloads[id]?.base64.write((data['data'] ?? '').toString());
       return;
     }
-    if (type == 'end') {
-      final id = (data['id'] ?? '').toString();
-      final pending = _downloads.remove(id);
-      if (pending == null) return;
-      await _saveDownload(pending);
-    }
+    if (type != 'end') return;
+    final pending = _downloads.remove(id);
+    if (pending == null) return;
+    await _saveDownload(pending);
   }
 
   Future<void> _saveDownload(_PendingDownload pending) async {
@@ -326,24 +298,22 @@ const String _downloadHookScript = r'''
 (function() {
   if (window.__tcDownloadHook) return;
   window.__tcDownloadHook = true;
-  window.__tcBlobs = window.__tcBlobs || new Map();
+  window.__tcBlobs = new Map();
 
   function post(payload) {
     try {
-      if (window.Tone3000Bridge) {
-        window.Tone3000Bridge.postMessage(JSON.stringify(payload));
-      }
+      window.Tone3000Bridge.postMessage(JSON.stringify(payload));
     } catch (error) {}
   }
 
   window.__tcSendBlob = function(name, blob) {
     try {
-      if (!blob) {
+      if (!blob || blob.size === 0) {
         post({ type: 'error', message: 'The download was empty.' });
         return;
       }
-      if (blob.size > 256 * 1024 * 1024) {
-        post({ type: 'error', message: 'The file is larger than the 256 MB limit.' });
+      if (blob.size > 512 * 1024 * 1024) {
+        post({ type: 'error', message: 'The file is larger than the 512 MB limit.' });
         return;
       }
       var reader = new FileReader();
@@ -352,14 +322,13 @@ const String _downloadHookScript = r'''
           var dataUrl = String(reader.result || '');
           var comma = dataUrl.indexOf(',');
           var base64 = comma >= 0 ? dataUrl.slice(comma + 1) : '';
-          var id = String(Date.now()) + '-' + Math.random().toString(36).slice(2);
+          var id = Date.now() + '-' + Math.random().toString(36).slice(2);
           post({ type: 'start', id: id, name: name || 'tone3000-model.nam' });
-          var chunkSize = 256 * 1024;
-          for (var i = 0; i < base64.length; i += chunkSize) {
-            post({ type: 'chunk', id: id, data: base64.slice(i, i + chunkSize) });
+          // Keep each bridge message small so large .nam files arrive intact.
+          for (var i = 0; i < base64.length; i += 256 * 1024) {
+            post({ type: 'chunk', id: id, data: base64.slice(i, i + 256 * 1024) });
           }
           post({ type: 'end', id: id });
-          blobsDelete(name);
         } catch (error) {
           post({ type: 'error', message: 'Could not read the downloaded file.' });
         }
@@ -373,8 +342,6 @@ const String _downloadHookScript = r'''
     }
   };
 
-  function blobsDelete() {}
-
   var originalCreate = URL.createObjectURL.bind(URL);
   URL.createObjectURL = function(object) {
     var url = originalCreate(object);
@@ -386,36 +353,21 @@ const String _downloadHookScript = r'''
     return url;
   };
 
-  function handleAnchor(anchor) {
-    if (!anchor) return false;
-    var href = anchor.href || '';
-    if (href.indexOf('blob:') === 0) {
-      var blob = window.__tcBlobs.get(href);
-      if (blob) {
-        var name = anchor.getAttribute('download') || anchor.download || 'tone3000-model.nam';
-        window.__tcSendBlob(name, blob);
-        return true;
-      }
-    }
-    return false;
-  }
-
-  var originalClick = HTMLAnchorElement.prototype.click;
-  HTMLAnchorElement.prototype.click = function() {
-    if (handleAnchor(this)) return;
-    return originalClick.apply(this, arguments);
-  };
-
+  // Anchor.click() also fires a click event, so this catches user taps and
+  // programmatic download links.
   document.addEventListener('click', function(event) {
-    var target = event.target;
-    var anchor = target && target.closest ? target.closest('a') : null;
+    var anchor = event.target && event.target.closest
+      ? event.target.closest('a')
+      : null;
     if (!anchor) return;
-    var href = anchor.href || '';
-    if (href.indexOf('blob:') === 0 && window.__tcBlobs.get(href)) {
-      event.preventDefault();
-      event.stopPropagation();
-      handleAnchor(anchor);
-    }
+    var blob = window.__tcBlobs.get(anchor.href || '');
+    if (!blob) return;
+    event.preventDefault();
+    event.stopPropagation();
+    window.__tcSendBlob(
+      anchor.getAttribute('download') || anchor.download || 'tone3000-model.nam',
+      blob
+    );
   }, true);
 })();
 ''';

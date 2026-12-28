@@ -3940,6 +3940,119 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     await tester.pumpAndSettle();
     expect(_mockSharedName, 'My Rig');
   });
+
+  testWidgets('parameter cards do not overflow on small screens',
+      (WidgetTester tester) async {
+    for (final size in const <Size>[
+      Size(360, 640),
+      Size(640, 360),
+      Size(800, 480),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final controller = ToneController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(size),
+          home: _SeededRigShell(controller: controller),
+        ),
+      );
+      await tester.pump();
+      final gateBlock = find.byWidgetPredicate(
+        (widget) =>
+            widget.key is ValueKey<String> &&
+            (widget.key as ValueKey<String>).value.startsWith('rig-block-gate-'),
+      );
+      expect(gateBlock, findsOneWidget, reason: 'Gate block at $size');
+      await tester.tap(gateBlock);
+      await tester.pumpAndSettle();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Parameter panel at $size',
+      );
+
+      final cards = find.byWidgetPredicate(
+        (widget) =>
+            widget.key is ValueKey<String> &&
+            (widget.key as ValueKey<String>).value.startsWith('rig-parameter-'),
+      );
+      expect(cards, findsWidgets, reason: 'Parameter cards at $size');
+      for (final element in cards.evaluate()) {
+        final rect = tester.getRect(find.byWidget(element.widget));
+        expect(rect.top, greaterThanOrEqualTo(0), reason: 'Card at $size');
+        expect(
+          rect.bottom,
+          lessThanOrEqualTo(size.height),
+          reason: 'Card at $size',
+        );
+      }
+    }
+  });
+
+  testWidgets('scene color dialog fits small screens without overflow',
+      (WidgetTester tester) async {
+    for (final size in const <Size>[
+      Size(360, 640),
+      Size(640, 360),
+      Size(800, 480),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final controller = ToneController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(size),
+          home: _SeededRigShell(controller: controller),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('rig-mode-scene')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('scene-palette-button')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Scene color dialog at $size',
+      );
+      expect(find.text('Scene color palette'), findsOneWidget);
+
+      for (final key in const <String>[
+        'scene-color-wheel',
+        'scene-color-custom',
+        'scene-color-preview',
+      ]) {
+        final finder = find.byKey(ValueKey(key));
+        expect(finder, findsOneWidget, reason: '$key at $size');
+        final rect = tester.getRect(finder);
+        expect(rect.top, greaterThanOrEqualTo(0), reason: '$key at $size');
+        expect(
+          rect.bottom,
+          lessThanOrEqualTo(size.height),
+          reason: '$key at $size',
+        );
+      }
+      final quickPicks = find.text('QUICK PICKS');
+      expect(quickPicks, findsOneWidget, reason: 'Quick picks at $size');
+      expect(
+        tester.getRect(quickPicks).bottom,
+        lessThanOrEqualTo(size.height),
+        reason: 'Quick picks at $size',
+      );
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+    }
+  });
 }
 
 class _TestApp extends StatefulWidget {
