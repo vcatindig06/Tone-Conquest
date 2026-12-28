@@ -405,6 +405,19 @@ class EngineChannel {
     return _channel.invokeMethod<String>('selectNamModel');
   }
 
+  /// Saves a NAM capture downloaded from TONE3000 into the local library.
+  static Future<String?> saveNamModel(String name, Uint8List bytes) {
+    return _channel.invokeMethod<String>('saveNamModel', {
+      'name': name,
+      'bytes': bytes,
+    });
+  }
+
+  /// Opens the Android document picker for a TONE3000 upload.
+  static Future<String?> pickUploadFile() {
+    return _channel.invokeMethod<String>('pickUploadFile');
+  }
+
   static Future<List<NamModelSummary>> listNamModels() async {
     final raw = await _channel.invokeMethod<List<dynamic>>('listNamModels') ??
         const <dynamic>[];

@@ -15,6 +15,7 @@ import 'engine.dart';
 import 'name_prompt_dialog.dart';
 import 'presets.dart';
 import 'tone_knob.dart';
+import 'tone3000_page.dart';
 
 const Color _slate0 = Color(0xFF0B1320);
 const Color _slate1 = Color(0xFF1E293B);
@@ -973,6 +974,49 @@ class CommunityScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.language_rounded, color: _cyan),
+                          SizedBox(width: ToneSpacing.dense),
+                          Text(
+                            'TONE3000',
+                            style: TextStyle(
+                              color: _white,
+                              fontSize: ToneTypeScale.titleEmphasis,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: ToneSpacing.tight),
+                      const Text(
+                        'Browse the TONE3000 website inside the app. Sign in, download NAM captures into your library, and upload your own captures and tones.',
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.body),
+                      ),
+                      const SizedBox(height: ToneSpacing.md),
+                      FilledButton.icon(
+                        key: const ValueKey('community-open-tone3000'),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => Tone3000Page(
+                              onLibraryChanged: controller.refreshNamModels,
+                            ),
+                          ),
+                        ),
+                        icon: const Icon(Icons.open_in_new_rounded),
+                        label: const Text('Open TONE3000'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: ToneSpacing.cardInset),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(ToneSpacing.cardInset),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       const Text(
                         'Preset exchange',
                         style: TextStyle(
@@ -1230,6 +1274,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('NAM model details'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -4569,11 +4614,22 @@ class _InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: Text(label, style: const TextStyle(color: _slate2))),
-        Flexible(
+        Expanded(
+          flex: 2,
+          child: Text(
+            label,
+            style: const TextStyle(color: _slate2),
+          ),
+        ),
+        const SizedBox(width: ToneSpacing.inline),
+        Expanded(
+          flex: 3,
           child: Text(
             value,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.end,
             style: const TextStyle(color: _white, fontWeight: FontWeight.w600),
           ),

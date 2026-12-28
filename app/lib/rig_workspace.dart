@@ -580,7 +580,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       final prefs = await SharedPreferences.getInstance();
       final value = prefs.getDouble('rig_params_height');
       if (value != null && mounted) {
-        setState(() => _paramsHeight = value.clamp(0.18, 0.72));
+        setState(() => _paramsHeight = value.clamp(0.30, 0.72));
       }
     } catch (_) {
       // Ignore missing plugin in tests.
@@ -1701,11 +1701,11 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                 (selected?.id.startsWith('cab_') ?? false) ||
                 selected?.id == 'nam_amp';
             final parameterHeight = needsRoomyParameters
-                ? (constraints.maxHeight * math.max(_paramsHeight, 0.46))
-                    .clamp(210.0, 480.0)
+                ? (constraints.maxHeight * math.max(_paramsHeight, 0.50))
+                    .clamp(224.0, 480.0)
                     .toDouble()
                 : (constraints.maxHeight * _paramsHeight)
-                    .clamp(132.0, 420.0)
+                    .clamp(176.0, 420.0)
                     .toDouble();
             final sceneLetter = String.fromCharCode(65 + _activeScene);
             final selectedBank = switch (widget.mode) {
@@ -1839,10 +1839,10 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
             if (compactLandscape) {
               final overlayHeight = (constraints.maxHeight *
-                      (needsRoomyParameters ? 0.68 : 0.60))
+                      (needsRoomyParameters ? 0.70 : 0.64))
                   .clamp(
-                    needsRoomyParameters ? 232.0 : 200.0,
-                    needsRoomyParameters ? 320.0 : 246.0,
+                    needsRoomyParameters ? 248.0 : 232.0,
+                    needsRoomyParameters ? 330.0 : 272.0,
                   )
                   .toDouble();
               return Stack(
@@ -1924,7 +1924,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                                     setState(() {
                                       _paramsHeight = (_paramsHeight -
                                               details.delta.dy / constraints.maxHeight)
-                                          .clamp(0.18, 0.72);
+                                          .clamp(0.30, 0.72);
                                     });
                                     _saveParamsHeight();
                                   },
@@ -2339,51 +2339,6 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                     ),
                   ),
                   const SizedBox(height: ToneSpacing.dense),
-                  if (_family == 'NAM')
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: ToneSpacing.dense),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: FilledButton.tonalIcon(
-                          key: const ValueKey('fx-chooser-upload-nam'),
-                          onPressed: () async {
-                            final uploaded =
-                                await widget.controller.selectNamModel();
-                            if (uploaded) {
-                              await widget.controller.refreshNamModels();
-                            }
-                            if (!context.mounted) return;
-                            if (!uploaded) {
-                              final error = widget.controller.namModelError;
-                              if (error != null && error.isNotEmpty) {
-                                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                                  SnackBar(
-                                    content: Text(error),
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
-                              }
-                              return;
-                            }
-                            NamModelSummary? selected;
-                            for (final model in widget.controller.namModels) {
-                              if (model.selected ||
-                                  model.name == widget.controller.namModelName) {
-                                selected = model;
-                                break;
-                              }
-                            }
-                            Navigator.of(context).pop(
-                              selected == null
-                                  ? _namAmpBlock
-                                  : _namCaptureBlock(selected),
-                            );
-                          },
-                          icon: const Icon(Icons.file_upload_outlined, size: 17),
-                          label: const Text('Upload NAM'),
-                        ),
-                      ),
-                    ),
                   Expanded(
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3130,7 +3085,9 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                             scrollDirection: Axis.horizontal,
                             child: SizedBox(
                               width: contentWidth,
+                              height: constraints.maxHeight,
                               child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   for (var index = 0; index < pageIds.length; index++)
                                     Expanded(child: parameterControl(index)),
@@ -3463,7 +3420,7 @@ class _BottomParameter extends StatelessWidget {
       mainAxisSize: MainAxisSize.max,
       children: [
         // Hierarchy: parameter name, then value and unit, then slider/buttons.
-        // The name scales down instead of clipping long labels.
+        // Rows have fixed heights so every parameter card stays balanced.
         SizedBox(
           height: 14,
           child: FittedBox(
@@ -3482,7 +3439,9 @@ class _BottomParameter extends StatelessWidget {
           ),
         ),
         const SizedBox(height: ToneSpacing.micro),
-        if (!hasChoice) ...[
+        if (hasChoice)
+          const SizedBox(height: 22)
+        else ...[
           SizedBox(
             height: 18,
             child: FittedBox(
@@ -3500,8 +3459,7 @@ class _BottomParameter extends StatelessWidget {
             ),
           ),
           const SizedBox(height: ToneSpacing.tight),
-        ] else
-          const SizedBox(height: ToneSpacing.xs),
+        ],
         Expanded(
           child: _eqBandTypeIds.contains(id)
               ? Center(child: _EqBandTypeSelector(value: value, onChanged: onChanged))
@@ -4828,7 +4786,7 @@ class _KnobParameterState extends State<_KnobParameter> {
           final inset = widget.compact ? 2.0 : 5.0;
           final diameter = math.max(
             30.0,
-            math.min(width, height) - inset,
+            math.min(84.0, math.min(width, height) - inset),
           );
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -5506,158 +5464,198 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
           builder: (context, setDialogState) {
             final customColor =
                 HSVColor.fromAHSV(1, hue, saturation, brightness).toColor();
-            return AlertDialog(
-              scrollable: true,
-              backgroundColor: const Color(0xFF171717),
-              title: const Text(
-                'Scene color palette',
-                style: TextStyle(
-                  color: _rigText,
-                  fontSize: ToneTypeScale.titleEmphasis,
-                  fontWeight: FontWeight.w700,
-                ),
+            final compactActionStyle = TextButton.styleFrom(
+              minimumSize: const Size(0, 30),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+            );
+            return Dialog(
+              backgroundColor: Colors.transparent,
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: ToneSpacing.md,
+                vertical: ToneSpacing.dense,
               ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'COLOR WHEEL',
-                      style: TextStyle(
-                        color: _rigMuted,
-                        fontSize: ToneTypeScale.caption,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final dialogWidth = math.min(700.0, constraints.maxWidth);
+                  // Reserve space for the title, description, controls, quick
+                  // picks and padding so the whole dialog fits without scrolling.
+                  final wheelSize = math
+                      .min(dialogWidth * 0.30, constraints.maxHeight - 196.0)
+                      .clamp(76.0, 168.0)
+                      .toDouble();
+                  return Center(
+                    child: Container(
+                      width: dialogWidth,
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF171717),
+                        borderRadius: BorderRadius.circular(ToneRadii.expanded),
+                        border: Border.all(color: const Color(0x24FFFFFF)),
                       ),
-                    ),
-                    const SizedBox(height: ToneSpacing.xs),
-                    Center(
-                      child: _SceneColorWheel(
-                        key: const ValueKey('scene-color-wheel'),
-                        size: 210,
-                        hue: hue,
-                        saturation: saturation,
-                        value: brightness,
-                        onChanged: (nextHue, nextSaturation) {
-                          setDialogState(() {
-                            hue = nextHue;
-                            saturation = nextSaturation;
-                          });
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: ToneSpacing.xs),
-                    Text(
-                      'Drag the wheel for hue and saturation. Use the knob for brightness to reach every color, white, grey, and black.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: _rigMuted,
-                        fontSize: ToneTypeScale.caption,
-                      ),
-                    ),
-                    const SizedBox(height: ToneSpacing.xs),
-                    Row(
-                      children: [
-                        Container(
-                          key: const ValueKey('scene-color-preview'),
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: customColor,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white70),
-                          ),
-                        ),
-                        const SizedBox(width: ToneSpacing.xs),
-                        SizedBox(
-                          width: 48,
-                          height: 48,
-                          child: ToneKnob(
-                            key: const ValueKey('scene-color-value'),
-                            value: brightness * 100,
-                            min: 0,
-                            max: 100,
-                            color: customColor,
-                            label: 'Brightness',
-                            semanticValue: '${(brightness * 100).round()}%',
-                            onChanged: (value) => setDialogState(
-                              () => brightness = value / 100,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: ToneSpacing.xs),
-                        FilledButton(
-                          key: const ValueKey('scene-color-custom'),
-                          onPressed: () => Navigator.of(dialogContext)
-                              .pop(customColor.toARGB32()),
-                          child: const Text('Use'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: ToneSpacing.sm),
-                    const Text(
-                      'QUICK PICKS',
-                      style: TextStyle(
-                        color: _rigMuted,
-                        fontSize: ToneTypeScale.caption,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    const SizedBox(height: ToneSpacing.xs),
-                    Wrap(
-                      spacing: ToneSpacing.tight,
-                      runSpacing: ToneSpacing.tight,
-                      children: [
-                        for (final value in _sceneColors)
-                          GestureDetector(
-                            key: ValueKey('scene-color-$value'),
-                            onTap: () => Navigator.of(dialogContext).pop(value),
-                            child: Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                color: Color(value),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: current.color == value
-                                      ? Colors.white
-                                      : Colors.white30,
-                                  width: current.color == value ? 3 : 1,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'Scene color palette',
+                                  style: TextStyle(
+                                    color: _rigText,
+                                    fontSize: ToneTypeScale.title,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
-                              child: current.color == value
-                                  ? Icon(
-                                      Icons.check_rounded,
-                                      color:
-                                          ThemeData.estimateBrightnessForColor(
-                                                    Color(value),
-                                                  ) ==
-                                                  Brightness.dark
-                                              ? Colors.white
-                                              : Colors.black,
-                                      size: 17,
-                                    )
-                                  : null,
+                              TextButton(
+                                key: const ValueKey('scene-color-default'),
+                                style: compactActionStyle,
+                                onPressed: () =>
+                                    Navigator.of(dialogContext).pop(-1),
+                                child: const Text('Default'),
+                              ),
+                              TextButton(
+                                style: compactActionStyle,
+                                onPressed: () =>
+                                    Navigator.of(dialogContext).pop(),
+                                child: const Text('Cancel'),
+                              ),
+                            ],
+                          ),
+                          Center(
+                            child: _SceneColorWheel(
+                              key: const ValueKey('scene-color-wheel'),
+                              size: wheelSize,
+                              hue: hue,
+                              saturation: saturation,
+                              value: brightness,
+                              onChanged: (nextHue, nextSaturation) {
+                                setDialogState(() {
+                                  hue = nextHue;
+                                  saturation = nextSaturation;
+                                });
+                              },
                             ),
                           ),
-                      ],
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Drag the wheel for hue and saturation. Use the knob for brightness.',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: _rigMuted,
+                              fontSize: ToneTypeScale.caption,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                key: const ValueKey('scene-color-preview'),
+                                width: 28,
+                                height: 28,
+                                decoration: BoxDecoration(
+                                  color: customColor,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white70),
+                                ),
+                              ),
+                              const SizedBox(width: ToneSpacing.xs),
+                              SizedBox(
+                                width: 42,
+                                height: 42,
+                                child: ToneKnob(
+                                  key: const ValueKey('scene-color-value'),
+                                  value: brightness * 100,
+                                  min: 0,
+                                  max: 100,
+                                  color: customColor,
+                                  label: 'Brightness',
+                                  semanticValue:
+                                      '${(brightness * 100).round()}%',
+                                  compact: true,
+                                  onChanged: (value) => setDialogState(
+                                    () => brightness = value / 100,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: ToneSpacing.sm),
+                              FilledButton(
+                                key: const ValueKey('scene-color-custom'),
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(0, 34),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                  ),
+                                ),
+                                onPressed: () => Navigator.of(dialogContext)
+                                    .pop(customColor.toARGB32()),
+                                child: const Text('Use'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'QUICK PICKS',
+                            style: TextStyle(
+                              color: _rigMuted,
+                              fontSize: ToneTypeScale.caption,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 3,
+                            runSpacing: 4,
+                            children: [
+                              for (final value in _sceneColors)
+                                GestureDetector(
+                                  key: ValueKey('scene-color-$value'),
+                                  onTap: () =>
+                                      Navigator.of(dialogContext).pop(value),
+                                  child: Container(
+                                    width: 24,
+                                    height: 24,
+                                    decoration: BoxDecoration(
+                                      color: Color(value),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: current.color == value
+                                            ? Colors.white
+                                            : Colors.white30,
+                                        width:
+                                            current.color == value ? 2.5 : 1,
+                                      ),
+                                    ),
+                                    child: current.color == value
+                                        ? Icon(
+                                            Icons.check_rounded,
+                                            color: ThemeData
+                                                        .estimateBrightnessForColor(
+                                                      Color(value),
+                                                    ) ==
+                                                    Brightness.dark
+                                                ? Colors.white
+                                                : Colors.black,
+                                            size: 15,
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
-              actions: [
-                TextButton(
-                  key: const ValueKey('scene-color-default'),
-                  onPressed: () => Navigator.of(dialogContext).pop(-1),
-                  child: const Text('Default'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Cancel'),
-                ),
-              ],
             );
           },
         );

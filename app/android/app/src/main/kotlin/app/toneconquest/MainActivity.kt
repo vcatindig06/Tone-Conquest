@@ -46,6 +46,7 @@ class MainActivity : FlutterActivity() {
     private var pendingExportFile: File? = null
     private var pendingDocumentImport = false
     private var pendingNamResult: MethodChannel.Result? = null
+    private var pendingUploadResult: MethodChannel.Result? = null
     private var pendingIrResult: MethodChannel.Result? = null
     private var pendingBackingResult: MethodChannel.Result? = null
     private var activeRecordingPath: String? = null
@@ -248,6 +249,12 @@ class MainActivity : FlutterActivity() {
                             )
                         }
                         "selectNamModel" -> launchNamModelImport(result)
+                        "saveNamModel" -> saveDownloadedNamModel(
+                            call.argument<String>("name"),
+                            call.argument<ByteArray>("bytes"),
+                            result,
+                        )
+                        "pickUploadFile" -> launchUploadFilePicker(result)
                         "listNamModels" -> result.success(listNamModels())
                         "probeNamModel" -> probeNamModelById(call.argument<String>("id"), result)
                         "loadNamModel" -> loadNamModelById(call.argument<String>("id"), result)
@@ -1052,6 +1059,74 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun launchUploadFilePicker(result: MethodChannel.Result) {
+        require(pendingUploadResult == null) { "A file selection is already open" }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        pendingUploadResult = result
+        startActivityForResult(intent, REQUEST_PICK_UPLOAD)
+    }
+
+    private fun saveDownloadedNamModel(
+        name: String?,
+        bytes: ByteArray?,
+        result: MethodChannel.Result,
+    ) {
+        if (bytes == null || bytes.isEmpty()) {
+            result.error("nam_download_empty", "The downloaded file was empty.", null)
+            return
+        }
+        if (bytes.size.toLong() > MAX_NAM_MODEL_BYTES) {
+            result.error("nam_download_too_large", "The downloaded file exceeds the 512 MB limit.", null)
+            return
+        }
+        val rawName = name?.trim().orEmpty().ifBlank { "tone3000-model.nam" }
+        val dot = rawName.lastIndexOf('.')
+        val extension = if (dot > 0) {
+            rawName.substring(dot + 1).lowercase(Locale.ROOT)
+        } else {
+            "nam"
+        }
+        if (!actualAmpModelExtensions.contains(extension)) {
+            result.error("nam_download_invalid", "The downloaded file is not a NAM capture.", null)
+            return
+        }
+        namModelExecutor.execute {
+            var temporary: File? = null
+            var target: File? = null
+            try {
+                val stem = (if (dot > 0) rawName.substring(0, dot) else rawName)
+                    .replace(Regex("[^A-Za-z0-9._ -]"), "_")
+                    .take(80)
+                    .ifBlank { "tone3000-model" }
+                val safeName = "$stem.$extension"
+                val directory = namModelsDirectory()
+                target = File(directory, "${UUID.randomUUID()}-$safeName")
+                temporary = File(directory, target.name + ".tmp")
+                temporary.outputStream().buffered().use { it.write(bytes) }
+                if (!temporary.renameTo(target)) {
+                    temporary.copyTo(target, overwrite = true)
+                    temporary.delete()
+                }
+                temporary = null
+                runOnUiThread { result.success(safeName) }
+            } catch (error: Throwable) {
+                temporary?.delete()
+                target?.delete()
+                runOnUiThread {
+                    result.error(
+                        "nam_download_save_failed",
+                        error.message ?: "Could not save the NAM download.",
+                        null,
+                    )
+                }
+            }
+        }
+    }
+
     private fun launchNamModelImport(result: MethodChannel.Result) {
         require(pendingNamResult == null) { "A NAM model selection is already open" }
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -1436,6 +1511,17 @@ class MainActivity : FlutterActivity() {
             importBackingTrack(uri, result)
             return
         }
+        if (requestCode == REQUEST_PICK_UPLOAD) {
+            val result = pendingUploadResult ?: return
+            pendingUploadResult = null
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                result.success(null)
+                return
+            }
+            result.success(uri.toString())
+            return
+        }
         if (requestCode != REQUEST_IMPORT_PRESET &&
             requestCode != REQUEST_EXPORT_PRESET &&
             requestCode != REQUEST_EXPORT_FILE
@@ -1538,6 +1624,7 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_IMPORT_IR = 4005
         const val REQUEST_IMPORT_BACKING = 4006
         const val REQUEST_EXPORT_FILE = 4007
+        const val REQUEST_PICK_UPLOAD = 4008
         val actualAmpModelExtensions = setOf("nam", "aidax", "json")
         const val MAX_NAM_MODEL_BYTES = 512L * 1024L * 1024L
         const val MAX_BACKING_TRACK_BYTES = 256L * 1024L * 1024L
