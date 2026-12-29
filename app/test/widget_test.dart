@@ -470,6 +470,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     for (final size in const [
+      Size(360, 640),
       Size(640, 360),
       Size(800, 360),
       Size(915, 412),
@@ -482,6 +483,113 @@ void main() {
       expect(find.text('Connect guitar'), findsOneWidget);
       expect(find.text('Open Rig without connecting'), findsOneWidget);
     }
+  });
+
+  testWidgets('startup has accessible status, targets, features and refresh action',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1100, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const _TestApp());
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('startup-connection-card')), findsOneWidget);
+    expect(find.byKey(const ValueKey('startup-audio-status')), findsOneWidget);
+    expect(find.byKey(const ValueKey('startup-audio-status-detail')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Audio status:')), findsOneWidget);
+    expect(find.text('No account needed'), findsOneWidget);
+    expect(find.text('Works offline'), findsOneWidget);
+    expect(find.textContaining('Backing track'), findsOneWidget);
+
+    for (final key in const [
+      'startup-connect-button',
+      'startup-open-rig-button',
+      'startup-refresh-button',
+    ]) {
+      final finder = find.byKey(ValueKey(key));
+      expect(finder, findsOneWidget, reason: key);
+      final size = tester.getSize(finder);
+      expect(size.width, greaterThanOrEqualTo(44), reason: '$key width');
+      expect(size.height, greaterThanOrEqualTo(44), reason: '$key height');
+    }
+
+    await tester.tap(find.byKey(const ValueKey('startup-refresh-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Audio status refreshed.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('startup shows a collapsible first-time setup guide without blocking Open Rig',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(1100, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const _TestApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('startup-setup-guide')), findsOneWidget);
+    expect(find.text('First-time setup'), findsOneWidget);
+    for (var i = 1; i <= 3; i++) {
+      expect(find.byKey(ValueKey('startup-guide-step-$i')), findsOneWidget);
+    }
+    expect(find.textContaining('USB audio interface'), findsWidgets);
+    expect(find.textContaining('Settings → Audio connection'), findsOneWidget);
+    expect(find.textContaining('Open Rig without connecting'), findsWidgets);
+    expect(find.byKey(const ValueKey('startup-connect-button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('startup-open-rig-button')), findsOneWidget);
+
+    final toggle = find.byKey(const ValueKey('startup-guide-toggle'));
+    expect(tester.getSize(toggle).height, greaterThanOrEqualTo(44));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('startup-guide-step-1')), findsNothing);
+    expect(find.text('Show'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('tone_conquest_startup_guide_hidden'), isTrue);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('startup-guide-step-1')), findsOneWidget);
+    expect(prefs.getBool('tone_conquest_startup_guide_hidden'), isFalse);
+
+    // The direct Open Rig action still works while the guide is visible.
+    await tester.tap(find.byKey(const ValueKey('startup-open-rig-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
+  });
+
+  testWidgets('startup setup guide shortcut opens Settings audio connection',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(1100, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const _TestApp());
+    await tester.pumpAndSettle();
+
+    final shortcut = find.byKey(const ValueKey('startup-open-audio-settings'));
+    expect(shortcut, findsOneWidget);
+    expect(find.text('Open Settings audio connection'), findsOneWidget);
+    expect(tester.getSize(shortcut).height, greaterThanOrEqualTo(44));
+
+    await tester.tap(shortcut);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byKey(const ValueKey('routing-wires')), findsNothing);
+    expect(find.byKey(const ValueKey('audio-input-device')), findsOneWidget);
+    expect(find.byKey(const ValueKey('audio-output-device')), findsOneWidget);
+    expect(find.text('Audio connection'), findsOneWidget);
+    expect(find.text('Guitar input'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('user can open the rig without authentication or an interface',

@@ -229,10 +229,36 @@ class StartupScreen extends StatefulWidget {
 }
 
 class _StartupScreenState extends State<StartupScreen> {
+  static const String _guideHiddenPrefsKey = 'tone_conquest_startup_guide_hidden';
+  bool _guideExpanded = true;
+
   @override
   void initState() {
     super.initState();
     widget.controller.refreshStatus();
+    _loadGuidePreference();
+  }
+
+  Future<void> _loadGuidePreference() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final hidden = prefs.getBool(_guideHiddenPrefsKey) ?? false;
+      if (!mounted || !hidden) return;
+      setState(() => _guideExpanded = false);
+    } catch (_) {
+      // Keep the guide visible when preferences are unavailable.
+    }
+  }
+
+  Future<void> _toggleGuide() async {
+    final next = !_guideExpanded;
+    setState(() => _guideExpanded = next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_guideHiddenPrefsKey, !next);
+    } catch (_) {
+      // The toggle still works for this session.
+    }
   }
 
   Future<void> _connect() async {
@@ -253,147 +279,614 @@ class _StartupScreenState extends State<StartupScreen> {
     );
   }
 
+  void _openAudioSettings() {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => ToneConquestShell(
+          controller: widget.controller,
+          initialTabIndex: 3,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _refreshAudio() async {
+    widget.controller.markAudioSearching();
+    await widget.controller.refreshStatus();
+    await EngineChannel.refreshAudioDevices();
+    await widget.controller.refreshAudioDevices();
+    if (!mounted) return;
+    _showNotice(context, 'Audio status refreshed.');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final tight = constraints.maxHeight < 420;
-            final compact = constraints.maxHeight < 680;
-            final verticalPadding = tight ? 8.0 : ToneSpacing.md;
-            final markSize = tight ? 54.0 : (compact ? 68.0 : 84.0);
-            final headingSize = tight ? 23.0 : (compact ? 25.0 : ToneTypeScale.display);
-            final statusSize = tight ? ToneTypeScale.caption : ToneTypeScale.body;
-            final buttonHeight = tight ? 42.0 : 48.0;
-            final logoGap = tight ? 8.0 : (compact ? 12.0 : ToneSpacing.wide);
-            final sectionGap = tight ? 6.0 : (compact ? 8.0 : ToneSpacing.sm);
-            return SingleChildScrollView(
-              padding: EdgeInsets.symmetric(
-                horizontal: ToneSpacing.md,
-                vertical: verticalPadding,
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: math.max(0, constraints.maxHeight - verticalPadding * 2),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF0B1320), Color(0xFF101D2D)],
+          ),
+        ),
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final tight = constraints.maxHeight < 420;
+              final compact = constraints.maxHeight < 680;
+              final wide = constraints.maxWidth >= 820 && constraints.maxHeight >= 400;
+              final verticalPadding = tight ? 8.0 : ToneSpacing.md;
+              return SingleChildScrollView(
+                padding: EdgeInsets.symmetric(
+                  horizontal: ToneSpacing.md,
+                  vertical: verticalPadding,
                 ),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 540),
-                    child: AnimatedBuilder(
-                      animation: widget.controller,
-                      builder: (context, _) {
-                        final status = widget.controller.status;
-                        final connected = status?.audioOpen == true;
-                        final hasInput = (status?.inputChannels ?? 0) > 0;
-
-                        return Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ToneConquestBrandLockup(
-                              markSize: markSize,
-                              vertical: true,
-                              showTagline: true,
-                            ),
-                            SizedBox(height: logoGap),
-                            Text(
-                              'Connect your guitar',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: _white,
-                                fontSize: headingSize,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.6,
-                                height: 1.1,
-                              ),
-                            ),
-                            SizedBox(height: sectionGap),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: math.max(0, constraints.maxHeight - verticalPadding * 2),
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: wide ? 940 : 540),
+                      child: AnimatedBuilder(
+                        animation: widget.controller,
+                        builder: (context, _) {
+                          final status = widget.controller.status;
+                          final connected = status?.audioOpen == true;
+                          final hasInput = (status?.inputChannels ?? 0) > 0;
+                          final info = _audioStatusInfo(status, connected, hasInput);
+                          if (wide) {
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: connected ? _teal : _slate2,
+                                Expanded(
+                                  flex: 5,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      ToneConquestBrandLockup(
+                                        markSize: tight ? 54 : (compact ? 64 : 78),
+                                        vertical: false,
+                                        showTagline: true,
+                                      ),
+                                      SizedBox(height: tight ? 10 : 18),
+                                      _StartupHeading(
+                                        size: tight ? 23 : (compact ? 26 : ToneTypeScale.display),
+                                        align: TextAlign.start,
+                                      ),
+                                      SizedBox(height: tight ? 6 : 8),
+                                      Text(
+                                        'Plug in a USB audio interface, or open the rig and play with the screen controls.',
+                                        style: TextStyle(
+                                          color: _slate2,
+                                          fontSize: tight ? ToneTypeScale.caption : ToneTypeScale.body,
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                      SizedBox(height: tight ? 8 : 12),
+                                      _StartupSetupGuide(
+                                        expanded: _guideExpanded,
+                                        onToggle: _toggleGuide,
+                                        onOpenAudioSettings: _openAudioSettings,
+                                      ),
+                                      if (!tight) ...[
+                                        const SizedBox(height: 12),
+                                        const _StartupFeatures(),
+                                      ],
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(width: ToneSpacing.inline),
-                                Flexible(
-                                  child: Text(
-                                    status == null
-                                        ? 'Checking audio connection'
-                                        : !status.available
-                                            ? 'Audio engine unavailable'
-                                            : connected && hasInput
-                                                ? '${status.deviceName} · guitar input ready'
-                                                : connected
-                                                    ? '${status.deviceName} · no guitar input found'
-                                                    : 'Waiting for an audio interface',
-                                    textAlign: TextAlign.center,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: _slate2, fontSize: statusSize),
+                                SizedBox(width: tight ? 16 : 28),
+                                Expanded(
+                                  flex: 4,
+                                  child: _StartupConnectionCard(
+                                    tight: tight,
+                                    connected: connected,
+                                    busy: widget.controller.busy,
+                                    info: info,
+                                    onPrimary: connected ? _openRig : _connect,
+                                    onSecondary: _openRig,
+                                    onRefresh: widget.controller.busy ? null : _refreshAudio,
+                                    primaryFullWidth: true,
                                   ),
                                 ),
                               ],
-                            ),
-                            SizedBox(height: compact ? sectionGap : ToneSpacing.sm),
-                            SizedBox(
-                              width: 250,
-                              height: buttonHeight,
-                              child: FilledButton.icon(
-                                onPressed: widget.controller.busy
-                                    ? null
-                                    : connected
-                                        ? _openRig
-                                        : _connect,
-                                icon: widget.controller.busy
-                                    ? const SizedBox(
-                                        width: ToneControlMetrics.compactProgressIndicator,
-                                        height: ToneControlMetrics.compactProgressIndicator,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: _slate0,
-                                        ),
-                                      )
-                                    : Icon(connected ? Icons.arrow_forward_rounded : Icons.cable_rounded),
-                                label: Text(
-                                  widget.controller.busy
-                                      ? 'Connecting…'
-                                      : connected
-                                          ? 'Open Rig'
-                                          : 'Connect guitar',
-                                ),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: _cyan,
-                                  foregroundColor: _slate0,
-                                  padding: EdgeInsets.zero,
-                                  textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                            );
+                          }
+                          final markSize = tight ? 54.0 : (compact ? 68.0 : 84.0);
+                          final logoGap = tight ? 8.0 : (compact ? 12.0 : ToneSpacing.wide);
+                          final sectionGap = tight ? 6.0 : (compact ? 8.0 : ToneSpacing.sm);
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ToneConquestBrandLockup(
+                                markSize: markSize,
+                                vertical: true,
+                                showTagline: true,
+                              ),
+                              SizedBox(height: logoGap),
+                              _StartupHeading(
+                                size: tight ? 23 : (compact ? 25 : ToneTypeScale.display),
+                                align: TextAlign.center,
+                              ),
+                              SizedBox(height: sectionGap),
+                              _StartupConnectionCard(
+                                tight: tight,
+                                connected: connected,
+                                busy: widget.controller.busy,
+                                info: info,
+                                onPrimary: connected ? _openRig : _connect,
+                                onSecondary: _openRig,
+                                onRefresh: widget.controller.busy ? null : _refreshAudio,
+                                primaryFullWidth: false,
+                              ),
+                              SizedBox(height: tight ? 8 : 12),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 460),
+                                child: _StartupSetupGuide(
+                                  expanded: _guideExpanded,
+                                  onToggle: _toggleGuide,
+                                  onOpenAudioSettings: _openAudioSettings,
                                 ),
                               ),
+                              if (!tight && !compact) ...[
+                                const SizedBox(height: 12),
+                                const _StartupFeatures(),
+                              ],
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  ({String title, String detail, IconData icon, Color color}) _audioStatusInfo(
+    EngineStatus? status,
+    bool connected,
+    bool hasInput,
+  ) {
+    if (status == null || widget.controller.audioSearching) {
+      return (
+        title: 'Checking audio connection',
+        detail: 'Looking for your audio interface.',
+        icon: Icons.sync_rounded,
+        color: _slate2,
+      );
+    }
+    if (!status.available) {
+      return (
+        title: 'Audio engine unavailable',
+        detail: 'You can still open the rig and edit tones.',
+        icon: Icons.error_outline_rounded,
+        color: const Color(0xFFFF8B80),
+      );
+    }
+    final device = status.deviceName.trim().isNotEmpty
+        ? status.deviceName.trim()
+        : 'Audio interface';
+    if (connected && hasInput) {
+      final rate = status.sampleRate > 0
+          ? '${(status.sampleRate / 1000).toStringAsFixed(status.sampleRate % 1000 == 0 ? 0 : 1)} kHz · '
+          : '';
+      return (
+        title: '$device ready',
+        detail: '${rate}Guitar input found.',
+        icon: Icons.check_circle_rounded,
+        color: const Color(0xFF34C759),
+      );
+    }
+    if (connected) {
+      return (
+        title: '$device connected',
+        detail: 'No guitar input found. Check the cable or input setting.',
+        icon: Icons.warning_amber_rounded,
+        color: const Color(0xFFF5A524),
+      );
+    }
+    return (
+      title: 'Waiting for an audio interface',
+      detail: 'Plug in a USB interface, then tap Connect guitar.',
+      icon: Icons.cable_rounded,
+      color: _slate2,
+    );
+  }
+}
+
+class _StartupHeading extends StatelessWidget {
+  const _StartupHeading({required this.size, required this.align});
+
+  final double size;
+  final TextAlign align;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      header: true,
+      child: Text(
+        'Connect your guitar',
+        textAlign: align,
+        style: TextStyle(
+          color: _white,
+          fontSize: size,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.6,
+          height: 1.1,
+        ),
+      ),
+    );
+  }
+}
+
+class _StartupConnectionCard extends StatelessWidget {
+  const _StartupConnectionCard({
+    required this.tight,
+    required this.connected,
+    required this.busy,
+    required this.info,
+    required this.onPrimary,
+    required this.onSecondary,
+    required this.onRefresh,
+    required this.primaryFullWidth,
+  });
+
+  final bool tight;
+  final bool connected;
+  final bool busy;
+  final ({String title, String detail, IconData icon, Color color}) info;
+  final VoidCallback onPrimary;
+  final VoidCallback onSecondary;
+  final VoidCallback? onRefresh;
+  final bool primaryFullWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final buttonHeight = tight ? ToneControlMetrics.minTapTarget : 48.0;
+    final primary = SizedBox(
+      width: primaryFullWidth ? double.infinity : 270,
+      height: buttonHeight,
+      child: FilledButton.icon(
+        key: const ValueKey('startup-connect-button'),
+        onPressed: busy ? null : onPrimary,
+        icon: busy
+            ? const SizedBox(
+                width: ToneControlMetrics.compactProgressIndicator,
+                height: ToneControlMetrics.compactProgressIndicator,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: _slate0,
+                ),
+              )
+            : Icon(connected ? Icons.arrow_forward_rounded : Icons.cable_rounded),
+        label: Text(
+          busy
+              ? 'Connecting…'
+              : connected
+                  ? 'Open Rig'
+                  : 'Connect guitar',
+        ),
+        style: FilledButton.styleFrom(
+          backgroundColor: _cyan,
+          foregroundColor: _slate0,
+          padding: EdgeInsets.zero,
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(ToneRadii.surface),
+          ),
+        ),
+      ),
+    );
+    final secondary = TextButton(
+      key: const ValueKey('startup-open-rig-button'),
+      onPressed: onSecondary,
+      style: TextButton.styleFrom(
+        minimumSize: Size(0, buttonHeight),
+        padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.sm),
+        foregroundColor: _white,
+      ),
+      child: const Text('Open Rig without connecting'),
+    );
+    final statusRow = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Semantics(
+            container: true,
+            liveRegion: true,
+            label: 'Audio status: ${info.title}. ${info.detail}',
+            excludeSemantics: true,
+            child: Row(
+              children: [
+                Container(
+                  width: tight ? 30 : 34,
+                  height: tight ? 30 : 34,
+                  decoration: BoxDecoration(
+                    color: info.color.withValues(alpha: 0.14),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: info.color.withValues(alpha: 0.35)),
+                  ),
+                  child: Icon(info.icon, color: info.color, size: tight ? 17 : 19),
+                ),
+                const SizedBox(width: ToneSpacing.xs),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        info.title,
+                        key: const ValueKey('startup-audio-status'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: _white,
+                          fontSize: tight ? ToneTypeScale.bodySmall : ToneTypeScale.label,
+                          fontWeight: FontWeight.w700,
+                          height: 1.15,
+                        ),
+                      ),
+                      const SizedBox(height: ToneSpacing.nano),
+                      Text(
+                        info.detail,
+                        key: const ValueKey('startup-audio-status-detail'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: _slate2,
+                          fontSize: ToneTypeScale.caption,
+                          height: 1.25,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: ToneSpacing.xxs),
+        IconButton(
+          key: const ValueKey('startup-refresh-button'),
+          tooltip: 'Refresh audio',
+          onPressed: onRefresh,
+          constraints: BoxConstraints.tightFor(
+            width: ToneControlMetrics.minTapTarget,
+            height: ToneControlMetrics.minTapTarget,
+          ),
+          icon: const Icon(Icons.refresh_rounded, color: _slate2, size: 20),
+        ),
+      ],
+    );
+    final card = Container(
+      key: const ValueKey('startup-connection-card'),
+      padding: EdgeInsets.all(tight ? ToneSpacing.dense : ToneSpacing.medium),
+      decoration: BoxDecoration(
+        color: const Color(0xFF111B28).withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(ToneRadii.expanded),
+        border: Border.all(color: const Color(0x1FFFFFFF)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x40000000),
+            blurRadius: 24,
+            offset: Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          statusRow,
+          SizedBox(height: tight ? ToneSpacing.xs : ToneSpacing.sm),
+          Center(child: primary),
+          SizedBox(height: tight ? 0 : ToneSpacing.xxs),
+          Center(child: secondary),
+        ],
+      ),
+    );
+    return card;
+  }
+}
+
+class _StartupSetupGuide extends StatelessWidget {
+  const _StartupSetupGuide({
+    required this.expanded,
+    required this.onToggle,
+    required this.onOpenAudioSettings,
+  });
+
+  static const _steps = [
+    'Plug your USB audio interface into your phone or tablet with a USB cable or adapter.',
+    'Connect your guitar to the interface input. Turn on the interface if it has a power switch.',
+    'Tap Connect guitar. To pick your interface or guitar input, open Settings → Audio connection.',
+  ];
+
+  final bool expanded;
+  final VoidCallback onToggle;
+  final VoidCallback onOpenAudioSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      label: 'First-time setup guide',
+      child: Container(
+        key: const ValueKey('startup-setup-guide'),
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFF111B28).withValues(alpha: 0.92),
+          borderRadius: BorderRadius.circular(ToneRadii.control),
+          border: Border.all(color: const Color(0x1FFFFFFF)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.menu_book_outlined, color: _teal, size: 18),
+                const SizedBox(width: ToneSpacing.xs),
+                const Expanded(
+                  child: Text(
+                    'First-time setup',
+                    style: TextStyle(
+                      color: _white,
+                      fontSize: ToneTypeScale.bodySmall,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Tooltip(
+                  message: expanded ? 'Hide setup guide' : 'Show setup guide',
+                  child: Semantics(
+                    button: true,
+                    expanded: expanded,
+                    label: expanded ? 'Hide setup guide' : 'Show setup guide',
+                    child: TextButton(
+                      key: const ValueKey('startup-guide-toggle'),
+                      onPressed: onToggle,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(44, ToneControlMetrics.minTapTarget),
+                        padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.xs),
+                        foregroundColor: _teal,
+                      ),
+                      child: Text(expanded ? 'Hide' : 'Show'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (expanded) ...[
+              const SizedBox(height: 2),
+              for (var i = 0; i < _steps.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(top: ToneSpacing.tight),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ExcludeSemantics(
+                        child: Container(
+                          width: 20,
+                          height: 20,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: _teal.withValues(alpha: 0.16),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            '${i + 1}',
+                            style: const TextStyle(
+                              color: _teal,
+                              fontSize: ToneTypeScale.caption,
+                              fontWeight: FontWeight.w800,
+                              height: 1.0,
                             ),
-                            SizedBox(height: tight ? 0 : ToneSpacing.xs),
-                            TextButton(
-                              onPressed: _openRig,
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(0, ToneControlMetrics.minTapTarget),
-                                padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.sm),
-                              ),
-                              child: const Text('Open Rig without connecting'),
-                            ),
-                          ],
-                        );
-                      },
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: ToneSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          _steps[i],
+                          key: ValueKey('startup-guide-step-${i + 1}'),
+                          style: const TextStyle(
+                            color: _slate2,
+                            fontSize: ToneTypeScale.caption,
+                            height: 1.3,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 2),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const ValueKey('startup-open-audio-settings'),
+                  onPressed: onOpenAudioSettings,
+                  icon: const Icon(Icons.tune_rounded, size: 16),
+                  label: const Text('Open Settings audio connection'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(44, ToneControlMetrics.minTapTarget),
+                    padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.xs),
+                    foregroundColor: _teal,
+                    textStyle: const TextStyle(
+                      fontSize: ToneTypeScale.caption,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
               ),
-            );
-          },
+              const Text(
+                'No interface? Tap Open Rig without connecting to try the rig now.',
+                style: TextStyle(
+                  color: Color(0xFF8FA3BA),
+                  fontSize: ToneTypeScale.caption,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
+    );
+  }
+}
+
+class _StartupFeatures extends StatelessWidget {
+  const _StartupFeatures();
+
+  static const _items = [
+    (Icons.person_off_outlined, 'No account needed'),
+    (Icons.offline_bolt_outlined, 'Works offline'),
+    (Icons.tune_rounded, 'Tuner · Metronome · Backing track'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: ToneSpacing.xs,
+      runSpacing: ToneSpacing.xs,
+      children: [
+        for (final item in _items)
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: ToneSpacing.xs,
+              vertical: ToneSpacing.tightPlus,
+            ),
+            decoration: BoxDecoration(
+              color: const Color(0xFF142132),
+              borderRadius: BorderRadius.circular(ToneRadii.pill),
+              border: Border.all(color: const Color(0x1FFFFFFF)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(item.$1, color: _teal, size: 15),
+                const SizedBox(width: ToneSpacing.tight),
+                Text(
+                  item.$2,
+                  style: const TextStyle(
+                    color: _slate2,
+                    fontSize: ToneTypeScale.caption,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -403,10 +896,12 @@ class ToneConquestShell extends StatefulWidget {
     super.key,
     required this.controller,
     this.initialChain,
+    this.initialTabIndex = 0,
   });
 
   final ToneController controller;
   final List<String?>? initialChain;
+  final int initialTabIndex;
 
   @override
   State<ToneConquestShell> createState() => _ToneConquestShellState();
@@ -424,6 +919,9 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialTabIndex >= 0 && widget.initialTabIndex < _labels.length) {
+      _selectedIndex = widget.initialTabIndex;
+    }
     if (widget.initialChain != null) {
       widget.controller.updateRigState(chainLayout: widget.initialChain);
     }
