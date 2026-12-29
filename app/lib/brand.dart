@@ -7,8 +7,8 @@ const String toneConquestFontFamily = 'Roboto';
 
 /// Shared semantic typography tokens for every application surface.
 abstract final class ToneTypeScale {
-  static const double micro = 7;
-  static const double tiny = 8.5;
+  static const double micro = 9;
+  static const double tiny = 11;
   static const double compact = 9;
   static const double overline = 10;
   static const double brandCompact = 10.5;

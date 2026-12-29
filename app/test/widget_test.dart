@@ -4557,6 +4557,97 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('onboarding-screen')), findsNothing);
   });
+
+  testWidgets('knobs reset on double-tap and accept a typed value on long-press',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-7')));
+    await tester.pumpAndSettle();
+    final knob = find.byKey(const ValueKey('rig-knob-8'));
+    expect(knob, findsOneWidget);
+
+    await controller.setParameter(8, 80);
+    await tester.pump();
+    expect(controller.parameter(8), 80);
+
+    await tester.tap(knob);
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(knob);
+    await tester.pumpAndSettle();
+    expect(controller.parameter(8), 10);
+
+    await tester.longPress(knob);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('knob-value-input')), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('knob-value-input')), '42');
+    await tester.tap(find.byKey(const ValueKey('knob-value-set')));
+    await tester.pumpAndSettle();
+    expect(controller.parameter(8), 42);
+  });
+
+  testWidgets('empty library offers a save action', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: LibraryScreen(controller: controller))),
+    );
+    await tester.pumpAndSettle();
+    final action = find.byKey(const ValueKey('empty-state-action'));
+    expect(action, findsOneWidget);
+    expect(find.text('Save current tone'), findsOneWidget);
+    await tester.ensureVisible(action);
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    expect(find.text('Save preset'), findsOneWidget);
+  });
+
+  testWidgets('empty scene offers a capture action', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('rig-mode-scene')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('scene-empty-state')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('scene-empty-action')));
+    await tester.pumpAndSettle();
+    expect(controller.scenes[controller.activeScene], isNotNull);
+    expect(find.byKey(const ValueKey('scene-empty-state')), findsNothing);
+  });
+
+  testWidgets('offline audio indicator offers a 44 px connect target',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
+    await tester.pump();
+    final target = find.byKey(const ValueKey('audio-connect-button'));
+    expect(target, findsOneWidget);
+    final size = tester.getSize(target);
+    expect(size.width, greaterThanOrEqualTo(44));
+    expect(size.height, greaterThanOrEqualTo(44));
+  });
 }
 
 class _TestApp extends StatefulWidget {

@@ -18,6 +18,7 @@ class ToneKnob extends StatefulWidget {
     this.label = '',
     this.semanticValue,
     this.compact = false,
+    this.defaultValue,
   });
 
   final double value;
@@ -30,6 +31,9 @@ class ToneKnob extends StatefulWidget {
   final String? semanticValue;
   final bool compact;
 
+  /// Value used by a double-tap reset. When null, double-tap does nothing.
+  final double? defaultValue;
+
   @override
   State<ToneKnob> createState() => _ToneKnobState();
 }
@@ -37,6 +41,21 @@ class ToneKnob extends StatefulWidget {
 class _ToneKnobState extends State<ToneKnob> {
   double _dragStartValue = 0;
   double _dragDelta = 0;
+  DateTime? _lastTap;
+
+  void _handleTap() {
+    final reset = widget.defaultValue;
+    if (reset == null) return;
+    final now = DateTime.now();
+    final last = _lastTap;
+    if (last != null &&
+        now.difference(last) <= const Duration(milliseconds: 350)) {
+      _lastTap = null;
+      _setValue(reset);
+    } else {
+      _lastTap = now;
+    }
+  }
 
   double get _span => widget.max - widget.min;
 
@@ -75,9 +94,11 @@ class _ToneKnobState extends State<ToneKnob> {
     final fraction = _span <= 0
         ? 0.0
         : ((widget.value - widget.min) / _span).clamp(0.0, 1.0).toDouble();
+    final knobLabel = widget.label.isEmpty ? 'Parameter' : widget.label;
     return Semantics(
       slider: true,
-      label: widget.label.isEmpty ? 'Parameter' : widget.label,
+      label: knobLabel,
+      hint: 'Drag to change. Double-tap to reset. Long-press to type a value.',
       value: _valueText,
       increasedValue: _quantize(widget.value + _step).toString(),
       decreasedValue: _quantize(widget.value - _step).toString(),
@@ -104,6 +125,18 @@ class _ToneKnobState extends State<ToneKnob> {
               _dragDelta += details.primaryDelta ?? details.delta.dy;
               _setValue(_dragStartValue - _dragDelta * 0.006 * _span);
             },
+            onTap: widget.defaultValue == null ? null : _handleTap,
+            onLongPress: () async {
+              final next = await showKnobValueDialog(
+                context,
+                label: knobLabel,
+                value: widget.value,
+                min: widget.min,
+                max: widget.max,
+                divisions: widget.divisions,
+              );
+              if (next != null) _setValue(next);
+            },
             child: Center(
               child: SizedBox(
                 width: diameter,
@@ -119,6 +152,139 @@ class _ToneKnobState extends State<ToneKnob> {
           );
         },
       ),
+    );
+  }
+}
+
+/// Formats a knob value without trailing zeros.
+String formatKnobNumber(double value) => value == value.roundToDouble()
+    ? value.round().toString()
+    : value.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+
+/// Opens a dialog that lets the user type an exact knob value.
+///
+/// Returns the typed value, clamped to the knob range, or null on cancel.
+Future<double?> showKnobValueDialog(
+  BuildContext context, {
+  required String label,
+  required double value,
+  required double min,
+  required double max,
+  int? divisions,
+}) {
+  return showDialog<double>(
+    context: context,
+    builder: (dialogContext) => _KnobValueDialog(
+      label: label,
+      value: value,
+      min: min,
+      max: max,
+      divisions: divisions,
+    ),
+  );
+}
+
+class _KnobValueDialog extends StatefulWidget {
+  const _KnobValueDialog({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    this.divisions,
+  });
+
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final int? divisions;
+
+  @override
+  State<_KnobValueDialog> createState() => _KnobValueDialogState();
+}
+
+class _KnobValueDialogState extends State<_KnobValueDialog> {
+  late final TextEditingController _controller;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: formatKnobNumber(widget.value));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final raw = _controller.text.trim().replaceAll(',', '.');
+    final parsed = double.tryParse(raw);
+    if (parsed == null || !parsed.isFinite) {
+      setState(() => _error = 'Enter a number.');
+      return;
+    }
+    if (parsed < widget.min || parsed > widget.max) {
+      setState(() => _error =
+          'Enter a value from ${formatKnobNumber(widget.min)} to ${formatKnobNumber(widget.max)}.');
+      return;
+    }
+    var next = parsed;
+    final divisions = widget.divisions;
+    if (divisions != null && divisions > 0) {
+      final step = (widget.max - widget.min) / divisions;
+      if (step > 0) {
+        next = (((parsed - widget.min) / step).round() * step + widget.min)
+            .clamp(widget.min, widget.max)
+            .toDouble();
+      }
+    }
+    Navigator.of(context).pop(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Set ${widget.label}'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const ValueKey('knob-value-input'),
+            controller: _controller,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+              signed: true,
+            ),
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              labelText: widget.label,
+              errorText: _error,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Range ${formatKnobNumber(widget.min)} to ${formatKnobNumber(widget.max)}',
+            style: const TextStyle(fontSize: 12, color: Color(0xFF9AA7B8)),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('knob-value-set'),
+          onPressed: _submit,
+          child: const Text('Set'),
+        ),
+      ],
     );
   }
 }

@@ -575,7 +575,7 @@ class RoutingStage extends StatelessWidget {
       left: centerX - 34,
       top: centerY - 7,
       width: 68,
-      height: 14,
+      height: 16,
       child: IgnorePointer(
         child: Center(
           child: Container(
@@ -596,7 +596,7 @@ class RoutingStage extends StatelessWidget {
                 maxLines: 1,
                 style: TextStyle(
                   color: color,
-                  fontSize: 8.5,
+                  fontSize: 11,
                   fontWeight: FontWeight.w800,
                   height: 1.0,
                   letterSpacing: 0.2,
@@ -882,7 +882,7 @@ class _RoutingTopBar extends StatelessWidget {
                                   'Edited',
                                   style: TextStyle(
                                     color: Color(0xFFFFC08A),
-                                    fontSize: 9,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.w800,
                                     height: 1.0,
                                   ),
@@ -1357,7 +1357,7 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
         const SizedBox(height: 2),
         SizedBox(
           width: widget.size,
-          height: 10,
+          height: 14,
           child: value == null
               ? null
               : FittedBox(
@@ -1369,7 +1369,7 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
                       color: Colors.white.withValues(
                         alpha: value.enabled ? 0.86 : 0.36,
                       ),
-                      fontSize: 8.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.w700,
                       height: 1,
                     ),

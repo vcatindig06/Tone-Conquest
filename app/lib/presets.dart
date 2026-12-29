@@ -2272,6 +2272,9 @@ class ToneController extends ChangeNotifier {
   }
 
   double parameter(int id) => _parameters[id] ?? 50;
+
+  /// Factory default value for a DSP parameter.
+  double defaultParameterValue(int id) => _defaultParameters[id] ?? 50;
   bool enabled(String block) => _enabled[block] ?? true;
 
   /// Cab mic type for [mic] (0 or 1): 0 = SM57, 1 = R-121, 2 = C414.

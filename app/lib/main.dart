@@ -446,6 +446,28 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
     await widget.controller.restoreStartupPreset();
   }
 
+  Widget _audioStatusDot(bool compact, bool online) {
+    final size = compact ? 10.0 : 12.0;
+    final color = online
+        ? const Color(0xFF34C759)
+        : const Color(0xFFE5484D);
+    return Container(
+      key: const ValueKey('audio-status-indicator'),
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color,
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.45),
+            blurRadius: 6,
+          ),
+        ],
+      ),
+    );
+  }
+
   void _selectDestination(int index, bool isWide) {
     setState(() => _selectedIndex = index);
     if (!isWide) Navigator.of(context).pop();
@@ -598,32 +620,34 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
                           ? ToneSpacing.sm
                           : ToneSpacing.cardInset,
                 ),
-                child: Tooltip(
-                  message: audioReady ? 'Audio online' : 'Audio offline',
-                  child: Semantics(
-                    label: audioReady ? 'Audio online' : 'Audio offline',
-                    child: Container(
-                      key: const ValueKey('audio-status-indicator'),
-                      width: shortLandscape ? 10 : 12,
-                      height: shortLandscape ? 10 : 12,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: audioReady
-                            ? const Color(0xFF34C759)
-                            : const Color(0xFFE5484D),
-                        boxShadow: [
-                          BoxShadow(
-                            color: (audioReady
-                                    ? const Color(0xFF34C759)
-                                    : const Color(0xFFE5484D))
-                                .withValues(alpha: 0.45),
-                            blurRadius: 6,
+                child: audioReady
+                    ? Tooltip(
+                        message: 'Audio online',
+                        child: Semantics(
+                          label: 'Audio online',
+                          child: _audioStatusDot(shortLandscape, true),
+                        ),
+                      )
+                    : Semantics(
+                        button: true,
+                        label: 'Audio offline. Connect audio',
+                        child: Tooltip(
+                          message: 'Connect audio',
+                          excludeFromSemantics: true,
+                          child: InkWell(
+                            key: const ValueKey('audio-connect-button'),
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => widget.controller.connect(),
+                            child: SizedBox(
+                              width: ToneControlMetrics.minTapTarget,
+                              height: ToneControlMetrics.minTapTarget,
+                              child: Center(
+                                child: _audioStatusDot(shortLandscape, false),
+                              ),
+                            ),
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                ),
               ),
             ],
           ),
@@ -690,7 +714,10 @@ class _RigQuickTools extends StatelessWidget {
         key: key,
         tooltip: tooltip,
         padding: EdgeInsets.zero,
-        constraints: const BoxConstraints.tightFor(width: 32, height: 40),
+        constraints: const BoxConstraints.tightFor(
+          width: ToneControlMetrics.minTapTarget,
+          height: ToneControlMetrics.minTapTarget,
+        ),
         iconSize: 20,
         onPressed: onPressed,
         icon: Icon(icon, color: color),
@@ -780,8 +807,12 @@ class _RigModeSwitch extends StatelessWidget {
                     onTap: () => onChanged(entry.$1),
                     borderRadius: BorderRadius.circular(ToneRadii.compact),
                     child: SizedBox(
-                      width: compact ? 30 : ToneControlMetrics.modeSegmentWidth,
-                      height: compact ? 40 : ToneControlMetrics.modeSegmentHeight,
+                      width: compact
+                          ? ToneControlMetrics.minTapTarget
+                          : ToneControlMetrics.modeSegmentWidth,
+                      height: compact
+                          ? ToneControlMetrics.minTapTarget
+                          : ToneControlMetrics.modeSegmentHeight,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -1140,10 +1171,14 @@ class CommunityScreen extends StatelessWidget {
               ),
               const SizedBox(height: ToneSpacing.dense),
               if (controller.presets.isEmpty)
-                const _EmptyState(
+                _EmptyState(
                   icon: Icons.people_outline_rounded,
                   title: 'No presets to share',
                   description: 'Import a preset or save a tone in Library first.',
+                  actionLabel: 'Save a tone',
+                  onAction: () => controller.saveCurrentPreset(
+                    controller.currentPresetName ?? 'My Rig',
+                  ),
                 )
               else
                 for (final preset in controller.presets)
@@ -1561,10 +1596,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
               const SizedBox(height: ToneSpacing.fine),
               if (presets.isEmpty)
-                const _EmptyState(
+                _EmptyState(
                   icon: Icons.library_music_outlined,
                   title: 'No saved presets',
                   description: 'Save your current rig to keep it in this Library.',
+                  actionLabel: 'Save current tone',
+                  onAction: _saveCurrent,
                 )
               else
                 for (final preset in presets)
@@ -2462,6 +2499,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   divisions: 20,
                   color: _cyan,
                   label: 'Reference pitch',
+                  defaultValue: 440,
                   semanticValue: '${_a4Reference.round()} hertz',
                   onChanged: _changeA4Reference,
                 ),
@@ -2617,6 +2655,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   divisions: 200,
                   color: _cyan,
                   label: 'Tempo',
+                  defaultValue: 120,
                   semanticValue: '${_bpm.round()} BPM',
                   onChanged: _changeBpm,
                 ),
@@ -2653,6 +2692,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   max: 100,
                   color: _teal,
                   label: 'Click level',
+                  defaultValue: 25,
                   semanticValue: '${_level.round()}%',
                   onChanged: _changeLevel,
                 ),
@@ -2790,6 +2830,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
             divisions: 20,
             color: _cyan,
             label: 'Reference pitch',
+            defaultValue: 440,
             compact: true,
             semanticValue: '${_a4Reference.round()} hertz',
             onChanged: _changeA4Reference,
@@ -2840,10 +2881,20 @@ class _ToolsScreenState extends State<ToolsScreen> {
               const SizedBox(height: 2),
               Row(
                 children: [
-                  const Text('430 Hz', style: TextStyle(color: _slate2, fontSize: 9)),
-                  const SizedBox(width: 4),
-                  const Text('450 Hz', style: TextStyle(color: _slate2, fontSize: 9)),
-                  const Spacer(),
+                  const Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('430 Hz', style: TextStyle(color: _slate2, fontSize: 11)),
+                          SizedBox(width: 4),
+                          Text('450 Hz', style: TextStyle(color: _slate2, fontSize: 11)),
+                        ],
+                      ),
+                    ),
+                  ),
                   SizedBox(
                     height: 26,
                     child: TextButton(
@@ -2856,7 +2907,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                       onPressed: _a4Reference == 440
                           ? null
                           : () => _changeA4Reference(440),
-                      child: const Text('Reset', style: TextStyle(fontSize: 11)),
+                      child: const Text('Reset', style: TextStyle(fontSize: 12)),
                     ),
                   ),
                 ],
@@ -2936,7 +2987,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
     final footer = const Text(
       'Pitch is measured from the selected input before gate, amp, and effects.',
       textAlign: TextAlign.center,
-      style: TextStyle(color: _slate2, fontSize: 10, height: 1.15),
+      style: TextStyle(color: _slate2, fontSize: 12, height: 1.15),
     );
     final header = const Row(
       children: [
@@ -3102,6 +3153,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
             divisions: 200,
             color: _cyan,
             label: 'Tempo',
+            defaultValue: 120,
             compact: true,
             semanticValue: '${_bpm.round()} BPM',
             onChanged: _changeBpm,
@@ -3160,6 +3212,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
             max: 100,
             color: _teal,
             label: 'Click level',
+            defaultValue: 25,
             compact: true,
             semanticValue: '${_level.round()}%',
             onChanged: _changeLevel,
@@ -4180,6 +4233,7 @@ class SettingsScreen extends StatelessWidget {
                                 max: 100,
                                 color: _cyan,
                                 label: 'Backing track volume',
+                                defaultValue: 80,
                                 compact: true,
                                 semanticValue:
                                     '${(controller.backingTrackVolume * 100).round()}%',
@@ -4307,11 +4361,15 @@ class _EmptyState extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.description,
+    this.actionLabel,
+    this.onAction,
   });
 
   final IconData icon;
   final String title;
   final String description;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -4324,6 +4382,7 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: ToneSpacing.smPlus),
             Text(
               title,
+              textAlign: TextAlign.center,
               style: const TextStyle(
                 color: _white,
                 fontWeight: FontWeight.w700,
@@ -4336,6 +4395,14 @@ class _EmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall),
             ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: ToneSpacing.md),
+              FilledButton.tonal(
+                key: const ValueKey('empty-state-action'),
+                onPressed: onAction,
+                child: Text(actionLabel!),
+              ),
+            ],
           ],
         ),
       ),

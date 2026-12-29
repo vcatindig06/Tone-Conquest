@@ -2861,6 +2861,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
           id: id,
           label: pageLabels[index],
           value: controller.parameter(id),
+          defaultValue: controller.defaultParameterValue(id),
           accentColor: _routingColor(block),
           onChanged: (value) => controller.setParameter(id, value),
         ),
@@ -3352,6 +3353,7 @@ class _BottomParameter extends StatelessWidget {
     required this.value,
     required this.accentColor,
     required this.onChanged,
+    this.defaultValue = 50,
   });
 
   final int id;
@@ -3359,6 +3361,7 @@ class _BottomParameter extends StatelessWidget {
   final double value;
   final Color accentColor;
   final ValueChanged<double> onChanged;
+  final double defaultValue;
 
   String get _displayValue {
     if (id >= 394 && id <= 397) {
@@ -3572,6 +3575,7 @@ class _BottomParameter extends StatelessWidget {
                       key: ValueKey('rig-knob-$id'),
                       label: label,
                       value: value,
+                      defaultValue: defaultValue,
                       color: accentColor,
                       onChanged: onChanged,
                     ),
@@ -4080,8 +4084,8 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
             ),
           ),
           SizedBox(
-            width: 40,
-            height: 40,
+            width: ToneControlMetrics.minTapTarget,
+            height: ToneControlMetrics.minTapTarget,
             child: ToneKnob(
               key: ValueKey('cab-mic-${label.toLowerCase()}-knob'),
               value: value,
@@ -4089,6 +4093,7 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
               max: 100,
               color: _rigCyan,
               label: label,
+              defaultValue: 50,
               compact: true,
               semanticValue: value.round().toString(),
               onChanged: (next) => widget.controller.setParameter(id, next),
@@ -4449,8 +4454,8 @@ class _MixerControlsDialog extends StatelessWidget {
                           onPressed: () => Navigator.of(context).pop(),
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints.tightFor(
-                            width: 34,
-                            height: 34,
+                            width: ToneControlMetrics.minTapTarget,
+                            height: ToneControlMetrics.minTapTarget,
                           ),
                           icon: const Icon(
                             Icons.close_rounded,
@@ -4511,7 +4516,7 @@ class _MixerControlsDialog extends StatelessWidget {
                                 'Phase B',
                                 style: TextStyle(
                                   color: _rigMuted,
-                                  fontSize: 10,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -4531,7 +4536,7 @@ class _MixerControlsDialog extends StatelessWidget {
                                 'Mute',
                                 style: TextStyle(
                                   color: _rigMuted,
-                                  fontSize: 10,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -4590,7 +4595,7 @@ class _MixerControlsDialog extends StatelessWidget {
                                       : 'Path B merges into Path A before output.',
                                   style: const TextStyle(
                                     color: _rigMuted,
-                                    fontSize: 9.5,
+                                    fontSize: 11,
                                     height: 1.2,
                                   ),
                                 ),
@@ -4731,6 +4736,7 @@ class _MixerLabeledBar extends StatelessWidget {
             child: _KnobParameter(
               label: label,
               value: value,
+              defaultValue: 50,
               color: color,
               onChanged: onChanged,
               compact: true,
@@ -4805,23 +4811,29 @@ class _PowerChoiceToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: active
-            ? accentColor.withValues(alpha: 0.16)
-            : const Color(0xFF111B28),
-        borderRadius: BorderRadius.circular(7),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => onChanged(!active),
-          child: SizedBox(
-            width: 48,
-            height: 28,
-            child: Icon(
-              Icons.power_settings_new_rounded,
-              size: 17,
-              color: active ? accentColor : _rigMuted,
+    return Semantics(
+      button: true,
+      toggled: active,
+      label: tooltip,
+      child: Tooltip(
+        message: tooltip,
+        excludeFromSemantics: true,
+        child: Material(
+          color: active
+              ? accentColor.withValues(alpha: 0.16)
+              : const Color(0xFF111B28),
+          borderRadius: BorderRadius.circular(7),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => onChanged(!active),
+            child: SizedBox(
+              width: 48,
+              height: ToneControlMetrics.minTapTarget,
+              child: Icon(
+                Icons.power_settings_new_rounded,
+                size: 17,
+                color: active ? accentColor : _rigMuted,
+              ),
             ),
           ),
         ),
@@ -4839,6 +4851,7 @@ class _KnobParameter extends StatefulWidget {
     required this.onChanged,
     this.label = '',
     this.compact = false,
+    this.defaultValue,
   });
 
   final double value;
@@ -4846,6 +4859,7 @@ class _KnobParameter extends StatefulWidget {
   final ValueChanged<double> onChanged;
   final String label;
   final bool compact;
+  final double? defaultValue;
 
   @override
   State<_KnobParameter> createState() => _KnobParameterState();
@@ -4854,6 +4868,21 @@ class _KnobParameter extends StatefulWidget {
 class _KnobParameterState extends State<_KnobParameter> {
   double _dragStartValue = 0;
   double _dragDelta = 0;
+  DateTime? _lastTap;
+
+  void _handleTap() {
+    final reset = widget.defaultValue;
+    if (reset == null) return;
+    final now = DateTime.now();
+    final last = _lastTap;
+    if (last != null &&
+        now.difference(last) <= const Duration(milliseconds: 350)) {
+      _lastTap = null;
+      _setValue(reset);
+    } else {
+      _lastTap = now;
+    }
+  }
 
   void _setValue(double value) {
     widget.onChanged(value.clamp(0.0, 100.0).toDouble());
@@ -4861,9 +4890,11 @@ class _KnobParameterState extends State<_KnobParameter> {
 
   @override
   Widget build(BuildContext context) {
+    final knobLabel = widget.label.isEmpty ? 'Parameter' : widget.label;
     return Semantics(
       slider: true,
-      label: widget.label.isEmpty ? 'Parameter' : widget.label,
+      label: knobLabel,
+      hint: 'Drag to change. Double-tap to reset. Long-press to type a value.',
       value: widget.value.round().toString(),
       increasedValue: (widget.value + 1).clamp(0.0, 100.0).round().toString(),
       decreasedValue: (widget.value - 1).clamp(0.0, 100.0).round().toString(),
@@ -4887,6 +4918,17 @@ class _KnobParameterState extends State<_KnobParameter> {
             onVerticalDragUpdate: (details) {
               _dragDelta += details.primaryDelta ?? details.delta.dy;
               _setValue(_dragStartValue - _dragDelta * 0.6);
+            },
+            onTap: widget.defaultValue == null ? null : _handleTap,
+            onLongPress: () async {
+              final next = await showKnobValueDialog(
+                context,
+                label: knobLabel,
+                value: widget.value,
+                min: 0,
+                max: 100,
+              );
+              if (next != null) _setValue(next);
             },
             child: Center(
               child: SizedBox(
@@ -4972,9 +5014,9 @@ class _StepButtonState extends State<_StepButton> {
           onTapUp: (_) => _stopHold(),
           onTapCancel: _stopHold,
           child: SizedBox(
-            width: 30,
-            height: 30,
-            child: Icon(widget.icon, size: 17, color: _rigText),
+            width: ToneControlMetrics.minTapTarget,
+            height: ToneControlMetrics.minTapTarget,
+            child: Icon(widget.icon, size: 18, color: _rigText),
           ),
         ),
       ),
@@ -5584,10 +5626,11 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                         borderRadius: BorderRadius.circular(ToneRadii.expanded),
                         border: Border.all(color: const Color(0x24FFFFFF)),
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
                           Row(
                             children: [
                               const Expanded(
@@ -5657,8 +5700,8 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                               ),
                               const SizedBox(width: ToneSpacing.xs),
                               SizedBox(
-                                width: 42,
-                                height: 42,
+                                width: ToneControlMetrics.minTapTarget,
+                                height: ToneControlMetrics.minTapTarget,
                                 child: ToneKnob(
                                   key: const ValueKey('scene-color-value'),
                                   value: brightness * 100,
@@ -5666,6 +5709,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                                   max: 100,
                                   color: customColor,
                                   label: 'Brightness',
+                                  defaultValue: 95,
                                   semanticValue:
                                       '${(brightness * 100).round()}%',
                                   compact: true,
@@ -5705,13 +5749,22 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                             runSpacing: 4,
                             children: [
                               for (final value in _sceneColors)
-                                GestureDetector(
-                                  key: ValueKey('scene-color-$value'),
-                                  onTap: () =>
-                                      Navigator.of(dialogContext).pop(value),
-                                  child: Container(
-                                    width: 24,
-                                    height: 24,
+                                Semantics(
+                                  button: true,
+                                  selected: current.color == value,
+                                  label: 'Select scene color',
+                                  child: GestureDetector(
+                                    key: ValueKey('scene-color-$value'),
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () =>
+                                        Navigator.of(dialogContext).pop(value),
+                                    child: SizedBox(
+                                      width: ToneControlMetrics.minTapTarget,
+                                      height: ToneControlMetrics.minTapTarget,
+                                      child: Center(
+                                        child: Container(
+                                          width: 28,
+                                          height: 28,
                                     decoration: BoxDecoration(
                                       color: Color(value),
                                       shape: BoxShape.circle,
@@ -5736,11 +5789,15 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                                             size: 15,
                                           )
                                         : null,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                             ],
                           ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   );
@@ -5877,12 +5934,74 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
   }
 
   Widget _body(BuildContext context) {
+    final sceneLetter = String.fromCharCode(
+      65 + widget.controller.activeScene.clamp(0, 7),
+    );
+    final hasAnyScene =
+        widget.controller.scenes.any((scene) => scene != null);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Stack(
           children: [
-            Positioned.fill(child: _fitGrid(context, spacing: 12)),
+            Positioned.fill(
+              child: Column(
+                children: [
+                  if (!hasAnyScene)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Container(
+                        key: const ValueKey('scene-empty-state'),
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF172433),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0x33FFFFFF)),
+                        ),
+                        child: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 12,
+                          runSpacing: 8,
+                          children: [
+                            const Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'No scenes yet',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Capture the current tone as your first scene.',
+                                  style: TextStyle(
+                                    color: Color(0xFFC7D2E0),
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            FilledButton.tonalIcon(
+                              key: const ValueKey('scene-empty-action'),
+                              onPressed: () => _selectScene(
+                                widget.controller.activeScene,
+                              ),
+                              icon: const Icon(Icons.add_rounded, size: 18),
+                              label: Text('Capture Scene $sceneLetter'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  Expanded(child: _fitGrid(context, spacing: 12)),
+                ],
+              ),
+            ),
             if (widget.fullscreen)
               Positioned(
                 top: 0,
@@ -6131,7 +6250,7 @@ class _StompModeScreenState extends State<StompModeScreen> {
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               color: Colors.white70,
-                              fontSize: 10,
+                              fontSize: 12,
                             ),
                           ),
                         ],
