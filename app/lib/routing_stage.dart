@@ -117,6 +117,7 @@ class RoutingStage extends StatelessWidget {
     this.selectedInput,
     required this.activeCode,
     required this.activeName,
+    this.edited = false,
     required this.selectedBank,
     required this.showAllBanks,
     required this.triggerKey,
@@ -158,6 +159,7 @@ class RoutingStage extends StatelessWidget {
   final int? selectedInput;
   final String activeCode;
   final String activeName;
+  final bool edited;
   final String selectedBank;
   final bool showAllBanks;
   final GlobalKey triggerKey;
@@ -239,6 +241,7 @@ class RoutingStage extends StatelessWidget {
                           layout: layout,
                           activeCode: activeCode,
                           activeName: activeName,
+                          edited: edited,
                           selectedBank: selectedBank,
                           showAllBanks: showAllBanks,
                           litSwitches: litSwitches,
@@ -727,6 +730,7 @@ class _RoutingTopBar extends StatelessWidget {
     required this.layout,
     required this.activeCode,
     required this.activeName,
+    required this.edited,
     required this.selectedBank,
     required this.showAllBanks,
     required this.litSwitches,
@@ -753,6 +757,7 @@ class _RoutingTopBar extends StatelessWidget {
   final _StageLayout layout;
   final String activeCode;
   final String activeName;
+  final bool edited;
   final String selectedBank;
   final bool showAllBanks;
   final Set<String> litSwitches;
@@ -854,6 +859,37 @@ class _RoutingTopBar extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (edited)
+                          Padding(
+                            padding: const EdgeInsets.only(left: ToneSpacing.xxs),
+                            child: Tooltip(
+                              message: 'Unsaved changes',
+                              child: Container(
+                                key: const ValueKey('preset-edited-marker'),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _stageAccent.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(
+                                    color: _stageAccent.withValues(alpha: 0.55),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Edited',
+                                  style: TextStyle(
+                                    color: Color(0xFFFFC08A),
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.0,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         Icon(
                           Icons.arrow_drop_down_rounded,
                           color: const Color(0xFFA8A8A8),

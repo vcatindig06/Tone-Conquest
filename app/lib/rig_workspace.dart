@@ -1462,8 +1462,39 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     }
   }
 
+  Future<bool> _confirmDiscardEdits() async {
+    if (!widget.controller.hasUnsavedChanges) return true;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF171717),
+        title: const Text(
+          'Discard unsaved changes?',
+          style: TextStyle(color: _rigText, fontSize: ToneTypeScale.titleEmphasis, fontWeight: FontWeight.w700),
+        ),
+        content: const Text(
+          'This preset has edits that are not saved. If you switch presets, these edits will be lost.',
+          style: TextStyle(color: _rigMuted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('discard-edits-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
   Future<void> _selectPreset(_PresetEntry entry) async {
     final id = entry.id;
+    if (!await _confirmDiscardEdits() || !mounted) return;
     try {
       if (id == null) {
         await widget.controller.loadEmptyPreset();
@@ -1821,6 +1852,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                   : null,
               activeCode: displayCode,
               activeName: displayName,
+              edited: widget.mode == RigMode.preset && controller.hasUnsavedChanges,
               selectedBank: selectedBank,
               showAllBanks: widget.mode == RigMode.preset && _showAllBanks,
               saveMode: _pendingSaveTarget != null,

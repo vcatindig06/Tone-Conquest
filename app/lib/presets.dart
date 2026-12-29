@@ -1715,6 +1715,7 @@ class ToneController extends ChangeNotifier {
   double _splitterLevelB = _defaultSplitterLevelB;
   double _splitterFrequency = _defaultSplitterFrequency;
   int _presetRigRevision = 0;
+  bool _edited = false;
   double _peak = 0;
   double _inputPeak = 0;
   double _feedbackLevel = 0;
@@ -1958,6 +1959,15 @@ class ToneController extends ChangeNotifier {
   double get splitterFrequency => _splitterFrequency;
   int get presetRigRevision => _presetRigRevision;
 
+  /// True when the live rig differs from the loaded or saved preset.
+  bool get hasUnsavedChanges => _edited;
+
+  bool _markEdited() {
+    if (_currentPresetId == null || _edited) return false;
+    _edited = true;
+    return true;
+  }
+
   void updateRigState({
     List<String?>? chainLayout,
     List<PresetScene?>? scenes,
@@ -1965,11 +1975,13 @@ class ToneController extends ChangeNotifier {
     int? activeScene,
   }) {
     var memoryChanged = false;
+    var layoutChanged = false;
     if (chainLayout != null) {
       final next = List<String?>.from(chainLayout);
       final changed = !listEquals(_chainLayout, next);
       _chainLayout = next;
       if (changed) {
+        layoutChanged = true;
         EngineChannel.setChainOrder(engineChainOrder());
         EngineChannel.setGridRouting(
           slots: engineGridSlots(),
@@ -1996,6 +2008,7 @@ class ToneController extends ChangeNotifier {
       if (clamped != _activeScene) memoryChanged = true;
       _activeScene = clamped;
     }
+    if (layoutChanged || memoryChanged) _markEdited();
     _persistSession();
     if (memoryChanged) unawaited(_savePresetMemory());
   }
@@ -2172,10 +2185,11 @@ class ToneController extends ChangeNotifier {
     _lastSessionFlush = DateTime.now();
     final snapshot = _currentSnapshot(_currentPresetName ?? 'Last rig');
     final presetJson = snapshot.toJson();
-    _sessionWrite = _writeSession(jsonEncode({
+    _sessionWrite =     _writeSession(jsonEncode({
       'presetId': _currentPresetId,
       'presetName': _currentPresetName,
       'preset': jsonDecode(presetJson),
+      'edited': _edited,
     }));
   }
 
@@ -2247,6 +2261,7 @@ class ToneController extends ChangeNotifier {
       _currentPresetName = storedName is String && storedName.isNotEmpty
           ? storedName
           : (storedId is String && storedId.isNotEmpty ? preset.name : null);
+      _edited = decoded['edited'] == true;
       _presetRigRevision++;
       await syncControls();
       notifyListeners();
@@ -2286,6 +2301,7 @@ class ToneController extends ChangeNotifier {
     final current = _cabMicTypes[block] ?? const <int>[0, 0];
     if (current[mic] == clamped) return;
     _cabMicTypes[block] = List<int>.from(current)..[mic] = clamped;
+    _markEdited();
     notifyListeners();
     _persistSession();
   }
@@ -2728,6 +2744,7 @@ class ToneController extends ChangeNotifier {
     if (_parameters[id] == normalized) return;
     _parameters[id] = normalized;
     _controlRevision.value++;
+    if (_markEdited()) notifyListeners();
     _persistSession();
     await EngineChannel.setParameter(id, normalized);
   }
@@ -2735,6 +2752,7 @@ class ToneController extends ChangeNotifier {
   Future<void> setEnabled(String block, bool value) async {
     if (!allVisibleBlockIds.contains(block)) return;
     _enabled[block] = value;
+    _markEdited();
     notifyListeners();
     _persistSession();
     final nativeIndex = _nativeBlockIndex(block);
@@ -2818,6 +2836,7 @@ class ToneController extends ChangeNotifier {
     if (row < 0 || row > 3) return;
     _mixerLevels[row] = value.clamp(0, 100).toDouble();
     _controlRevision.value++;
+    if (_markEdited()) notifyListeners();
     _persistSession();
     _scheduleMixerPush();
   }
@@ -2826,6 +2845,7 @@ class ToneController extends ChangeNotifier {
     if (row < 0 || row > 3) return;
     _mixerPans[row] = value.clamp(0, 100).toDouble();
     _controlRevision.value++;
+    if (_markEdited()) notifyListeners();
     _persistSession();
     _scheduleMixerPush();
   }
@@ -2833,6 +2853,7 @@ class ToneController extends ChangeNotifier {
   Future<void> setMixerSeparateB(int pair, bool value) async {
     if (pair < 0 || pair > 1) return;
     _mixerSeparateB[pair] = value;
+    _markEdited();
     notifyListeners();
     _persistSession();
     await _pushMixer();
@@ -2841,6 +2862,7 @@ class ToneController extends ChangeNotifier {
   Future<void> setMixerPhaseB(int pair, bool value) async {
     if (pair < 0 || pair > 1) return;
     _mixerPhaseB[pair] = value;
+    _markEdited();
     notifyListeners();
     _persistSession();
     await _pushMixer();
@@ -2849,6 +2871,7 @@ class ToneController extends ChangeNotifier {
   Future<void> setMixerMute(int pair, bool value) async {
     if (pair < 0 || pair > 1) return;
     _mixerMute[pair] = value;
+    _markEdited();
     notifyListeners();
     _persistSession();
     await _pushMixer();
@@ -2858,12 +2881,14 @@ class ToneController extends ChangeNotifier {
     if (pair < 0 || pair > 1) return;
     _mixerOutputLevels[pair] = value.clamp(0, 100).toDouble();
     _controlRevision.value++;
+    if (_markEdited()) notifyListeners();
     _persistSession();
     _scheduleMixerPush();
   }
 
   Future<void> setSplitterColumn(int value) async {
     _splitterColumn = value.clamp(0, _mixerColumn - 1).toInt();
+    _markEdited();
     notifyListeners();
     _persistSession();
     await _pushSplitter();
@@ -2871,6 +2896,7 @@ class ToneController extends ChangeNotifier {
 
   Future<void> setMixerColumn(int value) async {
     _mixerColumn = value.clamp(_splitterColumn + 1, 8).toInt();
+    _markEdited();
     notifyListeners();
     _persistSession();
     await _pushSplitter();
@@ -2878,6 +2904,7 @@ class ToneController extends ChangeNotifier {
 
   Future<void> setSplitterType(int value) async {
     _splitterType = value.clamp(0, 2).toInt();
+    _markEdited();
     notifyListeners();
     _persistSession();
     await _pushSplitter();
@@ -2885,6 +2912,7 @@ class ToneController extends ChangeNotifier {
 
   Future<void> setSplitterStereo(bool value) async {
     _splitterStereo = value;
+    _markEdited();
     notifyListeners();
     _persistSession();
     await _pushSplitter();
@@ -2892,6 +2920,7 @@ class ToneController extends ChangeNotifier {
 
   Future<void> setSplitterMode(bool value) async {
     _splitterMode = value;
+    _markEdited();
     notifyListeners();
     _persistSession();
     await _pushSplitter();
@@ -2899,6 +2928,7 @@ class ToneController extends ChangeNotifier {
 
   Future<void> setSplitterMute(bool value) async {
     _splitterMute = value;
+    _markEdited();
     notifyListeners();
     _persistSession();
     await _pushSplitter();
@@ -2907,6 +2937,7 @@ class ToneController extends ChangeNotifier {
   Future<void> setSplitterBalance(double value) async {
     _splitterBalance = value.clamp(0, 100).toDouble();
     _controlRevision.value++;
+    if (_markEdited()) notifyListeners();
     _persistSession();
     _scheduleSplitterPush();
   }
@@ -2914,6 +2945,7 @@ class ToneController extends ChangeNotifier {
   Future<void> setSplitterLevelA(double value) async {
     _splitterLevelA = value.clamp(0, 100).toDouble();
     _controlRevision.value++;
+    if (_markEdited()) notifyListeners();
     _persistSession();
     _scheduleSplitterPush();
   }
@@ -2921,6 +2953,7 @@ class ToneController extends ChangeNotifier {
   Future<void> setSplitterLevelB(double value) async {
     _splitterLevelB = value.clamp(0, 100).toDouble();
     _controlRevision.value++;
+    if (_markEdited()) notifyListeners();
     _persistSession();
     _scheduleSplitterPush();
   }
@@ -2928,6 +2961,7 @@ class ToneController extends ChangeNotifier {
   Future<void> setSplitterFrequency(double value) async {
     _splitterFrequency = value.clamp(0, 100).toDouble();
     _controlRevision.value++;
+    if (_markEdited()) notifyListeners();
     _persistSession();
     _scheduleSplitterPush();
   }
@@ -3215,6 +3249,7 @@ class ToneController extends ChangeNotifier {
     await _repository.save(id, trimmed, snapshot.toJson());
     _currentPresetId = id;
     _currentPresetName = trimmed;
+    _edited = false;
     await _rememberLastPreset(id);
     _persistSession();
     await loadPresets();
@@ -3242,6 +3277,7 @@ class ToneController extends ChangeNotifier {
     await _repository.save(id, trimmed, snapshot.toJson());
     _currentPresetId = id;
     _currentPresetName = trimmed;
+    _edited = false;
     await _rememberLastPreset(id);
     _persistSession();
     await loadPresets();
@@ -3372,6 +3408,7 @@ class ToneController extends ChangeNotifier {
     _presetRigRevision++;
     _currentPresetId = id;
     _currentPresetName = preset.name;
+    _edited = false;
     await _rememberLastPreset(id);
     _persistSession();
     await syncControls();
@@ -3408,6 +3445,7 @@ class ToneController extends ChangeNotifier {
     _presetRigRevision++;
     _currentPresetId = null;
     _currentPresetName = null;
+    _edited = false;
     _persistSession();
     await syncControls();
     notifyListeners();
@@ -3486,6 +3524,7 @@ class ToneController extends ChangeNotifier {
       if (_currentPresetId == id) {
         _currentPresetId = null;
         _currentPresetName = null;
+        _edited = false;
         _persistSession();
       }
       await loadPresets();
@@ -3495,6 +3534,7 @@ class ToneController extends ChangeNotifier {
     if (_currentPresetId == id) {
       _currentPresetId = null;
       _currentPresetName = null;
+      _edited = false;
       _persistSession();
     }
     await loadPresets();

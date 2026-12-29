@@ -1418,6 +1418,31 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  Future<bool> _confirmDiscardEdits() async {
+    if (!widget.controller.hasUnsavedChanges) return true;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Discard unsaved changes?'),
+        content: const Text(
+          'This preset has edits that are not saved. If you switch presets, these edits will be lost.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('discard-edits-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
   Future<void> _reset(PresetSummary preset) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -1544,12 +1569,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     padding: const EdgeInsets.only(bottom: ToneSpacing.inline),
                     child: Card(
                       child: ListTile(
-                        onTap: () => _runPresetAction(
-                          context,
-                          () => widget.controller.loadPreset(preset.id),
-                          'Loaded ${preset.name}.',
-                          silentSuccess: true,
-                        ),
+                        onTap: () async {
+                          if (!await _confirmDiscardEdits() || !mounted) return;
+                          await _runPresetAction(
+                            context,
+                            () => widget.controller.loadPreset(preset.id),
+                            'Loaded ${preset.name}.',
+                            silentSuccess: true,
+                          );
+                        },
                         leading: const Icon(Icons.graphic_eq_rounded, color: _cyan),
                         title: Text(
                           preset.name,
