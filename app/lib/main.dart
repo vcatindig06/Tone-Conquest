@@ -12,6 +12,8 @@ import 'rig_workspace.dart' as rig;
 
 import 'audio_sampler.dart';
 import 'engine.dart';
+import 'midi.dart';
+import 'midi_learn_dialog.dart';
 import 'name_prompt_dialog.dart';
 import 'onboarding.dart';
 import 'presets.dart';
@@ -410,10 +412,14 @@ class ToneConquestShell extends StatefulWidget {
   State<ToneConquestShell> createState() => _ToneConquestShellState();
 }
 
+enum _RigView { workspace, practice, gig }
+
 class _ToneConquestShellState extends State<ToneConquestShell> {
   static const _labels = ['Rig', 'Community', 'Library', 'Settings'];
   int _selectedIndex = 0;
   rig.RigMode _rigMode = rig.RigMode.preset;
+  rig.RigMode _gigMode = rig.RigMode.preset;
+  _RigView _rigView = _RigView.workspace;
 
   @override
   void initState() {
@@ -422,14 +428,69 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
       widget.controller.updateRigState(chainLayout: widget.initialChain);
     }
     EngineChannel.installAudioDeviceListener(_handleAudioDevicesChanged);
+    widget.controller.midi.onCommand = _handleMidiCommand;
+    unawaited(widget.controller.midi.refreshDevices(silent: true));
     widget.controller.refreshStatus();
     _restoreSession();
   }
 
   @override
   void dispose() {
+    widget.controller.midi.onCommand = null;
     EngineChannel.removeAudioDeviceListener(_handleAudioDevicesChanged);
     super.dispose();
+  }
+
+  Future<void> _stepPresetMidi(int delta) async {
+    final presets = widget.controller.presets;
+    if (presets.isEmpty) return;
+    final current = presets.indexWhere(
+      (preset) => preset.id == widget.controller.currentPresetId,
+    );
+    final next = current < 0
+        ? 0
+        : (current + delta + presets.length) % presets.length;
+    await widget.controller.loadPresetAt(next);
+  }
+
+  Future<void> _handleMidiCommand(MidiCommand command) async {
+    if (!mounted) return;
+    final controller = widget.controller;
+    switch (command.type) {
+      case MidiCommandType.programChange:
+        final slot = command.program ?? 0;
+        if (slot >= 0 && slot < 10) {
+          await controller.loadPresetAt(slot);
+        }
+      case MidiCommandType.nrpn:
+        final id = command.paramId;
+        if (id != null) await controller.setParameter(id, command.normalized);
+      case MidiCommandType.controlChange:
+        final cc = command.controller ?? -1;
+        final value = command.value;
+        if (cc == 0) {
+          final mode = value == 0
+              ? rig.RigMode.preset
+              : value == 1
+                  ? rig.RigMode.scene
+                  : rig.RigMode.stomp;
+          setState(() {
+            _rigMode = mode;
+            _gigMode = mode;
+            _rigView = _RigView.workspace;
+          });
+        } else if (cc == 1) {
+          await controller.selectScene(value.clamp(0, 7));
+        } else if (cc == 2) {
+          await _stepPresetMidi(-1);
+        } else if (cc == 3) {
+          await _stepPresetMidi(1);
+        } else if (cc == 5 && value >= 64) {
+          controller.tapTempo();
+        } else if (cc >= 20 && cc <= 27 && value >= 64) {
+          await controller.toggleStompSwitch(cc - 20);
+        }
+    }
   }
 
   Future<void> _handleAudioDevicesChanged() async {
@@ -538,8 +599,12 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
 
     final narrow = screen.width < 700;
     final showMeters = screen.width >= 560;
-    final onModeChange = (rig.RigMode mode) => setState(() => _rigMode = mode);
-    final rigPage = switch (_rigMode) {
+    final onModeChange = (rig.RigMode mode) => setState(() {
+          _rigMode = mode;
+          _gigMode = mode;
+          _rigView = _RigView.workspace;
+        });
+    final workspacePage = switch (_rigMode) {
       rig.RigMode.preset => rig.RigWorkspaceScreen(
           controller: widget.controller,
           mode: rig.RigMode.preset,
@@ -555,6 +620,29 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
           controller: widget.controller,
           initialChain: widget.controller.chainLayout,
           onModeChange: onModeChange,
+        ),
+    };
+    final rigPage = switch (_rigView) {
+      _RigView.workspace => workspacePage,
+      _RigView.practice => rig.PracticeModeScreen(
+          controller: widget.controller,
+          onExit: () => setState(() => _rigView = _RigView.workspace),
+          onGigView: () => setState(() {
+            _rigMode = _gigMode;
+            _rigView = _RigView.gig;
+          }),
+          onOpenTool: (tool) => _openToolDialog(tool),
+          onToggleRecord: () => unawaited(_toggleRigRecording()),
+        ),
+      _RigView.gig => rig.GigViewScreen(
+          controller: widget.controller,
+          mode: _gigMode,
+          onModeChanged: (mode) => setState(() {
+            _gigMode = mode;
+            _rigMode = mode;
+          }),
+          onExit: () => setState(() => _rigView = _RigView.workspace),
+          onPractice: () => setState(() => _rigView = _RigView.practice),
         ),
     };
     final pages = <Widget>[
@@ -591,14 +679,36 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
             actions: [
               if (_selectedIndex == 0) ...[
                 _RigModeSwitch(
-                  mode: _rigMode,
+                  mode: _rigView == _RigView.workspace ? _rigMode : _gigMode,
                   compact: narrow,
-                  onChanged: (mode) => setState(() => _rigMode = mode),
+                  onChanged: (mode) => setState(() {
+                    _rigMode = mode;
+                    _gigMode = mode;
+                    _rigView = _RigView.workspace;
+                  }),
                 ),
                 const SizedBox(width: ToneSpacing.xxs),
                 _RigQuickTools(
+                  compact: screen.width < 1000,
                   recording: widget.controller.recording,
                   recordingBusy: widget.controller.recordingBusy,
+                  bpm: widget.controller.bpm,
+                  practiceActive: _rigView == _RigView.practice,
+                  gigActive: _rigView == _RigView.gig,
+                  onTapTempo: () => widget.controller.tapTempo(),
+                  onPractice: () => setState(() {
+                    _rigView = _rigView == _RigView.practice
+                        ? _RigView.workspace
+                        : _RigView.practice;
+                  }),
+                  onGig: () => setState(() {
+                    if (_rigView == _RigView.gig) {
+                      _rigView = _RigView.workspace;
+                    } else {
+                      _gigMode = _rigMode;
+                      _rigView = _RigView.gig;
+                    }
+                  }),
                   onTuner: () => _openToolDialog('tuner'),
                   onMetronome: () => _openToolDialog('metronome'),
                   onRecord: _toggleRigRecording,
@@ -688,15 +798,29 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
 
 class _RigQuickTools extends StatelessWidget {
   const _RigQuickTools({
+    this.compact = false,
     required this.recording,
     required this.recordingBusy,
+    required this.bpm,
+    required this.practiceActive,
+    required this.gigActive,
+    required this.onTapTempo,
+    required this.onPractice,
+    required this.onGig,
     required this.onTuner,
     required this.onMetronome,
     required this.onRecord,
   });
 
+  final bool compact;
   final bool recording;
   final bool recordingBusy;
+  final double bpm;
+  final bool practiceActive;
+  final bool gigActive;
+  final VoidCallback onTapTempo;
+  final VoidCallback onPractice;
+  final VoidCallback onGig;
   final VoidCallback onTuner;
   final VoidCallback onMetronome;
   final VoidCallback onRecord;
@@ -724,9 +848,145 @@ class _RigQuickTools extends StatelessWidget {
       );
     }
 
+    if (compact) {
+      // Narrow app bars keep the tuner and metronome visible and fold the
+      // other tools into one 44 px menu.
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          tool(
+            key: const ValueKey('rig-tuner-button'),
+            tooltip: 'Tuner',
+            icon: Icons.speed_rounded,
+            color: _slate2,
+            onPressed: onTuner,
+          ),
+          tool(
+            key: const ValueKey('rig-metronome-button'),
+            tooltip: 'Metronome',
+            icon: Icons.av_timer_rounded,
+            color: _slate2,
+            onPressed: onMetronome,
+          ),
+          SizedBox(
+            width: ToneControlMetrics.minTapTarget,
+            height: ToneControlMetrics.minTapTarget,
+            child: PopupMenuButton<String>(
+              key: const ValueKey('rig-tools-menu'),
+              tooltip: 'More rig tools',
+              padding: EdgeInsets.zero,
+              color: const Color(0xFF1B1B1B),
+              position: PopupMenuPosition.under,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(ToneRadii.control),
+              ),
+              icon: Icon(
+                Icons.more_horiz_rounded,
+                color: practiceActive || gigActive || recording ? _cyan : _slate2,
+                size: 20,
+              ),
+              onSelected: (value) {
+                switch (value) {
+                  case 'tap':
+                    onTapTempo();
+                  case 'practice':
+                    onPractice();
+                  case 'gig':
+                    onGig();
+                  case 'record':
+                    onRecord();
+                }
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem<String>(
+                  key: const ValueKey('rig-tap-tempo-menu'),
+                  value: 'tap',
+                  height: 44,
+                  child: Text('Tap tempo · ${bpm.round()} BPM'),
+                ),
+                PopupMenuItem<String>(
+                  key: const ValueKey('rig-practice-menu'),
+                  value: 'practice',
+                  height: 44,
+                  child: Text(practiceActive ? 'Exit Practice Mode' : 'Practice Mode'),
+                ),
+                PopupMenuItem<String>(
+                  key: const ValueKey('rig-gig-menu'),
+                  value: 'gig',
+                  height: 44,
+                  child: Text(gigActive ? 'Exit Gig View' : 'Gig View'),
+                ),
+                PopupMenuItem<String>(
+                  key: const ValueKey('rig-record-menu'),
+                  value: 'record',
+                  enabled: !recordingBusy,
+                  height: 44,
+                  child: Text(recording ? 'Stop recording' : 'Record'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        Tooltip(
+          message: 'Tap tempo · ${bpm.round()} BPM',
+          child: Semantics(
+            button: true,
+            label: 'Tap tempo, ${bpm.round()} beats per minute',
+            child: InkWell(
+              key: const ValueKey('rig-tap-tempo-button'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: onTapTempo,
+              child: SizedBox(
+                width: 46,
+                height: ToneControlMetrics.minTapTarget,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text(
+                      'TAP',
+                      style: TextStyle(
+                        color: _slate2,
+                        fontSize: ToneTypeScale.caption,
+                        fontWeight: FontWeight.w800,
+                        height: 1.0,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${bpm.round()}',
+                      key: const ValueKey('rig-bpm-value'),
+                      style: const TextStyle(
+                        color: _white,
+                        fontSize: ToneTypeScale.bodySmall,
+                        fontWeight: FontWeight.w800,
+                        height: 1.0,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        tool(
+          key: const ValueKey('rig-practice-button'),
+          tooltip: practiceActive ? 'Exit Practice Mode' : 'Practice Mode',
+          icon: Icons.school_outlined,
+          color: practiceActive ? _cyan : _slate2,
+          onPressed: onPractice,
+        ),
+        tool(
+          key: const ValueKey('rig-gig-button'),
+          tooltip: gigActive ? 'Exit Gig View' : 'Gig View',
+          icon: Icons.fullscreen_rounded,
+          color: gigActive ? _cyan : _slate2,
+          onPressed: onGig,
+        ),
         tool(
           key: const ValueKey('rig-tuner-button'),
           tooltip: 'Tuner',
@@ -2136,7 +2396,6 @@ class _ToolsScreenState extends State<ToolsScreen> {
   double _a4Reference = 440;
   bool _tunerMute = true;
   int _beatCount = 0;
-  DateTime? _lastTap;
 
   static const _a4ReferencePrefsKey = 'tone_conquest_a4_reference';
   static const _tunerMutePrefsKey = 'tone_conquest_tuner_mute';
@@ -2146,6 +2405,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
   @override
   void initState() {
     super.initState();
+    _bpm = widget.controller.bpm;
     _loadA4Reference();
     _loadTunerMute();
     _syncTuner(_tunerActive);
@@ -2311,7 +2571,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
   }
 
   void _changeBpm(double value) {
-    setState(() => _bpm = value.round().clamp(40, 240).toDouble());
+    final next = value.round().clamp(40, 240).toDouble();
+    setState(() => _bpm = next);
+    widget.controller.setBpm(next);
     if (_metronomeEnabled) _publishMetronome();
   }
 
@@ -2321,18 +2583,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
   }
 
   void _tapTempo() {
-    final now = DateTime.now();
-    final previous = _lastTap;
-    if (previous == null || now.difference(previous).inMilliseconds > 2000) {
-      _lastTap = now;
-      HapticFeedback.selectionClick();
-      return;
-    }
-    final elapsed = now.difference(previous).inMilliseconds;
-    _lastTap = now;
-    if (elapsed >= 250 && elapsed <= 1500) {
-      _changeBpm((60000 / elapsed).clamp(40.0, 240.0));
-    }
+    widget.controller.tapTempo();
+    setState(() => _bpm = widget.controller.bpm);
+    if (_metronomeEnabled) _publishMetronome();
     HapticFeedback.selectionClick();
   }
 
@@ -3578,7 +3831,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: controller,
+      animation: Listenable.merge([controller, controller.midi]),
       builder: (context, _) {
         final status = controller.status;
         final inputChannels = status?.inputChannels ?? 0;
@@ -3833,6 +4086,160 @@ class SettingsScreen extends StatelessWidget {
                             ),
                         ],
                       ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: ToneSpacing.md),
+              Card(
+                key: const ValueKey('midi-settings-card'),
+                child: Padding(
+                  padding: const EdgeInsets.all(ToneSpacing.cardInset),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.music_note_rounded, color: _cyan),
+                          const SizedBox(width: ToneSpacing.dense),
+                          const Expanded(
+                            child: Text(
+                              'MIDI control',
+                              style: TextStyle(
+                                color: _white,
+                                fontSize: ToneTypeScale.title,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            key: const ValueKey('midi-status'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: ToneSpacing.xs,
+                              vertical: ToneSpacing.xxs,
+                            ),
+                            decoration: BoxDecoration(
+                              color: controller.midi.connected
+                                  ? const Color(0xFF34C759).withValues(alpha: 0.16)
+                                  : const Color(0x1FFFFFFF),
+                              borderRadius: BorderRadius.circular(ToneRadii.tiny),
+                            ),
+                            child: Text(
+                              controller.midi.connected
+                                  ? 'Connected · ${controller.midi.connectedName ?? 'MIDI'}'
+                                  : 'Not connected',
+                              style: const TextStyle(
+                                color: _white,
+                                fontSize: ToneTypeScale.caption,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: ToneSpacing.xs),
+                      const Text(
+                        'Connect a USB MIDI controller to change presets, scenes, stomp switches, and parameters.',
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall),
+                      ),
+                      const SizedBox(height: ToneSpacing.sm),
+                      Wrap(
+                        spacing: ToneSpacing.xs,
+                        runSpacing: ToneSpacing.xs,
+                        children: [
+                          OutlinedButton.icon(
+                            key: const ValueKey('midi-refresh-button'),
+                            onPressed: controller.midi.busy
+                                ? null
+                                : () => controller.midi.refreshDevices(),
+                            icon: const Icon(Icons.refresh_rounded, size: 17),
+                            label: const Text('Refresh MIDI devices'),
+                          ),
+                          if (controller.midi.connected)
+                            OutlinedButton.icon(
+                              key: const ValueKey('midi-disconnect-button'),
+                              onPressed: controller.midi.disconnect,
+                              icon: const Icon(Icons.link_off_rounded, size: 17),
+                              label: const Text('Disconnect'),
+                            ),
+                          FilledButton.tonalIcon(
+                            key: const ValueKey('midi-learn-button'),
+                            onPressed: () => showDialog<void>(
+                              context: context,
+                              builder: (_) => MidiLearnDialog(controller: controller),
+                            ),
+                            icon: const Icon(Icons.tune_rounded, size: 17),
+                            label: const Text('MIDI Learn'),
+                          ),
+                        ],
+                      ),
+                      if (controller.midi.error != null) ...[
+                        const SizedBox(height: ToneSpacing.xs),
+                        Text(
+                          controller.midi.error!,
+                          key: const ValueKey('midi-error'),
+                          style: const TextStyle(
+                            color: Color(0xFFFF8B80),
+                            fontSize: ToneTypeScale.caption,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: ToneSpacing.sm),
+                      if (controller.midi.devices.isEmpty)
+                        const Text(
+                          'No USB MIDI devices found. Connect a controller, then tap Refresh.',
+                          style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                        )
+                      else
+                        for (final device in controller.midi.devices)
+                          ListTile(
+                            key: ValueKey('midi-device-${device.id}'),
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              Icons.cable_rounded,
+                              color: device.connected ? const Color(0xFF34C759) : _slate2,
+                            ),
+                            title: Text(
+                              device.name,
+                              style: const TextStyle(color: _white),
+                            ),
+                            subtitle: Text(
+                              '${device.inputPorts} in · ${device.outputPorts} out',
+                              style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                            ),
+                            trailing: device.connected
+                                ? const Icon(Icons.check_circle_rounded, color: Color(0xFF34C759))
+                                : FilledButton.tonal(
+                                    key: ValueKey('midi-connect-${device.id}'),
+                                    onPressed: controller.midi.busy
+                                        ? null
+                                        : () => controller.midi.connect(device),
+                                    child: const Text('Connect'),
+                                  ),
+                          ),
+                      const SizedBox(height: ToneSpacing.sm),
+                      const Text(
+                        'MIDI MAP',
+                        style: TextStyle(
+                          color: _slate2,
+                          fontSize: ToneTypeScale.caption,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                      const SizedBox(height: ToneSpacing.xxs),
+                      for (final line in midiMappingHelp)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: ToneSpacing.xxs),
+                          child: Text(
+                            line,
+                            style: const TextStyle(
+                              color: _slate2,
+                              fontSize: ToneTypeScale.caption,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),

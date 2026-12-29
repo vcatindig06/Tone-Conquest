@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:tone_conquest/brand.dart';
 import 'package:tone_conquest/main.dart';
+import 'package:tone_conquest/midi.dart';
 import 'package:tone_conquest/name_prompt_dialog.dart';
 import 'package:tone_conquest/onboarding.dart';
 import 'package:tone_conquest/presets.dart';
@@ -2610,6 +2611,8 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
 
     await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-7')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-block-menu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('rig-remove-selected')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('rig-block-empty-0-7')), findsOneWidget);
@@ -2904,6 +2907,8 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
 
     await controller.setParameter(8, 80);
     await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-7')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-block-menu')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('rig-remove-selected')));
     await tester.pumpAndSettle();
@@ -3380,8 +3385,12 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('rig-block-compressor-0-2')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-block-menu')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('rig-power-toggle')), findsOneWidget);
     expect(find.byType(Switch), findsNothing);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('rig-mixer-0')));
     await tester.pumpAndSettle();
@@ -4647,6 +4656,258 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     final size = tester.getSize(target);
     expect(size.width, greaterThanOrEqualTo(44));
     expect(size.height, greaterThanOrEqualTo(44));
+  });
+
+  testWidgets('swap model keeps the slot and copies matching parameter values',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
+    await tester.pump();
+
+    await controller.setParameter(11, 73);
+    await tester.tap(find.byKey(const ValueKey('rig-block-amp-8-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-swap-block')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('swap-fx-dialog')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-amp_edge')));
+    await tester.pumpAndSettle();
+
+    expect(controller.chainLayout[8], 'amp_edge');
+    expect(controller.parameter(11), 73);
+    expect(controller.enabled('amp'), isFalse);
+    expect(controller.enabled('amp_edge'), isTrue);
+    expect(find.byKey(const ValueKey('rig-block-amp_edge-8-0')), findsOneWidget);
+  });
+
+  testWidgets('block menu holds copy, paste, duplicate, bypass, assign and remove',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('rig-block-drive-0-7')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-block-menu')));
+    await tester.pumpAndSettle();
+    for (final key in const [
+      'block-menu-swap',
+      'block-menu-copy',
+      'block-menu-paste',
+      'block-menu-duplicate',
+      'rig-power-toggle',
+      'block-menu-assign',
+      'rig-remove-selected',
+    ]) {
+      expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+    }
+    await tester.tap(find.byKey(const ValueKey('block-menu-copy')));
+    await tester.pumpAndSettle();
+    expect(find.text('TS808 Drive copied.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('rig-block-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('block-menu-paste')));
+    await tester.pumpAndSettle();
+    expect(controller.chainLayout.where((id) => id == 'drive').length, 2);
+
+    await tester.tap(find.byKey(const ValueKey('rig-block-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('block-menu-duplicate')));
+    await tester.pumpAndSettle();
+    expect(controller.chainLayout.where((id) => id == 'drive').length, 3);
+
+    await tester.tap(find.byKey(const ValueKey('rig-block-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-power-toggle')));
+    await tester.pumpAndSettle();
+    expect(controller.enabled('drive'), isFalse);
+  });
+
+  testWidgets('tap tempo is shared and shown in the rig bar',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
+    await tester.pump();
+
+    final start = DateTime(2026, 1, 1, 12);
+    expect(controller.tapTempo(now: start), 120);
+    expect(
+      controller.tapTempo(now: start.add(const Duration(milliseconds: 400))),
+      150,
+    );
+    expect(controller.bpm, 150);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('rig-tap-tempo-button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-bpm-value')), findsOneWidget);
+    expect(find.text('150'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('rig-tap-tempo-button')));
+    await tester.pump();
+    expect(controller.bpm, inInclusiveRange(40, 240));
+  });
+
+  testWidgets('Gig View runs scenes and stomp switches, and Practice Mode recalls scenes',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(home: _SeededRigShell(controller: controller)));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('rig-gig-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('gig-view-screen')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('gig-mode-scene')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('gig-tile-0')));
+    await tester.pumpAndSettle();
+    expect(controller.scenes[0], isNotNull);
+
+    await tester.tap(find.byKey(const ValueKey('gig-mode-stomp')));
+    await tester.pumpAndSettle();
+    final before = controller.enabled('gate');
+    await tester.tap(find.byKey(const ValueKey('gig-tile-0')));
+    await tester.pumpAndSettle();
+    expect(controller.enabled('gate'), !before);
+
+    await tester.tap(find.byKey(const ValueKey('gig-practice-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('practice-mode-screen')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('practice-tap-tempo-button')));
+    await tester.pump();
+    expect(controller.bpm, inInclusiveRange(40, 240));
+    await tester.tap(find.byKey(const ValueKey('practice-scene-1')));
+    await tester.pumpAndSettle();
+    expect(controller.scenes[1], isNotNull);
+    await tester.tap(find.byKey(const ValueKey('practice-exit-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('practice-mode-screen')), findsNothing);
+  });
+
+  test('MIDI parser decodes program change, control change and NRPN', () async {
+    final service = MidiService();
+    addTearDown(service.dispose);
+    final commands = <MidiCommand>[];
+    service.onCommand = commands.add;
+    const codec = StandardMethodCodec();
+    Future<void> send(List<int> bytes) async {
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+        'app.toneconquest/midi',
+        codec.encodeMethodCall(MethodCall('midiMessage', bytes)),
+        (_) {},
+      );
+    }
+
+    await send([0xC0, 2]);
+    await send([0xB0, 0, 1]);
+    await send([0xB0, 99, 0, 0xB0, 98, 8, 0xB0, 6, 64]);
+    expect(commands[0].type, MidiCommandType.programChange);
+    expect(commands[0].program, 2);
+    expect(commands[1].type, MidiCommandType.controlChange);
+    expect(commands[1].controller, 0);
+    expect(commands[1].value, 1);
+    final nrpn = commands.lastWhere((c) => c.type == MidiCommandType.nrpn);
+    expect(nrpn.paramId, 8);
+    expect(nrpn.normalized, closeTo(8192 / 16383 * 100, 0.01));
+  });
+
+  testWidgets('MIDI Learn maps a moved control to a picked parameter and moves it',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: SettingsScreen(controller: controller))),
+    );
+    await tester.pumpAndSettle();
+
+    final learnButton = find.byKey(const ValueKey('midi-learn-button'));
+    await tester.ensureVisible(learnButton);
+    await tester.tap(learnButton);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('midi-learn-dialog')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('midi-learn-parameter')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('midi-learn-parameter-dialog')), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('midi-learn-search')), 'TS808');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('midi-learn-param-8')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('TS808 Drive'), findsWidgets);
+
+    await tester.tap(find.byKey(const ValueKey('midi-learn-start')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('midi-learn-status')), findsOneWidget);
+    expect(find.textContaining('Move a knob or fader on your MIDI controller now'), findsOneWidget);
+    expect(find.byKey(const ValueKey('midi-learn-cancel')), findsOneWidget);
+
+    const codec = StandardMethodCodec();
+    Future<void> sendMidi(List<int> bytes) async {
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+        'app.toneconquest/midi',
+        codec.encodeMethodCall(MethodCall('midiMessage', bytes)),
+        (_) {},
+      );
+    }
+
+    // A reserved control shows its live value and keeps waiting.
+    await sendMidi([0xB0, 20, 10]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('midi-learn-incoming')), findsOneWidget);
+    expect(find.textContaining('CC 20 · value 10'), findsOneWidget);
+    expect(find.byKey(const ValueKey('midi-learn-cancel')), findsOneWidget);
+    expect(controller.midiLearnMap, isEmpty);
+
+    // Cancel stops waiting but keeps the dialog open.
+    await tester.tap(find.byKey(const ValueKey('midi-learn-cancel')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('midi-learn-dialog')), findsOneWidget);
+    expect(find.byKey(const ValueKey('midi-learn-cancel')), findsNothing);
+    expect(find.textContaining('Learn cancelled'), findsOneWidget);
+    expect(controller.midiLearnMap, isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('midi-learn-start')));
+    await tester.pump();
+    await sendMidi([0xB0, 11, 127]);
+    await tester.pumpAndSettle();
+    expect(controller.midiLearnMap[11], 8);
+    expect(find.byKey(const ValueKey('midi-mapping-11')), findsOneWidget);
+    expect(find.textContaining('Mapped CC 11'), findsOneWidget);
+    expect(find.textContaining('CC 11 · value 127'), findsOneWidget);
+
+    await sendMidi([0xB0, 11, 64]);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(controller.parameter(8), closeTo(64 / 127 * 100, 0.1));
+
+    await tester.tap(find.byKey(const ValueKey('midi-unmap-11')));
+    await tester.pumpAndSettle();
+    expect(controller.midiLearnMap[11], isNull);
   });
 }
 

@@ -3,20 +3,32 @@ package app.toneconquest
 import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.media.midi.MidiDevice
+import android.media.midi.MidiDeviceInfo
+import android.media.midi.MidiInputPort
+import android.media.midi.MidiManager
+import android.media.midi.MidiOutputPort
+import android.media.midi.MidiReceiver
 import android.net.Uri
+import android.hardware.usb.UsbManager
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.os.Bundle
 import android.os.Debug
 import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.rmsl.juce.Java
 import io.flutter.embedding.android.FlutterActivity
@@ -53,6 +65,19 @@ class MainActivity : FlutterActivity() {
     private val namModelExecutor = Executors.newSingleThreadExecutor()
     private var lastCpuSampleTicks = 0L
     private var lastCpuSampleMs = 0L
+    private var midiChannel: MethodChannel? = null
+    private var midiManager: MidiManager? = null
+    private var midiDevice: MidiDevice? = null
+    private var midiConnectedId: Int? = null
+    private var midiConnectedName: String? = null
+    private val midiOutputPorts = mutableListOf<MidiOutputPort>()
+    private val midiInputPorts = mutableListOf<MidiInputPort>()
+    private var midiReceiverRegistered = false
+    private val midiBroadcastReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            refreshMidiDevices()
+        }
+    }
 
     private val audioDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
@@ -96,6 +121,33 @@ class MainActivity : FlutterActivity() {
 
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         engineChannel = channel
+        val midi = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, MIDI_CHANNEL)
+        midiChannel = midi
+        midiManager = getSystemService(Context.MIDI_SERVICE) as? MidiManager
+        midi.setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "listDevices" -> result.success(midiDevicesJson())
+                    "refresh" -> {
+                        refreshMidiDevices()
+                        result.success(true)
+                    }
+                    "connect" -> connectMidiDevice(call.argument<Int>("id"), result)
+                    "disconnect" -> {
+                        disconnectMidi()
+                        result.success(true)
+                    }
+                    "send" -> {
+                        val raw = call.argument<List<Number>>("bytes") ?: emptyList()
+                        result.success(sendMidi(raw.map { it.toInt() and 0xFF }))
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (error: Throwable) {
+                result.error("midi_error", error.message ?: "MIDI operation failed", null)
+            }
+        }
+        registerMidiReceiver()
         channel.setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
@@ -454,6 +506,178 @@ class MainActivity : FlutterActivity() {
                     result.error("tone_conquest_error", error.message ?: "Operation failed", null)
                 }
             }
+    }
+
+    private fun registerMidiReceiver() {
+        if (midiReceiverRegistered) return
+        try {
+            val filter = IntentFilter().apply {
+                addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+                addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+            }
+            ContextCompat.registerReceiver(
+                this,
+                midiBroadcastReceiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            midiReceiverRegistered = true
+        } catch (_: Throwable) {
+            midiReceiverRegistered = false
+        }
+    }
+
+    private fun midiDevicesJson(): List<Map<String, Any>> {
+        val manager = midiManager ?: return emptyList()
+        val devices = try {
+            manager.devices
+        } catch (_: Throwable) {
+            return emptyList()
+        }
+        return devices.map { info ->
+            mapOf(
+                "id" to info.id,
+                "name" to (info.properties.getString(MidiDeviceInfo.PROPERTY_NAME)
+                    ?: info.properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT) 
+                    ?: "MIDI device"),
+                "inputPorts" to info.inputPortCount,
+                "outputPorts" to info.outputPortCount,
+                "connected" to (info.id == midiConnectedId),
+            )
+        }
+    }
+
+    private fun refreshMidiDevices() {
+        val payload = midiDevicesJson()
+        Handler(Looper.getMainLooper()).post {
+            midiChannel?.invokeMethod("midiDevicesChanged", payload)
+        }
+    }
+
+    private fun notifyMidiConnection() {
+        val payload = mapOf(
+            "id" to midiConnectedId,
+            "name" to midiConnectedName,
+            "connected" to (midiConnectedId != null),
+        )
+        Handler(Looper.getMainLooper()).post {
+            midiChannel?.invokeMethod("midiConnectionChanged", payload)
+        }
+    }
+
+    private fun connectMidiDevice(id: Int?, result: MethodChannel.Result) {
+        if (id == null) {
+            result.error("midi_error", "Missing MIDI device id", null)
+            return
+        }
+        val manager = midiManager
+        if (manager == null) {
+            result.error("midi_error", "MIDI is not supported on this device", null)
+            return
+        }
+        val info = manager.devices.firstOrNull { it.id == id }
+        if (info == null) {
+            result.error("midi_error", "MIDI device is not available", null)
+            return
+        }
+        disconnectMidi()
+        try {
+            manager.openDevice(
+                info,
+                { device ->
+                    if (device == null) {
+                        val payload = mapOf(
+                            "id" to id,
+                            "name" to null,
+                            "connected" to false,
+                        )
+                        Handler(Looper.getMainLooper()).post {
+                            midiChannel?.invokeMethod("midiConnectionChanged", payload)
+                        }
+                        result.error("midi_error", "Could not open MIDI device", null)
+                        return@openDevice
+                    }
+                    midiDevice = device
+                    midiConnectedId = info.id
+                    midiConnectedName = info.properties.getString(MidiDeviceInfo.PROPERTY_NAME)
+                        ?: info.properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT)
+                        ?: "MIDI device"
+                    val receiver = object : MidiReceiver() {
+                        override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
+                            if (count <= 0) return
+                            val bytes = IntArray(count) { msg[offset + it].toInt() and 0xFF }.toList()
+                            Handler(Looper.getMainLooper()).post {
+                                midiChannel?.invokeMethod("midiMessage", bytes)
+                            }
+                        }
+                    }
+                    for (port in 0 until info.outputPortCount) {
+                        try {
+                            val outputPort = device.openOutputPort(port)
+                            if (outputPort != null) {
+                                outputPort.connect(receiver)
+                                midiOutputPorts.add(outputPort)
+                            }
+                        } catch (_: Throwable) {
+                        }
+                    }
+                    for (port in 0 until info.inputPortCount) {
+                        try {
+                            device.openInputPort(port)?.let { midiInputPorts.add(it) }
+                        } catch (_: Throwable) {
+                        }
+                    }
+                    notifyMidiConnection()
+                    refreshMidiDevices()
+                    result.success(true)
+                },
+                Handler(Looper.getMainLooper()),
+            )
+        } catch (error: Throwable) {
+            result.error("midi_error", error.message ?: "Could not open MIDI device", null)
+        }
+    }
+
+    private fun disconnectMidi() {
+        for (port in midiOutputPorts) {
+            try {
+                port.close()
+            } catch (_: Throwable) {
+            }
+        }
+        midiOutputPorts.clear()
+        for (port in midiInputPorts) {
+            try {
+                port.close()
+            } catch (_: Throwable) {
+            }
+        }
+        midiInputPorts.clear()
+        try {
+            midiDevice?.close()
+        } catch (_: Throwable) {
+        }
+        midiDevice = null
+        if (midiConnectedId != null) {
+            midiConnectedId = null
+            midiConnectedName = null
+            notifyMidiConnection()
+            refreshMidiDevices()
+        }
+    }
+
+    private fun sendMidi(bytes: List<Int>): Boolean {
+        if (bytes.isEmpty() || midiInputPorts.isEmpty()) return false
+        val data = ByteArray(bytes.size) { bytes[it].toByte() }
+        var sent = false
+        for (port in midiInputPorts) {
+            try {
+                port.send(data, 0, data.size)
+                sent = true
+            } catch (_: Throwable) {
+            }
+        }
+        return sent
     }
 
     /** Process CPU use as a 0..100 share of one core, sampled between calls. */
@@ -1608,6 +1832,16 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        if (midiReceiverRegistered) {
+            try {
+                unregisterReceiver(midiBroadcastReceiver)
+            } catch (_: Throwable) {
+            }
+            midiReceiverRegistered = false
+        }
+        disconnectMidi()
+        midiChannel = null
+        midiManager = null
         audioManager?.unregisterAudioDeviceCallback(audioDeviceCallback)
         audioManager = null
         engineChannel = null
@@ -1617,6 +1851,7 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val CHANNEL = "app.toneconquest/engine"
+        const val MIDI_CHANNEL = "app.toneconquest/midi"
         const val REQUEST_RECORD_AUDIO = 4001
         const val REQUEST_IMPORT_PRESET = 4002
         const val REQUEST_EXPORT_PRESET = 4003

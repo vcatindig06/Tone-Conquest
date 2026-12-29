@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'engine.dart';
+import 'midi.dart';
 
 const List<double> _defaultMixerLevels = [50, 50];
 const List<double> _defaultMixerPans = [50, 50];
@@ -637,6 +638,8 @@ class ToneController extends ChangeNotifier {
     for (final id in allVisibleBlockIds) {
       _enabled.putIfAbsent(id, () => true);
     }
+    _midi.addMessageListener(_onMidiLearnMessage);
+    unawaited(loadMidiLearnMap());
   }
 
   static const int parameterCount = 401;
@@ -1698,6 +1701,8 @@ class ToneController extends ChangeNotifier {
     for (final ids in defaultStompAssignments) List<String>.from(ids),
   ];
   int _activeScene = 0;
+  double _bpm = 120;
+  DateTime? _lastTapTempo;
   List<double> _mixerLevels = List<double>.from(_defaultMixerLevels);
   List<double> _mixerPans = List<double>.from(_defaultMixerPans);
   List<bool> _mixerSeparateB = List<bool>.from(_defaultMixerSeparateB);
@@ -1733,6 +1738,9 @@ class ToneController extends ChangeNotifier {
   bool _meterReadPending = false;
   final ValueNotifier<int> _meterRevision = ValueNotifier<int>(0);
   final ValueNotifier<int> _controlRevision = ValueNotifier<int>(0);
+  final MidiService _midi = MidiService();
+  final Map<int, int> _midiLearnMap = {};
+  static const String _midiLearnPrefsKey = 'tone_conquest_midi_learn_map';
   Timer? _sessionPersistTimer;
   Future<void>? _sessionWrite;
   bool _sessionPersistPending = false;
@@ -1958,6 +1966,181 @@ class ToneController extends ChangeNotifier {
   double get splitterLevelB => _splitterLevelB;
   double get splitterFrequency => _splitterFrequency;
   int get presetRigRevision => _presetRigRevision;
+  double get bpm => _bpm;
+  MidiService get midi => _midi;
+  Map<int, int> get midiLearnMap => Map.unmodifiable(_midiLearnMap);
+  int? midiParamForCc(int cc) => _midiLearnMap[cc];
+
+  /// CC numbers used by the built-in MIDI map. MIDI Learn skips them.
+  static bool isReservedMidiCc(int cc) {
+    return cc == 0 ||
+        cc == 1 ||
+        cc == 2 ||
+        cc == 3 ||
+        cc == 5 ||
+        cc == 6 ||
+        cc == 38 ||
+        cc == 98 ||
+        cc == 99 ||
+        cc == 100 ||
+        cc == 101 ||
+        (cc >= 20 && cc <= 27) ||
+        cc >= 120;
+  }
+
+  Future<void> loadMidiLearnMap() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_midiLearnPrefsKey);
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      final loaded = <int, int>{};
+      decoded.forEach((key, value) {
+        final cc = int.tryParse(key.toString());
+        final paramId = value is num ? value.toInt() : int.tryParse(value.toString());
+        if (cc == null || paramId == null) return;
+        if (cc < 0 || cc > 127 || isReservedMidiCc(cc)) return;
+        if (paramId < 0 || paramId >= parameterCount) return;
+        loaded[cc] = paramId;
+      });
+      _midiLearnMap
+        ..clear()
+        ..addAll(loaded);
+      notifyListeners();
+    } catch (_) {
+      // Ignore unavailable preferences in tests and on first launch.
+    }
+  }
+
+  Future<void> _persistMidiLearnMap() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _midiLearnPrefsKey,
+        jsonEncode({
+          for (final entry in _midiLearnMap.entries)
+            entry.key.toString(): entry.value,
+        }),
+      );
+    } catch (_) {
+      // Mappings still work for this session.
+    }
+  }
+
+  Future<void> mapMidiCc(int cc, int paramId) async {
+    if (cc < 0 || cc > 127 || isReservedMidiCc(cc)) return;
+    if (paramId < 0 || paramId >= parameterCount) return;
+    _midiLearnMap.removeWhere((key, value) => value == paramId && key != cc);
+    _midiLearnMap[cc] = paramId;
+    notifyListeners();
+    await _persistMidiLearnMap();
+  }
+
+  Future<void> removeMidiCc(int cc) async {
+    if (_midiLearnMap.remove(cc) == null) return;
+    notifyListeners();
+    await _persistMidiLearnMap();
+  }
+
+  Future<void> clearMidiLearnMap() async {
+    if (_midiLearnMap.isEmpty) return;
+    _midiLearnMap.clear();
+    notifyListeners();
+    await _persistMidiLearnMap();
+  }
+
+  void _onMidiLearnMessage(MidiCommand command) {
+    if (command.type != MidiCommandType.controlChange) return;
+    final cc = command.controller;
+    if (cc == null || isReservedMidiCc(cc)) return;
+    final paramId = _midiLearnMap[cc];
+    if (paramId == null) return;
+    unawaited(setParameter(paramId, command.value / 127.0 * 100.0));
+  }
+
+  /// Clamps and stores the shared tap-tempo value. The Metronome reads it.
+  void setBpm(double value) {
+    final next = value.round().clamp(40, 240).toDouble();
+    if (_bpm == next) return;
+    _bpm = next;
+    notifyListeners();
+  }
+
+  /// Registers one tap and returns the new BPM. The first tap starts a new
+  /// measurement. Taps more than 2 seconds apart also restart it.
+  double tapTempo({DateTime? now}) {
+    final current = now ?? DateTime.now();
+    final previous = _lastTapTempo;
+    _lastTapTempo = current;
+    if (previous == null ||
+        current.difference(previous).inMilliseconds > 2000) {
+      return _bpm;
+    }
+    final elapsed = current.difference(previous).inMilliseconds;
+    if (elapsed >= 250 && elapsed <= 1500) {
+      setBpm(60000 / elapsed);
+    }
+    return _bpm;
+  }
+
+  /// Recalls a scene from any screen. An empty slot captures the current tone.
+  Future<void> selectScene(int index) async {
+    final slot = index.clamp(0, 7);
+    final current = slot < _scenes.length ? _scenes[slot] : null;
+    if (current == null) {
+      final updated = List<PresetScene?>.from(_scenes);
+      while (updated.length < 8) {
+        updated.add(null);
+      }
+      updated[slot] = PresetScene(
+        parameters: captureParameterState(),
+        enabled: captureEnabledState(),
+      );
+      updateRigState(scenes: updated, activeScene: slot);
+      notifyListeners();
+      return;
+    }
+    await applyState(
+      parameters: current.parameters,
+      enabledStates: current.enabled,
+    );
+    updateRigState(activeScene: slot);
+    notifyListeners();
+  }
+
+  /// Toggles every block assigned to a stomp footswitch from any screen.
+  Future<void> toggleStompSwitch(int index) async {
+    final slot = index.clamp(0, 7);
+    if (slot >= _stompAssignments.length) return;
+    final blocks = <String>{};
+    for (final assignment in _stompAssignments[slot]) {
+      for (final id in _chainLayout) {
+        if (id == null || !nativeBlockIds.contains(id)) continue;
+        final matches = assignment == id ||
+            (assignment == 'cab' && id.startsWith('cab_')) ||
+            (assignment == 'eq' && id.startsWith('eq_')) ||
+            (assignment == 'gate' &&
+                (id == 'gate' || id.startsWith('gate_')));
+        if (matches) blocks.add(id);
+      }
+    }
+    if (blocks.isEmpty) return;
+    final enable = blocks.every((id) => !enabled(id));
+    for (final id in blocks) {
+      if (nativeBlockIds.contains(id)) {
+        await setEnabled(id, enable);
+      }
+    }
+  }
+
+  /// Loads the preset at [index] in the library list.
+  Future<bool> loadPresetAt(int index) async {
+    final list = _presets;
+    if (index < 0 || index >= list.length) return false;
+    await loadPreset(list[index].id);
+    return true;
+  }
 
   /// True when the live rig differs from the loaded or saved preset.
   bool get hasUnsavedChanges => _edited;
@@ -3767,6 +3950,8 @@ class ToneController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _midi.removeMessageListener(_onMidiLearnMessage);
+    _midi.dispose();
     _meterTimer?.cancel();
     _mixerPushTimer?.cancel();
     _splitterPushTimer?.cancel();

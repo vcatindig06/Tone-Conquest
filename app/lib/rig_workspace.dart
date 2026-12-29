@@ -75,6 +75,54 @@ class _RigBlock {
   bool get hasBypass => nativeStage != null;
 }
 
+/// One rig parameter choice shown in the MIDI Learn picker.
+class ToneParameterChoice {
+  const ToneParameterChoice({
+    required this.id,
+    required this.label,
+    required this.blockName,
+    required this.family,
+  });
+
+  final int id;
+  final String label;
+  final String blockName;
+  final String family;
+
+  String get displayLabel => '$family · $blockName · $label';
+}
+
+/// Returns each native rig parameter once with its block and category name.
+List<ToneParameterChoice> toneRigParameterChoices() {
+  final seen = <int>{};
+  final result = <ToneParameterChoice>[];
+  void addBlock(_RigBlock block, String family) {
+    for (var i = 0; i < block.parameterIds.length && i < block.labels.length; i++) {
+      final id = block.parameterIds[i];
+      if (id < 0 || id >= ToneController.parameterCount || !seen.add(id)) {
+        continue;
+      }
+      result.add(
+        ToneParameterChoice(
+          id: id,
+          label: block.labels[i],
+          blockName: block.name,
+          family: family,
+        ),
+      );
+    }
+  }
+
+  for (final entry in _fxCatalog.entries) {
+    if (entry.key == 'NAM') continue;
+    for (final block in entry.value) {
+      addBlock(block, entry.key);
+    }
+  }
+  addBlock(_namAmpBlock, 'NAM');
+  return result;
+}
+
 /// Read-only catalog entry shown in the Library AMP and CAB tabs.
 class ToneLibraryBlock {
   const ToneLibraryBlock({
@@ -557,6 +605,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   final List<_RigHistoryEntry> _undoHistory = [];
   int _undoIndex = -1;
   bool _isUndoing = false;
+  _RigBlock? _copiedBlock;
 
 
   @override
@@ -603,11 +652,15 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
   }
 
   void _onControllerChanged() {
-    if (!mounted ||
-        widget.controller.presetRigRevision == _appliedRigRevision) {
+    if (!mounted) return;
+    if (widget.controller.presetRigRevision != _appliedRigRevision) {
+      setState(_applyPresetRigState);
       return;
     }
-    setState(_applyPresetRigState);
+    // MIDI and Gig View can recall a scene without rebuilding the rig screen.
+    if (widget.controller.activeScene != _activeScene) {
+      setState(_applyControllerSceneState);
+    }
   }
 
   _RigBlock? _blockById(String? id) {
@@ -991,6 +1044,140 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       _selectedParameterPage = 0;
     });
     _syncRigState();
+  }
+
+  Future<void> _openSwapDialog() async {
+    final index = _selectedSlot;
+    if (index == null || index < 0) return;
+    final current = _chain[index];
+    if (current == null || !current.hasBypass || current.family == 'Routing') return;
+    final block = await showDialog<_RigBlock>(
+      context: context,
+      builder: (_) => _FxChooserDialog(
+        families: _fxFamilies,
+        catalog: _fxCatalog,
+        initialFamily: current.family,
+        controller: widget.controller,
+        lockFamily: true,
+        title: 'Swap model',
+        subtitle: 'Pick another ${current.family} model for this slot.',
+        currentId: current.id,
+        currentSourceId: current.sourceId,
+      ),
+    );
+    if (!mounted || block == null) return;
+    if (block.id == current.id && block.sourceId == current.sourceId) return;
+    _swapSelectedBlock(index, current, block);
+  }
+
+  /// Replaces the block in [index] and keeps values for parameters that share
+  /// a label with the old model.
+  void _swapSelectedBlock(int index, _RigBlock previous, _RigBlock replacement) {
+    if (_chain[index] != previous) return;
+    final controller = widget.controller;
+    final remap = <int, int>{};
+    for (var i = 0; i < previous.parameterIds.length && i < previous.labels.length; i++) {
+      final oldLabel = previous.labels[i].trim().toLowerCase();
+      final newIndex = replacement.labels.indexWhere(
+        (label) => label.trim().toLowerCase() == oldLabel,
+      );
+      if (newIndex >= 0 && newIndex < replacement.parameterIds.length) {
+        final oldId = previous.parameterIds[i];
+        final newId = replacement.parameterIds[newIndex];
+        remap[oldId] = newId;
+        if (newId != oldId) {
+          unawaited(controller.setParameter(newId, controller.parameter(oldId)));
+        }
+      }
+    }
+    for (var s = 0; s < _scenes.length; s++) {
+      final scene = _scenes[s];
+      if (scene == null) continue;
+      var changed = false;
+      final params = Map<int, double>.from(scene.parameters);
+      remap.forEach((oldId, newId) {
+        if (oldId != newId && params.containsKey(oldId)) {
+          params[newId] = params[oldId]!;
+          changed = true;
+        }
+      });
+      if (changed) {
+        _scenes[s] = PresetScene(
+          parameters: params,
+          enabled: Map<String, bool>.from(scene.enabled),
+          name: scene.name,
+          color: scene.color,
+        );
+      }
+    }
+    for (final ids in _stompAssignments) {
+      for (var i = 0; i < ids.length; i++) {
+        if (ids[i] == previous.id) ids[i] = replacement.id;
+      }
+    }
+    if (previous.hasBypass && previous.id != replacement.id) {
+      unawaited(controller.setEnabled(previous.id, false));
+    }
+    if (replacement.hasBypass) {
+      unawaited(controller.setEnabled(replacement.id, true));
+    }
+    setState(() {
+      _chain[index] = replacement;
+      _selectedSlot = index;
+      _selectedParameterPage = 0;
+    });
+    _syncRigState();
+    _showRigNotice(context, 'Swapped to ${replacement.name}');
+  }
+
+  Future<void> _handleBlockAction(String action) async {
+    final selected = _selectedBlock;
+    switch (action) {
+      case 'swap':
+        await _openSwapDialog();
+      case 'copy':
+        if (selected == null ||
+            !selected.hasBypass ||
+            selected.family == 'Routing') {
+          return;
+        }
+        setState(() => _copiedBlock = selected);
+        _showRigNotice(context, '${selected.name} copied.');
+      case 'paste':
+        final copied = _copiedBlock;
+        if (copied == null) return;
+        final empty = _chain.indexWhere((block) => block == null);
+        if (empty < 0) {
+          _showRigNotice(context, 'All 32 slots are occupied. Remove an effect block first.');
+          return;
+        }
+        _addBlock(copied, preferredSlot: empty);
+        _showRigNotice(context, '${copied.name} pasted.');
+      case 'duplicate':
+        if (selected == null ||
+            !selected.hasBypass ||
+            selected.family == 'Routing') {
+          return;
+        }
+        final empty = _chain.indexWhere((block) => block == null);
+        if (empty < 0) {
+          _showRigNotice(context, 'All 32 slots are occupied. Remove an effect block first.');
+          return;
+        }
+        _addBlock(selected, preferredSlot: empty);
+        _showRigNotice(context, '${selected.name} duplicated.');
+      case 'bypass':
+        if (selected == null || !selected.hasBypass) return;
+        await widget.controller.setEnabled(
+          selected.id,
+          !widget.controller.enabled(selected.id),
+        );
+        if (mounted) setState(() {});
+      case 'assign':
+        await _openStompAssignDialog();
+      case 'remove':
+        _removeSelected();
+    }
   }
 
   void _moveBlock(int from, int to) {
@@ -1906,6 +2093,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                       onUndo: _undo,
                       onRedo: _redo,
                       onRemove: canRemoveSelected ? _removeSelected : null,
+                      onSwapBlock: _openSwapDialog,
+                      onBlockAction: _handleBlockAction,
+                      canPaste: _copiedBlock != null,
                       onToggleFullscreen: () => setState(() => _paramsFullscreen = false),
                       onClose: () => setState(() {
                         _selectedSlot = null;
@@ -1950,6 +2140,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                             parameterPage: _selectedParameterPage,
                             onParameterPageChanged: (page) => setState(() => _selectedParameterPage = page),
                             onRemove: canRemoveSelected ? _removeSelected : null,
+                            onSwapBlock: _openSwapDialog,
+                            onBlockAction: _handleBlockAction,
+                            canPaste: _copiedBlock != null,
                             onToggleFullscreen: () => setState(() => _paramsFullscreen = true),
                             onClose: () => setState(() {
                               _selectedSlot = null;
@@ -2039,6 +2232,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                           parameterPage: _selectedParameterPage,
                           onParameterPageChanged: (page) => setState(() => _selectedParameterPage = page),
                           onRemove: canRemoveSelected ? _removeSelected : null,
+                          onSwapBlock: _openSwapDialog,
+                          onBlockAction: _handleBlockAction,
+                          canPaste: _copiedBlock != null,
                           onToggleFullscreen: () => setState(() => _paramsFullscreen = true),
                           onClose: () => setState(() {
                             _selectedSlot = null;
@@ -2232,12 +2428,22 @@ class _FxChooserDialog extends StatefulWidget {
     required this.catalog,
     required this.initialFamily,
     required this.controller,
+    this.lockFamily = false,
+    this.title = 'Add effect',
+    this.subtitle = 'Choose an effect to place on the routing stage.',
+    this.currentId,
+    this.currentSourceId,
   });
 
   final List<_FxFamily> families;
   final Map<String, List<_RigBlock>> catalog;
   final String initialFamily;
   final ToneController controller;
+  final bool lockFamily;
+  final String title;
+  final String subtitle;
+  final String? currentId;
+  final String? currentSourceId;
 
   @override
   State<_FxChooserDialog> createState() => _FxChooserDialogState();
@@ -2280,12 +2486,13 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
     // Uploaded NAM captures replace the old static NAM entry in the catalog.
     final catalog = <String, List<_RigBlock>>{
       for (final entry in widget.catalog.entries)
-        entry.key: entry.key == 'NAM'
-            ? [
-                for (final model in widget.controller.namModels)
-                  _namCaptureBlock(model),
-              ]
-            : entry.value,
+        if (!widget.lockFamily || entry.key == widget.initialFamily)
+          entry.key: entry.key == 'NAM'
+              ? [
+                  for (final model in widget.controller.namModels)
+                    _namCaptureBlock(model),
+                ]
+              : entry.value,
     };
     final variants = query.isEmpty
         ? catalog[_family] ?? const <_RigBlock>[]
@@ -2311,6 +2518,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
             width: 760,
             height: height,
             child: Container(
+              key: ValueKey(widget.lockFamily ? 'swap-fx-dialog' : 'add-fx-dialog'),
               padding: EdgeInsets.all(compact ? ToneSpacing.medium : ToneSpacing.md),
               decoration: BoxDecoration(
                 color: const Color(0xFF0D1520),
@@ -2336,32 +2544,34 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                           color: _rigCyan.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(ToneRadii.tile),
                         ),
-                        child: const Icon(
-                          Icons.add_rounded,
+                        child: Icon(
+                          widget.lockFamily
+                              ? Icons.swap_horiz_rounded
+                              : Icons.add_rounded,
                           color: _rigCyan,
                           size: 21,
                         ),
                       ),
                       const SizedBox(width: ToneSpacing.dense),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Add effect',
-                              style: TextStyle(
+                              widget.title,
+                              style: const TextStyle(
                                 color: _rigText,
                                 fontSize: ToneTypeScale.titleEmphasis,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                            SizedBox(height: ToneSpacing.nano),
+                            const SizedBox(height: ToneSpacing.nano),
                             Text(
-                              'Choose an effect to place on the routing stage.',
+                              widget.subtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.captionEmphasis),
+                              style: const TextStyle(color: _rigMuted, fontSize: ToneTypeScale.captionEmphasis),
                             ),
                           ],
                         ),
@@ -2426,7 +2636,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        SizedBox(
+                        if (!widget.lockFamily) SizedBox(
                           width: familyWidth,
                           child: ListView.separated(
                             key: const ValueKey('fx-chooser-families'),
@@ -2496,7 +2706,8 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                             },
                           ),
                         ),
-                        const SizedBox(width: ToneSpacing.dense),
+                        if (!widget.lockFamily)
+                          const SizedBox(width: ToneSpacing.dense),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2504,7 +2715,7 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                               Row(
                                 children: [
                                   Text(
-                                    resultHeading,
+                                    widget.lockFamily ? widget.initialFamily.toUpperCase() : resultHeading,
                                     style: const TextStyle(
                                       color: _rigText,
                                       fontSize: ToneTypeScale.caption,
@@ -2730,7 +2941,10 @@ class _BottomParameterPanel extends StatefulWidget {
     required this.controller,
     required this.parameterPage,
     required this.onParameterPageChanged,
-    required     this.onRemove,
+    required this.onRemove,
+    this.onSwapBlock,
+    this.onBlockAction,
+    this.canPaste = false,
     this.onClose,
     this.fullScreen = false,
     this.onToggleFullscreen,
@@ -2745,6 +2959,9 @@ class _BottomParameterPanel extends StatefulWidget {
   final int parameterPage;
   final ValueChanged<int> onParameterPageChanged;
   final VoidCallback? onRemove;
+  final VoidCallback? onSwapBlock;
+  final ValueChanged<String>? onBlockAction;
+  final bool canPaste;
   final VoidCallback? onClose;
   final bool fullScreen;
   final VoidCallback? onToggleFullscreen;
@@ -2896,16 +3113,41 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: _rigText,
-                        fontSize: widget.fullScreen ? 20 : 15,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+                    Builder(builder: (context) {
+                      final canSwap = widget.onSwapBlock != null &&
+                          block.hasBypass &&
+                          block.family != 'Routing';
+                      final titleText = Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: _rigText,
+                          fontSize: widget.fullScreen ? 20 : 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      );
+                      if (!canSwap) return titleText;
+                      return Tooltip(
+                        message: 'Tap to swap model',
+                        child: InkWell(
+                          key: const ValueKey('rig-swap-block'),
+                          onTap: widget.onSwapBlock,
+                          borderRadius: BorderRadius.circular(ToneRadii.tiny),
+                          child: Row(
+                            children: [
+                              Flexible(child: titleText),
+                              const SizedBox(width: ToneSpacing.micro),
+                              const Icon(
+                                Icons.swap_horiz_rounded,
+                                color: _rigMuted,
+                                size: 16,
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
                     const SizedBox(height: ToneSpacing.nano),
                     Text(
                       isNamAmp ? 'NEURAL AMP MODELER' : (block.isNative ? 'NATIVE DSP PARAMETERS' : 'CATALOG PREVIEW · DSP NOT CONNECTED'),
@@ -2937,30 +3179,126 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                   disabledColor: _rigMuted.withValues(alpha: 0.35),
                   constraints: const BoxConstraints.tightFor(width: 44, height: 44),
                 ),
-              if (block.hasBypass && block.family != 'Routing')
-                IconButton(
-                  key: const ValueKey('rig-power-toggle'),
-                  tooltip: controller.enabled(block.id)
-                      ? 'Bypass ${block.name}'
-                      : 'Enable ${block.name}',
-                  onPressed: () => controller.setEnabled(
-                    block.id,
-                    !controller.enabled(block.id),
+              if (widget.onBlockAction != null)
+                PopupMenuButton<String>(
+                  key: const ValueKey('rig-block-menu'),
+                  tooltip: 'Block actions',
+                  padding: EdgeInsets.zero,
+                  position: PopupMenuPosition.under,
+                  color: const Color(0xFF1B1B1B),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(ToneRadii.control),
                   ),
-                  icon: Icon(
-                    Icons.power_settings_new_rounded,
-                    color: controller.enabled(block.id) ? _rigCyan : _rigMuted,
+                  constraints: const BoxConstraints(minWidth: 214),
+                  icon: const Icon(
+                    Icons.more_vert_rounded,
+                    color: _rigText,
                     size: 22,
                   ),
-                  constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-                ),
-              if (widget.onRemove != null)
-                IconButton(
-                  key: const ValueKey('rig-remove-selected'),
-                  tooltip: 'Remove effect',
-                  onPressed: widget.onRemove,
-                  icon: const Icon(Icons.delete_outline_rounded, color: _rigMuted),
-                  constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                  onSelected: widget.onBlockAction,
+                  itemBuilder: (context) {
+                    final isFx = block.hasBypass && block.family != 'Routing';
+                    return [
+                      if (isFx)
+                        const PopupMenuItem<String>(
+                          key: ValueKey('block-menu-swap'),
+                          value: 'swap',
+                          height: 44,
+                          child: Row(
+                            children: [
+                              Icon(Icons.swap_horiz_rounded, size: 18),
+                              SizedBox(width: ToneSpacing.sm),
+                              Text('Swap model'),
+                            ],
+                          ),
+                        ),
+                      const PopupMenuItem<String>(
+                        key: ValueKey('block-menu-copy'),
+                        value: 'copy',
+                        height: 44,
+                        child: Row(
+                          children: [
+                            Icon(Icons.content_copy_rounded, size: 17),
+                            SizedBox(width: ToneSpacing.sm),
+                            Text('Copy block'),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem<String>(
+                        key: const ValueKey('block-menu-paste'),
+                        value: 'paste',
+                        enabled: widget.canPaste,
+                        height: 44,
+                        child: const Row(
+                          children: [
+                            Icon(Icons.content_paste_rounded, size: 17),
+                            SizedBox(width: ToneSpacing.sm),
+                            Text('Paste block'),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem<String>(
+                        key: const ValueKey('block-menu-duplicate'),
+                        value: 'duplicate',
+                        enabled: isFx,
+                        height: 44,
+                        child: const Row(
+                          children: [
+                            Icon(Icons.copy_all_rounded, size: 17),
+                            SizedBox(width: ToneSpacing.sm),
+                            Text('Duplicate block'),
+                          ],
+                        ),
+                      ),
+                      if (isFx)
+                        PopupMenuItem<String>(
+                          key: const ValueKey('rig-power-toggle'),
+                          value: 'bypass',
+                          height: 44,
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.power_settings_new_rounded,
+                                size: 18,
+                                color: controller.enabled(block.id)
+                                    ? _rigCyan
+                                    : _rigMuted,
+                              ),
+                              const SizedBox(width: ToneSpacing.sm),
+                              Text(controller.enabled(block.id)
+                                  ? 'Bypass block'
+                                  : 'Enable block'),
+                            ],
+                          ),
+                        ),
+                      if (isFx)
+                        const PopupMenuItem<String>(
+                          key: ValueKey('block-menu-assign'),
+                          value: 'assign',
+                          height: 44,
+                          child: Row(
+                            children: [
+                              Icon(Icons.grid_view_rounded, size: 17),
+                              SizedBox(width: ToneSpacing.sm),
+                              Text('Assign to stomp switch'),
+                            ],
+                          ),
+                        ),
+                      if (widget.onRemove != null)
+                        const PopupMenuItem<String>(
+                          key: ValueKey('rig-remove-selected'),
+                          value: 'remove',
+                          height: 44,
+                          child: Row(
+                            children: [
+                              Icon(Icons.delete_outline_rounded, size: 17),
+                              SizedBox(width: ToneSpacing.sm),
+                              Text('Remove block'),
+                            ],
+                          ),
+                        ),
+                    ];
+                  },
                 ),
               if (widget.onToggleFullscreen != null)
                 IconButton(
@@ -5195,6 +5533,760 @@ bool _rigAssignmentMatches(String assignment, _RigBlock block) {
   if (assignment == 'cab') return block.family == 'Cab';
   if (assignment == 'eq') return block.family == 'EQ';
   return assignment == block.id;
+}
+
+/// Full-screen performance view like the Quad Cortex Gig View. It follows
+/// Preset, Scene or Stomp mode and uses eight large footswitch tiles.
+class GigViewScreen extends StatefulWidget {
+  const GigViewScreen({
+    super.key,
+    required this.controller,
+    required this.mode,
+    required this.onModeChanged,
+    required this.onExit,
+    this.onPractice,
+  });
+
+  final ToneController controller;
+  final RigMode mode;
+  final ValueChanged<RigMode> onModeChanged;
+  final VoidCallback onExit;
+  final VoidCallback? onPractice;
+
+  @override
+  State<GigViewScreen> createState() => _GigViewScreenState();
+}
+
+class _GigViewScreenState extends State<GigViewScreen> {
+  late RigMode _mode = widget.mode;
+
+  @override
+  void didUpdateWidget(covariant GigViewScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.mode != widget.mode) {
+      _mode = widget.mode;
+    }
+  }
+
+  void _setMode(RigMode mode) {
+    setState(() => _mode = mode);
+    widget.onModeChanged(mode);
+  }
+
+  Future<void> _loadPreset(int slot) async {
+    final controller = widget.controller;
+    if (slot < 0 || slot >= controller.presets.length) return;
+    await controller.loadPresetAt(slot);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadScene(int slot) async {
+    await widget.controller.selectScene(slot);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _toggleStomp(int slot) async {
+    await widget.controller.toggleStompSwitch(slot);
+    if (mounted) setState(() {});
+  }
+
+  List<String> _stompLabels(int index) {
+    final controller = widget.controller;
+    final assignments = index < controller.stompAssignments.length
+        ? controller.stompAssignments[index]
+        : const <String>[];
+    final labels = <String>[];
+    for (final assignment in assignments) {
+      for (final id in controller.chainLayout) {
+        if (id == null) continue;
+        final block = _rigBlockById(id);
+        if (block == null || !block.hasBypass) continue;
+        if (_rigAssignmentMatches(assignment, block) &&
+            !labels.contains(block.name)) {
+          labels.add(block.name);
+        }
+      }
+    }
+    return labels;
+  }
+
+  bool _stompOn(int index) {
+    final controller = widget.controller;
+    final assignments = index < controller.stompAssignments.length
+        ? controller.stompAssignments[index]
+        : const <String>[];
+    for (final assignment in assignments) {
+      for (final id in controller.chainLayout) {
+        if (id == null) continue;
+        final block = _rigBlockById(id);
+        if (block == null || !block.hasBypass) continue;
+        if (_rigAssignmentMatches(assignment, block) && controller.enabled(id)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  Widget _tile({
+    required int index,
+    required String title,
+    required String subtitle,
+    required Color color,
+    required bool active,
+    required bool enabled,
+    required VoidCallback? onTap,
+  }) {
+    final letter = String.fromCharCode(65 + index);
+    final dark = ThemeData.estimateBrightnessForColor(color) == Brightness.dark;
+    final textColor = dark ? Colors.white : Colors.black87;
+    return Semantics(
+      button: true,
+      selected: active,
+      enabled: enabled,
+      label: 'Switch $letter, $title, ${active ? 'on' : 'off'}',
+      child: Material(
+        color: color,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('gig-tile-$index'),
+          onTap: onTap,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: active
+                    ? Colors.white
+                    : enabled
+                        ? Colors.white54
+                        : Colors.white24,
+                width: active ? 2.5 : 1,
+              ),
+            ),
+            padding: const EdgeInsets.all(ToneSpacing.sm),
+            alignment: Alignment.center,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    letter,
+                    style: TextStyle(
+                      color: textColor.withValues(alpha: 0.65),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    title,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: textColor.withValues(alpha: 0.8),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tileFor(int index, ToneController controller) {
+    final letter = String.fromCharCode(65 + index);
+    switch (_mode) {
+      case RigMode.preset:
+        final presets = controller.presets;
+        final preset = index < presets.length ? presets[index] : null;
+        final active = preset != null && preset.id == controller.currentPresetId;
+        return _tile(
+          index: index,
+          title: preset?.name ?? 'Empty $letter',
+          subtitle: '${index + 1}A',
+          color: active ? const Color(0xFFF07832) : const Color(0xFF172433),
+          active: active,
+          enabled: preset != null,
+          onTap: preset == null ? null : () => _loadPreset(index),
+        );
+      case RigMode.scene:
+        final scenes = controller.scenes;
+        final scene = index < scenes.length ? scenes[index] : null;
+        final active = controller.activeScene == index;
+        final name = scene != null && scene.name.trim().isNotEmpty
+            ? scene.name.trim()
+            : scene != null
+                ? 'Scene $letter'
+                : 'Empty $letter';
+        final color = scene?.color != null
+            ? Color(scene!.color!)
+            : active
+                ? const Color(0xFFF07832)
+                : const Color(0xFF172433);
+        return _tile(
+          index: index,
+          title: name,
+          subtitle: 'SCENE $letter',
+          color: color,
+          active: active,
+          enabled: scene != null,
+          onTap: () => _loadScene(index),
+        );
+      case RigMode.stomp:
+        final labels = _stompLabels(index);
+        final on = _stompOn(index);
+        return _tile(
+          index: index,
+          title: labels.isEmpty ? 'Unassigned' : labels.join(' · '),
+          subtitle: on ? 'ON' : 'OFF',
+          color: on ? const Color(0xFF2E8C98) : const Color(0xFF172433),
+          active: on,
+          enabled: labels.isNotEmpty,
+          onTap: labels.isEmpty ? null : () => _toggleStomp(index),
+        );
+    }
+  }
+
+  Widget _modeChip(String label, RigMode mode, String key) {
+    final selected = _mode == mode;
+    return Padding(
+      padding: const EdgeInsets.only(right: ToneSpacing.xs),
+      child: Material(
+        color: selected ? _rigCyan.withValues(alpha: 0.22) : const Color(0xFF172433),
+        borderRadius: BorderRadius.circular(ToneRadii.control),
+        child: InkWell(
+          key: ValueKey(key),
+          onTap: () => _setMode(mode),
+          borderRadius: BorderRadius.circular(ToneRadii.control),
+          child: SizedBox(
+            height: ToneControlMetrics.minTapTarget,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.smPlus),
+              child: Center(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: selected ? _rigText : _rigMuted,
+                    fontSize: ToneTypeScale.bodySmall,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.controller,
+      builder: (context, _) {
+        final controller = widget.controller;
+        final sceneLetter = String.fromCharCode(
+          65 + controller.activeScene.clamp(0, 7),
+        );
+        final scenes = controller.scenes;
+        final activeScene = controller.activeScene < scenes.length
+            ? scenes[controller.activeScene]
+            : null;
+        final sceneName = activeScene != null && activeScene.name.trim().isNotEmpty
+            ? activeScene.name.trim()
+            : 'Scene $sceneLetter';
+        return Container(
+          key: const ValueKey('gig-view-screen'),
+          color: const Color(0xFF070D15),
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(ToneSpacing.smPlus),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      IconButton(
+                        key: const ValueKey('gig-exit-button'),
+                        tooltip: 'Exit Gig View',
+                        onPressed: widget.onExit,
+                        icon: const Icon(Icons.close_rounded, color: _rigText),
+                      ),
+                      const SizedBox(width: ToneSpacing.xs),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'GIG VIEW',
+                              style: TextStyle(
+                                color: _rigMuted,
+                                fontSize: ToneTypeScale.caption,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                            Text(
+                              controller.currentPresetName ?? 'Unsaved rig',
+                              key: const ValueKey('gig-current-preset'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: _rigText,
+                                fontSize: ToneTypeScale.title,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuButton<int>(
+                        key: const ValueKey('gig-scene-selector'),
+                        tooltip: 'Select scene',
+                        color: const Color(0xFF1B1B1B),
+                        onSelected: _loadScene,
+                        itemBuilder: (context) => [
+                          for (var i = 0; i < 8; i++)
+                            PopupMenuItem<int>(
+                              key: ValueKey('gig-scene-option-$i'),
+                              value: i,
+                              height: 44,
+                              child: Text(
+                                i < scenes.length && scenes[i] != null
+                                    ? (scenes[i]!.name.trim().isNotEmpty
+                                        ? scenes[i]!.name.trim()
+                                        : 'Scene ${String.fromCharCode(65 + i)}')
+                                    : 'Empty ${String.fromCharCode(65 + i)}',
+                              ),
+                            ),
+                        ],
+                        child: Container(
+                          height: ToneControlMetrics.minTapTarget,
+                          padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.sm),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF172433),
+                            borderRadius: BorderRadius.circular(ToneRadii.control),
+                            border: Border.all(color: const Color(0x24FFFFFF)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.photo_library_outlined,
+                                  color: _rigCyan, size: 18),
+                              const SizedBox(width: ToneSpacing.xs),
+                              Text(
+                                'SCENE $sceneLetter · $sceneName',
+                                style: const TextStyle(
+                                  color: _rigText,
+                                  fontSize: ToneTypeScale.bodySmall,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: ToneSpacing.xs),
+                      if (widget.onPractice != null)
+                        IconButton(
+                          key: const ValueKey('gig-practice-button'),
+                          tooltip: 'Practice Mode',
+                          onPressed: widget.onPractice,
+                          icon: const Icon(Icons.school_outlined, color: _rigText),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: ToneSpacing.xs),
+                  Row(
+                    children: [
+                      _modeChip('PRESET', RigMode.preset, 'gig-mode-preset'),
+                      _modeChip('SCENE', RigMode.scene, 'gig-mode-scene'),
+                      _modeChip('STOMP', RigMode.stomp, 'gig-mode-stomp'),
+                      const Spacer(),
+                      OutlinedButton.icon(
+                        key: const ValueKey('gig-prev-preset'),
+                        onPressed: () async {
+                          final presets = controller.presets;
+                          if (presets.isEmpty) return;
+                          final current = presets.indexWhere(
+                            (preset) => preset.id == controller.currentPresetId,
+                          );
+                          final next = (current <= 0 ? presets.length : current) - 1;
+                          await _loadPreset(next);
+                        },
+                        icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                        label: const Text('Prev'),
+                      ),
+                      const SizedBox(width: ToneSpacing.xs),
+                      OutlinedButton.icon(
+                        key: const ValueKey('gig-next-preset'),
+                        onPressed: () async {
+                          final presets = controller.presets;
+                          if (presets.isEmpty) return;
+                          final current = presets.indexWhere(
+                            (preset) => preset.id == controller.currentPresetId,
+                          );
+                          await _loadPreset((current + 1) % presets.length);
+                        },
+                        icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                        label: const Text('Next'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: ToneSpacing.xs),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final spacing = 10.0;
+                        final cellW = (constraints.maxWidth - spacing * 3) / 4;
+                        final cellH = (constraints.maxHeight - spacing) / 2;
+                        final ratio = cellW <= 0 || cellH <= 0 ? 1.0 : cellW / cellH;
+                        return GridView.builder(
+                          physics: const NeverScrollableScrollPhysics(),
+                          padding: EdgeInsets.zero,
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 4,
+                            mainAxisSpacing: spacing,
+                            crossAxisSpacing: spacing,
+                            childAspectRatio: ratio,
+                          ),
+                          itemCount: 8,
+                          itemBuilder: (context, i) => _tileFor(i, controller),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Focused practice screen with large scene switches, tap tempo and quick
+/// access to the tuner and metronome.
+class PracticeModeScreen extends StatelessWidget {
+  const PracticeModeScreen({
+    super.key,
+    required this.controller,
+    required this.onExit,
+    required this.onGigView,
+    required this.onOpenTool,
+    required this.onToggleRecord,
+  });
+
+  final ToneController controller;
+  final VoidCallback onExit;
+  final VoidCallback onGigView;
+  final ValueChanged<String> onOpenTool;
+  final VoidCallback onToggleRecord;
+
+  Future<void> _stepPreset(int delta) async {
+    final presets = controller.presets;
+    if (presets.isEmpty) return;
+    final index = presets.indexWhere((preset) => preset.id == controller.currentPresetId);
+    final next = index < 0
+        ? 0
+        : (index + delta + presets.length) % presets.length;
+    await controller.loadPresetAt(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final sceneLetter = String.fromCharCode(
+          65 + controller.activeScene.clamp(0, 7),
+        );
+        final scenes = controller.scenes;
+        return Container(
+          key: const ValueKey('practice-mode-screen'),
+          color: const Color(0xFF070D15),
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(ToneSpacing.smPlus),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      IconButton(
+                        key: const ValueKey('practice-exit-button'),
+                        tooltip: 'Exit Practice Mode',
+                        onPressed: onExit,
+                        icon: const Icon(Icons.close_rounded, color: _rigText),
+                      ),
+                      const SizedBox(width: ToneSpacing.xs),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'PRACTICE MODE',
+                              style: TextStyle(
+                                color: _rigMuted,
+                                fontSize: ToneTypeScale.caption,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                            Text(
+                              '${controller.currentPresetName ?? 'Unsaved rig'} · Scene $sceneLetter',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: _rigText,
+                                fontSize: ToneTypeScale.title,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        key: const ValueKey('practice-gig-button'),
+                        onPressed: onGigView,
+                        icon: const Icon(Icons.fullscreen_rounded, size: 18),
+                        label: const Text('Gig View'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: ToneSpacing.xs),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final narrow = constraints.maxWidth < 700;
+                        final controls = Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: Material(
+                                color: const Color(0xFF172433),
+                                borderRadius: BorderRadius.circular(14),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  key: const ValueKey('practice-tap-tempo-button'),
+                                  onTap: () {
+                                    controller.tapTempo();
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(ToneSpacing.sm),
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        const Text(
+                                          'TAP TEMPO',
+                                          style: TextStyle(
+                                            color: _rigMuted,
+                                            fontSize: ToneTypeScale.caption,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 1,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '${controller.bpm.round()} BPM',
+                                          key: const ValueKey('practice-bpm-value'),
+                                          style: const TextStyle(
+                                            color: _rigCyan,
+                                            fontSize: 28,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        const Text(
+                                          'Tap two or more times to set the tempo.',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            color: _rigMuted,
+                                            fontSize: ToneTypeScale.caption,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: ToneSpacing.xs),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: FilledButton.tonalIcon(
+                                    key: const ValueKey('practice-tuner-button'),
+                                    onPressed: () => onOpenTool('tuner'),
+                                    icon: const Icon(Icons.speed_rounded, size: 18),
+                                    label: const Text('Tuner'),
+                                  ),
+                                ),
+                                const SizedBox(width: ToneSpacing.xs),
+                                Expanded(
+                                  child: FilledButton.tonalIcon(
+                                    key: const ValueKey('practice-metronome-button'),
+                                    onPressed: () => onOpenTool('metronome'),
+                                    icon: const Icon(Icons.av_timer_rounded, size: 18),
+                                    label: const Text('Metronome'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: ToneSpacing.xs),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    key: const ValueKey('practice-record-button'),
+                                    onPressed: controller.recordingBusy ? null : onToggleRecord,
+                                    icon: Icon(
+                                      controller.recording
+                                          ? Icons.stop_rounded
+                                          : Icons.fiber_manual_record_rounded,
+                                      size: 18,
+                                    ),
+                                    label: Text(controller.recording ? 'Stop' : 'Record'),
+                                  ),
+                                ),
+                                const SizedBox(width: ToneSpacing.xs),
+                                Expanded(
+                                  child: OutlinedButton(
+                                    key: const ValueKey('practice-preset-prev'),
+                                    onPressed: () => _stepPreset(-1),
+                                    child: const Text('Prev preset'),
+                                  ),
+                                ),
+                                const SizedBox(width: ToneSpacing.xs),
+                                Expanded(
+                                  child: OutlinedButton(
+                                    key: const ValueKey('practice-preset-next'),
+                                    onPressed: () => _stepPreset(1),
+                                    child: const Text('Next preset'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+                        final sceneGrid = LayoutBuilder(
+                          builder: (context, gridConstraints) {
+                            final spacing = 10.0;
+                            final cellW = (gridConstraints.maxWidth - spacing * 3) / 4;
+                            final cellH = (gridConstraints.maxHeight - spacing) / 2;
+                            final ratio = cellW <= 0 || cellH <= 0 ? 1.0 : cellW / cellH;
+                            return GridView.builder(
+                              physics: const NeverScrollableScrollPhysics(),
+                              padding: EdgeInsets.zero,
+                              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 4,
+                                mainAxisSpacing: spacing,
+                                crossAxisSpacing: spacing,
+                                childAspectRatio: ratio,
+                              ),
+                              itemCount: 8,
+                              itemBuilder: (context, i) {
+                                final scene = i < scenes.length ? scenes[i] : null;
+                                final active = controller.activeScene == i;
+                                final letter = String.fromCharCode(65 + i);
+                                final name = scene != null && scene.name.trim().isNotEmpty
+                                    ? scene.name.trim()
+                                    : scene != null
+                                        ? 'Scene $letter'
+                                        : 'Empty $letter';
+                                final color = scene?.color != null
+                                    ? Color(scene!.color!)
+                                    : active
+                                        ? const Color(0xFFF07832)
+                                        : const Color(0xFF172433);
+                                final dark = ThemeData.estimateBrightnessForColor(color) ==
+                                    Brightness.dark;
+                                return Material(
+                                  color: color,
+                                  borderRadius: BorderRadius.circular(12),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: InkWell(
+                                    key: ValueKey('practice-scene-$i'),
+                                    onTap: () => controller.selectScene(i),
+                                    child: Container(
+                                      alignment: Alignment.center,
+                                      padding: const EdgeInsets.all(ToneSpacing.xs),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: active ? Colors.white : Colors.white24,
+                                          width: active ? 2.5 : 1,
+                                        ),
+                                      ),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          name,
+                                          style: TextStyle(
+                                            color: dark ? Colors.white : Colors.black87,
+                                            fontWeight: active ? FontWeight.w900 : FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        );
+                        if (narrow) {
+                          return Row(
+                            children: [
+                              Expanded(flex: 2, child: controls),
+                              const SizedBox(width: ToneSpacing.sm),
+                              Expanded(flex: 3, child: sceneGrid),
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(flex: 2, child: controls),
+                            const SizedBox(width: ToneSpacing.sm),
+                            Expanded(flex: 3, child: sceneGrid),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
 
 class SceneModeScreen extends StatefulWidget {

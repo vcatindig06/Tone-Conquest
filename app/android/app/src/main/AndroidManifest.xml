@@ -3,6 +3,8 @@
          permission to open it. Without it the app still plays the test tone. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- USB MIDI controllers are optional. The app still runs without one. -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <application
         android:label="Tone Conquest"
