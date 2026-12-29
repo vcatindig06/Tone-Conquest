@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tone_conquest/brand.dart';
 import 'package:tone_conquest/main.dart';
 import 'package:tone_conquest/name_prompt_dialog.dart';
+import 'package:tone_conquest/onboarding.dart';
 import 'package:tone_conquest/presets.dart';
 import 'package:tone_conquest/block_art.dart';
 import 'package:tone_conquest/rig_workspace.dart' as rig;
@@ -4453,6 +4454,108 @@ test('controller sends grid layout, splitter and output routes to the engine', (
       isTrue,
       reason: 'Applying a variation changes at least one parameter.',
     );
+  });
+
+  testWidgets('onboarding pages explain the rig modes on a compact screen',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(915, 412);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var done = 0;
+    await tester.pumpWidget(
+      MaterialApp(home: OnboardingScreen(onDone: () => done++)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('onboarding-screen')), findsOneWidget);
+    expect(find.text('Welcome to Tone Conquest'), findsOneWidget);
+    expect(find.text('1 of 5'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('onboarding-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('Preset mode'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('onboarding-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('Scene mode'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('onboarding-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('Stomp mode'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('onboarding-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('You are ready'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('onboarding-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('Stomp mode'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('onboarding-next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('onboarding-done')));
+    await tester.pumpAndSettle();
+    expect(done, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('onboarding shows on first launch and not after skip',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(915, 412);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: OnboardingGate(child: Text('MAIN APP')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('onboarding-screen')), findsOneWidget);
+    expect(find.text('MAIN APP'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('onboarding-skip')));
+    await tester.pumpAndSettle();
+    expect(find.text('MAIN APP'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(onboardingSeenKey), isTrue);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: OnboardingGate(
+          key: ValueKey('second-launch'),
+          child: Text('MAIN APP'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('onboarding-screen')), findsNothing);
+    expect(find.text('MAIN APP'), findsOneWidget);
+  });
+
+  testWidgets('Settings can reopen the onboarding guide',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(1100, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: SettingsScreen(controller: controller))),
+    );
+    await tester.pumpAndSettle();
+    final tile = find.byKey(const ValueKey('settings-show-onboarding'));
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('onboarding-screen')), findsOneWidget);
+    expect(find.text('Welcome to Tone Conquest'), findsOneWidget);
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byKey(const ValueKey('onboarding-next')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('You are ready'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('onboarding-done')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('onboarding-screen')), findsNothing);
   });
 }
 

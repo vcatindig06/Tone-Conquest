@@ -13,6 +13,7 @@ import 'rig_workspace.dart' as rig;
 import 'audio_sampler.dart';
 import 'engine.dart';
 import 'name_prompt_dialog.dart';
+import 'onboarding.dart';
 import 'presets.dart';
 import 'tone_knob.dart';
 import 'tone3000_page.dart';
@@ -207,7 +208,9 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
           child: child ?? const SizedBox.shrink(),
         );
       },
-      home: StartupScreen(controller: _controller),
+      home: OnboardingGate(
+        child: StartupScreen(controller: _controller),
+      ),
     );
   }
 }
@@ -4219,6 +4222,18 @@ class SettingsScreen extends StatelessWidget {
                         controller.presets.length.toString(),
                         style: const TextStyle(color: _cyan, fontWeight: FontWeight.w700),
                       ),
+                    ),
+                    const Divider(height: 1, color: Color(0x1AFFFFFF)),
+                    ListTile(
+                      key: const ValueKey('settings-show-onboarding'),
+                      leading: const Icon(Icons.school_outlined, color: _cyan),
+                      title: const Text('Show onboarding'),
+                      subtitle: const Text(
+                        'See the quick guide to the rig, presets, scenes, and stomp switches.',
+                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded, color: _slate2),
+                      onTap: () => showOnboardingDialog(context),
                     ),
                     const Divider(height: 1, color: Color(0x1AFFFFFF)),
                     ListTile(
