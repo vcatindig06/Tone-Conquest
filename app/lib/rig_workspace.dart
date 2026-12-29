@@ -1403,6 +1403,17 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                     padding: EdgeInsets.only(left: ToneSpacing.xxs),
                     child: Icon(Icons.check_rounded, size: 15, color: Color(0xFFF4D21C)),
                   ),
+                if (ToneController.isBuiltinPresetId(entry.id))
+                  IconButton(
+                    key: ValueKey('preset-reset-${entry.id}'),
+                    tooltip: 'Reset preset',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: ToneControlMetrics.minTapTarget, height: ToneControlMetrics.minTapTarget),
+                    onPressed: () => Navigator.of(context).pop(
+                      _PresetMenuResult(entry, _PresetMenuAction.reset),
+                    ),
+                    icon: const Icon(Icons.restart_alt_rounded, size: 17, color: Color(0xFFBDBDBD)),
+                  ),
                 IconButton(
                   tooltip: 'Rename preset',
                   padding: EdgeInsets.zero,
@@ -1444,6 +1455,8 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         await _renamePreset(result.entry);
       case _PresetMenuAction.delete:
         await _deletePreset(result.entry);
+      case _PresetMenuAction.reset:
+        await _resetPreset(result.entry);
       case _PresetMenuAction.select:
         await _selectPreset(result.entry);
     }
@@ -1566,6 +1579,44 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       });
     } catch (error) {
       if (mounted) _showRigNotice(context, 'Could not add preset: $error');
+    }
+  }
+
+  Future<void> _resetPreset(_PresetEntry entry) async {
+    final id = entry.id;
+    if (!ToneController.isBuiltinPresetId(id)) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF171717),
+        title: const Text(
+          'Reset preset?',
+          style: TextStyle(color: _rigText, fontSize: ToneTypeScale.titleEmphasis, fontWeight: FontWeight.w700),
+        ),
+        content: Text(
+          'Reset "${entry.name}" to factory settings? Edits, scenes, and stomp setup for this preset will be removed.',
+          style: const TextStyle(color: _rigMuted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('preset-reset-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    try {
+      await widget.controller.resetBuiltinPreset(id!);
+      if (!mounted) return;
+      _showRigNotice(context, 'Preset reset to factory settings.');
+    } catch (error) {
+      if (mounted) _showRigNotice(context, 'Could not reset preset: $error');
     }
   }
 
@@ -1994,7 +2045,7 @@ class _PresetEntry {
   final int slot;
 }
 
-enum _PresetMenuAction { select, rename, delete }
+enum _PresetMenuAction { select, rename, delete, reset }
 
 class _PresetMenuResult {
   const _PresetMenuResult(this.entry, this.action);

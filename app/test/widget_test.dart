@@ -2478,6 +2478,60 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     controller.dispose();
   });
 
+  testWidgets('factory preset menu resets an edited preset after confirm',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1500, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final stored = <String, Object?>{};
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_engineChannel, (call) async {
+      switch (call.method) {
+        case 'listPresets':
+          return stored.isEmpty
+              ? <Map<String, Object?>>[]
+              : <Map<String, Object?>>[
+                  {
+                    'id': 'builtin_clean',
+                    'name': stored['name'],
+                    'updatedAt': 0,
+                  },
+                ];
+        case 'loadPreset':
+          return stored['json'] as String?;
+        case 'savePreset':
+          final args = call.arguments as Map<Object?, Object?>;
+          stored['name'] = args['name'];
+          stored['json'] = args['json'];
+          return true;
+        default:
+          return true;
+      }
+    });
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await controller.loadPreset('builtin_clean');
+    await controller.setParameter(11, 88);
+
+    await tester.pumpWidget(
+      MaterialApp(home: _SeededRigShell(controller: controller)),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Choose preset'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('preset-reset-builtin_clean')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('preset-reset-builtin_clean')));
+    await tester.pumpAndSettle();
+    expect(find.text('Reset preset?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('preset-reset-confirm')));
+    await tester.pumpAndSettle();
+    expect(controller.parameter(11), 24);
+  });
+
   testWidgets('effect blocks can be removed, re-added, and dragged to another slot',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
@@ -3410,6 +3464,67 @@ test('controller sends grid layout, splitter and output routes to the engine', (
       expect(sample.cabMicTypes, isNotNull);
       expect(sample.cabMicTypes!.values.single, [1, 0]);
     }
+  });
+
+  test('factory preset reset restores original settings and clears edits', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final stored = <String, Object?>{};
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_engineChannel, (call) async {
+      switch (call.method) {
+        case 'listPresets':
+          return stored.isEmpty
+              ? <Map<String, Object?>>[]
+              : <Map<String, Object?>>[
+                  {
+                    'id': 'builtin_clean',
+                    'name': stored['name'],
+                    'updatedAt': 0,
+                  },
+                ];
+        case 'loadPreset':
+          return stored['json'] as String?;
+        case 'savePreset':
+          final args = call.arguments as Map<Object?, Object?>;
+          stored['name'] = args['name'];
+          stored['json'] = args['json'];
+          return true;
+        default:
+          return true;
+      }
+    });
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await controller.loadPreset('builtin_clean');
+    expect(controller.parameter(11), 24);
+    expect(controller.cabMicType('cab_american', 0), 1);
+
+    await controller.setParameter(11, 88);
+    controller.updateRigState(chainLayout: List<String?>.filled(16, null));
+    controller.setCabMicType('cab_american', 0, 2);
+    expect(controller.parameter(11), 88);
+    expect(controller.cabMicType('cab_american', 0), 2);
+
+    expect(
+      () => controller.resetBuiltinPreset('preset_custom'),
+      throwsArgumentError,
+    );
+    await controller.resetBuiltinPreset('builtin_clean');
+    expect(controller.parameter(11), 24);
+    expect(controller.cabMicType('cab_american', 0), 1);
+    expect(controller.chainLayout.take(5).toList(), [
+      'gate_adaptive',
+      'compressor',
+      'amp',
+      'cab_american',
+      'eq_parametric',
+    ]);
+    expect(controller.currentPresetName, 'Clean');
+    expect(stored['name'], 'Clean');
+    final saved = TonePreset.fromJson(stored['json'] as String);
+    expect(saved.name, 'Clean');
+    expect(saved.parameters[11], 24);
+    expect(saved.cabMicTypes!['cab_american'], [1, 0]);
   });
 
   test('mixer output, phase and mute round-trip through preset JSON', () {

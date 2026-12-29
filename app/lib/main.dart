@@ -1418,6 +1418,36 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  Future<void> _reset(PresetSummary preset) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reset preset?'),
+        content: Text(
+          'Reset "${preset.name}" to factory settings? Edits, scenes, and stomp setup for this preset will be removed.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('preset-reset-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    await _runPresetAction(
+      context,
+      () => widget.controller.resetBuiltinPreset(preset.id),
+      'Preset reset to factory settings.',
+      silentSuccess: true,
+    );
+  }
+
   Future<void> _delete(PresetSummary preset) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -1549,13 +1579,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                 );
                               case 'delete':
                                 _delete(preset);
+                              case 'reset':
+                                _reset(preset);
                             }
                           },
-                          itemBuilder: (context) => const [
-                            PopupMenuItem(value: 'rename', child: Text('Rename')),
-                            PopupMenuItem(value: 'export', child: Text('Export JSON')),
-                            PopupMenuItem(value: 'share', child: Text('Share')),
-                            PopupMenuItem(value: 'delete', child: Text('Delete')),
+                          itemBuilder: (context) => [
+                            const PopupMenuItem(value: 'rename', child: Text('Rename')),
+                            const PopupMenuItem(value: 'export', child: Text('Export JSON')),
+                            const PopupMenuItem(value: 'share', child: Text('Share')),
+                            if (ToneController.isBuiltinPresetId(preset.id))
+                              const PopupMenuItem(
+                                key: ValueKey('library-preset-reset'),
+                                value: 'reset',
+                                child: Text('Reset to factory'),
+                              ),
+                            const PopupMenuItem(value: 'delete', child: Text('Delete')),
                           ],
                         ),
                       ),

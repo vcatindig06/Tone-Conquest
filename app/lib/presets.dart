@@ -1667,6 +1667,10 @@ class ToneController extends ChangeNotifier {
     ),
   };
 
+  /// True when [id] is one of the bundled factory presets.
+  static bool isBuiltinPresetId(String? id) =>
+      id != null && _builtinPresets.containsKey(id);
+
   List<PresetSummary> get builtinPresetSummaries => _builtinPresets.entries
       .where((entry) => !_deletedBuiltinPresetIds.contains(entry.key))
       .map(
@@ -3437,6 +3441,33 @@ class ToneController extends ChangeNotifier {
       _persistSession();
     }
     await loadPresets();
+  }
+
+  /// Restores a factory preset to its bundled settings. This clears edits,
+  /// scenes, stomp setup, and any renamed copy saved for the preset.
+  Future<void> resetBuiltinPreset(String id) async {
+    if (!_builtinPresets.containsKey(id)) {
+      throw ArgumentError('Only factory presets can be reset.');
+    }
+    final base = _builtinPresets[id]!;
+    _builtinPresetNameOverrides.remove(id);
+    _deletedBuiltinPresetIds.remove(id);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('$_presetMemoryPrefix$id');
+    } catch (_) {
+      // Preset memory is optional in tests and preview hosts.
+    }
+    try {
+      await _repository.save(id, base.name, base.toJson());
+    } catch (_) {
+      // The bundled template still restores the live rig without storage.
+    }
+    if (_currentPresetId == id) {
+      await loadPreset(id);
+    } else {
+      await loadPresets();
+    }
   }
 
   Future<void> deletePreset(String id) async {
