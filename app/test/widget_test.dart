@@ -521,6 +521,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('user can open the rig without authentication or an interface',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(900, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const _TestApp());
+    await tester.tap(find.text('Open Rig without connecting'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('1A'), findsNWidgets(1));
+    expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
+    expect(find.byKey(const ValueKey('preset-save-button')), findsOneWidget);
+    expect(find.text('FX LIBRARY'), findsNothing);
+    expect(find.byKey(const ValueKey('rig-block-empty-8-6')), findsOneWidget);
+    expect(find.text('Select a block to edit its parameters.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add effect'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('fx-chooser-search')), 'Hall');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fx-chooser-item-reverb_hall')), findsOneWidget);
+    expect(find.byKey(const ValueKey('fx-chooser-item-drive')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-reverb_hall')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Community'), findsOneWidget);
+    expect(find.byTooltip('Library'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
+  });
+
   testWidgets('startup shows a collapsible first-time setup guide without blocking Open Rig',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -590,38 +622,6 @@ void main() {
     expect(find.text('Audio connection'), findsOneWidget);
     expect(find.text('Guitar input'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('user can open the rig without authentication or an interface',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(900, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await tester.pumpWidget(const _TestApp());
-    await tester.tap(find.text('Open Rig without connecting'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-
-    expect(find.text('1A'), findsNWidgets(1));
-    expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
-    expect(find.byKey(const ValueKey('preset-save-button')), findsOneWidget);
-    expect(find.text('FX LIBRARY'), findsNothing);
-    expect(find.byKey(const ValueKey('rig-block-empty-8-6')), findsOneWidget);
-    expect(find.text('Select a block to edit its parameters.'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
-    await tester.pumpAndSettle();
-    expect(find.text('Add effect'), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('fx-chooser-search')), 'Hall');
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('fx-chooser-item-reverb_hall')), findsOneWidget);
-    expect(find.byKey(const ValueKey('fx-chooser-item-drive')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-reverb_hall')));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Community'), findsOneWidget);
-    expect(find.byTooltip('Library'), findsOneWidget);
-    expect(find.byTooltip('Settings'), findsOneWidget);
   });
 
   testWidgets('settings lists audio devices and sends chosen ids to the engine',
