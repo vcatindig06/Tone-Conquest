@@ -3688,7 +3688,6 @@ class _CabMicPositionPanel extends StatefulWidget {
 class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
   int _selectedMic = 0;
   int? _draggingMic;
-  final List<int> _micTypes = <int>[0, 0];
 
   List<int> _idsFor(int mic) {
     final offset = mic == 0 ? 4 : 8;
@@ -3822,7 +3821,10 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<int>(
                           key: const ValueKey('cab-mic-type'),
-                          value: _micTypes[_selectedMic],
+                          value: widget.controller.cabMicType(
+                            widget.block.id,
+                            _selectedMic,
+                          ),
                           isExpanded: true,
                           dropdownColor: _rigCard,
                           borderRadius: BorderRadius.circular(ToneRadii.medium),
@@ -3871,7 +3873,12 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
                           ],
                           onChanged: (value) {
                             if (value != null) {
-                              setState(() => _micTypes[_selectedMic] = value);
+                              widget.controller.setCabMicType(
+                                widget.block.id,
+                                _selectedMic,
+                                value,
+                              );
+                              setState(() {});
                             }
                           },
                         ),
@@ -3916,7 +3923,7 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
           ],
         ),
         child: Icon(
-          _micTypeIcon(_micTypes[index]),
+          _micTypeIcon(widget.controller.cabMicType(widget.block.id, index)),
           size: 12,
           color: Colors.black,
         ),

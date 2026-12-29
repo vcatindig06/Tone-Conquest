@@ -967,6 +967,12 @@ void main() {
     expect(controller.currentPresetName, 'Clean');
     expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
     expect(find.byKey(const ValueKey('routing-wires-branch')), findsOneWidget);
+    expect(find.byKey(const ValueKey('splitter-label-a')), findsOneWidget);
+    expect(find.byKey(const ValueKey('splitter-label-b')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mixer-label-a')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mixer-label-b')), findsOneWidget);
+    expect(find.text('A (dry)'), findsNWidgets(2));
+    expect(find.text('B (wet)'), findsNWidgets(2));
     expect(controller.chainLayout.length, 16);
     expect(
       controller.chainLayout.take(5).toList(),
@@ -3165,6 +3171,13 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
       1,
     );
 
+    await tester.tap(find.byKey(const ValueKey('cab-mic-type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Royer R-121'));
+    await tester.pumpAndSettle();
+    expect(controller.cabMicType('cab_chime', 1), 1);
+    expect(controller.cabMicType('cab_chime', 0), 0);
+
     tester.view.physicalSize = const Size(915, 412);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -3340,6 +3353,7 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     final first = ToneController();
     await first.setParameter(8, 73);
     first.updateRigState(chainLayout: ['input', 'amp', null]);
+    first.setCabMicType('cab_american', 0, 1);
     await first.setMixerLevel(1, 64);
     await first.setMixerOutputLevel(0, 63);
     await first.setMixerPhaseB(0, true);
@@ -3351,11 +3365,51 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     addTearDown(second.dispose);
     expect(await second.restoreLastSession(), isTrue);
     expect(second.parameter(8), 73);
+    expect(second.cabMicType('cab_american', 0), 1);
+    expect(second.cabMicType('cab_american', 1), 0);
     expect(second.chainLayout[1], 'amp');
     expect(second.mixerLevels[1], 64);
     expect(second.mixerOutputLevels[0], 63);
     expect(second.mixerPhaseB[0], isTrue);
     expect(second.mixerMute[1], isTrue);
+  });
+
+  test('cab mic types round-trip through preset JSON and built-in presets', () async {
+    final now = DateTime(2026, 12, 29);
+    final preset = TonePreset(
+      name: 'Mic preset',
+      parameters: const {},
+      enabled: const {},
+      createdAt: now,
+      updatedAt: now,
+      cabMicTypes: const {
+        'cab_american': [1, 0],
+        'cab_british': [2, 1],
+      },
+    );
+    final restored = TonePreset.fromJson(preset.toJson());
+    expect(restored.cabMicTypes!['cab_american'], [1, 0]);
+    expect(restored.cabMicTypes!['cab_british'], [2, 1]);
+
+    final invalid = TonePreset.fromJson(
+      '{"schemaVersion":9,"name":"Bad mic","parameters":{},"bypass":{},'
+      '"cabMicTypes":{"drive":[1,0],"cab_chime":[9,-1]}}',
+    );
+    expect(invalid.cabMicTypes!.containsKey('drive'), isFalse);
+    expect(invalid.cabMicTypes!['cab_chime'], [2, 0]);
+
+    final legacy = TonePreset.fromJson(
+      '{"schemaVersion":8,"name":"Old","parameters":{},"bypass":{}}',
+    );
+    expect(legacy.cabMicTypes, isNull);
+
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    final samples = await controller.loadToneDnaSamples();
+    for (final sample in samples) {
+      expect(sample.cabMicTypes, isNotNull);
+      expect(sample.cabMicTypes!.values.single, [1, 0]);
+    }
   });
 
   test('mixer output, phase and mute round-trip through preset JSON', () {

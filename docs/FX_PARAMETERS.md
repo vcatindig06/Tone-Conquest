@@ -202,7 +202,10 @@ All cabinets share the same controls:
 - Mic 1 and Mic 2: Position (0 to 100 %), Proximity (0 to 100 %),
   Level (0 to 100 %), and Pan (0 to 100 %).
 - The Mic page also has a Mic Type selector (Shure SM57, Royer R-121,
-  AKG C414). The Mic Type is a UI choice and is not a stored parameter.
+  AKG C414). The Mic Type is not a DSP parameter. It is stored per preset
+  in the optional `cabMicTypes` map, keyed by cab block ID with
+  `[Mic 1 type, Mic 2 type]` values: 0 = Shure SM57, 1 = Royer R-121,
+  2 = AKG C414. Example: `"cabMicTypes": {"cab_american": [1, 0]}`.
 
 ### Vox AC30 2x12 (`cab_chime`, stage 20)
 

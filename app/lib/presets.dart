@@ -138,6 +138,7 @@ class TonePreset {
     this.splitterLevelA,
     this.splitterLevelB,
     this.splitterFrequency,
+    this.cabMicTypes,
   });
 
   final String name;
@@ -165,6 +166,10 @@ class TonePreset {
   final double? splitterLevelA;
   final double? splitterLevelB;
   final double? splitterFrequency;
+
+  /// Cab mic type choice per cab block ID: [Mic 1 type, Mic 2 type].
+  /// Values: 0 = Shure SM57, 1 = Royer R-121, 2 = AKG C414.
+  final Map<String, List<int>>? cabMicTypes;
 
   static const Map<int, int> _legacyV1ParameterMap = {
     0: 0,
@@ -317,7 +322,26 @@ class TonePreset {
       splitterLevelA: splitterLevelA,
       splitterLevelB: splitterLevelB,
       splitterFrequency: splitterFrequency,
+      cabMicTypes: _parseCabMicTypes(decoded['cabMicTypes']),
     );
+  }
+
+  static Map<String, List<int>>? _parseCabMicTypes(Object? raw) {
+    if (raw is! Map) return null;
+    final result = <String, List<int>>{};
+    for (final entry in raw.entries) {
+      final block = entry.key.toString();
+      if (!ToneController.cabBlockIds.contains(block)) continue;
+      final value = entry.value;
+      if (value is! List) continue;
+      final mics = <int>[0, 0];
+      for (var i = 0; i < 2 && i < value.length; i++) {
+        final type = value[i];
+        if (type is num) mics[i] = type.toInt().clamp(0, 2).toInt();
+      }
+      result[block] = mics;
+    }
+    return result.isEmpty ? null : result;
   }
 
   static int? _parseMixerInt(Object? raw, int min, int max) {
@@ -440,6 +464,11 @@ class TonePreset {
           for (final ids in stompAssignments!) List<String>.from(ids),
         ],
       if (activeScene != null) 'activeScene': activeScene,
+      if (cabMicTypes != null && cabMicTypes!.isNotEmpty)
+        'cabMicTypes': {
+          for (final entry in cabMicTypes!.entries)
+            entry.key: List<int>.from(entry.value),
+        },
       if (mixerLevels != null || mixerPans != null || mixerSeparateB != null ||
           mixerPhaseB != null || mixerMute != null || mixerOutputLevels != null ||
           splitterColumn != null || mixerColumn != null || splitterType != null ||
@@ -502,6 +531,12 @@ class TonePreset {
       splitterLevelA: splitterLevelA,
       splitterLevelB: splitterLevelB,
       splitterFrequency: splitterFrequency,
+      cabMicTypes: cabMicTypes == null
+          ? null
+          : {
+              for (final entry in cabMicTypes!.entries)
+                entry.key: List<int>.from(entry.value),
+            },
     );
   }
 }
@@ -654,6 +689,12 @@ class ToneController extends ChangeNotifier {
     'gate_adaptive',
     'gate_sidechain',
   ];
+  static const Set<String> cabBlockIds = {
+    'cab_chime',
+    'cab_american',
+    'cab_british',
+    'cab_orange',
+  };
 
   static bool _defaultEnabledForPresetBlock(String block) =>
       !_optionalBlocksDisabledWhenMissing.contains(block);
@@ -1479,6 +1520,7 @@ class ToneController extends ChangeNotifier {
     String name,
     List<String?> chain, {
     Map<int, double> parameters = const {},
+    Map<String, List<int>> cabMicTypes = const {},
     List<double>? mixerLevels,
     List<double>? mixerPans,
     int splitterColumn = _defaultSplitterColumn,
@@ -1519,6 +1561,7 @@ class ToneController extends ChangeNotifier {
       splitterColumn: splitterColumn,
       mixerColumn: mixerColumn,
       splitterStereo: stereo,
+      cabMicTypes: cabMicTypes,
     );
   }
 
@@ -1530,6 +1573,7 @@ class ToneController extends ChangeNotifier {
         const ['mod_chorus', 'delay', 'reverb_hall'],
       ),
       parameters: _cleanParameters,
+      cabMicTypes: const {'cab_american': [1, 0]},
       mixerLevels: [_levelPercent(80), _levelPercent(20)],
       splitterColumn: 5,
       mixerColumn: 8,
@@ -1549,6 +1593,7 @@ class ToneController extends ChangeNotifier {
         const ['delay', 'reverb_plate'],
       ),
       parameters: _overdriveParameters,
+      cabMicTypes: const {'cab_chime': [1, 0]},
       mixerLevels: [_levelPercent(85), _levelPercent(15)],
       splitterColumn: 6,
       mixerColumn: 8,
@@ -1568,6 +1613,7 @@ class ToneController extends ChangeNotifier {
         const ['delay_dual', 'reverb_plate'],
       ),
       parameters: _drivePlusParameters,
+      cabMicTypes: const {'cab_british': [1, 0]},
       mixerLevels: [_levelPercent(88), _levelPercent(12)],
       splitterColumn: 6,
       mixerColumn: 8,
@@ -1587,6 +1633,7 @@ class ToneController extends ChangeNotifier {
         const ['delay_dual', 'reverb_plate'],
       ),
       parameters: _leadSoloParameters,
+      cabMicTypes: const {'cab_british': [1, 0]},
       mixerLevels: [_levelPercent(80), _levelPercent(20)],
       splitterColumn: 6,
       mixerColumn: 8,
@@ -1599,6 +1646,7 @@ class ToneController extends ChangeNotifier {
         const ['mod_chorus', 'delay', 'reverb_plate'],
       ),
       parameters: _chorusParameters,
+      cabMicTypes: const {'cab_american': [1, 0]},
       mixerLevels: [_levelPercent(70), _levelPercent(30)],
       splitterColumn: 5,
       mixerColumn: 8,
@@ -1611,6 +1659,7 @@ class ToneController extends ChangeNotifier {
         const ['mod_chorus', 'delay_dual', 'reverb_cloud'],
       ),
       parameters: _ambientParameters,
+      cabMicTypes: const {'cab_american': [1, 0]},
       mixerLevels: [_levelPercent(65), _levelPercent(35)],
       splitterColumn: 4,
       mixerColumn: 7,
@@ -1632,6 +1681,7 @@ class ToneController extends ChangeNotifier {
   final PresetRepository _repository;
   final Map<int, double> _parameters = {};
   final Map<String, bool> _enabled = {};
+  final Map<String, List<int>> _cabMicTypes = {};
   List<PresetSummary> _presets = [];
   final Set<String> _deletedBuiltinPresetIds = <String>{};
   final Map<String, String> _builtinPresetNameOverrides = <String, String>{};
@@ -2186,6 +2236,7 @@ class ToneController extends ChangeNotifier {
         preset.mixerOutputLevels ?? _defaultMixerOutputLevels,
       );
       _applySplitterFromPreset(preset);
+      _setCabMicTypes(preset.cabMicTypes);
       final storedId = decoded['presetId'];
       _currentPresetId = storedId is String && storedId.isNotEmpty ? storedId : null;
       final storedName = decoded['presetName'];
@@ -2203,6 +2254,37 @@ class ToneController extends ChangeNotifier {
 
   double parameter(int id) => _parameters[id] ?? 50;
   bool enabled(String block) => _enabled[block] ?? true;
+
+  /// Cab mic type for [mic] (0 or 1): 0 = SM57, 1 = R-121, 2 = C414.
+  int cabMicType(String block, int mic) {
+    if (mic < 0 || mic > 1) return 0;
+    final types = _cabMicTypes[block];
+    if (types != null && mic < types.length) return types[mic];
+    return 0;
+  }
+
+  void _setCabMicTypes(Map<String, List<int>>? types) {
+    _cabMicTypes.clear();
+    if (types == null) return;
+    for (final entry in types.entries) {
+      if (!cabBlockIds.contains(entry.key)) continue;
+      final values = <int>[0, 0];
+      for (var i = 0; i < 2 && i < entry.value.length; i++) {
+        values[i] = entry.value[i].clamp(0, 2).toInt();
+      }
+      _cabMicTypes[entry.key] = values;
+    }
+  }
+
+  void setCabMicType(String block, int mic, int type) {
+    if (!cabBlockIds.contains(block) || mic < 0 || mic > 1) return;
+    final clamped = type.clamp(0, 2).toInt();
+    final current = _cabMicTypes[block] ?? const <int>[0, 0];
+    if (current[mic] == clamped) return;
+    _cabMicTypes[block] = List<int>.from(current)..[mic] = clamped;
+    notifyListeners();
+    _persistSession();
+  }
 
   /// Marks the audio search state from a user action, never during build.
   void markAudioSearching() {
@@ -3099,6 +3181,10 @@ class ToneController extends ChangeNotifier {
       splitterLevelA: _splitterLevelA,
       splitterLevelB: _splitterLevelB,
       splitterFrequency: _splitterFrequency,
+      cabMicTypes: {
+        for (final entry in _cabMicTypes.entries)
+          entry.key: List<int>.from(entry.value),
+      },
     );
   }
 
@@ -3278,6 +3364,7 @@ class ToneController extends ChangeNotifier {
     );
     _applySplitterFromPreset(preset);
     await _applyPresetMemory(id);
+    _setCabMicTypes(preset.cabMicTypes);
     _presetRigRevision++;
     _currentPresetId = id;
     _currentPresetName = preset.name;
@@ -3313,6 +3400,7 @@ class ToneController extends ChangeNotifier {
     _mixerMute = List<bool>.from(_defaultMixerMute);
     _mixerOutputLevels = List<double>.from(_defaultMixerOutputLevels);
     _resetSplitterDefaults();
+    _cabMicTypes.clear();
     _presetRigRevision++;
     _currentPresetId = null;
     _currentPresetName = null;
@@ -3422,6 +3510,7 @@ class ToneController extends ChangeNotifier {
       splitterLevelA: imported.splitterLevelA,
       splitterLevelB: imported.splitterLevelB,
       splitterFrequency: imported.splitterFrequency,
+      cabMicTypes: imported.cabMicTypes,
     );
     await _repository.save(id, imported.name, normalized.toJson());
     await loadPresets();
