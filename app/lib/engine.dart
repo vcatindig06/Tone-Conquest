@@ -553,6 +553,121 @@ class EngineChannel {
     }
   }
 
+  static Future<bool> setBypassStates({
+    required List<int> blocks,
+    required List<bool> bypassed,
+  }) async {
+    if (blocks.length != bypassed.length) return false;
+    try {
+      final applied = await _channel.invokeMethod<bool>('setBypassStates', {
+            'blocks': blocks,
+            'bypassed': [for (final value in bypassed) value ? 1 : 0],
+          });
+      if (applied != null) return applied;
+    } catch (_) {
+      // Fall back to the old one-call-per-block path when the native method
+      // is unavailable, such as in preview or widget tests.
+    }
+    var allOk = true;
+    for (var i = 0; i < blocks.length; i++) {
+      if (!await setBypass(blocks[i], bypassed[i])) allOk = false;
+    }
+    return allOk;
+  }
+
+  static Future<bool> applyRigState({
+    required List<int> chainOrder,
+    required List<int> gridSlots,
+    required List<int> gridOutputs,
+    required List<double> mixerLevels,
+    required List<double> mixerPans,
+    required List<bool> mixerSeparateB,
+    required List<bool> mixerPhaseB,
+    required List<bool> mixerMute,
+    required List<double> mixerOutputLevels,
+    required List<int> splitColumns,
+    required List<int> mixColumns,
+    required List<int> splitterTypes,
+    required List<bool> splitterStereo,
+    required List<bool> splitterMode,
+    required List<bool> splitterMute,
+    required List<double> splitterBalances,
+    required List<double> splitterLevelA,
+    required List<double> splitterLevelB,
+    required List<double> splitterFrequencies,
+    required List<int> parameterIds,
+    required List<double> parameterValues,
+    required List<int> bypassBlocks,
+    required List<bool> bypassed,
+  }) async {
+    try {
+      final applied = await _channel.invokeMethod<bool>('applyRigState', {
+            'chainOrder': chainOrder,
+            'gridSlots': gridSlots,
+            'gridOutputs': gridOutputs,
+            'gridRows': 2,
+            'gridColumns': 8,
+            'mixerLevels': mixerLevels,
+            'mixerPans': mixerPans,
+            'mixerSeparateB': mixerSeparateB,
+            'mixerPhaseB': mixerPhaseB,
+            'mixerMute': mixerMute,
+            'mixerOutputLevels': mixerOutputLevels,
+            'mixerPairs': mixerLevels.length ~/ 2,
+            'splitColumns': splitColumns,
+            'mixColumns': mixColumns,
+            'splitterTypes': splitterTypes,
+            'splitterStereo': splitterStereo,
+            'splitterMode': splitterMode,
+            'splitterMute': splitterMute,
+            'splitterBalances': splitterBalances,
+            'splitterLevelA': splitterLevelA,
+            'splitterLevelB': splitterLevelB,
+            'splitterFrequencies': splitterFrequencies,
+            'splitterPairs': splitColumns.length,
+            'parameterIds': parameterIds,
+            'parameterValues': parameterValues,
+            'parameterCount': parameterIds.length,
+            'bypassBlocks': bypassBlocks,
+            'bypassFlags': [for (final value in bypassed) value ? 1 : 0],
+            'bypassCount': bypassBlocks.length,
+          });
+      if (applied != null) return applied;
+    } catch (_) {
+      // Fall back to the individual calls used before this fast path.
+    }
+
+    await setChainOrder(chainOrder);
+    await setGridRouting(slots: gridSlots, outputs: gridOutputs);
+    await setGridMixer(
+      levels: mixerLevels,
+      pans: mixerPans,
+      separateB: mixerSeparateB,
+      phaseB: mixerPhaseB,
+      mute: mixerMute,
+      outputLevels: mixerOutputLevels,
+    );
+    await setGridSplitter(
+      splitColumns: splitColumns,
+      mixColumns: mixColumns,
+      types: splitterTypes,
+      stereo: splitterStereo,
+      mode: splitterMode,
+      mute: splitterMute,
+      balances: splitterBalances,
+      levelA: splitterLevelA,
+      levelB: splitterLevelB,
+      frequencies: splitterFrequencies,
+    );
+    for (var i = 0; i < parameterIds.length; i++) {
+      await setParameter(parameterIds[i], parameterValues[i]);
+    }
+    for (var i = 0; i < bypassBlocks.length; i++) {
+      await setBypass(bypassBlocks[i], bypassed[i]);
+    }
+    return true;
+  }
+
   static Future<bool> setParameter(int parameter, double value) async {
     try {
       return await _channel.invokeMethod<bool>('setParameter', {

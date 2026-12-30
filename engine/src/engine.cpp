@@ -460,6 +460,22 @@ namespace
             }
         }
 
+        void setBypassStates (const int* blocks, const int* bypassed, int count)
+        {
+            if (blocks == nullptr || bypassed == nullptr || count <= 0)
+                return;
+            for (int i = 0; i < count; ++i)
+            {
+                const int block = blocks[i];
+                if (block < 0 || block >= TC_BLOCK_COUNT)
+                    continue;
+                const bool state = bypassed[i] != 0;
+                const auto native = static_cast<tc::ToneChain::Block> (block);
+                chain.setBypass (native, state);
+                grid.setBypass (native, state);
+            }
+        }
+
         void setParameter (int parameter, float value)
         {
             chain.setParameter (parameter, value);
@@ -491,11 +507,8 @@ namespace
             return metronome.beatCount();
         }
 
-        void setChainOrder (const int* blocks, int count)
+        void applyChainOrderLocked (const int* blocks, int count, bool switchingFromGrid)
         {
-            const std::lock_guard<std::mutex> lock (namControlMutex);
-            const bool switchingFromGrid = useGrid.load (std::memory_order_acquire);
-
             std::array<tc::ToneChain::Block, tc::ToneChain::blockCount> order {};
             for (int i = 0; i < count && i < tc::ToneChain::blockCount; ++i)
                 order[(size_t) i] = static_cast<tc::ToneChain::Block> (blocks[i]);
@@ -529,13 +542,18 @@ namespace
             }
             if (switchingFromGrid || ! callbackRunning)
                 chain.activatePendingImpulseResponse();
+        }
+
+        void setChainOrder (const int* blocks, int count)
+        {
+            const std::lock_guard<std::mutex> lock (namControlMutex);
+            const bool switchingFromGrid = useGrid.load (std::memory_order_acquire);
+            applyChainOrderLocked (blocks, count, switchingFromGrid);
             useGrid.store (false, std::memory_order_release);
         }
 
-        void setGridRouting (const int* slots, const int* outputs)
+        void applyGridRoutingLocked (const int* slots, const int* outputs, bool switchingFromChain)
         {
-            const std::lock_guard<std::mutex> lock (namControlMutex);
-            const bool switchingFromChain = ! useGrid.load (std::memory_order_acquire);
             grid.setGrid (slots, outputs, TC_GRID_ROWS, TC_GRID_COLUMNS);
 
             if (namModelPath.empty() && grid.isNamModelLoaded())
@@ -567,6 +585,13 @@ namespace
             }
             if (switchingFromChain || ! callbackRunning)
                 grid.activatePendingImpulseResponse();
+        }
+
+        void setGridRouting (const int* slots, const int* outputs)
+        {
+            const std::lock_guard<std::mutex> lock (namControlMutex);
+            const bool switchingFromChain = ! useGrid.load (std::memory_order_acquire);
+            applyGridRoutingLocked (slots, outputs, switchingFromChain);
             useGrid.store (true, std::memory_order_release);
         }
 
@@ -588,6 +613,60 @@ namespace
                               balances, levelA, levelB, frequencies,
                               TC_GRID_ROWS / 2);
             useGrid.store (true, std::memory_order_release);
+        }
+
+        void applyRigState (const int* chainOrder, int chainCount,
+                            const int* gridSlots, const int* gridOutputs,
+                            int gridRows, int gridColumns,
+                            const float* mixerLevels, const float* mixerPans,
+                            const int* mixerSeparateB, const int* mixerPhaseB,
+                            const int* mixerMute, const float* mixerOutputLevels,
+                            int mixerPairs,
+                            const int* splitColumns, const int* mixColumns,
+                            const int* splitterTypes, const int* splitterStereo,
+                            const int* splitterMode, const int* splitterMute,
+                            const float* splitterBalances, const float* splitterLevelA,
+                            const float* splitterLevelB, const float* splitterFrequency,
+                            int splitterPairs,
+                            const int* parameterIds, const float* parameterValues,
+                            int parameterCount,
+                            const int* bypassBlocks, const int* bypassFlags,
+                            int bypassCount)
+        {
+            /* Apply routing and model handoff under the same lock, then switch
+             * the active route once. This avoids the chain/grid route toggles
+             * that separate calls created during preset, scene and stomp
+             * changes. */
+            {
+                const std::lock_guard<std::mutex> lock (namControlMutex);
+                const bool switchingFromGrid = useGrid.load (std::memory_order_acquire);
+                applyChainOrderLocked (chainOrder, chainCount, switchingFromGrid);
+                applyGridRoutingLocked (gridSlots, gridOutputs, ! switchingFromGrid);
+                useGrid.store (true, std::memory_order_release);
+                grid.setMixer (mixerLevels, mixerPans, mixerSeparateB, mixerPhaseB,
+                               mixerMute, mixerOutputLevels, mixerPairs);
+                grid.setSplitter (splitColumns, mixColumns, splitterTypes,
+                                  splitterStereo, splitterMode, splitterMute,
+                                  splitterBalances, splitterLevelA, splitterLevelB,
+                                  splitterFrequency, splitterPairs);
+            }
+
+            for (int i = 0; i < parameterCount; ++i)
+            {
+                chain.setParameter (parameterIds[i], parameterValues[i]);
+                grid.setParameter (parameterIds[i], parameterValues[i]);
+            }
+
+            for (int i = 0; i < bypassCount; ++i)
+            {
+                const int block = bypassBlocks[i];
+                if (block < 0 || block >= TC_BLOCK_COUNT)
+                    continue;
+                const bool bypassed = bypassFlags[i] != 0;
+                const auto native = static_cast<tc::ToneChain::Block> (block);
+                chain.setBypass (native, bypassed);
+                grid.setBypass (native, bypassed);
+            }
         }
 
         int loadNamModel (const std::filesystem::path& path, double sampleRate)
@@ -1627,6 +1706,23 @@ extern "C"
         return 0;
     }
 
+    int tc_engine_set_bypass_states(const int* blocks, const int* bypassed, int count)
+    {
+        if (blocks == nullptr || bypassed == nullptr || count <= 0 || count > TC_BLOCK_COUNT)
+            return 1;
+
+        for (int i = 0; i < count; ++i)
+        {
+            if (blocks[i] < 0 || blocks[i] >= TC_BLOCK_COUNT)
+                return 1;
+            if (bypassed[i] != 0 && bypassed[i] != 1)
+                return 1;
+        }
+
+        outputCallback.setBypassStates (blocks, bypassed, count);
+        return 0;
+    }
+
     int tc_engine_set_parameter(int parameter, float value)
     {
         if (parameter < 0 || parameter >= tc::ToneChain::parameterCount
@@ -1824,6 +1920,144 @@ extern "C"
     int tc_engine_metronome_beat_count(void)
     {
         return outputCallback.metronomeBeatCount();
+    }
+
+    int tc_engine_apply_rig_state (const int* chainOrder, int chainCount,
+                                  const int* gridSlots, const int* gridOutputs,
+                                  int gridRows, int gridColumns,
+                                  const float* mixerLevels, const float* mixerPans,
+                                  const int* mixerSeparateB, const int* mixerPhaseB,
+                                  const int* mixerMute, const float* mixerOutputLevels,
+                                  int mixerPairs,
+                                  const int* splitColumns, const int* mixColumns,
+                                  const int* splitterTypes, const int* splitterStereo,
+                                  const int* splitterMode, const int* splitterMute,
+                                  const float* splitterBalances,
+                                  const float* splitterLevelA,
+                                  const float* splitterLevelB,
+                                  const float* splitterFrequency,
+                                  int splitterPairs,
+                                  const int* parameterIds, const float* parameterValues,
+                                  int parameterCount,
+                                  const int* bypassBlocks, const int* bypassFlags,
+                                  int bypassCount)
+    {
+        if (chainOrder == nullptr || chainCount != TC_BLOCK_COUNT
+            || gridSlots == nullptr || gridOutputs == nullptr
+            || gridRows != TC_GRID_ROWS || gridColumns != TC_GRID_COLUMNS
+            || mixerLevels == nullptr || mixerPans == nullptr
+            || mixerSeparateB == nullptr || mixerPhaseB == nullptr
+            || mixerMute == nullptr || mixerOutputLevels == nullptr
+            || mixerPairs != TC_GRID_ROWS / 2
+            || splitColumns == nullptr || mixColumns == nullptr
+            || splitterTypes == nullptr || splitterStereo == nullptr
+            || splitterMode == nullptr || splitterMute == nullptr
+            || splitterBalances == nullptr || splitterLevelA == nullptr
+            || splitterLevelB == nullptr || splitterFrequency == nullptr
+            || splitterPairs != TC_GRID_ROWS / 2
+            || parameterCount < 0 || bypassCount < 0)
+            return 1;
+
+        bool seen[TC_BLOCK_COUNT] = {};
+        for (int i = 0; i < chainCount; ++i)
+        {
+            const int block = chainOrder[i];
+            if (block < 0 || block >= TC_BLOCK_COUNT || seen[block])
+                return 1;
+            seen[block] = true;
+        }
+        for (int i = 0; i < gridRows * gridColumns; ++i)
+        {
+            const int block = gridSlots[i];
+            if (block < -1 || block >= TC_BLOCK_COUNT)
+                return 1;
+        }
+        for (int row = 0; row < gridRows; ++row)
+        {
+            if (gridOutputs[row] != 0 && gridOutputs[row] != 1)
+                return 1;
+        }
+        for (int row = 0; row < TC_GRID_ROWS; ++row)
+        {
+            if (! std::isfinite (mixerLevels[row]) || mixerLevels[row] < 0.0f || mixerLevels[row] > 100.0f)
+                return 1;
+            if (! std::isfinite (mixerPans[row]) || mixerPans[row] < 0.0f || mixerPans[row] > 100.0f)
+                return 1;
+        }
+        for (int pair = 0; pair < mixerPairs; ++pair)
+        {
+            if (mixerSeparateB[pair] != 0 && mixerSeparateB[pair] != 1)
+                return 1;
+            if (mixerPhaseB[pair] != 0 && mixerPhaseB[pair] != 1)
+                return 1;
+            if (mixerMute[pair] != 0 && mixerMute[pair] != 1)
+                return 1;
+            if (! std::isfinite (mixerOutputLevels[pair])
+                || mixerOutputLevels[pair] < 0.0f || mixerOutputLevels[pair] > 100.0f)
+                return 1;
+        }
+        for (int pair = 0; pair < splitterPairs; ++pair)
+        {
+            if (splitColumns[pair] < 0 || splitColumns[pair] >= TC_GRID_COLUMNS)
+                return 1;
+            if (mixColumns[pair] < 1 || mixColumns[pair] > TC_GRID_COLUMNS)
+                return 1;
+            if (mixColumns[pair] <= splitColumns[pair])
+                return 1;
+            if (splitterTypes[pair] < 0 || splitterTypes[pair] > 2)
+                return 1;
+            if (splitterStereo[pair] != 0 && splitterStereo[pair] != 1)
+                return 1;
+            if (splitterMode[pair] != 0 && splitterMode[pair] != 1)
+                return 1;
+            if (splitterMute[pair] != 0 && splitterMute[pair] != 1)
+                return 1;
+            if (! std::isfinite (splitterBalances[pair])
+                || splitterBalances[pair] < 0.0f || splitterBalances[pair] > 100.0f)
+                return 1;
+            if (! std::isfinite (splitterLevelA[pair])
+                || splitterLevelA[pair] < 0.0f || splitterLevelA[pair] > 100.0f)
+                return 1;
+            if (! std::isfinite (splitterLevelB[pair])
+                || splitterLevelB[pair] < 0.0f || splitterLevelB[pair] > 100.0f)
+                return 1;
+            if (! std::isfinite (splitterFrequency[pair])
+                || splitterFrequency[pair] < 0.0f || splitterFrequency[pair] > 100.0f)
+                return 1;
+        }
+        if (parameterCount > 0
+            && (parameterIds == nullptr || parameterValues == nullptr))
+            return 1;
+        for (int i = 0; i < parameterCount; ++i)
+        {
+            if (parameterIds[i] < 0 || parameterIds[i] >= tc::ToneChain::parameterCount)
+                return 1;
+            if (! std::isfinite (parameterValues[i])
+                || parameterValues[i] < 0.0f || parameterValues[i] > 100.0f)
+                return 1;
+        }
+        if (bypassCount > 0
+            && (bypassBlocks == nullptr || bypassFlags == nullptr))
+            return 1;
+        for (int i = 0; i < bypassCount; ++i)
+        {
+            if (bypassBlocks[i] < 0 || bypassBlocks[i] >= TC_BLOCK_COUNT)
+                return 1;
+            if (bypassFlags[i] != 0 && bypassFlags[i] != 1)
+                return 1;
+        }
+
+        outputCallback.applyRigState (chainOrder, chainCount, gridSlots, gridOutputs,
+                                      gridRows, gridColumns, mixerLevels, mixerPans,
+                                      mixerSeparateB, mixerPhaseB, mixerMute,
+                                      mixerOutputLevels, mixerPairs, splitColumns,
+                                      mixColumns, splitterTypes, splitterStereo,
+                                      splitterMode, splitterMute, splitterBalances,
+                                      splitterLevelA, splitterLevelB,
+                                      splitterFrequency, splitterPairs,
+                                      parameterIds, parameterValues, parameterCount,
+                                      bypassBlocks, bypassFlags, bypassCount);
+        return 0;
     }
 
     int tc_engine_set_chain_order(const int* blocks, int count)

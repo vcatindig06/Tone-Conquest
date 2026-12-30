@@ -36,6 +36,7 @@ object EngineNative {
     external fun nativeInputChannel(): Int
     external fun nativeSetInputChannel(channel: Int): Int
     external fun nativeSetBypass(block: Int, bypassed: Boolean): Int
+    external fun nativeSetBypassStates(blocks: IntArray, bypassed: IntArray): Int
     external fun nativeSetParameter(parameter: Int, value: Float): Int
     external fun nativeSetTunerEnabled(enabled: Boolean): Int
     external fun nativeTunerFrequencyHz(): Float
@@ -92,6 +93,37 @@ object EngineNative {
         levelB: FloatArray,
         frequencies: FloatArray,
         pairs: Int,
+    ): Int
+    external fun nativeApplyRigState(
+        chainOrder: IntArray,
+        gridSlots: IntArray,
+        gridOutputs: IntArray,
+        gridRows: Int,
+        gridColumns: Int,
+        mixerLevels: FloatArray,
+        mixerPans: FloatArray,
+        mixerSeparateB: IntArray,
+        mixerPhaseB: IntArray,
+        mixerMute: IntArray,
+        mixerOutputLevels: FloatArray,
+        mixerPairs: Int,
+        splitColumns: IntArray,
+        mixColumns: IntArray,
+        splitterTypes: IntArray,
+        splitterStereo: IntArray,
+        splitterMode: IntArray,
+        splitterMute: IntArray,
+        splitterBalances: FloatArray,
+        splitterLevelA: FloatArray,
+        splitterLevelB: FloatArray,
+        splitterFrequency: FloatArray,
+        splitterPairs: Int,
+        parameterIds: IntArray,
+        parameterValues: FloatArray,
+        parameterCount: Int,
+        bypassBlocks: IntArray,
+        bypassFlags: IntArray,
+        bypassCount: Int,
     ): Int
     external fun nativeTakePeakLevel(): Float
     external fun nativeTakeInputPeakLevel(): Float

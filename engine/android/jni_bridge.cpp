@@ -12,6 +12,7 @@
 
 #include <jni.h>
 #include <string>
+#include <vector>
 
 #if defined (__ANDROID__)
  #include <android/log.h>
@@ -194,6 +195,26 @@ extern "C"
     Java_app_toneconquest_EngineNative_nativeSetParameter (JNIEnv*, jobject, jint parameter, jfloat value)
     {
         return (jint) tc_engine_set_parameter ((int) parameter, (float) value);
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetBypassStates (JNIEnv* env, jobject,
+                                                               jintArray blocks,
+                                                               jintArray bypassed)
+    {
+        if (blocks == nullptr || bypassed == nullptr)
+            return 1;
+        const jsize count = env->GetArrayLength (blocks);
+        if (count <= 0 || env->GetArrayLength (bypassed) != count)
+            return 1;
+
+        std::vector<jint> blockValues ((size_t) count);
+        std::vector<jint> bypassValues ((size_t) count);
+        env->GetIntArrayRegion (blocks, 0, count, blockValues.data());
+        env->GetIntArrayRegion (bypassed, 0, count, bypassValues.data());
+        return (jint) tc_engine_set_bypass_states (blockValues.data(),
+                                                   bypassValues.data(),
+                                                   (int) count);
     }
 
     JNIEXPORT jint JNICALL
@@ -538,6 +559,136 @@ extern "C"
             splitValues, mixValues, typeValues, stereoValues, modeValues,
             muteValues, balanceValues, levelAValues, levelBValues,
             frequencyValues, (int) pairs);
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeApplyRigState (
+        JNIEnv* env, jobject,
+        jintArray chainOrder,
+        jintArray gridSlots, jintArray gridOutputs, jint gridRows, jint gridColumns,
+        jfloatArray mixerLevels, jfloatArray mixerPans,
+        jintArray mixerSeparateB, jintArray mixerPhaseB, jintArray mixerMute,
+        jfloatArray mixerOutputLevels, jint mixerPairs,
+        jintArray splitColumns, jintArray mixColumns, jintArray splitterTypes,
+        jintArray splitterStereo, jintArray splitterMode, jintArray splitterMute,
+        jfloatArray splitterBalances, jfloatArray splitterLevelA,
+        jfloatArray splitterLevelB, jfloatArray splitterFrequency, jint splitterPairs,
+        jintArray parameterIds, jfloatArray parameterValues, jint parameterCount,
+        jintArray bypassBlocks, jintArray bypassFlags, jint bypassCount)
+    {
+        if (chainOrder == nullptr || gridSlots == nullptr || gridOutputs == nullptr
+            || mixerLevels == nullptr || mixerPans == nullptr
+            || mixerSeparateB == nullptr || mixerPhaseB == nullptr
+            || mixerMute == nullptr || mixerOutputLevels == nullptr
+            || splitColumns == nullptr || mixColumns == nullptr
+            || splitterTypes == nullptr || splitterStereo == nullptr
+            || splitterMode == nullptr || splitterMute == nullptr
+            || splitterBalances == nullptr || splitterLevelA == nullptr
+            || splitterLevelB == nullptr || splitterFrequency == nullptr
+            || parameterIds == nullptr || parameterValues == nullptr
+            || bypassBlocks == nullptr || bypassFlags == nullptr)
+            return 1;
+
+        const jsize chainCount = env->GetArrayLength (chainOrder);
+        if (chainCount != TC_BLOCK_COUNT)
+            return 1;
+        if (env->GetArrayLength (gridSlots) != TC_GRID_ROWS * TC_GRID_COLUMNS
+            || env->GetArrayLength (gridOutputs) != TC_GRID_ROWS)
+            return 1;
+        if (env->GetArrayLength (mixerLevels) != TC_GRID_ROWS
+            || env->GetArrayLength (mixerPans) != TC_GRID_ROWS
+            || env->GetArrayLength (mixerSeparateB) != TC_GRID_ROWS / 2
+            || env->GetArrayLength (mixerPhaseB) != TC_GRID_ROWS / 2
+            || env->GetArrayLength (mixerMute) != TC_GRID_ROWS / 2
+            || env->GetArrayLength (mixerOutputLevels) != TC_GRID_ROWS / 2)
+            return 1;
+        if (env->GetArrayLength (splitColumns) != TC_GRID_ROWS / 2
+            || env->GetArrayLength (mixColumns) != TC_GRID_ROWS / 2
+            || env->GetArrayLength (splitterTypes) != TC_GRID_ROWS / 2
+            || env->GetArrayLength (splitterStereo) != TC_GRID_ROWS / 2
+            || env->GetArrayLength (splitterMode) != TC_GRID_ROWS / 2
+            || env->GetArrayLength (splitterMute) != TC_GRID_ROWS / 2
+            || env->GetArrayLength (splitterBalances) != TC_GRID_ROWS / 2
+            || env->GetArrayLength (splitterLevelA) != TC_GRID_ROWS / 2
+            || env->GetArrayLength (splitterLevelB) != TC_GRID_ROWS / 2
+            || env->GetArrayLength (splitterFrequency) != TC_GRID_ROWS / 2)
+            return 1;
+        if (env->GetArrayLength (parameterIds) != parameterCount
+            || env->GetArrayLength (parameterValues) != parameterCount)
+            return 1;
+        if (env->GetArrayLength (bypassBlocks) != bypassCount
+            || env->GetArrayLength (bypassFlags) != bypassCount)
+            return 1;
+
+        std::vector<jint> chainValues ((size_t) chainCount);
+        std::vector<jint> slotValues (TC_GRID_ROWS * TC_GRID_COLUMNS);
+        std::vector<jint> outputValues (TC_GRID_ROWS);
+        std::vector<jfloat> levelValues (TC_GRID_ROWS);
+        std::vector<jfloat> panValues (TC_GRID_ROWS);
+        std::vector<jint> separateValues (TC_GRID_ROWS / 2);
+        std::vector<jint> phaseValues (TC_GRID_ROWS / 2);
+        std::vector<jint> muteValues (TC_GRID_ROWS / 2);
+        std::vector<jfloat> outputLevelValues (TC_GRID_ROWS / 2);
+        std::vector<jint> splitValues (TC_GRID_ROWS / 2);
+        std::vector<jint> mixValues (TC_GRID_ROWS / 2);
+        std::vector<jint> typeValues (TC_GRID_ROWS / 2);
+        std::vector<jint> stereoValues (TC_GRID_ROWS / 2);
+        std::vector<jint> modeValues (TC_GRID_ROWS / 2);
+        std::vector<jint> splitterMuteValues (TC_GRID_ROWS / 2);
+        std::vector<jfloat> balanceValues (TC_GRID_ROWS / 2);
+        std::vector<jfloat> levelAValues (TC_GRID_ROWS / 2);
+        std::vector<jfloat> levelBValues (TC_GRID_ROWS / 2);
+        std::vector<jfloat> frequencyValues (TC_GRID_ROWS / 2);
+        std::vector<jint> parameterIdValues ((size_t) parameterCount);
+        std::vector<jfloat> parameterValueValues ((size_t) parameterCount);
+        std::vector<jint> bypassBlockValues ((size_t) bypassCount);
+        std::vector<jint> bypassFlagValues ((size_t) bypassCount);
+
+        env->GetIntArrayRegion (chainOrder, 0, chainCount, chainValues.data());
+        env->GetIntArrayRegion (gridSlots, 0, TC_GRID_ROWS * TC_GRID_COLUMNS, slotValues.data());
+        env->GetIntArrayRegion (gridOutputs, 0, TC_GRID_ROWS, outputValues.data());
+        env->GetFloatArrayRegion (mixerLevels, 0, TC_GRID_ROWS, levelValues.data());
+        env->GetFloatArrayRegion (mixerPans, 0, TC_GRID_ROWS, panValues.data());
+        env->GetIntArrayRegion (mixerSeparateB, 0, TC_GRID_ROWS / 2, separateValues.data());
+        env->GetIntArrayRegion (mixerPhaseB, 0, TC_GRID_ROWS / 2, phaseValues.data());
+        env->GetIntArrayRegion (mixerMute, 0, TC_GRID_ROWS / 2, muteValues.data());
+        env->GetFloatArrayRegion (mixerOutputLevels, 0, TC_GRID_ROWS / 2, outputLevelValues.data());
+        env->GetIntArrayRegion (splitColumns, 0, TC_GRID_ROWS / 2, splitValues.data());
+        env->GetIntArrayRegion (mixColumns, 0, TC_GRID_ROWS / 2, mixValues.data());
+        env->GetIntArrayRegion (splitterTypes, 0, TC_GRID_ROWS / 2, typeValues.data());
+        env->GetIntArrayRegion (splitterStereo, 0, TC_GRID_ROWS / 2, stereoValues.data());
+        env->GetIntArrayRegion (splitterMode, 0, TC_GRID_ROWS / 2, modeValues.data());
+        env->GetIntArrayRegion (splitterMute, 0, TC_GRID_ROWS / 2, splitterMuteValues.data());
+        env->GetFloatArrayRegion (splitterBalances, 0, TC_GRID_ROWS / 2, balanceValues.data());
+        env->GetFloatArrayRegion (splitterLevelA, 0, TC_GRID_ROWS / 2, levelAValues.data());
+        env->GetFloatArrayRegion (splitterLevelB, 0, TC_GRID_ROWS / 2, levelBValues.data());
+        env->GetFloatArrayRegion (splitterFrequency, 0, TC_GRID_ROWS / 2, frequencyValues.data());
+        if (parameterCount > 0)
+        {
+            env->GetIntArrayRegion (parameterIds, 0, parameterCount, parameterIdValues.data());
+            env->GetFloatArrayRegion (parameterValues, 0, parameterCount, parameterValueValues.data());
+        }
+        if (bypassCount > 0)
+        {
+            env->GetIntArrayRegion (bypassBlocks, 0, bypassCount, bypassBlockValues.data());
+            env->GetIntArrayRegion (bypassFlags, 0, bypassCount, bypassFlagValues.data());
+        }
+
+        return (jint) tc_engine_apply_rig_state (
+            chainValues.data(), (int) chainCount,
+            slotValues.data(), outputValues.data(),
+            (int) gridRows, (int) gridColumns,
+            levelValues.data(), panValues.data(),
+            separateValues.data(), phaseValues.data(), muteValues.data(),
+            outputLevelValues.data(), (int) mixerPairs,
+            splitValues.data(), mixValues.data(), typeValues.data(),
+            stereoValues.data(), modeValues.data(), splitterMuteValues.data(),
+            balanceValues.data(), levelAValues.data(), levelBValues.data(),
+            frequencyValues.data(), (int) splitterPairs,
+            parameterIdValues.data(), parameterValueValues.data(),
+            (int) parameterCount,
+            bypassBlockValues.data(), bypassFlagValues.data(),
+            (int) bypassCount);
     }
 
     JNIEXPORT jfloat JNICALL

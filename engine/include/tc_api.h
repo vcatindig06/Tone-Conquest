@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 28
+#define TC_API_VERSION 29
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -141,6 +141,11 @@ int tc_engine_metronome_beat_count(void);
  * are Utility, Adaptive, and Sidechain Gate alternatives for the Gate slot. */
 int tc_engine_set_bypass(int block, int bypassed);
 
+/* Set several native bypass IDs at once. blocks holds count native bypass IDs
+ * and bypassed holds matching 0/1 flags. This is the fast path used when a
+ * stomp switch toggles several effects. Returns 0 on success. */
+int tc_engine_set_bypass_states(const int* blocks, const int* bypassed, int count);
+
 /* Number of native DSP blocks in a chain order. */
 #define TC_BLOCK_COUNT 68
 
@@ -187,6 +192,32 @@ int tc_engine_set_grid_splitter(const int* splitColumns, const int* mixColumns,
                                 const int* mute, const float* balances,
                                 const float* levelA, const float* levelB,
                                 const float* frequencies, int pairs);
+
+/* Apply a complete rig state in one call. chainOrder holds TC_BLOCK_COUNT
+ * native block IDs. gridSlots holds TC_GRID_ROWS * TC_GRID_COLUMNS slots and
+ * gridOutputs holds TC_GRID_ROWS routes. Mixer, splitter, parameter and
+ * bypass arrays use the same shapes as the individual setters. This avoids
+ * route toggles and many UI-thread round trips during preset, scene and stomp
+ * changes. Returns 0 on success. */
+int tc_engine_apply_rig_state(const int* chainOrder, int chainCount,
+                              const int* gridSlots, const int* gridOutputs,
+                              int gridRows, int gridColumns,
+                              const float* mixerLevels, const float* mixerPans,
+                              const int* mixerSeparateB, const int* mixerPhaseB,
+                              const int* mixerMute, const float* mixerOutputLevels,
+                              int mixerPairs,
+                              const int* splitColumns, const int* mixColumns,
+                              const int* splitterTypes, const int* splitterStereo,
+                              const int* splitterMode, const int* splitterMute,
+                              const float* splitterBalances,
+                              const float* splitterLevelA,
+                              const float* splitterLevelB,
+                              const float* splitterFrequency,
+                              int splitterPairs,
+                              const int* parameterIds, const float* parameterValues,
+                              int parameterCount,
+                              const int* bypassBlocks, const int* bypassFlags,
+                              int bypassCount);
 
 /* Parameter identifiers are stable across the C/JNI/Dart boundary.
  * Slider values are normalized 0..100; 50 is neutral for tone controls.

@@ -216,6 +216,14 @@ class MainActivity : FlutterActivity() {
                             val bypassed = call.argument<Boolean>("bypassed") ?: false
                             result.success(EngineNative.nativeSetBypass(block, bypassed) == 0)
                         }
+                        "setBypassStates" -> {
+                            val blocks = (call.argument<List<Int>>("blocks") ?: emptyList()).toIntArray()
+                            val bypassed = (call.argument<List<Int>>("bypassed") ?: emptyList()).toIntArray()
+                            result.success(
+                                blocks.size == bypassed.size &&
+                                    EngineNative.nativeSetBypassStates(blocks, bypassed) == 0,
+                            )
+                        }
                         "setParameter" -> {
                             val parameter = call.argument<Int>("parameter") ?: -1
                             val value = call.argument<Double>("value")?.toFloat() ?: Float.NaN
@@ -298,6 +306,84 @@ class MainActivity : FlutterActivity() {
                                     frequencies,
                                     pairs,
                                 ) == 0
+                            )
+                        }
+                        "applyRigState" -> {
+                            val chainOrder = (call.argument<List<Int>>("chainOrder") ?: emptyList()).toIntArray()
+                            val gridSlots = (call.argument<List<Int>>("gridSlots") ?: emptyList()).toIntArray()
+                            val gridOutputs = (call.argument<List<Int>>("gridOutputs") ?: emptyList()).toIntArray()
+                            val gridRows = call.argument<Int>("gridRows") ?: 0
+                            val gridColumns = call.argument<Int>("gridColumns") ?: 0
+                            val mixerLevels = (call.argument<List<Double>>("mixerLevels") ?: emptyList())
+                                .map { it.toFloat() }.toFloatArray()
+                            val mixerPans = (call.argument<List<Double>>("mixerPans") ?: emptyList())
+                                .map { it.toFloat() }.toFloatArray()
+                            val mixerSeparateB = (call.argument<List<Boolean>>("mixerSeparateB") ?: emptyList())
+                                .map { if (it) 1 else 0 }.toIntArray()
+                            val mixerPhaseB = (call.argument<List<Boolean>>("mixerPhaseB") ?: emptyList())
+                                .map { if (it) 1 else 0 }.toIntArray()
+                            val mixerMute = (call.argument<List<Boolean>>("mixerMute") ?: emptyList())
+                                .map { if (it) 1 else 0 }.toIntArray()
+                            val mixerOutputLevels = (call.argument<List<Double>>("mixerOutputLevels") ?: emptyList())
+                                .map { it.toFloat() }.toFloatArray()
+                            val mixerPairs = call.argument<Int>("mixerPairs") ?: 0
+                            val splitColumns = (call.argument<List<Int>>("splitColumns") ?: emptyList()).toIntArray()
+                            val mixColumns = (call.argument<List<Int>>("mixColumns") ?: emptyList()).toIntArray()
+                            val splitterTypes = (call.argument<List<Int>>("splitterTypes") ?: emptyList()).toIntArray()
+                            val splitterStereo = (call.argument<List<Boolean>>("splitterStereo") ?: emptyList())
+                                .map { if (it) 1 else 0 }.toIntArray()
+                            val splitterMode = (call.argument<List<Boolean>>("splitterMode") ?: emptyList())
+                                .map { if (it) 1 else 0 }.toIntArray()
+                            val splitterMute = (call.argument<List<Boolean>>("splitterMute") ?: emptyList())
+                                .map { if (it) 1 else 0 }.toIntArray()
+                            val splitterBalances = (call.argument<List<Double>>("splitterBalances") ?: emptyList())
+                                .map { it.toFloat() }.toFloatArray()
+                            val splitterLevelA = (call.argument<List<Double>>("splitterLevelA") ?: emptyList())
+                                .map { it.toFloat() }.toFloatArray()
+                            val splitterLevelB = (call.argument<List<Double>>("splitterLevelB") ?: emptyList())
+                                .map { it.toFloat() }.toFloatArray()
+                            val splitterFrequencies = (call.argument<List<Double>>("splitterFrequencies") ?: emptyList())
+                                .map { it.toFloat() }.toFloatArray()
+                            val splitterPairs = call.argument<Int>("splitterPairs") ?: 0
+                            val parameterIds = (call.argument<List<Int>>("parameterIds") ?: emptyList()).toIntArray()
+                            val parameterValues = (call.argument<List<Double>>("parameterValues") ?: emptyList())
+                                .map { it.toFloat() }.toFloatArray()
+                            val parameterCount = call.argument<Int>("parameterCount") ?: 0
+                            val bypassBlocks = (call.argument<List<Int>>("bypassBlocks") ?: emptyList()).toIntArray()
+                            val bypassFlags = (call.argument<List<Int>>("bypassFlags") ?: emptyList()).toIntArray()
+                            val bypassCount = call.argument<Int>("bypassCount") ?: 0
+                            result.success(
+                                EngineNative.nativeApplyRigState(
+                                    chainOrder,
+                                    gridSlots,
+                                    gridOutputs,
+                                    gridRows,
+                                    gridColumns,
+                                    mixerLevels,
+                                    mixerPans,
+                                    mixerSeparateB,
+                                    mixerPhaseB,
+                                    mixerMute,
+                                    mixerOutputLevels,
+                                    mixerPairs,
+                                    splitColumns,
+                                    mixColumns,
+                                    splitterTypes,
+                                    splitterStereo,
+                                    splitterMode,
+                                    splitterMute,
+                                    splitterBalances,
+                                    splitterLevelA,
+                                    splitterLevelB,
+                                    splitterFrequencies,
+                                    splitterPairs,
+                                    parameterIds,
+                                    parameterValues,
+                                    parameterCount,
+                                    bypassBlocks,
+                                    bypassFlags,
+                                    bypassCount,
+                                ) == 0,
                             )
                         }
                         "selectNamModel" -> launchNamModelImport(result)

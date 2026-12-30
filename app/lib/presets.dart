@@ -2169,11 +2169,7 @@ class ToneController extends ChangeNotifier {
     }
     if (blocks.isEmpty) return;
     final enable = blocks.every((id) => !enabled(id));
-    for (final id in blocks) {
-      if (nativeBlockIds.contains(id)) {
-        await setEnabled(id, enable);
-      }
-    }
+    await setEnabledBlocks(blocks, enable);
   }
 
   /// Loads the preset at [index] in the library list.
@@ -2207,13 +2203,7 @@ class ToneController extends ChangeNotifier {
       _chainLayout = next;
       if (changed) {
         layoutChanged = true;
-        EngineChannel.setChainOrder(engineChainOrder());
-        EngineChannel.setGridRouting(
-          slots: engineGridSlots(),
-          outputs: engineOutputRouting(),
-        );
-        _pushMixer();
-        _pushBypassStates();
+        unawaited(syncControls());
       }
     }
     if (scenes != null) {
@@ -3369,31 +3359,77 @@ class ToneController extends ChangeNotifier {
     );
   }
 
-  void _pushBypassStates() {
-    for (final id in nativeBlockIds) {
+  Future<void> _pushBypassStates({Iterable<String>? blocks}) {
+    final map = <int, bool>{};
+    for (final id in blocks ?? nativeBlockIds) {
       final index = _nativeBlockIndex(id);
       if (index == null) continue;
-      EngineChannel.setBypass(index, !_engineEnabled(id));
+      map[index] = !_engineEnabled(id);
     }
+    if (map.isEmpty) return Future.value();
+    return EngineChannel.setBypassStates(
+      blocks: map.keys.toList(growable: false),
+      bypassed: map.values.toList(growable: false),
+    );
+  }
+
+  Future<void> setEnabledBlocks(Iterable<String> blocks, bool value) async {
+    var changed = false;
+    for (final block in blocks) {
+      if (!allVisibleBlockIds.contains(block)) continue;
+      if (_enabled[block] == value) continue;
+      _enabled[block] = value;
+      changed = true;
+    }
+    if (!changed) return;
+    _markEdited();
+    notifyListeners();
+    _persistSession();
+    await _pushBypassStates(blocks: blocks);
   }
 
   Future<void> syncControls() async {
-    await EngineChannel.setChainOrder(engineChainOrder());
-    await EngineChannel.setGridRouting(
-      slots: engineGridSlots(),
-      outputs: engineOutputRouting(),
-    );
-    await _pushMixer();
-    await _pushSplitter();
+    final parameterIds = <int>[];
+    final parameterValues = <double>[];
     for (final entry in _parameters.entries) {
-      await EngineChannel.setParameter(entry.key, entry.value);
+      if (entry.key < 0 || entry.key >= parameterCount) continue;
+      parameterIds.add(entry.key);
+      parameterValues.add(entry.value);
     }
-    for (final entry in _enabled.entries) {
-      final index = _nativeBlockIndex(entry.key);
-      if (index != null) {
-        await EngineChannel.setBypass(index, !_engineEnabled(entry.key));
-      }
+    final bypassBlocks = <int>[];
+    final bypassStates = <bool>[];
+    final seen = <int>{};
+    for (final id in nativeBlockIds) {
+      final index = _nativeBlockIndex(id);
+      if (index == null || !seen.add(index)) continue;
+      bypassBlocks.add(index);
+      bypassStates.add(!_engineEnabled(id));
     }
+    await EngineChannel.applyRigState(
+      chainOrder: engineChainOrder(),
+      gridSlots: engineGridSlots(),
+      gridOutputs: engineOutputRouting(),
+      mixerLevels: _mixerLevels,
+      mixerPans: _mixerPans,
+      mixerSeparateB: _mixerSeparateB,
+      mixerPhaseB: _mixerPhaseB,
+      mixerMute: _mixerMute,
+      mixerOutputLevels: _mixerOutputLevels,
+      splitColumns: [_splitterColumn],
+      mixColumns: [_mixerColumn],
+      splitterTypes: [_splitterType],
+      splitterStereo: [_splitterStereo],
+      splitterMode: [_splitterMode],
+      splitterMute: [_splitterMute],
+      splitterBalances: [_splitterBalance],
+      splitterLevelA: [_splitterLevelA],
+      splitterLevelB: [_splitterLevelB],
+      splitterFrequencies: [_splitterFrequency],
+      parameterIds: parameterIds,
+      parameterValues: parameterValues,
+      bypassBlocks: bypassBlocks,
+      bypassed: bypassStates,
+    );
   }
 
   Future<void> loadPresets() async {

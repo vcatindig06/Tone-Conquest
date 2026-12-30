@@ -1320,9 +1320,10 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     final blocks = _stompBlocksFor(index, widget.controller);
     if (blocks.isEmpty) return;
     final enable = blocks.every((block) => !widget.controller.enabled(block.id));
-    for (final block in blocks) {
-      await widget.controller.setEnabled(block.id, enable);
-    }
+    await widget.controller.setEnabledBlocks(
+      blocks.map((block) => block.id),
+      enable,
+    );
   }
 
   Set<String> _litStomps(ToneController controller) {

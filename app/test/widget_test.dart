@@ -3423,10 +3423,10 @@ test('controller sends grid layout, splitter and output routes to the engine', (
       switch (call.method) {
         case 'setChainOrder':
           return true;
-        case 'setGridRouting':
+        case 'applyRigState':
           final arguments = call.arguments as Map<Object?, Object?>;
-          sentSlots = (arguments['slots'] as List).cast<int>();
-          sentRoutes = (arguments['outputs'] as List).cast<int>();
+          sentSlots = (arguments['gridSlots'] as List).cast<int>();
+          sentRoutes = (arguments['gridOutputs'] as List).cast<int>();
           return true;
         default:
           return true;

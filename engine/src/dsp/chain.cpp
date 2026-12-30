@@ -4941,6 +4941,8 @@ struct tc::ToneChain::Impl
 
     double sampleRate = 48000.0;
     int maxBlock = maxBlockSize;
+    std::filesystem::path loadedIrPath;
+    double loadedIrSampleRate = 0.0;
 };
 
 //==============================================================================
@@ -5036,18 +5038,38 @@ namespace tc
 
     int ToneChain::loadImpulseResponse (const std::filesystem::path& path, double sampleRate)
     {
+        const double targetRate = sampleRate > 0.0 ? sampleRate : 48000.0;
+        if (path.empty())
+            return 1;
+        /* Avoid decoding the same impulse file again during preset, scene and
+         * stomp changes. The cab block keeps the staged impulse after the call,
+         * so only a genuinely new file or sample rate needs to load. */
+        if (impl->cab.isLoaded()
+            && impl->loadedIrPath == path
+            && std::abs (impl->loadedIrSampleRate - targetRate) < 0.5)
+            return 0;
+
         tc::IrLoadOptions options;
-        options.targetSampleRate = sampleRate > 0.0 ? sampleRate : 48000.0;
+        options.targetSampleRate = targetRate;
         tc::IrData data;
         const auto status = tc::loadWavImpulse (path, options, data);
         if (status != tc::IrLoadStatus::ok)
             return status == tc::IrLoadStatus::invalidPath ? 1 : 2;
-        return impl->cab.loadImpulse (data.samples);
+        const int result = impl->cab.loadImpulse (data.samples);
+        if (result == 0)
+        {
+            impl->loadedIrPath = path;
+            impl->loadedIrSampleRate = targetRate;
+        }
+        return result;
     }
 
     int ToneChain::unloadImpulseResponse()
     {
-        return impl->cab.unloadImpulse();
+        const int result = impl->cab.unloadImpulse();
+        impl->loadedIrPath.clear();
+        impl->loadedIrSampleRate = 0.0;
+        return result;
     }
 
     void ToneChain::activatePendingImpulseResponse()
