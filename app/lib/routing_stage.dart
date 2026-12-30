@@ -334,37 +334,6 @@ class RoutingStage extends StatelessWidget {
                         onChanged: onSplitColumnChanged,
                         onTap: onSplitterTap,
                       ),
-                      if (hasBranchBlocks) ...[
-                        _pathLabel(
-                          key: const ValueKey('splitter-label-a'),
-                          text: 'A (dry)',
-                          centerX: splitX,
-                          centerY: layout.main0Y - 40,
-                          color: const Color(0xFFD6E2EE),
-                        ),
-                        _pathLabel(
-                          key: const ValueKey('splitter-label-b'),
-                          text: 'B (wet)',
-                          centerX: splitX,
-                          centerY: _branchLabelY(layout),
-                          color: const Color(0xFF8FE2D9),
-                        ),
-                        _pathLabel(
-                          key: const ValueKey('mixer-label-a'),
-                          text: 'A (dry)',
-                          centerX: mixX,
-                          centerY: layout.main0Y - 40,
-                          color: const Color(0xFFD6E2EE),
-                        ),
-                        if (!(separateB.isNotEmpty && separateB[0]))
-                          _pathLabel(
-                            key: const ValueKey('mixer-label-b'),
-                            text: 'B (wet)',
-                            centerX: mixX,
-                            centerY: _branchLabelY(layout),
-                            color: const Color(0xFF8FE2D9),
-                          ),
-                      ],
                       _MovableRoutingNode(
                         key: const ValueKey('rig-mixer-node'),
                         label: 'M',
@@ -556,56 +525,6 @@ class RoutingStage extends StatelessWidget {
       left: centerX - tileSize / 2,
       top: centerY - tileSize / 2,
       child: child,
-    );
-  }
-
-  /// Sits in the gap between the main row and the branch row, clear of both
-  /// rows' tiles and of the splitter/mixer drag area.
-  static double _branchLabelY(_StageLayout layout) =>
-      (layout.main0Y + 25 + layout.branch0Y - layout.tileSize / 2) / 2;
-
-  Widget _pathLabel({
-    required Key key,
-    required String text,
-    required double centerX,
-    required double centerY,
-    required Color color,
-  }) {
-    return Positioned(
-      left: centerX - 34,
-      top: centerY - 7,
-      width: 68,
-      height: 16,
-      child: IgnorePointer(
-        child: Center(
-          child: Container(
-            key: key,
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0B1420).withValues(alpha: 0.92),
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(
-                color: color.withValues(alpha: 0.45),
-                width: 0.8,
-              ),
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                text,
-                maxLines: 1,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  height: 1.0,
-                  letterSpacing: 0.2,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -847,49 +766,41 @@ class _RoutingTopBar extends StatelessWidget {
                         ),
                         SizedBox(width: compact ? 4 : 6),
                         Expanded(
-                          child: Text(
-                            activeName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFFF0F0F0),
-                              fontSize: ToneTypeScale.titleSmall,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.1,
-                            ),
-                          ),
-                        ),
-                        if (edited)
-                          Padding(
-                            padding: const EdgeInsets.only(left: ToneSpacing.xxs),
-                            child: Tooltip(
-                              message: 'Unsaved changes',
-                              child: Container(
-                                key: const ValueKey('preset-edited-marker'),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 5,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _stageAccent.withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(
-                                    color: _stageAccent.withValues(alpha: 0.55),
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: const Text(
-                                  'Edited',
-                                  style: TextStyle(
-                                    color: Color(0xFFFFC08A),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.0,
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  activeName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Color(0xFFF0F0F0),
+                                    fontSize: ToneTypeScale.titleSmall,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.1,
                                   ),
                                 ),
                               ),
-                            ),
+                              if (edited)
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 2),
+                                  child: Tooltip(
+                                    message: 'Unsaved changes',
+                                    child: const Text(
+                                      '*',
+                                      key: ValueKey('preset-edited-marker'),
+                                      style: TextStyle(
+                                        color: Color(0xFFFFC08A),
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w900,
+                                        height: 1.0,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
+                        ),
                         Icon(
                           Icons.arrow_drop_down_rounded,
                           color: const Color(0xFFA8A8A8),

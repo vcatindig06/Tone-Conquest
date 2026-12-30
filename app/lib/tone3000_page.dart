@@ -9,23 +9,149 @@ import 'engine.dart';
 
 const String _tone3000Home = 'https://www.tone3000.com/';
 
-const Color _pageBackground = Color(0xFF0B1320);
-const Color _pageBar = Color(0xFF0E1724);
-const Color _pageAccent = toneConquestOrange;
-const Color _pageText = Color(0xFFE2E8F0);
-const Color _pageMuted = Color(0xFFA7B5C7);
+const Color _pageBackground = Color(0xFF0B0B0D);
+const Color _pageBar = Color(0xFF111114);
+const Color _pageBar2 = Color(0xFF1B1B20);
+const Color _pageAccent = Color(0xFFFF8A2B);
+const Color _pageText = Color(0xFFF2F2F2);
+const Color _pageMuted = Color(0xFFA7A7B0);
+const Color _logoYellow = Color(0xFFFFE81A);
+const Color _logoRed = Color(0xFFE5232A);
+const Color _logoBlue = Color(0xFF1A46E8);
 
-/// In-app TONE3000 website browser.
+/// TONE3000 logo: yellow wordmark with offset red and blue layers.
+class Tone3000Logo extends StatelessWidget {
+  const Tone3000Logo({super.key, this.height = 20});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final fontSize = height * 0.9;
+    return Semantics(
+      image: true,
+      label: 'TONE3000',
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: height * 0.12,
+          right: height * 0.12,
+          top: height * 0.08,
+          bottom: height * 0.14,
+        ),
+        child: _LogoText(
+          text: 'TONE3000',
+          fontSize: fontSize,
+          lean: true,
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact T3K mark used on narrow sidebars.
+class Tone3000Mark extends StatelessWidget {
+  const Tone3000Mark({super.key, this.size = 24});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final fontSize = size * 0.5;
+    return Semantics(
+      image: true,
+      label: 'TONE3000',
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _LogoText(text: 'T', fontSize: fontSize, lean: true),
+                _LogoText(text: '3K', fontSize: fontSize, lean: true),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LogoText extends StatelessWidget {
+  const _LogoText({
+    required this.text,
+    required this.fontSize,
+    this.lean = false,
+  });
+
+  final String text;
+  final double fontSize;
+  final bool lean;
+
+  @override
+  Widget build(BuildContext context) {
+    TextStyle style(Color color) => TextStyle(
+          color: color,
+          fontSize: fontSize,
+          fontWeight: FontWeight.w900,
+          fontStyle: lean ? FontStyle.italic : FontStyle.normal,
+          height: 1.0,
+          letterSpacing: -0.4,
+        );
+    final dx = fontSize * 0.06;
+    final dy = fontSize * 0.09;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Transform.translate(
+          offset: Offset(dx, dy),
+          child: Text(text, style: style(_logoBlue)),
+        ),
+        Transform.translate(
+          offset: Offset(-dx, 0),
+          child: Text(text, style: style(_logoRed)),
+        ),
+        Text(text, style: style(_logoYellow)),
+      ],
+    );
+  }
+}
+
+/// In-app TONE3000 page.
 ///
 /// Users sign in, browse, download NAM captures into the local library, and
 /// upload their own captures through the TONE3000 website file picker.
 class Tone3000Page extends StatefulWidget {
-  const Tone3000Page({super.key, this.onLibraryChanged});
+  const Tone3000Page({
+    super.key,
+    this.onLibraryChanged,
+    this.onOpenLibrary,
+  });
 
   final Future<void> Function()? onLibraryChanged;
+  final VoidCallback? onOpenLibrary;
 
   @override
   State<Tone3000Page> createState() => _Tone3000PageState();
+}
+
+enum _DownloadState { downloading, saved, failed }
+
+class _DownloadCardData {
+  const _DownloadCardData({
+    required this.name,
+    required this.state,
+    this.savedName,
+    this.message,
+  });
+
+  final String name;
+  final _DownloadState state;
+  final String? savedName;
+  final String? message;
 }
 
 class _Tone3000PageState extends State<Tone3000Page> {
@@ -33,6 +159,7 @@ class _Tone3000PageState extends State<Tone3000Page> {
   final Map<String, _PendingDownload> _downloads = {};
   bool _loading = true;
   bool _failed = false;
+  _DownloadCardData? _downloadCard;
 
   @override
   void initState() {
@@ -149,16 +276,37 @@ class _Tone3000PageState extends State<Tone3000Page> {
     }
     final type = data['type'];
     if (type == 'error') {
-      _showNotice(
-        (data['message'] ?? 'TONE3000 download failed.').toString(),
-      );
+      final text = (data['message'] ?? 'TONE3000 download failed.').toString();
+      if (mounted) {
+        setState(() {
+          _downloadCard = _DownloadCardData(
+            name: _downloadCard?.name ?? 'NAM capture',
+            state: _DownloadState.failed,
+            message: text,
+          );
+        });
+      }
+      _showNotice(text);
+      return;
+    }
+    if (type == 'url') {
+      final url = (data['url'] ?? '').toString();
+      final name = (data['name'] ?? 'tone3000-model.nam').toString();
+      if (url.isNotEmpty) await _fetchExternalDownload(url, name);
       return;
     }
     final id = (data['id'] ?? '').toString();
     if (type == 'start') {
-      _downloads[id] = _PendingDownload(
-        name: (data['name'] ?? 'tone3000-model.nam').toString(),
-      );
+      final name = (data['name'] ?? 'tone3000-model.nam').toString();
+      _downloads[id] = _PendingDownload(name: name);
+      if (mounted) {
+        setState(() {
+          _downloadCard = _DownloadCardData(
+            name: name,
+            state: _DownloadState.downloading,
+          );
+        });
+      }
       return;
     }
     if (type == 'chunk') {
@@ -178,6 +326,13 @@ class _Tone3000PageState extends State<Tone3000Page> {
       if (!mounted) return;
       await widget.onLibraryChanged?.call();
       if (!mounted) return;
+      setState(() {
+        _downloadCard = _DownloadCardData(
+          name: pending.name,
+          state: _DownloadState.saved,
+          savedName: saved,
+        );
+      });
       _showNotice(
         saved == null || saved.isEmpty
             ? 'NAM capture saved to your library.'
@@ -185,6 +340,13 @@ class _Tone3000PageState extends State<Tone3000Page> {
       );
     } catch (error) {
       if (!mounted) return;
+      setState(() {
+        _downloadCard = _DownloadCardData(
+          name: pending.name,
+          state: _DownloadState.failed,
+          message: 'Could not save the download: $error',
+        );
+      });
       _showNotice('Could not save the download: $error');
     }
   }
@@ -199,88 +361,366 @@ class _Tone3000PageState extends State<Tone3000Page> {
     );
   }
 
+  String _cleanTitle(String name) {
+    var value = name.trim();
+    value = value.replaceFirst(
+      RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}-'),
+      '',
+    );
+    final dot = value.lastIndexOf('.');
+    if (dot > 0) value = value.substring(0, dot);
+    return value.isEmpty ? 'NAM capture' : value;
+  }
+
+  Widget _browserHeader() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          color: _pageBar,
+          padding: const EdgeInsets.symmetric(
+            horizontal: ToneSpacing.sm,
+            vertical: ToneSpacing.xxs,
+          ),
+          child: Row(
+            children: [
+              const Tone3000Logo(height: 22),
+              const Spacer(),
+              IconButton(
+                key: const ValueKey('tone3000-home'),
+                tooltip: 'TONE3000 home',
+                onPressed: () {
+                  setState(() {
+                    _loading = true;
+                    _failed = false;
+                  });
+                  _controller.loadRequest(Uri.parse(_tone3000Home));
+                },
+                icon: const Icon(
+                  Icons.home_rounded,
+                  color: _pageText,
+                  size: 22,
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('tone3000-reload'),
+                tooltip: 'Reload TONE3000',
+                onPressed: () {
+                  setState(() {
+                    _loading = true;
+                    _failed = false;
+                  });
+                  _controller.reload();
+                },
+                icon: const Icon(
+                  Icons.refresh_rounded,
+                  color: _pageText,
+                  size: 22,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          color: _pageBar2,
+          padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.xs),
+          child: Row(
+            children: [
+              IconButton(
+                key: const ValueKey('tone3000-back'),
+                tooltip: 'Back',
+                onPressed: () => _controller.goBack(),
+                icon: const Icon(
+                  Icons.arrow_back_rounded,
+                  color: _pageMuted,
+                  size: 20,
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('tone3000-forward'),
+                tooltip: 'Forward',
+                onPressed: () => _controller.goForward(),
+                icon: const Icon(
+                  Icons.arrow_forward_rounded,
+                  color: _pageMuted,
+                  size: 20,
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('tone3000-refresh'),
+                tooltip: 'Refresh page',
+                onPressed: () {
+                  setState(() {
+                    _loading = true;
+                    _failed = false;
+                  });
+                  _controller.reload();
+                },
+                icon: const Icon(
+                  Icons.refresh_rounded,
+                  color: _pageText,
+                  size: 20,
+                ),
+              ),
+              const Spacer(),
+              Tooltip(
+                message: widget.onOpenLibrary == null
+                    ? 'NAM library'
+                    : 'Open NAM library',
+                child: InkWell(
+                  key: const ValueKey('tone3000-nam-target'),
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: widget.onOpenLibrary,
+                  child: Container(
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: ToneSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2A1B10),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: _pageAccent, width: 1.2),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'NAM · A2',
+                          style: TextStyle(
+                            color: _pageAccent,
+                            fontSize: ToneTypeScale.bodySmall,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: _pageAccent.withValues(alpha: 0.9),
+                          size: 18,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDownloadCard() {
+    final card = _downloadCard;
+    if (card == null) return const SizedBox.shrink();
+    final title = _cleanTitle(card.savedName ?? card.name);
+    return Positioned(
+      left: ToneSpacing.sm,
+      right: ToneSpacing.sm,
+      bottom: ToneSpacing.sm,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Material(
+            color: const Color(0xFF17171B),
+            elevation: 12,
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              key: const ValueKey('tone3000-download-card'),
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0x22FFFFFF)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Tone3000Logo(height: 16),
+                      const Spacer(),
+                      IconButton(
+                        key: const ValueKey('tone3000-download-close'),
+                        tooltip: 'Close',
+                        onPressed: () => setState(() => _downloadCard = null),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: _pageText,
+                          size: 20,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      right: ToneSpacing.xs,
+                      bottom: ToneSpacing.xs,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: _pageText,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          '@tone3000 · NAM capture',
+                          style: TextStyle(
+                            color: _pageMuted,
+                            fontSize: ToneTypeScale.caption,
+                          ),
+                        ),
+                        const SizedBox(height: ToneSpacing.dense),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(ToneSpacing.sm),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF232329),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: switch (card.state) {
+                            _DownloadState.downloading => const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: _pageAccent,
+                                    ),
+                                  ),
+                                  SizedBox(width: ToneSpacing.sm),
+                                  Text(
+                                    'Download file…',
+                                    style: TextStyle(
+                                      color: _pageAccent,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            _DownloadState.saved => Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.download_done_rounded,
+                                        color: _pageAccent,
+                                        size: 18,
+                                      ),
+                                      SizedBox(width: ToneSpacing.xs),
+                                      Flexible(
+                                        child: Text(
+                                          'Added to your NAM library',
+                                          key: ValueKey(
+                                            'tone3000-download-saved',
+                                          ),
+                                          style: TextStyle(
+                                            color: _pageAccent,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  if (widget.onOpenLibrary != null) ...[
+                                    const SizedBox(height: 4),
+                                    TextButton(
+                                      key: const ValueKey(
+                                        'tone3000-open-library',
+                                      ),
+                                      onPressed: () {
+                                        setState(() => _downloadCard = null);
+                                        widget.onOpenLibrary?.call();
+                                      },
+                                      child: const Text('Open NAM library'),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            _DownloadState.failed => Text(
+                                card.message ?? 'Download failed.',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Color(0xFFFF8B80),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _body() {
+    if (_failed) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off_rounded, color: _pageMuted, size: 36),
+            const SizedBox(height: ToneSpacing.sm),
+            const Text(
+              'Could not reach TONE3000.',
+              style: TextStyle(color: _pageText, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: ToneSpacing.dense),
+            FilledButton.icon(
+              onPressed: () {
+                setState(() {
+                  _loading = true;
+                  _failed = false;
+                });
+                _controller.reload();
+              },
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Try again'),
+            ),
+          ],
+        ),
+      );
+    }
+    return Stack(
+      children: [
+        Positioned.fill(child: WebViewWidget(controller: _controller)),
+        if (_downloadCard != null) _buildDownloadCard(),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _pageBackground,
-      appBar: AppBar(
-        backgroundColor: _pageBar,
-        foregroundColor: _pageText,
-        title: const Text(
-          'TONE3000',
-          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.6),
-        ),
-        actions: [
-          IconButton(
-            key: const ValueKey('tone3000-reload'),
-            tooltip: 'Reload TONE3000',
-            onPressed: () {
-              setState(() {
-                _loading = true;
-                _failed = false;
-              });
-              _controller.reload();
-            },
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-          IconButton(
-            key: const ValueKey('tone3000-home'),
-            tooltip: 'TONE3000 home',
-            onPressed: () {
-              setState(() {
-                _loading = true;
-                _failed = false;
-              });
-              _controller.loadRequest(Uri.parse(_tone3000Home));
-            },
-            icon: const Icon(Icons.home_rounded),
-          ),
-        ],
-      ),
-      body: Column(
+    return ColoredBox(
+      color: _pageBackground,
+      child: Column(
         children: [
+          _browserHeader(),
           if (_loading)
             const LinearProgressIndicator(
               minHeight: 2,
               color: _pageAccent,
               backgroundColor: Color(0xFF1A2635),
             ),
-          Expanded(
-            child: _failed
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.cloud_off_rounded,
-                          color: _pageMuted,
-                          size: 36,
-                        ),
-                        const SizedBox(height: ToneSpacing.sm),
-                        const Text(
-                          'Could not reach TONE3000.',
-                          style: TextStyle(
-                            color: _pageText,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: ToneSpacing.dense),
-                        FilledButton.icon(
-                          onPressed: () {
-                            setState(() {
-                              _loading = true;
-                              _failed = false;
-                            });
-                            _controller.reload();
-                          },
-                          icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Try again'),
-                        ),
-                      ],
-                    ),
-                  )
-                : WebViewWidget(controller: _controller),
-          ),
+          Expanded(child: _body()),
         ],
       ),
     );
@@ -360,14 +800,29 @@ const String _downloadHookScript = r'''
       ? event.target.closest('a')
       : null;
     if (!anchor) return;
-    var blob = window.__tcBlobs.get(anchor.href || '');
-    if (!blob) return;
-    event.preventDefault();
-    event.stopPropagation();
-    window.__tcSendBlob(
-      anchor.getAttribute('download') || anchor.download || 'tone3000-model.nam',
-      blob
-    );
+    var href = anchor.href || '';
+    var blob = window.__tcBlobs.get(href);
+    if (blob) {
+      event.preventDefault();
+      event.stopPropagation();
+      window.__tcSendBlob(
+        anchor.getAttribute('download') || anchor.download || 'tone3000-model.nam',
+        blob
+      );
+      return;
+    }
+    // Direct model links (for example a server-hosted .nam file).
+    var downloadName = anchor.getAttribute('download') || anchor.download || '';
+    var isModelLink = /\.(nam|aidax)(\?|$)/i.test(href) || downloadName.length > 0;
+    if (href && href.indexOf('blob:') !== 0 && isModelLink &&
+        href.indexOf('http') === 0) {
+      event.preventDefault();
+      event.stopPropagation();
+      var name = downloadName ||
+        decodeURIComponent(href.split('/').pop().split('?')[0]) ||
+        'tone3000-model.nam';
+      post({ type: 'url', url: href, name: name });
+    }
   }, true);
 })();
 ''';

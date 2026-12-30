@@ -115,9 +115,9 @@ const List<_OnboardingPage> _pages = [
     icon: Icons.check_circle_outline_rounded,
     title: 'You are ready',
     body:
-        'Tap Save preset to keep your changes. The Edited badge shows '
-        'unsaved edits. Open Settings to reconnect audio or see this guide '
-        'again.',
+        'Tap Save preset to keep your changes. A * beside the preset name '
+        'shows unsaved edits. Open Settings to reconnect audio or see this '
+        'guide again.',
   ),
 ];
 
@@ -162,112 +162,135 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final body = SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final compact = constraints.maxHeight < 480;
-              return Padding(
-                padding: EdgeInsets.all(compact ? ToneSpacing.sm : ToneSpacing.lg),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (compact)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const ToneConquestMark(size: 26),
-                          const SizedBox(width: ToneSpacing.xs),
-                          const Text(
-                            'TONE CONQUEST',
-                            style: TextStyle(
-                              color: toneConquestIvory,
-                              fontSize: ToneTypeScale.body,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.2,
-                            ),
-                          ),
-                        ],
-                      )
-                    else
-                      const ToneConquestBrandLockup(
-                        markSize: 36,
-                        showTagline: true,
-                      ),
-                    SizedBox(height: compact ? ToneSpacing.tight : ToneSpacing.md),
-                    SizedBox(
-                      height: compact ? 226 : 250,
-                      child: PageView.builder(
-                        controller: _controller,
-                        itemCount: _pages.length,
-                        onPageChanged: (page) => setState(() => _page = page),
-                        itemBuilder: (context, index) =>
-                            _pageCard(_pages[index], index, compact),
-                      ),
+      child: LayoutBuilder(
+        builder: (context, outer) {
+          final compact = outer.maxHeight < 480;
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: outer.maxHeight),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Padding(
+                    padding: EdgeInsets.all(
+                      compact ? ToneSpacing.sm : ToneSpacing.lg,
                     ),
-                    SizedBox(height: compact ? ToneSpacing.tight : ToneSpacing.sm),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        for (var i = 0; i < _pages.length; i++)
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
-                            margin: const EdgeInsets.symmetric(
-                              horizontal: ToneSpacing.micro,
-                            ),
-                            width: i == _page ? 18 : 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              color: i == _page ? _accent : _muted.withValues(alpha: 0.4),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
+                        if (compact)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const ToneConquestMark(size: 26),
+                              const SizedBox(width: ToneSpacing.xs),
+                              const Text(
+                                'TONE CONQUEST',
+                                style: TextStyle(
+                                  color: toneConquestIvory,
+                                  fontSize: ToneTypeScale.body,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.2,
+                                ),
+                              ),
+                            ],
+                          )
+                        else
+                          const ToneConquestBrandLockup(
+                            markSize: 36,
+                            showTagline: true,
                           ),
-                      ],
-                    ),
-                    SizedBox(height: compact ? ToneSpacing.tight : ToneSpacing.md),
-                    Row(
-                      children: [
                         SizedBox(
-                          width: 86,
-                          child: widget.showSkip && !_isLast
-                              ? TextButton(
-                                  key: const ValueKey('onboarding-skip'),
-                                  onPressed: widget.onDone,
-                                  child: const Text('Skip'),
-                                )
-                              : null,
+                          height: compact ? ToneSpacing.tight : ToneSpacing.md,
                         ),
-                        const Spacer(),
-                        if (_page > 0)
-                          TextButton(
-                            key: const ValueKey('onboarding-back'),
-                            onPressed: () => _goTo(_page - 1),
-                            child: const Text('Back'),
+                        SizedBox(
+                          height: compact ? 200 : 250,
+                          child: PageView.builder(
+                            controller: _controller,
+                            itemCount: _pages.length,
+                            onPageChanged: (page) =>
+                                setState(() => _page = page),
+                            itemBuilder: (context, index) =>
+                                _pageCard(_pages[index], index, compact),
                           ),
-                        const SizedBox(width: ToneSpacing.xs),
-                        FilledButton(
-                          key: ValueKey(
-                            _isLast ? 'onboarding-done' : 'onboarding-next',
-                          ),
-                          onPressed: _isLast
-                              ? widget.onDone
-                              : () => _goTo(_page + 1),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _accent,
-                            foregroundColor: const Color(0xFF130C07),
-                            minimumSize: const Size(112, ToneControlMetrics.minTapTarget),
-                          ),
-                          child: Text(_isLast ? widget.finishLabel : 'Next'),
+                        ),
+                        SizedBox(
+                          height: compact ? ToneSpacing.tight : ToneSpacing.sm,
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (var i = 0; i < _pages.length; i++)
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 160),
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: ToneSpacing.micro,
+                                ),
+                                width: i == _page ? 18 : 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                  color: i == _page
+                                      ? _accent
+                                      : _muted.withValues(alpha: 0.4),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                          ],
+                        ),
+                        SizedBox(
+                          height: compact ? ToneSpacing.tight : ToneSpacing.md,
+                        ),
+                        Row(
+                          children: [
+                            if (widget.showSkip && !_isLast)
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: TextButton(
+                                    key: const ValueKey('onboarding-skip'),
+                                    onPressed: widget.onDone,
+                                    child: const Text('Skip'),
+                                  ),
+                                ),
+                              )
+                            else
+                              const Spacer(),
+                            if (_page > 0)
+                              TextButton(
+                                key: const ValueKey('onboarding-back'),
+                                onPressed: () => _goTo(_page - 1),
+                                child: const Text('Back'),
+                              ),
+                            const SizedBox(width: ToneSpacing.xs),
+                            FilledButton(
+                              key: ValueKey(
+                                _isLast
+                                    ? 'onboarding-done'
+                                    : 'onboarding-next',
+                              ),
+                              onPressed: _isLast
+                                  ? widget.onDone
+                                  : () => _goTo(_page + 1),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: _accent,
+                                foregroundColor: const Color(0xFF130C07),
+                                minimumSize: const Size(
+                                  112,
+                                  ToneControlMetrics.minTapTarget,
+                                ),
+                              ),
+                              child: Text(_isLast ? widget.finishLabel : 'Next'),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
-              );
-            },
-          ),
-        ),
+              ),
+            ),
+          );
+        },
       ),
     );
 

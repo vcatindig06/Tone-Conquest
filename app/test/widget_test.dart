@@ -549,6 +549,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('fx-chooser-item-reverb_hall')));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Community'), findsOneWidget);
+    expect(find.byTooltip('TONE3000'), findsOneWidget);
     expect(find.byTooltip('Library'), findsOneWidget);
     expect(find.byTooltip('Settings'), findsOneWidget);
   });
@@ -1077,12 +1078,6 @@ void main() {
     expect(controller.currentPresetName, 'Clean');
     expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
     expect(find.byKey(const ValueKey('routing-wires-branch')), findsOneWidget);
-    expect(find.byKey(const ValueKey('splitter-label-a')), findsOneWidget);
-    expect(find.byKey(const ValueKey('splitter-label-b')), findsOneWidget);
-    expect(find.byKey(const ValueKey('mixer-label-a')), findsOneWidget);
-    expect(find.byKey(const ValueKey('mixer-label-b')), findsOneWidget);
-    expect(find.text('A (dry)'), findsNWidgets(2));
-    expect(find.text('B (wet)'), findsNWidgets(2));
     expect(controller.chainLayout.length, 16);
     expect(
       controller.chainLayout.take(5).toList(),
@@ -2682,6 +2677,12 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     );
     await tester.pump();
     expect(find.byKey(const ValueKey('preset-edited-marker')), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('preset-edited-marker')))
+          .data,
+      '*',
+    );
 
     await tester.tap(find.byTooltip('Choose preset'));
     await tester.pumpAndSettle();
@@ -3978,6 +3979,13 @@ test('controller sends grid layout, splitter and output routes to the engine', (
           .message,
       'MEMORY 58%',
     );
+
+    await tester.tap(find.byTooltip('Library'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('meter-in')), findsNothing);
+    await tester.tap(find.byTooltip('Rig'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('meter-in')), findsOneWidget);
   });
 
   testWidgets('safety limiter toggle calls the engine and updates state',
@@ -4611,6 +4619,54 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('onboarding fits narrow and short screens without overflow',
+      (WidgetTester tester) async {
+    for (final size in const <Size>[
+      Size(360, 640),
+      Size(640, 360),
+      Size(480, 320),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(size),
+          home: OnboardingScreen(onDone: () {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Onboarding at $size',
+      );
+      expect(find.byKey(const ValueKey('onboarding-next')), findsOneWidget);
+    }
+  });
+
+  testWidgets('full-screen scene mode shows only the minimize button',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: rig.SceneModeScreen(controller: controller, fullscreen: true),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('scene-mode-fullscreen')), findsOneWidget);
+    expect(find.byKey(const ValueKey('scene-palette-button')), findsNothing);
+    expect(find.byKey(const ValueKey('scene-undo')), findsNothing);
+    expect(find.byKey(const ValueKey('scene-redo')), findsNothing);
+    expect(find.byKey(const ValueKey('scene-exchange-menu')), findsNothing);
+  });
+
   testWidgets('onboarding shows on first launch and not after skip',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -4883,6 +4939,7 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     await tester.tap(find.byKey(const ValueKey('rig-gig-button')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('gig-view-screen')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mode-preset')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('gig-mode-scene')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('gig-tile-0')));
@@ -4899,11 +4956,13 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     await tester.tap(find.byKey(const ValueKey('gig-practice-button')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('practice-mode-screen')), findsOneWidget);
+    expect(find.byKey(const ValueKey('rig-mode-preset')), findsNothing);
+    expect(find.byKey(const ValueKey('rig-metronome-button')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('practice-tap-tempo-button')));
     await tester.pump();
     expect(controller.bpm, inInclusiveRange(40, 240));
     await tester.tap(find.byKey(const ValueKey('practice-scene-1')));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(controller.scenes[1], isNotNull);
     await tester.tap(find.byKey(const ValueKey('practice-exit-button')));
     await tester.pumpAndSettle();

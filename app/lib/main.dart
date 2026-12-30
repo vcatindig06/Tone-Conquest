@@ -17,6 +17,7 @@ import 'midi_learn_dialog.dart';
 import 'name_prompt_dialog.dart';
 import 'onboarding.dart';
 import 'presets.dart';
+import 'tap_tempo.dart';
 import 'tone_knob.dart';
 import 'tone3000_page.dart';
 import 'tone_dna_page.dart';
@@ -30,6 +31,10 @@ const Color _white = Color(0xFFE2E8F0);
 const String _legalNote =
     'Tone Conquest is not affiliated with or endorsed by any amplifier, pedal, '
     'or software maker named in its model metadata.';
+
+const int tone3000TabIndex = 2;
+const int libraryTabIndex = 3;
+const int settingsTabIndex = 4;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -284,7 +289,7 @@ class _StartupScreenState extends State<StartupScreen> {
       MaterialPageRoute<void>(
         builder: (_) => ToneConquestShell(
           controller: widget.controller,
-          initialTabIndex: 3,
+          initialTabIndex: settingsTabIndex,
         ),
       ),
     );
@@ -910,8 +915,15 @@ class ToneConquestShell extends StatefulWidget {
 enum _RigView { workspace, practice, gig }
 
 class _ToneConquestShellState extends State<ToneConquestShell> {
-  static const _labels = ['Rig', 'Community', 'Library', 'Settings'];
+  static const _labels = [
+    'Rig',
+    'Community',
+    'TONE3000',
+    'Library',
+    'Settings',
+  ];
   int _selectedIndex = 0;
+  bool _tone3000Visited = false;
   rig.RigMode _rigMode = rig.RigMode.preset;
   rig.RigMode _gigMode = rig.RigMode.preset;
   _RigView _rigView = _RigView.workspace;
@@ -922,6 +934,7 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
     if (widget.initialTabIndex >= 0 && widget.initialTabIndex < _labels.length) {
       _selectedIndex = widget.initialTabIndex;
     }
+    _tone3000Visited = _selectedIndex == tone3000TabIndex;
     if (widget.initialChain != null) {
       widget.controller.updateRigState(chainLayout: widget.initialChain);
     }
@@ -1028,7 +1041,10 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
   }
 
   void _selectDestination(int index, bool isWide) {
-    setState(() => _selectedIndex = index);
+    setState(() {
+      _selectedIndex = index;
+      if (index == tone3000TabIndex) _tone3000Visited = true;
+    });
     if (!isWide) Navigator.of(context).pop();
   }
 
@@ -1096,7 +1112,12 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
     final compactMeters = screen.width < 720;
 
     final narrow = screen.width < 700;
-    final showMeters = screen.width >= 560;
+    final veryNarrow = screen.width < 420;
+    final showMeters = screen.width >= 600 &&
+        _selectedIndex == 0 &&
+        _rigView == _RigView.workspace;
+    final immersiveRig =
+        _selectedIndex == 0 && _rigView != _RigView.workspace;
     final onModeChange = (rig.RigMode mode) => setState(() {
           _rigMode = mode;
           _gigMode = mode;
@@ -1146,6 +1167,14 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
     final pages = <Widget>[
       rigPage,
       CommunityScreen(controller: widget.controller),
+      _tone3000Visited
+          ? Tone3000Page(
+              onLibraryChanged: widget.controller.refreshNamModels,
+              onOpenLibrary: () => setState(() {
+                _selectedIndex = libraryTabIndex;
+              }),
+            )
+          : const SizedBox.shrink(),
       LibraryScreen(controller: widget.controller),
       SettingsScreen(controller: widget.controller),
     ];
@@ -1155,30 +1184,36 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
       builder: (context, _) {
         final audioReady = widget.controller.status?.audioOpen ?? false;
         return Scaffold(
-          appBar: AppBar(
+          appBar: immersiveRig
+              ? null
+              : AppBar(
             toolbarHeight: shortLandscape ? 48 : kToolbarHeight,
             titleSpacing: narrow ? 0 : null,
-            title: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ToneConquestMark(size: shortLandscape ? 21 : 25),
-                if (!narrow || _selectedIndex != 0) ...[
-                  const SizedBox(width: ToneSpacing.inline),
-                  Text(
-                    _labels[_selectedIndex],
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: shortLandscape ? 15 : null,
-                    ),
+            leadingWidth: veryNarrow ? ToneControlMetrics.minTapTarget : null,
+            title: veryNarrow
+                ? null
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ToneConquestMark(size: shortLandscape ? 21 : 25),
+                      if (!narrow || _selectedIndex != 0) ...[
+                        const SizedBox(width: ToneSpacing.inline),
+                        Text(
+                          _labels[_selectedIndex],
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: shortLandscape ? 15 : null,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                ],
-              ],
-            ),
             actions: [
               if (_selectedIndex == 0) ...[
                 _RigModeSwitch(
                   mode: _rigView == _RigView.workspace ? _rigMode : _gigMode,
                   compact: narrow,
+                  dense: veryNarrow,
                   onChanged: (mode) => setState(() {
                     _rigMode = mode;
                     _gigMode = mode;
@@ -1188,6 +1223,7 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
                 const SizedBox(width: ToneSpacing.xxs),
                 _RigQuickTools(
                   compact: screen.width < 1000,
+                  dense: veryNarrow,
                   recording: widget.controller.recording,
                   recordingBusy: widget.controller.recordingBusy,
                   bpm: widget.controller.bpm,
@@ -1297,6 +1333,7 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
 class _RigQuickTools extends StatelessWidget {
   const _RigQuickTools({
     this.compact = false,
+    this.dense = false,
     required this.recording,
     required this.recordingBusy,
     required this.bpm,
@@ -1311,6 +1348,7 @@ class _RigQuickTools extends StatelessWidget {
   });
 
   final bool compact;
+  final bool dense;
   final bool recording;
   final bool recordingBusy;
   final double bpm;
@@ -1336,8 +1374,8 @@ class _RigQuickTools extends StatelessWidget {
         key: key,
         tooltip: tooltip,
         padding: EdgeInsets.zero,
-        constraints: const BoxConstraints.tightFor(
-          width: ToneControlMetrics.minTapTarget,
+        constraints: BoxConstraints.tightFor(
+          width: dense ? 38 : ToneControlMetrics.minTapTarget,
           height: ToneControlMetrics.minTapTarget,
         ),
         iconSize: 20,
@@ -1366,8 +1404,15 @@ class _RigQuickTools extends StatelessWidget {
             color: _slate2,
             onPressed: onMetronome,
           ),
+          TapTempoControl(
+            bpm: bpm,
+            onTap: onTapTempo,
+            width: dense ? 36 : ToneControlMetrics.minTapTarget,
+            buttonKey: const ValueKey('rig-tap-tempo-button'),
+            bpmKey: const ValueKey('rig-bpm-value'),
+          ),
           SizedBox(
-            width: ToneControlMetrics.minTapTarget,
+            width: dense ? 38 : ToneControlMetrics.minTapTarget,
             height: ToneControlMetrics.minTapTarget,
             child: PopupMenuButton<String>(
               key: const ValueKey('rig-tools-menu'),
@@ -1385,8 +1430,6 @@ class _RigQuickTools extends StatelessWidget {
               ),
               onSelected: (value) {
                 switch (value) {
-                  case 'tap':
-                    onTapTempo();
                   case 'practice':
                     onPractice();
                   case 'gig':
@@ -1396,12 +1439,6 @@ class _RigQuickTools extends StatelessWidget {
                 }
               },
               itemBuilder: (context) => [
-                PopupMenuItem<String>(
-                  key: const ValueKey('rig-tap-tempo-menu'),
-                  value: 'tap',
-                  height: 44,
-                  child: Text('Tap tempo · ${bpm.round()} BPM'),
-                ),
                 PopupMenuItem<String>(
                   key: const ValueKey('rig-practice-menu'),
                   value: 'practice',
@@ -1430,47 +1467,6 @@ class _RigQuickTools extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Tooltip(
-          message: 'Tap tempo · ${bpm.round()} BPM',
-          child: Semantics(
-            button: true,
-            label: 'Tap tempo, ${bpm.round()} beats per minute',
-            child: InkWell(
-              key: const ValueKey('rig-tap-tempo-button'),
-              borderRadius: BorderRadius.circular(8),
-              onTap: onTapTempo,
-              child: SizedBox(
-                width: 46,
-                height: ToneControlMetrics.minTapTarget,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text(
-                      'TAP',
-                      style: TextStyle(
-                        color: _slate2,
-                        fontSize: ToneTypeScale.caption,
-                        fontWeight: FontWeight.w800,
-                        height: 1.0,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${bpm.round()}',
-                      key: const ValueKey('rig-bpm-value'),
-                      style: const TextStyle(
-                        color: _white,
-                        fontSize: ToneTypeScale.bodySmall,
-                        fontWeight: FontWeight.w800,
-                        height: 1.0,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
         tool(
           key: const ValueKey('rig-practice-button'),
           tooltip: practiceActive ? 'Exit Practice Mode' : 'Practice Mode',
@@ -1499,6 +1495,12 @@ class _RigQuickTools extends StatelessWidget {
           color: _slate2,
           onPressed: onMetronome,
         ),
+        TapTempoControl(
+          bpm: bpm,
+          onTap: onTapTempo,
+          buttonKey: const ValueKey('rig-tap-tempo-button'),
+          bpmKey: const ValueKey('rig-bpm-value'),
+        ),
         tool(
           key: const ValueKey('rig-record-button'),
           tooltip: recording ? 'Stop recording' : 'Record',
@@ -1518,11 +1520,13 @@ class _RigModeSwitch extends StatelessWidget {
     required this.mode,
     required this.onChanged,
     this.compact = false,
+    this.dense = false,
   });
 
   final rig.RigMode mode;
   final ValueChanged<rig.RigMode> onChanged;
   final bool compact;
+  final bool dense;
 
   static const _modes = [
     (rig.RigMode.preset, 'PRESET', 'rig-mode-preset', Icons.layers_rounded),
@@ -1566,7 +1570,7 @@ class _RigModeSwitch extends StatelessWidget {
                     borderRadius: BorderRadius.circular(ToneRadii.compact),
                     child: SizedBox(
                       width: compact
-                          ? ToneControlMetrics.minTapTarget
+                          ? (dense ? 36 : ToneControlMetrics.minTapTarget)
                           : ToneControlMetrics.modeSegmentWidth,
                       height: compact
                           ? ToneControlMetrics.minTapTarget
@@ -1620,9 +1624,25 @@ class _Sidebar extends StatelessWidget {
   static const _items = [
     ('Rig', Icons.tune_rounded),
     ('Community', Icons.people_alt_outlined),
+    ('TONE3000', Icons.language_rounded),
     ('Library', Icons.library_music_outlined),
     ('Settings', Icons.settings_outlined),
   ];
+
+  Widget _navIcon(
+    int index, {
+    required bool selected,
+    required bool compact,
+  }) {
+    if (index == tone3000TabIndex) {
+      return Tone3000Mark(size: compact ? 23 : 19);
+    }
+    return Icon(
+      _items[index].$2,
+      color: selected ? _cyan : _slate2,
+      size: compact ? 22 : 20,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1670,18 +1690,18 @@ class _Sidebar extends StatelessWidget {
                                 padding: EdgeInsets.symmetric(horizontal: compact ? ToneSpacing.xs : ToneSpacing.sm),
                                 child: compact
                                     ? Center(
-                                        child: Icon(
-                                          _items[i].$2,
-                                          color: selectedIndex == i ? _cyan : _slate2,
-                                          size: 22,
+                                        child: _navIcon(
+                                          i,
+                                          selected: selectedIndex == i,
+                                          compact: true,
                                         ),
                                       )
                                     : Row(
                                         children: [
-                                          Icon(
-                                            _items[i].$2,
-                                            color: selectedIndex == i ? _cyan : _slate2,
-                                            size: 20,
+                                          _navIcon(
+                                            i,
+                                            selected: selectedIndex == i,
+                                            compact: false,
                                           ),
                                           const SizedBox(width: ToneSpacing.densePlus),
                                           Text(
@@ -1796,49 +1816,6 @@ class CommunityScreen extends StatelessWidget {
                         ),
                         icon: const Icon(Icons.biotech_rounded),
                         label: const Text('Open Tone DNA'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: ToneSpacing.cardInset),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(ToneSpacing.cardInset),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.language_rounded, color: _cyan),
-                          SizedBox(width: ToneSpacing.dense),
-                          Text(
-                            'TONE3000',
-                            style: TextStyle(
-                              color: _white,
-                              fontSize: ToneTypeScale.titleEmphasis,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: ToneSpacing.tight),
-                      const Text(
-                        'Browse the TONE3000 website inside the app. Sign in, download NAM captures into your library, and upload your own captures and tones.',
-                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.body),
-                      ),
-                      const SizedBox(height: ToneSpacing.md),
-                      FilledButton.icon(
-                        key: const ValueKey('community-open-tone3000'),
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => Tone3000Page(
-                              onLibraryChanged: controller.refreshNamModels,
-                            ),
-                          ),
-                        ),
-                        icon: const Icon(Icons.open_in_new_rounded),
-                        label: const Text('Open TONE3000'),
                       ),
                     ],
                   ),

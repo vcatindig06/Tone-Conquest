@@ -12,6 +12,7 @@ import 'name_prompt_dialog.dart';
 
 import 'presets.dart';
 import 'routing_stage.dart';
+import 'tap_tempo.dart';
 import 'tone_knob.dart';
 
 const Color _rigPanel = Color(0xFF0A1019);
@@ -1281,12 +1282,17 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         builder: (context, setDialogState) {
           return AlertDialog(
             backgroundColor: const Color(0xFF171717),
+            scrollable: true,
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: ToneSpacing.md,
+              vertical: ToneSpacing.md,
+            ),
             title: Text(
               'Assign ${block.name} to footswitch',
               style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.title, fontWeight: FontWeight.w700),
             ),
-            content: SizedBox(
-              width: 320,
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -3272,15 +3278,15 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                           ),
                         ),
                       if (isFx)
-                        const PopupMenuItem<String>(
-                          key: ValueKey('block-menu-assign'),
+                        PopupMenuItem<String>(
+                          key: const ValueKey('block-menu-assign'),
                           value: 'assign',
                           height: 44,
-                          child: Row(
+                          child: const Row(
                             children: [
                               Icon(Icons.grid_view_rounded, size: 17),
                               SizedBox(width: ToneSpacing.sm),
-                              Text('Assign to stomp switch'),
+                              Flexible(child: Text('Assign to stomp switch')),
                             ],
                           ),
                         ),
@@ -6088,52 +6094,15 @@ class PracticeModeScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Expanded(
-                              child: Material(
-                                color: const Color(0xFF172433),
-                                borderRadius: BorderRadius.circular(14),
-                                clipBehavior: Clip.antiAlias,
-                                child: InkWell(
-                                  key: const ValueKey('practice-tap-tempo-button'),
-                                  onTap: () {
-                                    controller.tapTempo();
-                                  },
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(ToneSpacing.sm),
-                                    child: Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        const Text(
-                                          'TAP TEMPO',
-                                          style: TextStyle(
-                                            color: _rigMuted,
-                                            fontSize: ToneTypeScale.caption,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: 1,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          '${controller.bpm.round()} BPM',
-                                          key: const ValueKey('practice-bpm-value'),
-                                          style: const TextStyle(
-                                            color: _rigCyan,
-                                            fontSize: 28,
-                                            fontWeight: FontWeight.w900,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        const Text(
-                                          'Tap two or more times to set the tempo.',
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            color: _rigMuted,
-                                            fontSize: ToneTypeScale.caption,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                              child: TapTempoControl(
+                                large: true,
+                                hint: true,
+                                bpm: controller.bpm,
+                                onTap: controller.tapTempo,
+                                buttonKey: const ValueKey(
+                                  'practice-tap-tempo-button',
                                 ),
+                                bpmKey: const ValueKey('practice-bpm-value'),
                               ),
                             ),
                             const SizedBox(height: ToneSpacing.xs),
@@ -7098,52 +7067,14 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
               Positioned(
                 top: 0,
                 right: 0,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      key: const ValueKey('scene-palette-button'),
-                      tooltip: 'Scene color palette',
-                      onPressed: () => _modifySceneColor(
-                        widget.controller.activeScene,
-                      ),
-                      icon: const Icon(Icons.palette_rounded, color: Colors.white),
-                    ),
-                    IconButton(
-                      key: const ValueKey('scene-undo'),
-                      tooltip: 'Undo scene change',
-                      onPressed: _historyIndex > 0 ? _undoScene : null,
-                      icon: Icon(
-                        Icons.undo_rounded,
-                        color: _historyIndex > 0
-                            ? Colors.white
-                            : Colors.white30,
-                      ),
-                    ),
-                    IconButton(
-                      key: const ValueKey('scene-redo'),
-                      tooltip: 'Redo scene change',
-                      onPressed: _historyIndex < _history.length - 1
-                          ? _redoScene
-                          : null,
-                      icon: Icon(
-                        Icons.redo_rounded,
-                        color: _historyIndex < _history.length - 1
-                            ? Colors.white
-                            : Colors.white30,
-                      ),
-                    ),
-                    _sceneExchangeMenu(),
-                    IconButton(
-                      key: const ValueKey('scene-mode-fullscreen'),
-                      tooltip: 'Exit full-screen',
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(
-                        Icons.fullscreen_exit_rounded,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
+                child: IconButton(
+                  key: const ValueKey('scene-mode-fullscreen'),
+                  tooltip: 'Exit full-screen',
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: const Icon(
+                    Icons.fullscreen_exit_rounded,
+                    color: Colors.white,
+                  ),
                 ),
               ),
           ],
