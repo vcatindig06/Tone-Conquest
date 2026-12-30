@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ai_pedal_maker.dart';
 import 'engine.dart';
 import 'midi.dart';
 
@@ -1689,6 +1690,7 @@ class ToneController extends ChangeNotifier {
   final Map<int, double> _parameters = {};
   final Map<String, bool> _enabled = {};
   final Map<String, List<int>> _cabMicTypes = {};
+  final Map<String, GeneratedPedal> _aiPedals = {};
   List<PresetSummary> _presets = [];
   final Set<String> _deletedBuiltinPresetIds = <String>{};
   final Map<String, String> _builtinPresetNameOverrides = <String, String>{};
@@ -2208,6 +2210,16 @@ class ToneController extends ChangeNotifier {
     notifyListeners();
     return true;
   }
+
+  /// Remembers the AI pedal look and name for its rig block.
+  void registerAiPedal(GeneratedPedal pedal) {
+    _aiPedals[pedal.blockId] = pedal;
+    _presetRigRevision++;
+    notifyListeners();
+  }
+
+  /// The AI pedal shown for [blockId], if one was added to the rig.
+  GeneratedPedal? aiPedalForBlock(String blockId) => _aiPedals[blockId];
 
   static bool _sameSceneList(
     List<PresetScene?> a,
@@ -3475,8 +3487,8 @@ class ToneController extends ChangeNotifier {
         for (final id in nativeBlockIds) id: enabled(id),
       };
 
-  /// Loads the saved and built-in presets used by Tone DNA analysis.
-  Future<List<TonePreset>> loadToneDnaSamples() async {
+  /// Loads the saved and built-in presets as full snapshots.
+  Future<List<TonePreset>> loadPresetSamples() async {
     final summaries = List<PresetSummary>.from(_presets);
     if (summaries.isEmpty) summaries.addAll(builtinPresetSummaries);
     final samples = <TonePreset>[];

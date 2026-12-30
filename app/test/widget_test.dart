@@ -13,7 +13,7 @@ import 'package:tone_conquest/onboarding.dart';
 import 'package:tone_conquest/presets.dart';
 import 'package:tone_conquest/block_art.dart';
 import 'package:tone_conquest/rig_workspace.dart' as rig;
-import 'package:tone_conquest/tone_dna.dart';
+import 'package:tone_conquest/ai_pedal_maker.dart';
 
 const MethodChannel _engineChannel = MethodChannel('app.toneconquest/engine');
 bool _testEngineRunning = false;
@@ -3641,7 +3641,7 @@ test('controller sends grid layout, splitter and output routes to the engine', (
 
     final controller = ToneController();
     addTearDown(controller.dispose);
-    final samples = await controller.loadToneDnaSamples();
+    final samples = await controller.loadPresetSamples();
     for (final sample in samples) {
       expect(sample.cabMicTypes, isNotNull);
       expect(sample.cabMicTypes!.values.single, [1, 0]);
@@ -4471,71 +4471,45 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     }
   });
 
-  test('Tone DNA learns saved profiles and suggests matching changes', () {
-    final parameters = <int, double>{
-      2: 42,
-      8: 20,
-      11: 40,
-      14: 50,
-      15: 40,
-      96: 33,
-      232: 25,
-    };
-    final enabled = <String, bool>{
-      for (final id in const [
-        'compressor',
-        'amp',
-        'cab_chime',
-        'drive',
-        'reverb_hall',
-      ])
-        id: true,
-    };
-    const chain = <String?>[
-      'compressor',
-      'drive',
-      'amp',
-      'cab_chime',
-      'reverb_hall',
-    ];
-    final current = ToneDna.analyze(
-      parameters: parameters,
-      enabled: enabled,
-      chain: chain,
-    );
-    expect(current.score(ToneDnaTrait.gain), inInclusiveRange(0, 100));
-    expect(current.score(ToneDnaTrait.compression), greaterThan(0));
-    expect(current.score(ToneDnaTrait.space), greaterThan(0));
+  test('AI Pedal Maker turns prompts into a pedal with art and settings', () {
+    final fuzz = AiPedalMaker.generate('warm analog fuzz with long sustain');
+    expect(fuzz.family, 'Drive');
+    expect(fuzz.blockId, 'drive_sustain_fuzz');
+    expect(fuzz.name, isNotEmpty);
+    expect(fuzz.name.split(' ').length, greaterThanOrEqualTo(2));
+    expect(fuzz.description, contains('pedal'));
+    expect(fuzz.controls, isNotEmpty);
+    expect(fuzz.controls.length, fuzz.parameters.length);
+    for (final value in fuzz.parameters.values) {
+      expect(value, inInclusiveRange(0, 100));
+    }
+    expect(fuzz.knobCount, inInclusiveRange(2, 4));
 
-    const bright = ToneDnaProfile({
-      ToneDnaTrait.gain: 90,
-      ToneDnaTrait.compression: 60,
-      ToneDnaTrait.brightness: 85,
-      ToneDnaTrait.space: 70,
-      ToneDnaTrait.modulation: 50,
-    });
-    final average = ToneDna.average([current, bright])!;
-    expect(
-      average.score(ToneDnaTrait.gain),
-      ((current.score(ToneDnaTrait.gain) + 90) / 2).round(),
-    );
+    final same = AiPedalMaker.generate('warm analog fuzz with long sustain');
+    expect(same.name, fuzz.name);
+    expect(same.parameters, fuzz.parameters);
+    expect(same.bodyColor, fuzz.bodyColor);
+    expect(same.artStyle, fuzz.artStyle);
 
-    final variations = ToneDna.suggest(
-      current: current,
-      favorite: bright,
-      parameters: parameters,
-      enabled: enabled,
-      chain: chain,
-    );
-    expect(variations, isNotEmpty);
-    expect(variations.length, lessThanOrEqualTo(4));
-    final brighter =
-        variations.firstWhere((v) => v.title == 'Match your brightness');
-    expect(brighter.changes.keys, contains(14));
-    expect(brighter.changes[14]!, greaterThan(parameters[14]!));
+    final shimmer = AiPedalMaker.generate('dreamy cosmic shimmer reverb');
+    expect(shimmer.family, 'Reverb');
+    expect(shimmer.blockId, 'reverb_shimmer');
+    expect(shimmer.artStyle, PedalArtStyle.stars);
+
+    final tape = AiPedalMaker.generate('vintage tape echo delay');
+    expect(tape.family, 'Delay');
+    expect(tape.blockId, 'delay_tape');
+
+    final metal = AiPedalMaker.generate('heavy metal distortion');
+    expect(metal.blockId, 'drive_rat');
+    expect(metal.artStyle, PedalArtStyle.bolts);
+
+    final fallback = AiPedalMaker.generate('something nice');
+    expect(fallback.family, 'Drive');
+    expect(fallback.parameters, isNotEmpty);
   });
 
-  testWidgets('Tone DNA page opens from Community and applies a variation',
+  testWidgets('AI Pedal Maker page opens from Community and adds a pedal',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
@@ -4551,34 +4525,50 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     );
     await tester.pumpAndSettle();
     await tester.ensureVisible(
-      find.byKey(const ValueKey('community-open-tone-dna')),
+      find.byKey(const ValueKey('community-open-ai-pedal-maker')),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('community-open-tone-dna')));
+    await tester.tap(
+      find.byKey(const ValueKey('community-open-ai-pedal-maker')),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('Your tone DNA'), findsOneWidget);
-    for (final trait in ToneDnaTrait.values) {
-      expect(
-        find.byKey(ValueKey('tone-dna-trait-${trait.name}')),
-        findsOneWidget,
-      );
-    }
-    expect(find.text('Suggested variations'), findsOneWidget);
-    expect(find.byKey(const ValueKey('tone-dna-variation-0')), findsOneWidget);
-    expect(find.byKey(const ValueKey('tone-dna-save-0')), findsOneWidget);
+    expect(find.text('Describe your pedal'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('ai-pedal-prompt')),
+      'dreamy cosmic shimmer reverb',
+    );
+    await tester.tap(find.byKey(const ValueKey('ai-pedal-generate')));
+    await tester.pumpAndSettle();
 
-    final before = Map<int, double>.from(controller.captureParameterState());
-    await tester.ensureVisible(find.byKey(const ValueKey('tone-dna-apply-0')));
+    final expected = AiPedalMaker.generate('dreamy cosmic shimmer reverb');
+    expect(find.byKey(const ValueKey('ai-pedal-result')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-pedal-art')), findsOneWidget);
+    expect(find.text(expected.name), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-pedal-add')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-pedal-save')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('ai-pedal-add')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('tone-dna-apply-0')));
+    await tester.tap(find.byKey(const ValueKey('ai-pedal-add')));
     await tester.pumpAndSettle();
+    expect(controller.chainLayout, contains(expected.blockId));
     final after = controller.captureParameterState();
-    expect(
-      after.keys.any((id) => after[id] != before[id]),
-      isTrue,
-      reason: 'Applying a variation changes at least one parameter.',
+    for (final entry in expected.parameters.entries) {
+      expect(after[entry.key], entry.value);
+    }
+    final registered = controller.aiPedalForBlock(expected.blockId);
+    expect(registered, isNotNull);
+    expect(registered!.name, expected.name);
+    expect(registered.parameters, expected.parameters);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: rig.RigWorkspaceScreen(controller: controller)),
+      ),
     );
+    await tester.pumpAndSettle();
+    expect(find.text(expected.name), findsWidgets);
+    expect(find.byType(CustomPedalArt), findsWidgets);
   });
 
   testWidgets('onboarding pages explain the rig modes on a compact screen',

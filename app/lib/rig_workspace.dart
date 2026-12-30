@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'brand.dart';
+import 'ai_pedal_maker.dart';
 import 'block_art.dart';
 import 'engine.dart';
 import 'name_prompt_dialog.dart';
@@ -58,6 +59,7 @@ class _RigBlock {
     this.parameterIds = const [],
     this.labels = const [],
     this.sourceId,
+    this.aiPedal,
   });
 
   final String id;
@@ -68,6 +70,9 @@ class _RigBlock {
   final int? nativeStage;
   final List<int> parameterIds;
   final List<String> labels;
+
+  /// AI pedal that overrides the block name and art on the rig.
+  final GeneratedPedal? aiPedal;
 
   /// Local NAM capture file id when this block represents an uploaded NAM.
   final String? sourceId;
@@ -670,19 +675,38 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     if (id == 'input') return _inputBlock;
     if (id == 'nam_amp') {
       for (final model in widget.controller.namModels) {
-        if (model.loaded || model.selected) return _namCaptureBlock(model);
+        if (model.loaded || model.selected) {
+          return _withAiPedal(_namCaptureBlock(model));
+        }
       }
-      return _namAmpBlock;
+      return _withAiPedal(_namAmpBlock);
     }
     for (final block in _initialRig) {
-      if (block.id == id) return block;
+      if (block.id == id) return _withAiPedal(block);
     }
     for (final family in _fxCatalog.values) {
       for (final block in family) {
-        if (block.id == id) return block;
+        if (block.id == id) return _withAiPedal(block);
       }
     }
     return null;
+  }
+
+  _RigBlock _withAiPedal(_RigBlock block) {
+    final pedal = widget.controller.aiPedalForBlock(block.id);
+    if (pedal == null || block.family == 'Routing') return block;
+    return _RigBlock(
+      id: block.id,
+      name: pedal.name,
+      family: block.family,
+      icon: block.icon,
+      model: pedal.name,
+      nativeStage: block.nativeStage,
+      parameterIds: block.parameterIds,
+      labels: block.labels,
+      sourceId: block.sourceId,
+      aiPedal: pedal,
+    );
   }
 
   void _applyPresetRigState() {
@@ -1938,15 +1962,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       enabled: block.hasBypass ? controller.enabled(block.id) : true,
       selected: selected,
       icon: isOutput ? null : _blockIcon(block),
-      art: isRouting
-          ? null
-          : blockArt(
-              family: block.family,
-              name: block.name,
-              model: block.model,
-              color: _routingColor(block),
-              size: 19,
-            ),
+      art: isRouting ? null : _rigBlockArt(block, 19),
       output: isOutput,
     );
   }
@@ -2382,12 +2398,28 @@ const Map<String, Color> _blockColors = {
 };
 
 Color _routingColor(_RigBlock block) {
+  final aiPedal = block.aiPedal;
+  if (aiPedal != null) return aiPedal.bodyColor;
   final base = _baseRoutingColor(block);
   return blockArtColor(
     family: block.family,
     model: block.model,
     name: block.name,
     fallback: base,
+  );
+}
+
+Widget _rigBlockArt(_RigBlock block, double size) {
+  final aiPedal = block.aiPedal;
+  if (aiPedal != null) {
+    return CustomPedalArt(pedal: aiPedal, size: size);
+  }
+  return blockArt(
+    family: block.family,
+    name: block.name,
+    model: block.model,
+    color: _routingColor(block),
+    size: size,
   );
 }
 
@@ -3105,12 +3137,9 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
           Row(
             children: [
               if (block.family != 'Routing') ...[
-                blockArt(
-                  family: block.family,
-                  name: block.name,
-                  model: block.model,
-                  color: _routingColor(block),
-                  size: _parameterArtSize(block.family, widget.fullScreen),
+                _rigBlockArt(
+                  block,
+                  _parameterArtSize(block.family, widget.fullScreen),
                 ),
                 const SizedBox(width: ToneSpacing.sm),
               ],

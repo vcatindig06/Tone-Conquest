@@ -20,7 +20,7 @@ import 'presets.dart';
 import 'tap_tempo.dart';
 import 'tone_knob.dart';
 import 'tone3000_page.dart';
-import 'tone_dna_page.dart';
+import 'ai_pedal_maker_page.dart';
 
 const Color _slate0 = Color(0xFF0B1320);
 const Color _slate1 = Color(0xFF1E293B);
@@ -1789,10 +1789,10 @@ class CommunityScreen extends StatelessWidget {
                     children: [
                       const Row(
                         children: [
-                          Icon(Icons.biotech_rounded, color: _cyan),
+                          Icon(Icons.auto_awesome_rounded, color: _cyan),
                           SizedBox(width: ToneSpacing.dense),
                           Text(
-                            'Tone DNA',
+                            'AI Pedal Maker',
                             style: TextStyle(
                               color: _white,
                               fontSize: ToneTypeScale.titleEmphasis,
@@ -1803,19 +1803,19 @@ class CommunityScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: ToneSpacing.tight),
                       const Text(
-                        'Learn your favorite tones from your saved presets and get new variations for the rig on screen. Apply a change or save it as a new preset.',
+                        'Describe the pedal you want in plain words. The AI builds a pedal with custom art, then adds its sound to the rig or saves it as a preset.',
                         style: TextStyle(color: _slate2, fontSize: ToneTypeScale.body),
                       ),
                       const SizedBox(height: ToneSpacing.md),
                       FilledButton.icon(
-                        key: const ValueKey('community-open-tone-dna'),
+                        key: const ValueKey('community-open-ai-pedal-maker'),
                         onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => ToneDnaPage(controller: controller),
+                            builder: (_) => AiPedalMakerPage(controller: controller),
                           ),
                         ),
-                        icon: const Icon(Icons.biotech_rounded),
-                        label: const Text('Open Tone DNA'),
+                        icon: const Icon(Icons.auto_awesome_rounded),
+                        label: const Text('Open AI Pedal Maker'),
                       ),
                     ],
                   ),
