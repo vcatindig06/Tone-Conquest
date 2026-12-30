@@ -496,6 +496,74 @@ _PedalSpec _pedalSpec(String key, Color fallback) {
     );
   }
 
+  // Additional FX colors.
+  if (has('cry baby')) {
+    return const _PedalSpec(body: Color(0xFF17191B), label: Color(0xFFFFFFFF), bar: Color(0xFF2C3034), knobs: 1, led: Color(0xFFE23B32));
+  }
+  if (has('aw-3') || has('auto wah')) {
+    return const _PedalSpec(body: Color(0xFF2C6DB5), label: Color(0xFFFFFFFF), bar: Color(0xFF1F5A96), knobs: 5);
+  }
+  if (has('q-tron')) {
+    return const _PedalSpec(body: Color(0xFF2E8B57), label: Color(0xFFFFFFFF), bar: Color(0xFF1F6B45), knobs: 4, led: Color(0xFFF2F2F2));
+  }
+  if (has('attack decay')) {
+    return const _PedalSpec(body: Color(0xFFE8E5DC), label: Color(0xFF1B1B1B), bar: Color(0xFFD6D2C7), knobs: 4);
+  }
+  if (has('blues driver')) {
+    return const _PedalSpec(body: Color(0xFF2C6DB5), label: Color(0xFFFFFFFF), bar: Color(0xFF1F5A96), knobs: 3);
+  }
+  if (has('bluesbreaker')) {
+    return const _PedalSpec(body: Color(0xFFBFD9DD), label: Color(0xFF1B3B63), bar: Color(0xFFE9EEF2), knobs: 3, metal: true);
+  }
+  if (has('ocd')) {
+    return const _PedalSpec(body: Color(0xFFD9A441), label: Color(0xFF1B1B1B), bar: Color(0xFFB8842A), knobs: 4);
+  }
+  if (has('ds-1') || has('classic distortion')) {
+    return const _PedalSpec(body: Color(0xFFD95A1E), label: Color(0xFFFFFFFF), bar: Color(0xFFB84A18), knobs: 3);
+  }
+  if (has('be-od') || has('amp-in-a-box')) {
+    return const _PedalSpec(body: Color(0xFF17191B), label: Color(0xFFFFFFFF), bar: Color(0xFF2C3034), knobs: 4, led: Color(0xFFE23B32));
+  }
+  if (has('fuzz factory')) {
+    return const _PedalSpec(body: Color(0xFF7B3FA0), label: Color(0xFFFFFFFF), bar: Color(0xFF5E2F7D), knobs: 5, led: Color(0xFFE23B32));
+  }
+  if (has('uni-vibe')) {
+    return const _PedalSpec(body: Color(0xFF2E8B57), label: Color(0xFFFFFFFF), bar: Color(0xFF1F6B45), knobs: 4, led: Color(0xFFF2F2F2));
+  }
+  if (has('dimension')) {
+    return const _PedalSpec(body: Color(0xFF2C6DB5), label: Color(0xFFFFFFFF), bar: Color(0xFF1F5A96), knobs: 4);
+  }
+  if (has('rotary')) {
+    return const _PedalSpec(body: Color(0xFF2C6DB5), label: Color(0xFFFFFFFF), bar: Color(0xFF1F5A96), knobs: 4, led: Color(0xFFE23B32));
+  }
+  if (has('mod 11') || has('harmonic tremolo')) {
+    return const _PedalSpec(body: Color(0xFFE8E5DC), label: Color(0xFF1B1B1B), bar: Color(0xFFD6D2C7), knobs: 3);
+  }
+  if (has('drop')) {
+    return const _PedalSpec(body: Color(0xFF17191B), label: Color(0xFFFFFFFF), bar: Color(0xFF2C3034), knobs: 2, led: Color(0xFFE23B32));
+  }
+  if (has('pog')) {
+    return const _PedalSpec(body: Color(0xFF2E8B57), label: Color(0xFFFFFFFF), bar: Color(0xFF1F6B45), knobs: 4, led: Color(0xFFF2F2F2));
+  }
+  if (has('grand canyon')) {
+    return const _PedalSpec(body: Color(0xFF17191B), label: Color(0xFFFFFFFF), bar: Color(0xFF2C3034), knobs: 4, led: Color(0xFFE23B32));
+  }
+  if (has('particle')) {
+    return const _PedalSpec(body: Color(0xFFD9272E), label: Color(0xFFFFFFFF), bar: Color(0xFFB81F26), knobs: 4, led: Color(0xFFF2F2F2));
+  }
+  if (has('rv-6') || has('room reverb')) {
+    return const _PedalSpec(body: Color(0xFF2C6DB5), label: Color(0xFFFFFFFF), bar: Color(0xFF1F5A96), knobs: 3);
+  }
+  if (has('ventris')) {
+    return const _PedalSpec(body: Color(0xFF2C6DB5), label: Color(0xFFFFFFFF), bar: Color(0xFF1F5A96), knobs: 4, led: Color(0xFF35C8FF));
+  }
+  if (has('context')) {
+    return const _PedalSpec(body: Color(0xFFD9272E), label: Color(0xFFFFFFFF), bar: Color(0xFFB81F26), knobs: 4, led: Color(0xFFF2F2F2));
+  }
+  if (has('freeze')) {
+    return const _PedalSpec(body: Color(0xFFE8E5DC), label: Color(0xFF1B1B1B), bar: Color(0xFFD6D2C7), knobs: 2);
+  }
+
   return _PedalSpec(body: fallback);
 }
 

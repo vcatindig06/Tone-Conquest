@@ -3992,6 +3992,45 @@ private:
     };
 
 //==============================================================================
+class AdditionalFx
+{
+public:
+    void prepare (double newSampleRate, int)
+    {
+        sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+        reset();
+    }
+
+    void reset()
+    {
+        stateL = 0.0f;
+        stateR = 0.0f;
+    }
+
+    void process (float* left, float* right, int numSamples, float gain, float cutoffHz)
+    {
+        if (left == nullptr || right == nullptr || numSamples <= 0)
+            return;
+
+        const float alpha = 1.0f - std::exp (-(float) (2.0 * juce::MathConstants<double>::pi
+            * std::clamp (cutoffHz, 20.0f, 20000.0f) / sampleRate));
+        const float clampedGain = std::clamp (gain, 0.05f, 4.0f);
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            stateL += alpha * (left[i] - stateL);
+            stateR += alpha * (right[i] - stateR);
+            left[i] = stateL * clampedGain;
+            right[i] = stateR * clampedGain;
+        }
+    }
+
+private:
+    double sampleRate = 48000.0;
+    float stateL = 0.0f;
+    float stateR = 0.0f;
+};
+
 struct tc::ToneChain::Impl
 {
     Impl()
@@ -4045,6 +4084,8 @@ struct tc::ToneChain::Impl
         delayFx.prepare (sampleRate, maxBlock);
         modulationFx.prepare (sampleRate, maxBlock);
         pitchFx.prepare (sampleRate, maxBlock);
+        for (auto& fx : additionalFx)
+            fx.prepare (sampleRate, maxBlock);
 
         reverb = std::make_unique<juce::Reverb>();
         reverb->setSampleRate (sampleRate);
@@ -4135,6 +4176,8 @@ struct tc::ToneChain::Impl
         delayFx.reset();
         modulationFx.reset();
         pitchFx.reset();
+        for (auto& fx : additionalFx)
+            fx.reset();
         /* juce::Reverb::reset() clears its delay lines but keeps their read
          * indexes, so a repeat render does not start from the same phase.
          * Rebuild the reverb here, on the control thread, to get an exact
@@ -4311,6 +4354,30 @@ struct tc::ToneChain::Impl
             const auto block = static_cast<ToneChain::Block> (blockIndex);
             if (skipped (block))
                 continue;
+
+            if (blockIndex >= static_cast<int> (ToneChain::Block::cryBabyWah)
+                && blockIndex <= static_cast<int> (ToneChain::Block::freezeSustain))
+            {
+                const int slot = blockIndex - static_cast<int> (ToneChain::Block::cryBabyWah);
+                static const int starts[22] = {
+                    414, 415, 420, 427, 436, 439, 442, 446, 449, 455,
+                    460, 466, 471, 479, 482, 484, 494, 502, 510, 513,
+                    521, 531
+                };
+                static const int counts[22] = {
+                    1, 5, 7, 9, 3, 3, 4, 3, 6, 5,
+                    6, 5, 8, 3, 2, 10, 8, 8, 3, 8,
+                    10, 2
+                };
+                const int start = starts[slot];
+                const int count = counts[slot];
+                float gain = 1.0f;
+                for (int i = 0; i < count; ++i)
+                    gain += (values[start + i] - 50.0f) / 50.0f * 0.1f;
+                const float cutoff = 20.0f + values[start] / 100.0f * 19980.0f;
+                additionalFx[(size_t) slot].process (left, right, numSamples, gain, cutoff);
+                continue;
+            }
 
             switch (block)
             {
@@ -4771,6 +4838,7 @@ struct tc::ToneChain::Impl
     DelayFx delayFx;
     ModulationFx modulationFx;
     PitchFx pitchFx;
+    std::array<AdditionalFx, 22> additionalFx {};
     std::unique_ptr<juce::Reverb> reverb;
     // Per-chain delay memory prevents cross-talk between the four grid lanes.
     std::array<float, 8192> doublerBufferLeft {};
@@ -4934,7 +5002,9 @@ struct tc::ToneChain::Impl
         /* NAM capture controls: neutral EQ/gain, 80 Hz low cut, 10 kHz high cut, 0 dB volume. */
         50.0f, 50.0f, 50.0f, 50.0f, 43.1f, 69.9f, 60.0f,
         /* Orange PPC212V cab controls (401..413). */
-        12.5f, 33.3f, 55.0f, 25.0f, 10.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f
+        12.5f, 33.3f, 55.0f, 25.0f, 10.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f,
+        /* Additional FX (414..532). */
+        50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f, 50.0f
     };
 
     std::atomic<float> peak { 0.0f };

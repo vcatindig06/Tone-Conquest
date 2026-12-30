@@ -680,7 +680,7 @@ class ToneController extends ChangeNotifier {
     unawaited(loadMidiLearnMap());
   }
 
-  static const int parameterCount = 401;
+  static const int parameterCount = 533;
   static final List<String?> defaultChainLayout = [
     for (var i = 0; i < 16; i++) null,
   ];

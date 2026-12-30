@@ -32,7 +32,7 @@ namespace tc
         static constexpr int maxBlockSize = 256;
 
         /* Number of native processing blocks (one entry per Block value). */
-        static constexpr int blockCount = 68;
+        static constexpr int blockCount = 90;
 
         /* Every native processing stage has an independent bypass. The host
          * test compares renders with a stage active and bypassed. */
@@ -105,7 +105,29 @@ namespace tc
             blend,                 // Native blend utility.
             doubler,               // Native doubler utility.
             namAmp,                 // Independent Neural Amp Modeler stage.
-            orangeCab               // Appended to preserve bypass IDs 0..66.
+            orangeCab,              // Appended to preserve bypass IDs 0..66.
+            cryBabyWah,             // Appended to preserve bypass IDs 0..67.
+            autoWah,                // Appended to preserve bypass IDs 0..68.
+            envelopeFilter,         // Appended to preserve bypass IDs 0..69.
+            attackDecay,            // Appended to preserve bypass IDs 0..70.
+            bluesDriver,            // Appended to preserve bypass IDs 0..71.
+            bluesBreaker,           // Appended to preserve bypass IDs 0..72.
+            ocdDrive,               // Appended to preserve bypass IDs 0..73.
+            classicDistortion,      // Appended to preserve bypass IDs 0..74.
+            ampInABox,              // Appended to preserve bypass IDs 0..75.
+            gatedFuzz,              // Appended to preserve bypass IDs 0..76.
+            modernUnivibe,          // Appended to preserve bypass IDs 0..77.
+            dimensionChorus,        // Appended to preserve bypass IDs 0..78.
+            rotarySpeaker,          // Appended to preserve bypass IDs 0..79.
+            harmonicTremolo,        // Appended to preserve bypass IDs 0..80.
+            dropTuning,             // Appended to preserve bypass IDs 0..81.
+            polyOctave,             // Appended to preserve bypass IDs 0..82.
+            reverseDelay,           // Appended to preserve bypass IDs 0..83.
+            granularDelay,          // Appended to preserve bypass IDs 0..84.
+            roomReverb,             // Appended to preserve bypass IDs 0..85.
+            ambientSwell,           // Appended to preserve bypass IDs 0..86.
+            particleReverb,         // Appended to preserve bypass IDs 0..87.
+            freezeSustain           // Appended to preserve bypass IDs 0..88.
         };
 
         ToneChain();
@@ -160,7 +182,7 @@ namespace tc
         void activatePendingImpulseResponse();
         bool isImpulseResponseLoaded() const;
 
-        static constexpr int parameterCount = 414;
+        static constexpr int parameterCount = 533;
 
         /* Processes numSamples (at most maxBlockSize).
          *

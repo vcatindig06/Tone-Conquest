@@ -165,6 +165,7 @@ List<ToneLibraryBlock> toneLibraryCabModels() => [
 ];
 
 const List<_FxFamily> _fxFamilies = [
+  _FxFamily('WAH', Icons.tune_rounded),
   _FxFamily('Dynamics', Icons.compress_rounded),
   _FxFamily('Amp', Icons.speaker_rounded),
   _FxFamily('Cab', Icons.speaker_group_rounded),
@@ -477,6 +478,10 @@ const _RigBlock _reverbHallBlock = _RigBlock(
 const List<_RigBlock> _initialRig = [];
 
 const Map<String, List<_RigBlock>> _fxCatalog = {
+  'WAH': [
+    _RigBlock(id: 'wah_crybaby', name: 'Cry Baby Wah', family: 'WAH', icon: Icons.tune_rounded, model: 'Dunlop Cry Baby GCB95', nativeStage: 68, parameterIds: [414], labels: ['Position']),
+    _RigBlock(id: 'wah_auto', name: 'Auto Wah', family: 'WAH', icon: Icons.tune_rounded, model: 'BOSS AW-3 Dynamic Wah', nativeStage: 69, parameterIds: [415, 416, 417, 418, 419], labels: ['Mode', 'Sensitivity', 'Manual', 'Decay', 'Tempo']),
+  ],
   'Dynamics': [
     _compressorBlock,
     _vintageCompressorBlock,
@@ -488,6 +493,8 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _utilityGateBlock,
     _adaptiveGateBlock,
     _sidechainGateBlock,
+    _RigBlock(id: 'env_filter', name: 'Envelope Filter', family: 'Dynamics', icon: Icons.compress_rounded, model: 'Electro-Harmonix Q-Tron+', nativeStage: 70, parameterIds: [420, 421, 422, 423, 424, 425, 426], labels: ['Gain', 'Peak / Q', 'Filter Mode', 'Response', 'Range', 'Sweep', 'Boost']),
+    _RigBlock(id: 'attack_decay', name: 'Attack Decay', family: 'Dynamics', icon: Icons.compress_rounded, model: 'Electro-Harmonix Attack Decay', nativeStage: 71, parameterIds: [427, 428, 429, 430, 431, 432, 433, 434, 435], labels: ['Attack', 'Decay', 'Sensitivity', 'Blend', 'Volume', 'Poly Mode', 'Harmonix Gain', 'Harmonix Tone', 'Harmonix Volume']),
   ],
   'Amp': [
     _ampBlock,
@@ -516,6 +523,12 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _RigBlock(id: 'drive_vintage_fuzz', name: 'Fuzz Face', family: 'Drive', icon: Icons.bolt_rounded, model: 'Dallas Arbiter Fuzz Face', nativeStage: 26, parameterIds: [149, 150, 151, 152, 153], labels: ['Fuzz', 'Tone', 'Volume', 'Bias', 'Cleanup']),
     _RigBlock(id: 'drive_sustain_fuzz', name: 'Big Muff', family: 'Drive', icon: Icons.bolt_rounded, model: 'Electro-Harmonix Big Muff Pi', nativeStage: 27, parameterIds: [154, 155, 156, 157, 158], labels: ['Sustain', 'Tone', 'Compression', 'Texture', 'Level']),
     _RigBlock(id: 'drive_clean_booster', name: 'RC Booster', family: 'Drive', icon: Icons.bolt_rounded, model: 'Xotic RC Booster', nativeStage: 28, parameterIds: [159, 160, 161, 162, 163], labels: ['Boost', 'Bass', 'Treble', 'Headroom', 'Output']),
+    _RigBlock(id: 'drive_blues', name: 'Blues Driver', family: 'Drive', icon: Icons.bolt_rounded, model: 'BOSS BD-2 Blues Driver', nativeStage: 72, parameterIds: [436, 437, 438], labels: ['Gain', 'Tone', 'Level']),
+    _RigBlock(id: 'drive_bluesbreaker', name: 'Bluesbreaker', family: 'Drive', icon: Icons.bolt_rounded, model: 'Marshall Bluesbreaker / JHS Morning Glory', nativeStage: 73, parameterIds: [439, 440, 441], labels: ['Gain', 'Tone', 'Volume']),
+    _RigBlock(id: 'drive_ocd', name: 'OCD Overdrive', family: 'Drive', icon: Icons.bolt_rounded, model: 'Fulltone OCD V2', nativeStage: 74, parameterIds: [442, 443, 444, 445], labels: ['Drive', 'Tone', 'Volume', 'HP / LP Mode']),
+    _RigBlock(id: 'drive_classic_dist', name: 'Classic Distortion', family: 'Drive', icon: Icons.bolt_rounded, model: 'BOSS DS-1 Distortion', nativeStage: 75, parameterIds: [446, 447, 448], labels: ['Distortion', 'Tone', 'Level']),
+    _RigBlock(id: 'drive_amp_box', name: 'Amp-in-a-Box', family: 'Drive', icon: Icons.bolt_rounded, model: 'Friedman BE-OD', nativeStage: 76, parameterIds: [449, 450, 451, 452, 453, 454], labels: ['Gain', 'Tight', 'Bass', 'Treble', 'Presence', 'Volume']),
+    _RigBlock(id: 'drive_gated_fuzz', name: 'Gated Fuzz', family: 'Drive', icon: Icons.bolt_rounded, model: 'ZVEX Fuzz Factory', nativeStage: 77, parameterIds: [455, 456, 457, 458, 459], labels: ['Volume', 'Gate', 'Compression', 'Drive', 'Stability']),
   ],
   'Reverb': [
     _reverbHallBlock,
@@ -524,6 +537,10 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _RigBlock(id: 'reverb_shimmer', name: 'Astral Shimmer', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'EarthQuaker Devices Astral Destiny', nativeStage: 35, parameterIds: [248, 249, 250, 251, 252, 253, 254, 255], labels: ['Decay', 'Pre-Delay', 'Pitch Shift', 'Shimmer Level', 'Tone', 'Diffusion', 'Stereo Width', 'Mix']),
     _RigBlock(id: 'reverb_cloud', name: 'Cloudburst', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Strymon Cloudburst', nativeStage: 36, parameterIds: [256, 257, 258, 259, 260, 261, 262, 263], labels: ['Decay', 'Density', 'Diffusion', 'Modulation Depth', 'HPF', 'LPF', 'Freeze', 'Mix']),
     _RigBlock(id: 'reverb_bloom', name: 'BigSky Bloom', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Strymon BigSky Bloom', nativeStage: 37, parameterIds: [264, 265, 266, 267, 268, 269, 270, 271, 272], labels: ['Bloom Time', 'Decay', 'Pre-Delay', 'Bloom Amount', 'Diffusion', 'Modulation Depth', 'Tone', 'Stereo Width', 'Mix']),
+    _RigBlock(id: 'reverb_room', name: 'Room Reverb', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'BOSS RV-6', nativeStage: 86, parameterIds: [510, 511, 512], labels: ['Mix (E.Level)', 'Decay (Time)', 'Tone']),
+    _RigBlock(id: 'reverb_ambient', name: 'Ambient Swell', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Source Audio Ventris', nativeStage: 87, parameterIds: [513, 514, 515, 516, 517, 518, 519, 520], labels: ['Envelope Gain', 'Swell Time', 'Mix', 'Decay', 'Pre-Delay', 'High Damping', 'Low Damping', 'Modulation']),
+    _RigBlock(id: 'reverb_particle', name: 'Particle Reverb', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Red Panda Context 2', nativeStage: 88, parameterIds: [521, 522, 523, 524, 525, 526, 527, 528, 529, 530], labels: ['Blend', 'Pre-Delay', 'Decay', 'High Damping', 'Low Damping', 'Modulation', 'Reverb / Delay Balance', 'Delay Time', 'Feedback', 'Modulation Rate']),
+    _RigBlock(id: 'reverb_freeze', name: 'Freeze Sustain', family: 'Reverb', icon: Icons.water_drop_outlined, model: 'Electro-Harmonix Freeze', nativeStage: 89, parameterIds: [531, 532], labels: ['Effect Level', 'Mode']),
   ],
   'Delay': [
     _delayBlock,
@@ -531,6 +548,8 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _RigBlock(id: 'delay_tape', name: 'Space Echo', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Roland RE-201 Space Echo', nativeStage: 39, parameterIds: [296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306], labels: ['Mix', 'Feedback', 'Delay Time', 'Sync', 'Sync Note', 'High Pass', 'Low Pass', 'Mod Rate', 'Mod Depth', 'Drive', 'Trails']),
     _RigBlock(id: 'delay_dual', name: 'Giga Delay', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Boss DD-20 Giga Delay', nativeStage: 40, parameterIds: [307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319], labels: ['Mix', 'Delay Time L', 'Delay Time R', 'Sync L', 'Sync R', 'Sync Note', 'Feedback L', 'Feedback R', 'X-Feedback', 'Link Feedback', 'High Pass', 'Low Pass', 'Trails']),
     _RigBlock(id: 'delay_slap', name: 'Belle Epoch', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Catalinbread Belle Epoch', nativeStage: 41, parameterIds: [320, 321, 322, 323, 324, 325, 326, 327], labels: ['Mix', 'Delay Time', 'Feedback', 'High Pass', 'Low Pass', 'Drive', 'Width', 'Trails']),
+    _RigBlock(id: 'delay_reverse', name: 'Reverse Delay', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Electro-Harmonix Grand Canyon', nativeStage: 84, parameterIds: [494, 495, 496, 497, 498, 499, 500, 501], labels: ['Mix', 'Delay Time', 'Feedback', 'Sync', 'Sync Note', 'High Pass', 'Low Pass', 'Trails']),
+    _RigBlock(id: 'delay_granular', name: 'Granular Delay', family: 'Delay', icon: Icons.av_timer_rounded, model: 'Red Panda Particle 2', nativeStage: 85, parameterIds: [502, 503, 504, 505, 506, 507, 508, 509], labels: ['Blend', 'Delay / Pitch', 'Feedback', 'Chop (Grain Size)', 'Param', 'Mode', 'Tap Sync', 'Freeze']),
   ],
   'Modulation': [
     _RigBlock(id: 'mod_chorus', name: 'CE-2 Chorus', family: 'Modulation', icon: Icons.waves_rounded, model: 'Boss CE-2 Chorus', nativeStage: 42, parameterIds: [328, 329, 330, 331, 332, 333, 334, 335], labels: ['Rate', 'Depth', 'Delay', 'Feedback', 'Width', 'Tone', 'Mix', 'Sync']),
@@ -538,6 +557,12 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _RigBlock(id: 'mod_phaser', name: 'Phase 90', family: 'Modulation', icon: Icons.waves_rounded, model: 'MXR Phase 90', nativeStage: 44, parameterIds: [344, 345, 346, 347, 348, 349, 350, 351], labels: ['Rate', 'Depth', 'Stages', 'Feedback', 'Center Frequency', 'Stereo Width', 'Mix', 'Sync']),
     _RigBlock(id: 'mod_tremolo', name: 'Tremulator', family: 'Modulation', icon: Icons.waves_rounded, model: 'Demeter Tremulator', nativeStage: 45, parameterIds: [352, 353, 354, 355, 356, 357, 358], labels: ['Rate', 'Depth', 'Waveform', 'Symmetry', 'Stereo Phase', 'Level', 'Sync']),
     _RigBlock(id: 'mod_vibrato', name: 'VB-2 Vibrato', family: 'Modulation', icon: Icons.waves_rounded, model: 'Boss VB-2 Vibrato', nativeStage: 46, parameterIds: [359, 360, 361, 362, 363, 364, 365], labels: ['Rate', 'Pitch Depth', 'Waveform', 'Stereo Width', 'Tone', 'Mix', 'Sync']),
+    _RigBlock(id: 'mod_univibe', name: 'Modern Uni-Vibe', family: 'Modulation', icon: Icons.waves_rounded, model: 'Dunlop MXR M68 Uni-Vibe', nativeStage: 78, parameterIds: [460, 461, 462, 463, 464, 465], labels: ['Speed', 'Depth', 'Level', 'Mode', 'Sync', 'Sync Note']),
+    _RigBlock(id: 'mod_dimension', name: 'Dimension Chorus', family: 'Modulation', icon: Icons.waves_rounded, model: 'BOSS DC-2W Dimension C', nativeStage: 79, parameterIds: [466, 467, 468, 469, 470], labels: ['Mode', 'Button 1', 'Button 2', 'Button 3', 'Button 4']),
+    _RigBlock(id: 'mod_rotary', name: 'Rotary Speaker', family: 'Modulation', icon: Icons.waves_rounded, model: 'BOSS RT-2 Rotary Ensemble', nativeStage: 80, parameterIds: [471, 472, 473, 474, 475, 476, 477, 478], labels: ['Slow Speed', 'Fast Speed', 'Drive', 'Level', 'Mode', 'Rise / Fall Time', 'Drive Control Function', 'Drive / Balance']),
+    _RigBlock(id: 'mod_harmonic_trem', name: 'Harmonic Tremolo', family: 'Modulation', icon: Icons.waves_rounded, model: 'Electro-Harmonix MOD 11', nativeStage: 81, parameterIds: [479, 480, 481], labels: ['Sync', 'Speed', 'Intensity']),
+    _RigBlock(id: 'mod_drop', name: 'Drop Tuning', family: 'Modulation', icon: Icons.waves_rounded, model: 'DigiTech Drop', nativeStage: 82, parameterIds: [482, 483], labels: ['Drop Interval', 'Momentary']),
+    _RigBlock(id: 'mod_poly_octave', name: 'Polyphonic Octave', family: 'Modulation', icon: Icons.waves_rounded, model: 'Electro-Harmonix POG2', nativeStage: 83, parameterIds: [484, 485, 486, 487, 488, 489, 490, 491, 492, 493], labels: ['Dry', 'Sub Octave (-1)', 'Octave Down (-2)', 'Octave Up (+1)', 'Octave Up (+2)', 'Attack', 'Low Pass Filter', 'Detune', 'Filter Q', 'Dry FX']),
   ],
   'Pitch': [
     _RigBlock(id: 'pitch_octave', name: 'OC-2 Octaver', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Boss OC-2 Octaver', nativeStage: 47, parameterIds: [366, 367, 368, 369, 370], labels: ['Dry', 'Sub Octave', 'Octave Up', 'Octave -2', 'Tone']),
