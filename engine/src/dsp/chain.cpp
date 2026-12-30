@@ -1864,8 +1864,14 @@ namespace
             {
                 lowState[(size_t) channel] = 0.0f;
                 highState[(size_t) channel] = 0.0f;
+                midState[(size_t) channel] = 0.0f;
                 colorState[(size_t) channel] = 0.0f;
                 roomState[(size_t) channel] = 0.0f;
+                for (int mic = 0; mic < 2; ++mic)
+                {
+                    micProxState[(size_t) channel][(size_t) mic] = 0.0f;
+                    micPosState[(size_t) channel][(size_t) mic] = 0.0f;
+                }
             }
         }
 
@@ -1885,41 +1891,50 @@ namespace
             const float roomMix = std::clamp (roomValue, 0.0f, 100.0f) / 100.0f * 0.35f;
             const float lowAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * lowCutoff / sampleRate));
             const float highAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * highCutoff / sampleRate));
+            const float midAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 2500.0 / sampleRate));
 
-            const float colorGain = 1.0f + std::clamp (color1Value, 0.0f, 100.0f) * 0.012f;
-            const float color2 = std::clamp (color2Value, 0.0f, 100.0f);
-            const float tightCutoff = 60.0f + color2 * 3.0f;
-            const float tightAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * tightCutoff / sampleRate));
-            const float resonanceFreq = 60.0f + std::clamp (color1Value, 0.0f, 100.0f) / 100.0f * 120.0f;
+            const float c1 = std::clamp (color1Value, 0.0f, 100.0f) / 100.0f;
+            const float c2 = std::clamp (color2Value, 0.0f, 100.0f) / 100.0f;
+            const float resonanceFreq = 60.0f + c1 * 120.0f;
             const float resAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * resonanceFreq / sampleRate));
-            const float thumpGain = 1.0f + color2 * 0.012f;
-            const float edgeGain = 1.0f + color2 * 0.008f;
+            const float chimeAmount = c1 * 0.90f;
+            const float edgeAmount = c2 * 0.85f;
+            const float bodyAmount = c1 * 0.70f;
+            const float tightAmount = c2;
+            const float tightAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * (40.0 + c2 * 600.0) / sampleRate));
+            const float resonanceAmount = c1 * 1.05f;
+            const float thumpAmount = c2 * 0.80f;
+            const float colourAmount = c1 * 0.65f;
 
-            const auto micGain = [this] (int channel, float pos, float prox, float level, float pan) {
-                const float p = std::clamp (pos, 0.0f, 100.0f) / 100.0f;
-                const float d = std::clamp (prox, 0.0f, 100.0f) / 100.0f;
-                const float l = std::clamp (level, 0.0f, 100.0f) / 100.0f;
-                const float pn = std::clamp (pan, 0.0f, 100.0f) / 100.0f;
-                const float panGain = (channel == 0) ? std::cos (pn * 1.5708f) : std::sin (pn * 1.5708f);
-                const float tone = 1.0f + (1.0f - p) * 0.4f + (1.0f - d) * 0.3f;
-                (void) voicing;
-                return l * panGain * tone;
-            };
-
-            float micMix[2] = {};
-            for (int channel = 0; channel < 2; ++channel)
+            const float micPositions[2] = { mic1Pos, mic2Pos };
+            const float micProximities[2] = { mic1Prox, mic2Prox };
+            const float micLevelsRaw[2] = { mic1Level, mic2Level };
+            const float micPans[2] = { mic1Pan, mic2Pan };
+            float micLevels[2] = { 0.0f, 0.0f };
+            float micProxAmounts[2] = { 0.0f, 0.0f };
+            float micPosAlphas[2] = { 0.0f, 0.0f };
+            float micPanGains[2][2] = { { 0.0f, 0.0f }, { 0.0f, 0.0f } };
+            for (int mic = 0; mic < 2; ++mic)
             {
-                micMix[channel] = micGain (channel, mic1Pos, mic1Prox, mic1Level, mic1Pan)
-                                + micGain (channel, mic2Pos, mic2Prox, mic2Level, mic2Pan);
-                if (micMix[channel] < 0.001f)
-                    micMix[channel] = 1.0f;
+                const float pos = std::clamp (micPositions[mic], 0.0f, 100.0f) / 100.0f;
+                const float prox = std::clamp (micProximities[mic], 0.0f, 100.0f) / 100.0f;
+                micLevels[mic] = std::clamp (micLevelsRaw[mic], 0.0f, 100.0f) / 100.0f;
+                micProxAmounts[mic] = prox;
+                const float posCutoff = 12000.0f - pos * 9000.0f;
+                micPosAlphas[mic] = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * posCutoff / sampleRate));
+                const float pn = std::clamp (micPans[mic], 0.0f, 100.0f) / 100.0f;
+                micPanGains[0][mic] = std::cos (pn * 1.5708f);
+                micPanGains[1][mic] = std::sin (pn * 1.5708f);
             }
+            const float proxAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 180.0 / sampleRate));
+            const bool noMicLevel = micLevels[0] + micLevels[1] < 0.001f;
 
             for (int channel = 0; channel < 2; ++channel)
             {
                 float* data = channels[channel];
                 float& low = lowState[(size_t) channel];
                 float& high = highState[(size_t) channel];
+                float& mid = midState[(size_t) channel];
                 float& color = colorState[(size_t) channel];
                 float& room = roomState[(size_t) channel];
 
@@ -1928,30 +1943,52 @@ namespace
                     const float input = data[i];
                     low += lowAlpha * (input - low);
                     high += highAlpha * (input - high);
+                    mid += midAlpha * (input - mid);
                     const float band = high - low;
+                    const float top = high - mid;
+                    const float upperMid = mid - low;
                     float shaped = band;
 
                     if (voicing == 0) // Vox AC30: chime and speaker edge
                     {
-                        shaped = band * colorGain * edgeGain;
+                        shaped = band + upperMid * chimeAmount + top * (chimeAmount + edgeAmount)
+                                 + (input - high) * edgeAmount;
                     }
                     else if (voicing == 1) // Fender Deluxe: body and tightness
                     {
                         color += tightAlpha * (band - color);
-                        shaped = band * colorGain + (band - color) * 0.2f;
+                        shaped = band - color * tightAmount + upperMid * bodyAmount;
                     }
                     else if (voicing == 2) // Marshall 1960: resonance and thump
                     {
-                        color += resAlpha * (band - color);
-                        shaped = band * thumpGain + (color - low) * 0.5f;
+                        color += resAlpha * (input - color);
+                        shaped = band + color * resonanceAmount + low * thumpAmount;
                     }
                     else // Orange PPC212V: colour and speaker edge
                     {
-                        shaped = band * colorGain * edgeGain;
+                        shaped = band + upperMid * colourAmount + top * (colourAmount + edgeAmount)
+                                 + (input - high) * edgeAmount;
                     }
 
                     room = room * 0.35f + shaped * 0.15f;
-                    data[i] = (shaped * (1.0f - roomMix) + room * roomMix) * micMix[channel];
+                    const float cabSignal = shaped * (1.0f - roomMix) + room * roomMix;
+                    if (noMicLevel)
+                    {
+                        data[i] = cabSignal;
+                        continue;
+                    }
+
+                    float micSum = 0.0f;
+                    for (int mic = 0; mic < 2; ++mic)
+                    {
+                        float& proxState = micProxState[(size_t) channel][(size_t) mic];
+                        proxState += proxAlpha * (cabSignal - proxState);
+                        const float body = cabSignal + proxState * micProxAmounts[mic] * 1.10f;
+                        float& posState = micPosState[(size_t) channel][(size_t) mic];
+                        posState += micPosAlphas[mic] * (body - posState);
+                        micSum += posState * micLevels[mic] * micPanGains[channel][mic] * 1.20f;
+                    }
+                    data[i] = micSum;
                 }
             }
         }
@@ -1964,8 +2001,11 @@ namespace
         int maxBlockSize = tc::ToneChain::maxBlockSize;
         std::array<float, 2> lowState {};
         std::array<float, 2> highState {};
+        std::array<float, 2> midState {};
         std::array<float, 2> colorState {};
         std::array<float, 2> roomState {};
+        std::array<std::array<float, 2>, 2> micProxState {};
+        std::array<std::array<float, 2>, 2> micPosState {};
     };
 
     //==============================================================================
@@ -2519,11 +2559,11 @@ namespace
             switch (variant)
             {
                 case 0: // Strymon BigSky Hall
-                    decay = p0; preDelayNorm = p1; size = p2; dampingKhz = 1.0f + p3 / 100.0f * 15.0f;
+                    decay = p0; preDelayNorm = p1; size = p2; dampingKhz = 16.0f - p3 * 0.14f;
                     diffusion = p4; width = p5; mix = p6; preDelayMaxMs = 250.0f;
                     break;
                 case 1: // Empress Effects Reverb Plate
-                    decay = p0; preDelayNorm = p1; dampingKhz = 1.0f + p2 / 100.0f * 15.0f;
+                    decay = p0; preDelayNorm = p1; dampingKhz = 16.0f - p2 * 0.14f;
                     diffusion = p3; modulation = p4; metal = p5; width = p6; mix = p7; preDelayMaxMs = 200.0f;
                     break;
                 case 2: // Boss FRV-1 '63 Fender Reverb
@@ -3161,31 +3201,42 @@ namespace
             bool syncR = false;
             float syncNote = 50.0f;
             float trails = 100.0f;
+            float delayTimeNorm = 0.5f;
+            float delayTimeNormR = 0.5f;
 
             switch (variant)
             {
                 case 0: // Digital
                     mix = p0; feedback = p1; highPassHz = 20.0f + p2 / 100.0f * 780.0f;
-                    lowPassHz = 1000.0f + p3 / 100.0f * 15000.0f; delayMs = 200.0f + p6 / 100.0f * 900.0f;
+                    lowPassHz = 1000.0f + p3 / 100.0f * 15000.0f; delayTimeNorm = p6 / 100.0f;
+                    delayMs = 200.0f + p6 / 100.0f * 900.0f;
                     modRate = 0.1f + p7 / 100.0f * 9.9f; modDepth = p8; drive = p9;
                     sync = p4 > 50.0f; syncNote = p5; trails = p10;
                     break;
                 case 1: // Analog
-                    mix = p0; feedback = p1; delayMs = 200.0f + p2 / 100.0f * 900.0f;
+                    mix = p0; feedback = p1; delayTimeNorm = p2 / 100.0f;
+                    delayMs = 200.0f + p2 / 100.0f * 900.0f;
                     highPassHz = 20.0f + p5 / 100.0f * 780.0f; lowPassHz = 1000.0f + p6 / 100.0f * 15000.0f;
                     modRate = 0.1f + p7 / 100.0f * 9.9f; modDepth = p8; drive = p9; width = p10;
                     sync = p3 > 50.0f; syncNote = p4; trails = p11;
                     break;
                 case 2: // Tape
-                    mix = p0; feedback = p1; delayMs = 20.0f + p2 / 100.0f * 1980.0f;
+                    mix = p0; feedback = p1; delayTimeNorm = p2 / 100.0f;
+                    delayMs = 20.0f + p2 / 100.0f * 1980.0f;
                     highPassHz = 20.0f + p5 / 100.0f * 780.0f; lowPassHz = 1000.0f + p6 / 100.0f * 15000.0f;
                     modRate = 0.1f + p7 / 100.0f * 9.9f; modDepth = p8; drive = p9;
                     sync = p3 > 50.0f; syncNote = p4; trails = p10;
                     break;
                 case 3: // Dual
-                    mix = p0; delayMsLeft = 7.0f + p1 / 100.0f * 5993.0f; delayMsRight = 7.0f + p2 / 100.0f * 5993.0f;
+                    mix = p0; delayTimeNorm = p1 / 100.0f; delayTimeNormR = p2 / 100.0f;
+                    delayMsLeft = 7.0f + p1 / 100.0f * 5993.0f; delayMsRight = 7.0f + p2 / 100.0f * 5993.0f;
                     feedback = p6; feedbackR = p7; crossFeedback = p8; linkFeedback = p9 > 50.0f;
-                    if (linkFeedback) { const float avg = (feedback + feedbackR) * 0.5f; feedback = avg; feedbackR = avg; delayMsRight = delayMsLeft; }
+                    if (linkFeedback)
+                    {
+                        const float linked = std::max (feedback, feedbackR);
+                        feedback = linked;
+                        feedbackR = linked;
+                    }
                     highPassHz = 20.0f + p10 / 100.0f * 780.0f; lowPassHz = 1000.0f + p11 / 100.0f * 15000.0f;
                     syncL = p3 > 50.0f; syncR = p4 > 50.0f; syncNote = p5; trails = p12;
                     break;
@@ -3209,12 +3260,15 @@ namespace
                 return ms[idx];
             };
 
+            // Sync snaps the delay to a musical division at the shared 120 BPM
+            // tempo. The Delay Time control still trims the synced time by up
+            // to +/-10% so fine timing remains available in sync mode.
             if (sync && variant != 3)
-                delayMs *= (0.5f + syncNote / 200.0f);
+                delayMs = syncNoteToMs (syncNote) * (0.9f + 0.2f * delayTimeNorm);
             if (variant == 3)
             {
-                if (syncL) delayMsLeft *= (0.5f + syncNote / 200.0f);
-                if (syncR) delayMsRight *= (0.5f + syncNote / 200.0f);
+                if (syncL) delayMsLeft = syncNoteToMs (syncNote) * (0.9f + 0.2f * delayTimeNorm);
+                if (syncR) delayMsRight = syncNoteToMs (syncNote) * (0.9f + 0.2f * delayTimeNormR);
             }
 
             const float trailsAmount = std::clamp (trails / 100.0f, 0.0f, 1.0f);
@@ -3571,11 +3625,14 @@ public:
             float delayPosL = (float) (baseSamples) + lfo * modDepthSamples;
             float delayPosR = (float) (baseSamples) + (variant == 0 ? -lfo : lfo) * modDepthSamples;
 
-            // stereo width for chorus
+            // Stereo width for chorus: 0 keeps both channels on the same LFO
+            // (mono), 1 gives the opposite phase, and 2 widens further.
             if (variant == 0)
             {
-                float w = std::clamp (width / 100.0f, 0.0f, 2.0f);
-                delayPosR = delayPosL * (2.0f - w) + delayPosR * (w - 1.0f);
+                const float w = std::clamp (width / 100.0f, 0.0f, 2.0f);
+                const float center = (delayPosL + delayPosR) * 0.5f;
+                delayPosL = center + (delayPosL - center) * w;
+                delayPosR = center + (delayPosR - center) * w;
             }
 
             int wp = writePos[(size_t) variant];
@@ -3707,10 +3764,11 @@ private:
                 std::fill (bufferR[(size_t) v].begin(), bufferR[(size_t) v].end(), 0.0f);
                 writePos[(size_t) v] = 0;
                 lfoPhase[(size_t) v] = 0.0f;
-                toneStateL[(size_t) v] = 0.0f;
-                toneStateR[(size_t) v] = 0.0f;
-            }
+            toneStateL[(size_t) v] = 0.0f;
+            toneStateR[(size_t) v] = 0.0f;
         }
+        octavePhase.fill (0.0f);
+    }
 
         void process (int variant, float* left, float* right, int numSamples,
                       float p0 = 0.0f, float p1 = 0.0f, float p2 = 0.0f,
@@ -3722,14 +3780,12 @@ private:
             float mix = 50.0f;
             float levelDb = 0.0f;
             float toneHz = 8000.0f;
-            float delayMs = 20.0f;
-            float depthMs = 4.0f;
-            float lfoRate = 1.0f;
             float dryGain = 1.0f;
             float subGain = 0.45f;
             float upGain = 0.30f;
             float down2Gain = 0.0f;
-            bool polyMode = true;
+            float pitchRatio = 1.0f;
+            float tapOffset = 0.5f;
 
             switch (variant)
             {
@@ -3745,14 +3801,11 @@ private:
                 {
                     float semitones = -24.0f + std::clamp (p0, 0.0f, 100.0f) / 100.0f * 48.0f;
                     semitones += -1.0f + std::clamp (p1, 0.0f, 100.0f) / 50.0f;
-                    const float absSt = std::fabs (semitones);
+                    pitchRatio = std::clamp (std::pow (2.0f, semitones / 12.0f), 0.25f, 4.0f);
                     mix = std::clamp (p3, 0.0f, 100.0f);
                     levelDb = -12.0f + std::clamp (p4, 0.0f, 100.0f) / 100.0f * 24.0f;
-                    delayMs = 10.0f + absSt * 3.0f;
-                    depthMs = absSt * 2.0f + 2.0f;
-                    lfoRate = 0.5f + absSt * 0.5f;
                     toneHz = 8000.0f;
-                    polyMode = std::clamp (p2, 0.0f, 100.0f) > 50.0f;
+                    tapOffset = std::clamp (p2, 0.0f, 100.0f) > 50.0f ? 0.5f : 0.25f;
                     break;
                 }
                 case 2: // Whammy
@@ -3762,15 +3815,11 @@ private:
                     float pedal = std::clamp (p2, 0.0f, 100.0f) / 100.0f;
                     if (p5 > 50.0f)
                         pedal = std::sqrt (pedal);
-                    float semitones = heel + (toe - heel) * pedal;
-                    const float absSt = std::fabs (semitones);
+                    const float semitones = heel + (toe - heel) * pedal;
+                    pitchRatio = std::clamp (std::pow (2.0f, semitones / 12.0f), 0.25f, 4.0f);
                     mix = std::clamp (p3, 0.0f, 100.0f);
                     levelDb = -12.0f + std::clamp (p4, 0.0f, 100.0f) / 100.0f * 24.0f;
-                    delayMs = 10.0f + absSt * 3.0f;
-                    depthMs = absSt * 2.0f + 2.0f;
-                    lfoRate = 0.5f + absSt * 0.5f;
                     toneHz = 8000.0f;
-                    (void) semitones;
                     break;
                 }
                 default:
@@ -3780,9 +3829,43 @@ private:
             const float mixAmount = std::clamp (mix / 100.0f, 0.0f, 1.0f);
             const float levelGain = std::pow (10.0f, levelDb / 20.0f);
             const float lpCoeff = 1.0f - std::exp (-(float) (2.0 * juce::MathConstants<double>::pi * std::clamp (toneHz, 200.0f, 20000.0f) / sampleRate));
-            const float lfoIncrement = (float) (2.0 * juce::MathConstants<double>::pi * std::clamp (lfoRate, 0.1f, 20.0f) / sampleRate);
-            const int delaySamples = std::clamp ((int) (delayMs / 1000.0f * (float) sampleRate), 1, maxSamples - 2);
-            const float depthSamples = depthMs / 1000.0f * (float) sampleRate;
+            constexpr int pitchWindow = 2048;
+            const float windowSamples = (float) std::min (pitchWindow, std::max (128, maxSamples - 3));
+
+            auto advancePhase = [windowSamples] (float& phase, float ratio)
+            {
+                phase += (ratio - 1.0f) / windowSamples;
+                while (phase >= 1.0f) phase -= 1.0f;
+                while (phase < 0.0f) phase += 1.0f;
+            };
+            auto readDelay = [this] (const std::vector<float>& buf, int write, float delay) -> float
+            {
+                float pos = (float) write - delay;
+                while (pos < 0.0f) pos += (float) maxSamples;
+                while (pos >= (float) maxSamples) pos -= (float) maxSamples;
+                const int i0 = (int) pos;
+                const int i1 = i0 + 1 >= maxSamples ? 0 : i0 + 1;
+                const float frac = pos - (float) i0;
+                return buf[(size_t) i0] * (1.0f - frac) + buf[(size_t) i1] * frac;
+            };
+            // Two crossfaded read taps at a slightly different rate create the
+            // pitch shift. The phase wraps as a windowed ramp, so the read
+            // pointer runs at pitchRatio times the input speed.
+            auto shiftSample = [&] (const std::vector<float>& buf, int write, float ratio, float phase, float offset) -> float
+            {
+                if (std::fabs (ratio - 1.0f) < 0.0001f)
+                    return buf[(size_t) write];
+                const float pi = juce::MathConstants<float>::pi;
+                const float p1 = phase;
+                float p2 = p1 + offset;
+                if (p2 >= 1.0f) p2 -= 1.0f;
+                const float d1 = (1.0f - p1) * windowSamples;
+                const float d2 = (1.0f - p2) * windowSamples;
+                const float g1 = std::sin (pi * p1);
+                const float g2 = std::sin (pi * p2);
+                const float norm = std::max (1.0e-4f, std::sqrt (g1 * g1 + g2 * g2));
+                return (readDelay (buf, write, d1) * g1 + readDelay (buf, write, d2) * g2) / norm;
+            };
 
             int wp = writePos[(size_t) variant];
             float ph = lfoPhase[(size_t) variant];
@@ -3794,44 +3877,35 @@ private:
 
                 if (variant == 0)
                 {
-                    float out = inL * dryGain + inL * subGain * 0.6f
-                                + std::fabs (inL) * upGain * 0.5f
-                                + inL * down2Gain * 0.4f;
-                    toneStateL[(size_t) variant] += lpCoeff * (out - toneStateL[(size_t) variant]);
-                    float outR = inR * dryGain + inR * subGain * 0.6f
-                                 + std::fabs (inR) * upGain * 0.5f
-                                 + inR * down2Gain * 0.4f;
-                    toneStateR[(size_t) variant] += lpCoeff * (outR - toneStateR[(size_t) variant]);
-                    left[i] = std::clamp (toneStateL[(size_t) variant], -1.0f, 1.0f);
-                    right[i] = std::clamp (toneStateR[(size_t) variant], -1.0f, 1.0f);
+                    bufferL[0][(size_t) wp] = inL;
+                    bufferR[0][(size_t) wp] = inR;
+                    const float subL = shiftSample (bufferL[0], wp, 0.5f, octavePhase[0], 0.5f);
+                    const float subR = shiftSample (bufferR[0], wp, 0.5f, octavePhase[0], 0.5f);
+                    const float upL = shiftSample (bufferL[0], wp, 2.0f, octavePhase[1], 0.5f);
+                    const float upR = shiftSample (bufferR[0], wp, 2.0f, octavePhase[1], 0.5f);
+                    const float downL = shiftSample (bufferL[0], wp, 0.25f, octavePhase[2], 0.5f);
+                    const float downR = shiftSample (bufferR[0], wp, 0.25f, octavePhase[2], 0.5f);
+                    const float outL = inL * dryGain + subL * subGain * 0.75f
+                                       + upL * upGain * 0.55f + downL * down2Gain * 0.55f;
+                    const float outR = inR * dryGain + subR * subGain * 0.75f
+                                       + upR * upGain * 0.55f + downR * down2Gain * 0.55f;
+                    toneStateL[0] += lpCoeff * (outL - toneStateL[0]);
+                    toneStateR[0] += lpCoeff * (outR - toneStateR[0]);
+                    left[i] = std::clamp (toneStateL[0], -1.0f, 1.0f);
+                    right[i] = std::clamp (toneStateR[0], -1.0f, 1.0f);
+                    advancePhase (octavePhase[0], 0.5f);
+                    advancePhase (octavePhase[1], 2.0f);
+                    advancePhase (octavePhase[2], 0.25f);
+                    wp++;
+                    if (wp >= maxSamples) wp = 0;
                     continue;
                 }
 
-                // Pitch Shifter / Whammy: modulated delay based pitch approximation.
+                // Pitch Shifter / Whammy: real time-domain pitch shift.
                 bufferL[(size_t) variant][(size_t) wp] = inL;
                 bufferR[(size_t) variant][(size_t) wp] = inR;
-
-                float mod = std::sin (ph) * depthSamples;
-                if (! polyMode)
-                    mod = -mod;
-                float readPos = (float) (wp - delaySamples) + mod;
-                while (readPos < 0.0f) readPos += (float) maxSamples;
-                while (readPos >= (float) maxSamples) readPos -= (float) maxSamples;
-                int i0 = (int) readPos;
-                int i1 = i0 + 1;
-                if (i1 >= maxSamples) i1 -= maxSamples;
-                float frac = readPos - (float) i0;
-                float wetL = bufferL[(size_t) variant][(size_t) i0] * (1.0f - frac)
-                            + bufferL[(size_t) variant][(size_t) i1] * frac;
-                float readPosR = (float) (wp - delaySamples) + (polyMode ? -mod : mod);
-                while (readPosR < 0.0f) readPosR += (float) maxSamples;
-                while (readPosR >= (float) maxSamples) readPosR -= (float) maxSamples;
-                int j0 = (int) readPosR;
-                int j1 = j0 + 1;
-                if (j1 >= maxSamples) j1 -= maxSamples;
-                float fracR = readPosR - (float) j0;
-                float wetR = bufferR[(size_t) variant][(size_t) j0] * (1.0f - fracR)
-                            + bufferR[(size_t) variant][(size_t) j1] * fracR;
+                float wetL = shiftSample (bufferL[(size_t) variant], wp, pitchRatio, ph, tapOffset);
+                float wetR = shiftSample (bufferR[(size_t) variant], wp, pitchRatio, ph, tapOffset);
 
                 toneStateL[(size_t) variant] += lpCoeff * (wetL - toneStateL[(size_t) variant]);
                 toneStateR[(size_t) variant] += lpCoeff * (wetR - toneStateR[(size_t) variant]);
@@ -3843,9 +3917,7 @@ private:
 
                 wp++;
                 if (wp >= maxSamples) wp = 0;
-                ph += lfoIncrement;
-                if (ph > (float) (2.0 * juce::MathConstants<double>::pi))
-                    ph -= (float) (2.0 * juce::MathConstants<double>::pi);
+                advancePhase (ph, pitchRatio);
             }
 
             writePos[(size_t) variant] = wp;
@@ -3859,6 +3931,7 @@ private:
         std::array<std::vector<float>, variantCount> bufferR {};
         std::array<int, variantCount> writePos {};
         std::array<float, variantCount> lfoPhase {};
+        std::array<float, 3> octavePhase {};
         std::array<float, variantCount> toneStateL {};
         std::array<float, variantCount> toneStateR {};
     };
