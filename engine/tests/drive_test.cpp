@@ -30,6 +30,7 @@ namespace
     {
         std::vector<float> left;
         double rms = 0.0;
+        double peak = 0.0;
         bool finite = true;
     };
 
@@ -74,12 +75,14 @@ namespace
         }
 
         double sum = 0.0;
-        for (int i = settleSample; i < sampleCount; ++i)
+        for (int i = 0; i < sampleCount; ++i)
         {
             const float value = result.left[(size_t) i];
             if (! std::isfinite (value))
                 result.finite = false;
-            sum += (double) value * (double) value;
+            result.peak = std::max (result.peak, (double) std::abs (value));
+            if (i >= settleSample)
+                sum += (double) value * (double) value;
         }
         result.rms = std::sqrt (sum / (double) std::max (1, sampleCount - settleSample));
         return result;
@@ -157,6 +160,34 @@ namespace
             std::printf ("  [FAIL: pedal is silent or produces a non-finite value]\n");
             ++failures;
         }
+        std::printf ("  Base output: peak %.5f  RMS %.5f\n", base.peak, base.rms);
+        if (base.peak >= 1.0)
+        {
+            std::printf ("  [FAIL: base output peak reaches full scale]\n");
+            ++failures;
+        }
+        if (base.rms >= 0.85)
+        {
+            std::printf ("  [FAIL: base output RMS is too high]\n");
+            ++failures;
+        }
+
+        // Worst-case settings must stay below full scale too.
+        auto hotParameters = pedal.base;
+        for (auto& parameter : hotParameters)
+            parameter.second = 100.0f;
+        const Result hot = render (pedal.block, hotParameters, input);
+        std::printf ("  Hot output:  peak %.5f  RMS %.5f\n", hot.peak, hot.rms);
+        if (hot.peak >= 1.0)
+        {
+            std::printf ("  [FAIL: hot output peak reaches full scale]\n");
+            ++failures;
+        }
+        if (hot.rms >= 0.90)
+        {
+            std::printf ("  [FAIL: hot output RMS is too high]\n");
+            ++failures;
+        }
 
         for (const Control& control : pedal.controls)
         {
@@ -169,13 +200,23 @@ namespace
             const Result high = render (pedal.block, highParameters, input);
             const double change = differenceRatio (low.left, high.left);
 
-            std::printf ("  %-16s %5.1f -> %5.1f : change %6.2f%%  RMS %8.5f -> %8.5f",
-                         control.name, 20.0, 80.0, change * 100.0, low.rms, high.rms);
+            std::printf ("  %-16s %5.1f -> %5.1f : change %6.2f%%  RMS %8.5f -> %8.5f  peak %8.5f -> %8.5f",
+                         control.name, 20.0, 80.0, change * 100.0, low.rms, high.rms, low.peak, high.peak);
 
             bool failed = false;
             if (! low.finite || ! high.finite)
             {
                 std::printf ("  [FAIL: non-finite output]");
+                failed = true;
+            }
+            if (low.peak >= 1.0 || high.peak >= 1.0)
+            {
+                std::printf ("  [FAIL: output peak reaches full scale]");
+                failed = true;
+            }
+            if (low.rms >= 0.85 || high.rms >= 0.85)
+            {
+                std::printf ("  [FAIL: output RMS is too high]");
                 failed = true;
             }
             if (change < 0.01)

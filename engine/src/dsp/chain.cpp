@@ -39,11 +39,13 @@ namespace
     }
 
     /* Gentle output ceiling for drive pedals. Signals below the knee pass
-     * untouched; extreme peaks roll into a soft limit below full scale. */
+     * untouched; extreme peaks roll into a soft limit. The chain adds +9 dB
+     * output trim after the blocks, so the 0.30 ceiling keeps the final chain
+     * output below full scale. */
     inline float limitDriveOutput (float sample)
     {
-        constexpr float knee = 0.80f;
-        constexpr float headroom = 0.18f;
+        constexpr float knee = 0.22f;
+        constexpr float headroom = 0.08f;
         const float magnitude = std::abs (sample);
         if (magnitude <= knee)
             return sample;
@@ -1195,6 +1197,8 @@ namespace
             }
 
             oversampling->processSamplesDown (block);
+            for (int i = 0; i < numSamples; ++i)
+                data[i] = limitDriveOutput (data[i]);
         }
 
     private:
@@ -1252,6 +1256,8 @@ namespace
                 s[i] = limitDriveOutput (shaped * outGain);
             }
             oversampling->processSamplesDown (block);
+            for (int i = 0; i < numSamples; ++i)
+                data[i] = limitDriveOutput (data[i]);
         }
     private:
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
@@ -1313,6 +1319,8 @@ namespace
                 s[i] = limitDriveOutput (toneState * level);
             }
             oversampling->processSamplesDown (block);
+            for (int i = 0; i < numSamples; ++i)
+                data[i] = limitDriveOutput (data[i]);
         }
     private:
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
@@ -1368,6 +1376,8 @@ namespace
                 s[i] = limitDriveOutput (toneState * vol);
             }
             oversampling->processSamplesDown (block);
+            for (int i = 0; i < numSamples; ++i)
+                data[i] = limitDriveOutput (data[i]);
         }
     private:
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
@@ -1426,6 +1436,8 @@ namespace
                 s[i] = limitDriveOutput (toneState * vol);
             }
             oversampling->processSamplesDown (block);
+            for (int i = 0; i < numSamples; ++i)
+                data[i] = limitDriveOutput (data[i]);
         }
     private:
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
@@ -1492,6 +1504,8 @@ namespace
                 s[i] = limitDriveOutput ((bass * bassGain + treble * trebleGain) * level);
             }
             oversampling->processSamplesDown (block);
+            for (int i = 0; i < numSamples; ++i)
+                data[i] = limitDriveOutput (data[i]);
         }
     private:
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
@@ -1548,6 +1562,8 @@ namespace
                 s[i] = limitDriveOutput (x * outGain);
             }
             oversampling->processSamplesDown (block);
+            for (int i = 0; i < numSamples; ++i)
+                data[i] = limitDriveOutput (data[i]);
         }
     private:
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
