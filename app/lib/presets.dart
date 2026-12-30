@@ -50,12 +50,34 @@ class PresetSummary {
   }
 }
 
+/// Reads saved AI pedals keyed by rig block ID and drops invalid entries.
+Map<String, GeneratedPedal>? _parseAiPedals(Object? raw) {
+  if (raw is! Map) return null;
+  final result = <String, GeneratedPedal>{};
+  for (final entry in raw.entries) {
+    final block = entry.key.toString();
+    if (!ToneController.nativeBlockIds.contains(block)) continue;
+    final pedal = GeneratedPedal.tryFromJson(entry.value);
+    if (pedal == null || pedal.blockId != block) continue;
+    result[block] = pedal;
+  }
+  return result;
+}
+
+Map<String, Object?>? _aiPedalsToJson(Map<String, GeneratedPedal>? pedals) {
+  if (pedals == null) return null;
+  return {
+    for (final entry in pedals.entries) entry.key: entry.value.toJson(),
+  };
+}
+
 class PresetScene {
   const PresetScene({
     required this.parameters,
     required this.enabled,
     this.name = '',
     this.color,
+    this.aiPedals,
   });
 
   final Map<int, double> parameters;
@@ -64,6 +86,9 @@ class PresetScene {
 
   /// Optional custom scene color as a 32-bit ARGB value.
   final int? color;
+
+  /// AI pedal names and art active in this scene, keyed by block ID.
+  final Map<String, GeneratedPedal>? aiPedals;
 
   factory PresetScene.fromJson(Map<Object?, Object?> raw) {
     final parameters = <int, double>{};
@@ -97,13 +122,16 @@ class PresetScene {
       enabled: enabled,
       name: name,
       color: color,
+      aiPedals: _parseAiPedals(raw['aiPedals']),
     );
   }
 
   Map<String, Object?> toJson() {
+    final pedals = _aiPedalsToJson(aiPedals);
     return {
       if (name.trim().isNotEmpty) 'name': name.trim(),
       if (color != null) 'color': color,
+      if (pedals != null) 'aiPedals': pedals,
       'parameters': {
         for (final entry in parameters.entries)
           entry.key.toString(): entry.value,
@@ -141,6 +169,7 @@ class TonePreset {
     this.splitterLevelB,
     this.splitterFrequency,
     this.cabMicTypes,
+    this.aiPedals,
   });
 
   final String name;
@@ -172,6 +201,9 @@ class TonePreset {
   /// Cab mic type choice per cab block ID: [Mic 1 type, Mic 2 type].
   /// Values: 0 = Shure SM57, 1 = Royer R-121, 2 = AKG C414.
   final Map<String, List<int>>? cabMicTypes;
+
+  /// AI pedal names and art saved with the preset, keyed by block ID.
+  final Map<String, GeneratedPedal>? aiPedals;
 
   static const Map<int, int> _legacyV1ParameterMap = {
     0: 0,
@@ -325,6 +357,7 @@ class TonePreset {
       splitterLevelB: splitterLevelB,
       splitterFrequency: splitterFrequency,
       cabMicTypes: _parseCabMicTypes(decoded['cabMicTypes']),
+      aiPedals: _parseAiPedals(decoded['aiPedals']),
     );
   }
 
@@ -471,6 +504,7 @@ class TonePreset {
           for (final entry in cabMicTypes!.entries)
             entry.key: List<int>.from(entry.value),
         },
+      if (aiPedals != null) 'aiPedals': _aiPedalsToJson(aiPedals),
       if (mixerLevels != null || mixerPans != null || mixerSeparateB != null ||
           mixerPhaseB != null || mixerMute != null || mixerOutputLevels != null ||
           splitterColumn != null || mixerColumn != null || splitterType != null ||
@@ -533,6 +567,9 @@ class TonePreset {
       splitterLevelA: splitterLevelA,
       splitterLevelB: splitterLevelB,
       splitterFrequency: splitterFrequency,
+      aiPedals: aiPedals == null
+          ? null
+          : Map<String, GeneratedPedal>.from(aiPedals!),
       cabMicTypes: cabMicTypes == null
           ? null
           : {
@@ -1968,6 +2005,7 @@ class ToneController extends ChangeNotifier {
   double get splitterLevelB => _splitterLevelB;
   double get splitterFrequency => _splitterFrequency;
   int get presetRigRevision => _presetRigRevision;
+  Map<String, GeneratedPedal> get aiPedals => Map.unmodifiable(_aiPedals);
   double get bpm => _bpm;
   MidiService get midi => _midi;
   Map<int, int> get midiLearnMap => Map.unmodifiable(_midiLearnMap);
@@ -2098,6 +2136,7 @@ class ToneController extends ChangeNotifier {
       updated[slot] = PresetScene(
         parameters: captureParameterState(),
         enabled: captureEnabledState(),
+        aiPedals: Map<String, GeneratedPedal>.from(_aiPedals),
       );
       updateRigState(scenes: updated, activeScene: slot);
       notifyListeners();
@@ -2106,6 +2145,7 @@ class ToneController extends ChangeNotifier {
     await applyState(
       parameters: current.parameters,
       enabledStates: current.enabled,
+      aiPedals: current.aiPedals,
     );
     updateRigState(activeScene: slot);
     notifyListeners();
@@ -2214,8 +2254,11 @@ class ToneController extends ChangeNotifier {
   /// Remembers the AI pedal look and name for its rig block.
   void registerAiPedal(GeneratedPedal pedal) {
     _aiPedals[pedal.blockId] = pedal;
+    _markEdited();
     _presetRigRevision++;
     notifyListeners();
+    _persistSession();
+    unawaited(_savePresetMemory());
   }
 
   /// The AI pedal shown for [blockId], if one was added to the rig.
@@ -2266,6 +2309,7 @@ class ToneController extends ChangeNotifier {
           'scenes': [for (final scene in _scenes) scene?.toJson()],
           'stompAssignments': _stompAssignments,
           'activeScene': _activeScene,
+          'aiPedals': _aiPedalsToJson(_aiPedals),
         }),
       );
     } catch (_) {
@@ -2312,6 +2356,11 @@ class ToneController extends ChangeNotifier {
       }
       final activeRaw = decoded['activeScene'];
       if (activeRaw is num) _activeScene = activeRaw.toInt().clamp(0, 7);
+      if (decoded.containsKey('aiPedals')) {
+        _aiPedals
+          ..clear()
+          ..addAll(_parseAiPedals(decoded['aiPedals']) ?? const {});
+      }
     } catch (_) {
       // Fall back to the scenes stored inside the preset.
     }
@@ -2450,6 +2499,9 @@ class ToneController extends ChangeNotifier {
       );
       _applySplitterFromPreset(preset);
       _setCabMicTypes(preset.cabMicTypes);
+      _aiPedals
+        ..clear()
+        ..addAll(preset.aiPedals ?? const {});
       final storedId = decoded['presetId'];
       _currentPresetId = storedId is String && storedId.isNotEmpty ? storedId : null;
       final storedName = decoded['presetName'];
@@ -3421,6 +3473,7 @@ class ToneController extends ChangeNotifier {
         for (final entry in _cabMicTypes.entries)
           entry.key: List<int>.from(entry.value),
       },
+      aiPedals: Map<String, GeneratedPedal>.from(_aiPedals),
     );
   }
 
@@ -3508,6 +3561,7 @@ class ToneController extends ChangeNotifier {
   Future<void> applyState({
     required Map<int, double> parameters,
     required Map<String, bool> enabledStates,
+    Map<String, GeneratedPedal>? aiPedals,
   }) async {
     final normalizedParameters = <int, double>{};
     for (final entry in parameters.entries) {
@@ -3528,6 +3582,12 @@ class ToneController extends ChangeNotifier {
       for (final id in nativeBlockIds) id: enabledStates[id] ?? enabled(id),
     };
     _enabled.addAll(_normalizeGateSelection(nextEnabled));
+    if (aiPedals != null) {
+      _aiPedals
+        ..clear()
+        ..addAll(aiPedals);
+      _presetRigRevision++;
+    }
     notifyListeners();
     try {
       await syncControls();
@@ -3601,8 +3661,11 @@ class ToneController extends ChangeNotifier {
       preset.mixerOutputLevels ?? _defaultMixerOutputLevels,
     );
     _applySplitterFromPreset(preset);
-    await _applyPresetMemory(id);
     _setCabMicTypes(preset.cabMicTypes);
+    _aiPedals
+      ..clear()
+      ..addAll(preset.aiPedals ?? const {});
+    await _applyPresetMemory(id);
     _presetRigRevision++;
     _currentPresetId = id;
     _currentPresetName = preset.name;
@@ -3640,6 +3703,7 @@ class ToneController extends ChangeNotifier {
     _mixerOutputLevels = List<double>.from(_defaultMixerOutputLevels);
     _resetSplitterDefaults();
     _cabMicTypes.clear();
+    _aiPedals.clear();
     _presetRigRevision++;
     _currentPresetId = null;
     _currentPresetName = null;
@@ -3780,6 +3844,7 @@ class ToneController extends ChangeNotifier {
       splitterLevelB: imported.splitterLevelB,
       splitterFrequency: imported.splitterFrequency,
       cabMicTypes: imported.cabMicTypes,
+      aiPedals: imported.aiPedals,
     );
     await _repository.save(id, imported.name, normalized.toJson());
     await loadPresets();
@@ -3892,6 +3957,7 @@ class ToneController extends ChangeNotifier {
       }),
       name: sceneName.length > 80 ? sceneName.substring(0, 80) : sceneName,
       color: parsed.color,
+      aiPedals: parsed.aiPedals,
     );
     final target = (slot ?? _activeScene).clamp(0, 7);
     final scenes = List<PresetScene?>.from(_scenes);
@@ -3903,6 +3969,7 @@ class ToneController extends ChangeNotifier {
     await applyState(
       parameters: imported.parameters,
       enabledStates: imported.enabled,
+      aiPedals: imported.aiPedals,
     );
     return true;
   }

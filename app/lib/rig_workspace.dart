@@ -552,6 +552,13 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
   ],
 };
 
+Map<String, GeneratedPedal>? _copyAiPedals(
+  Map<String, GeneratedPedal>? source,
+) {
+  if (source == null) return null;
+  return Map<String, GeneratedPedal>.from(source);
+}
+
 class RigWorkspaceScreen extends StatefulWidget {
   const RigWorkspaceScreen({
     super.key,
@@ -729,6 +736,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               enabled: Map<String, bool>.from(scene.enabled),
               name: scene.name,
               color: scene.color,
+              aiPedals: _copyAiPedals(scene.aiPedals),
             );
     }
     final assignments = controller.stompAssignments;
@@ -756,6 +764,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
               enabled: Map<String, bool>.from(scene.enabled),
               name: scene.name,
               color: scene.color,
+              aiPedals: _copyAiPedals(scene.aiPedals),
             );
     }
     final assignments = widget.controller.stompAssignments;
@@ -790,6 +799,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                   enabled: Map<String, bool>.from(scene.enabled),
                   name: scene.name,
                   color: scene.color,
+                  aiPedals: _copyAiPedals(scene.aiPedals),
                 ),
       ];
 
@@ -951,6 +961,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       enabled: widget.controller.captureEnabledState(),
       name: existing?.name ?? '',
       color: existing?.color,
+      aiPedals: Map<String, GeneratedPedal>.from(widget.controller.aiPedals),
     );
   }
 
@@ -1132,6 +1143,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
           enabled: Map<String, bool>.from(scene.enabled),
           name: scene.name,
           color: scene.color,
+          aiPedals: _copyAiPedals(scene.aiPedals),
         );
       }
     }
@@ -1234,6 +1246,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
     await widget.controller.applyState(
       parameters: snapshot.parameters,
       enabledStates: snapshot.enabled,
+      aiPedals: snapshot.aiPedals,
     );
   }
 
@@ -6358,6 +6371,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                   enabled: Map<String, bool>.from(scene.enabled),
                   name: scene.name,
                   color: scene.color,
+                  aiPedals: _copyAiPedals(scene.aiPedals),
                 ),
       ],
       activeScene: controller.activeScene,
@@ -6415,6 +6429,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                 enabled: Map<String, bool>.from(scene.enabled),
                 name: scene.name,
                 color: scene.color,
+                aiPedals: _copyAiPedals(scene.aiPedals),
               ),
     ];
     controller.updateRigState(scenes: scenes, activeScene: entry.activeScene);
@@ -6425,6 +6440,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
       await controller.applyState(
         parameters: active.parameters,
         enabledStates: active.enabled,
+        aiPedals: active.aiPedals,
       );
     }
     if (mounted) setState(() {});
@@ -6462,6 +6478,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
       final newScene = PresetScene(
         parameters: controller.captureParameterState(),
         enabled: controller.captureEnabledState(),
+        aiPedals: Map<String, GeneratedPedal>.from(controller.aiPedals),
       );
       final updated = List<PresetScene?>.from(scenes);
       while (updated.length <= index) {
@@ -6473,6 +6490,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
       await controller.applyState(
         parameters: snapshot.parameters,
         enabledStates: snapshot.enabled,
+        aiPedals: snapshot.aiPedals,
       );
       controller.updateRigState(activeScene: index);
     }
@@ -6672,6 +6690,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
         PresetScene(
           parameters: controller.captureParameterState(),
           enabled: controller.captureEnabledState(),
+          aiPedals: Map<String, GeneratedPedal>.from(controller.aiPedals),
         );
     final picked = await showDialog<int>(
       context: context,
@@ -6908,6 +6927,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
       enabled: Map<String, bool>.from(current.enabled),
       name: current.name,
       color: picked == -1 ? null : picked,
+      aiPedals: _copyAiPedals(current.aiPedals),
     );
     controller.updateRigState(scenes: updated);
     _recordSceneHistory();
@@ -6922,6 +6942,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
         PresetScene(
           parameters: controller.captureParameterState(),
           enabled: controller.captureEnabledState(),
+          aiPedals: Map<String, GeneratedPedal>.from(controller.aiPedals),
         );
     final name = await showDialog<String>(
       context: context,
@@ -6943,6 +6964,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
       enabled: Map<String, bool>.from(current.enabled),
       name: name.trim(),
       color: current.color,
+      aiPedals: _copyAiPedals(current.aiPedals),
     );
     controller.updateRigState(scenes: updated);
     _recordSceneHistory();

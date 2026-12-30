@@ -63,6 +63,108 @@ class GeneratedPedal {
   final Color accentColor;
   final int knobCount;
   final PedalArtStyle artStyle;
+
+  Map<String, Object?> toJson() {
+    return {
+      'prompt': prompt,
+      'name': name,
+      'description': description,
+      'family': family,
+      'blockId': blockId,
+      'hardwareName': hardwareName,
+      'parameters': {
+        for (final entry in parameters.entries)
+          entry.key.toString(): entry.value,
+      },
+      'controls': [
+        for (final control in controls)
+          {'id': control.id, 'label': control.label, 'value': control.value},
+      ],
+      'bodyColor': bodyColor.toARGB32(),
+      'labelColor': labelColor.toARGB32(),
+      'accentColor': accentColor.toARGB32(),
+      'knobCount': knobCount,
+      'artStyle': artStyle.name,
+    };
+  }
+
+  /// Reads a saved AI pedal. Returns null when the saved data is not valid.
+  static GeneratedPedal? tryFromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final name = (raw['name'] as String?)?.trim() ?? '';
+    final blockId = (raw['blockId'] as String?)?.trim() ?? '';
+    if (name.isEmpty || blockId.isEmpty) return null;
+    final parameters = <int, double>{};
+    final rawParameters = raw['parameters'];
+    if (rawParameters is Map) {
+      for (final entry in rawParameters.entries) {
+        final id = int.tryParse(entry.key.toString());
+        final value = entry.value;
+        if (id == null || id < 0 || value is! num) continue;
+        parameters[id] = value.toDouble().clamp(0, 100).toDouble();
+      }
+    }
+    final controls = <PedalControl>[];
+    final rawControls = raw['controls'];
+    if (rawControls is List) {
+      for (final item in rawControls) {
+        if (item is! Map) continue;
+        final id = item['id'];
+        final label = item['label'];
+        final value = item['value'];
+        if (id is! num || label is! String || value is! num) continue;
+        controls.add(
+          PedalControl(
+            id: id.toInt(),
+            label: label,
+            value: value.toDouble().clamp(0, 100).toDouble(),
+          ),
+        );
+      }
+    }
+    if (controls.isEmpty) {
+      for (final entry in parameters.entries) {
+        controls.add(
+          PedalControl(
+            id: entry.key,
+            label: 'Control ${controls.length + 1}',
+            value: entry.value,
+          ),
+        );
+      }
+    }
+    Color color(Object? value, Color fallback) {
+      if (value is num) return Color(value.toInt());
+      return fallback;
+    }
+
+    final styleName = raw['artStyle'];
+    final artStyle = PedalArtStyle.values.firstWhere(
+      (style) => style.name == styleName,
+      orElse: () => PedalArtStyle.stripes,
+    );
+    final knobCount = raw['knobCount'];
+    return GeneratedPedal(
+      prompt: raw['prompt'] is String ? raw['prompt'] as String : '',
+      name: name,
+      description:
+          raw['description'] is String ? raw['description'] as String : '',
+      family: raw['family'] is String ? raw['family'] as String : 'Drive',
+      blockId: blockId,
+      hardwareName: raw['hardwareName'] is String
+          ? raw['hardwareName'] as String
+          : blockId,
+      parameters: parameters,
+      controls: controls,
+      bodyColor: color(raw['bodyColor'], Colors.deepPurple),
+      labelColor: color(raw['labelColor'], Colors.white),
+      accentColor: color(raw['accentColor'], Colors.amber),
+      knobCount: knobCount is num
+          ? knobCount.toInt().clamp(1, 6)
+          : controls.length.clamp(1, 6),
+      artStyle: artStyle,
+    );
+  }
 }
 
 /// Turns a plain-language prompt into a pedal design and rig settings.

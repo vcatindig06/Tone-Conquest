@@ -4571,6 +4571,70 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     expect(find.byType(CustomPedalArt), findsWidgets);
   });
 
+  test('AI pedal name and art survive presets, scenes, and app restart',
+      () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    final pedal = AiPedalMaker.generate('warm analog fuzz with long sustain');
+    controller.addBlockToRig(pedal.blockId);
+    controller.registerAiPedal(pedal);
+
+    final preset = TonePreset.fromJson(controller.currentRigJson());
+    final saved = preset.aiPedals?[pedal.blockId];
+    expect(saved, isNotNull);
+    expect(saved!.name, pedal.name);
+    expect(saved.bodyColor, pedal.bodyColor);
+    expect(saved.labelColor, pedal.labelColor);
+    expect(saved.accentColor, pedal.accentColor);
+    expect(saved.artStyle, pedal.artStyle);
+    expect(saved.knobCount, pedal.knobCount);
+    expect(saved.controls.length, pedal.controls.length);
+    expect(
+      TonePreset.fromJson(preset.toJson()).aiPedals?[pedal.blockId]?.name,
+      pedal.name,
+    );
+
+    // Older presets still load and have no AI pedals.
+    final legacy = TonePreset.fromJson(
+      '{"schemaVersion":9,"name":"Older preset","parameters":{},"bypass":{}}',
+    );
+    expect(legacy.aiPedals, isNull);
+
+    // Recalling a scene restores the AI pedal saved with that scene.
+    final otherPedal = AiPedalMaker.generate('vintage tape echo delay');
+    controller.updateRigState(
+      scenes: [
+        PresetScene(
+          parameters: const {8: 30},
+          enabled: const {'drive_sustain_fuzz': true},
+          aiPedals: {pedal.blockId: pedal},
+        ),
+        PresetScene(
+          parameters: const {8: 70},
+          enabled: const {'delay_tape': true},
+          aiPedals: {otherPedal.blockId: otherPedal},
+        ),
+      ],
+    );
+    controller.registerAiPedal(otherPedal);
+    await controller.selectScene(1);
+    expect(controller.aiPedalForBlock(otherPedal.blockId)?.name, otherPedal.name);
+    expect(controller.aiPedalForBlock(pedal.blockId), isNull);
+    await controller.selectScene(0);
+    expect(controller.aiPedalForBlock(pedal.blockId)?.name, pedal.name);
+    expect(controller.aiPedalForBlock(pedal.blockId)?.artStyle, pedal.artStyle);
+    expect(controller.aiPedalForBlock(otherPedal.blockId), isNull);
+
+    // A new controller restores the last session from storage.
+    await controller.flushSession();
+    final restored = ToneController();
+    addTearDown(restored.dispose);
+    expect(await restored.restoreLastSession(), isTrue);
+    expect(restored.aiPedalForBlock(pedal.blockId)?.name, pedal.name);
+    expect(restored.aiPedalForBlock(pedal.blockId)?.bodyColor, pedal.bodyColor);
+  });
+
   testWidgets('onboarding pages explain the rig modes on a compact screen',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(915, 412);
