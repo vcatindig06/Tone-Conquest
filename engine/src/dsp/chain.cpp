@@ -3997,44 +3997,86 @@ public:
     void prepare (double newSampleRate, int newBlockSize)
     {
         sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
-        maxBlock = std::max (1, newBlockSize);
-        for (int v = 0; v < variantCount; ++v)
+        (void) newBlockSize;
+        for (int v = 0; v < 3; ++v)
         {
             filterL[(size_t) v].reset();
             filterR[(size_t) v].reset();
-            state[(size_t) v] = 0.0f;
-            env[(size_t) v] = 0.0f;
-            lfoPhase[(size_t) v] = 0.0f;
-            writePos[(size_t) v] = 0;
-            grainPhase[(size_t) v] = 0.0f;
-            buffersL[(size_t) v].assign ((size_t) (sampleRate * 4.0) + 1024, 0.0f);
-            buffersR[(size_t) v].assign ((size_t) (sampleRate * 4.0) + 1024, 0.0f);
-            freezeBufferL[(size_t) v].assign ((size_t) (sampleRate * 2.0) + 1024, 0.0f);
-            freezeBufferR[(size_t) v].assign ((size_t) (sampleRate * 2.0) + 1024, 0.0f);
-            freezeWrite[(size_t) v] = 0;
-            freezeActive[(size_t) v] = false;
         }
+        stateBluesDriver = 0.0f;
+        stateOcd = 0.0f;
+        stateClassicDistortion = 0.0f;
+        stateAmpInABox = 0.0f;
+        stateRotary = 0.0f;
+        stateReverseDelay = 0.0f;
+        stateGranularDelay = 0.0f;
+        stateAmbientSwell = 0.0f;
+        envAutoWah = 0.0f;
+        envEnvelopeFilter = 0.0f;
+        envAttackDecay = 0.0f;
+        envGatedFuzz = 0.0f;
+        lfoAutoWah = 0.0f;
+        lfoUniVibe = 0.0f;
+        lfoDimensionChorus = 0.0f;
+        lfoRotary = 0.0f;
+        lfoHarmonicTremolo = 0.0f;
+        writePosUniVibe = 0;
+        writePosDimensionChorus = 0;
+        writePosRotary = 0;
+        writePosDropTuning = 0;
+        writePosReverseDelay = 0;
+        writePosGranularDelay = 0;
+        for (int _v : { 10, 11, 12, 14, 16, 17 })
+        {
+            buffersL[(size_t) _v].assign ((size_t) (sampleRate * 4.0) + 1024, 0.0f);
+            buffersR[(size_t) _v].assign ((size_t) (sampleRate * 4.0) + 1024, 0.0f);
+        }
+        freezeBufferL.assign ((size_t) (sampleRate * 2.0) + 1024, 0.0f);
+        freezeBufferR.assign ((size_t) (sampleRate * 2.0) + 1024, 0.0f);
+        freezeWrite = 0;
+        freezeActive = false;
         reverb.setSampleRate (sampleRate);
     }
 
     void reset()
     {
-        for (int v = 0; v < variantCount; ++v)
+        for (int v = 0; v < 3; ++v)
         {
             filterL[(size_t) v].reset();
             filterR[(size_t) v].reset();
-            state[(size_t) v] = 0.0f;
-            env[(size_t) v] = 0.0f;
-            lfoPhase[(size_t) v] = 0.0f;
-            writePos[(size_t) v] = 0;
-            grainPhase[(size_t) v] = 0.0f;
-            std::fill (buffersL[(size_t) v].begin(), buffersL[(size_t) v].end(), 0.0f);
-            std::fill (buffersR[(size_t) v].begin(), buffersR[(size_t) v].end(), 0.0f);
-            std::fill (freezeBufferL[(size_t) v].begin(), freezeBufferL[(size_t) v].end(), 0.0f);
-            std::fill (freezeBufferR[(size_t) v].begin(), freezeBufferR[(size_t) v].end(), 0.0f);
-            freezeWrite[(size_t) v] = 0;
-            freezeActive[(size_t) v] = false;
         }
+        stateBluesDriver = 0.0f;
+        stateOcd = 0.0f;
+        stateClassicDistortion = 0.0f;
+        stateAmpInABox = 0.0f;
+        stateRotary = 0.0f;
+        stateReverseDelay = 0.0f;
+        stateGranularDelay = 0.0f;
+        stateAmbientSwell = 0.0f;
+        envAutoWah = 0.0f;
+        envEnvelopeFilter = 0.0f;
+        envAttackDecay = 0.0f;
+        envGatedFuzz = 0.0f;
+        lfoAutoWah = 0.0f;
+        lfoUniVibe = 0.0f;
+        lfoDimensionChorus = 0.0f;
+        lfoRotary = 0.0f;
+        lfoHarmonicTremolo = 0.0f;
+        writePosUniVibe = 0;
+        writePosDimensionChorus = 0;
+        writePosRotary = 0;
+        writePosDropTuning = 0;
+        writePosReverseDelay = 0;
+        writePosGranularDelay = 0;
+        for (int _v : { 10, 11, 12, 14, 16, 17 })
+        {
+            std::fill (buffersL[(size_t) _v].begin(), buffersL[(size_t) _v].end(), 0.0f);
+            std::fill (buffersR[(size_t) _v].begin(), buffersR[(size_t) _v].end(), 0.0f);
+        }
+        std::fill (freezeBufferL.begin(), freezeBufferL.end(), 0.0f);
+        std::fill (freezeBufferR.begin(), freezeBufferR.end(), 0.0f);
+        freezeWrite = 0;
+        freezeActive = false;
     }
 
     void process (int variant, float* left, float* right, int numSamples,
@@ -4071,14 +4113,24 @@ public:
             const float sensitivity = param (1) / 100.0f;
             const float manual = param (2) / 100.0f;
             const float decay = param (3) / 100.0f;
+            const float tempo = param (4);
+            const float lfoRate = 0.5f + (tempo / 100.0f) * 4.0f;
             const float releaseCoeff = 0.001f + decay * 0.05f;
             for (int i = 0; i < numSamples; ++i)
             {
                 const float in = (std::abs (left[i]) + std::abs (right[i])) * 0.5f;
-                const float coeff = in > env[1] ? 0.2f : releaseCoeff;
-                env[1] += coeff * (in - env[1]);
-                float centerNorm = manual + sensitivity * env[1];
-                if (mode == 1) centerNorm = manual - sensitivity * env[1];
+                const float coeff = in > envAutoWah ? 0.2f : releaseCoeff;
+                envAutoWah += coeff * (in - envAutoWah);
+                float lfo = 0.0f;
+                if (mode == 4)
+                {
+                    lfoAutoWah += (float) (2.0 * juce::MathConstants<double>::pi * lfoRate / sampleRate);
+                    if (lfoAutoWah > (float) (2.0 * juce::MathConstants<double>::pi))
+                        lfoAutoWah -= (float) (2.0 * juce::MathConstants<double>::pi);
+                    lfo = std::sin (lfoAutoWah) * 0.5f + 0.5f;
+                }
+                float centerNorm = manual + sensitivity * envAutoWah + (mode == 4 ? lfo * sensitivity : 0.0f);
+                if (mode == 1) centerNorm = manual - sensitivity * envAutoWah;
                 centerNorm = std::clamp (centerNorm, 0.0f, 1.0f);
                 const float center = 300.0f + centerNorm * 2200.0f;
                 const float q = mode == 2 ? 8.0f : 4.0f;
@@ -4107,9 +4159,9 @@ public:
             for (int i = 0; i < numSamples; ++i)
             {
                 const float in = (std::abs (left[i]) + std::abs (right[i])) * 0.5f * (0.5f + gain);
-                const float coeff = in > env[2] ? attack : release;
-                env[2] += coeff * (in - env[2]);
-                float centerNorm = env[2];
+                const float coeff = in > envEnvelopeFilter ? attack : release;
+                envEnvelopeFilter += coeff * (in - envEnvelopeFilter);
+                float centerNorm = envEnvelopeFilter;
                 if (sweep == 1) centerNorm = 1.0f - centerNorm;
                 const float center = std::clamp (base + centerNorm * amount, 80.0f, 8000.0f);
                 const float q = 0.7f + (peak / 11.0f) * 8.0f;
@@ -4164,12 +4216,12 @@ public:
             {
                 const float in = (std::abs (left[i]) + std::abs (right[i])) * 0.5f;
                 const float threshold = sensitivity * 0.5f;
-                if (in > threshold && in > env[3])
-                    env[3] += attackCoeff * (in - env[3]);
+                if (in > threshold && in > envAttackDecay)
+                    envAttackDecay += attackCoeff * (in - envAttackDecay);
                 else
-                    env[3] += decayCoeff * (0.0f - env[3]);
-                if (env[3] < 0.0f) env[3] = 0.0f;
-                const float shaped = std::pow (env[3], 1.0f + (1.0f - poly) * 2.0f);
+                    envAttackDecay += decayCoeff * (0.0f - envAttackDecay);
+                if (envAttackDecay < 0.0f) envAttackDecay = 0.0f;
+                const float shaped = std::pow (envAttackDecay, 1.0f + (1.0f - poly) * 2.0f);
                 const float wetL = left[i] * shaped * (0.5f + volume * 0.5f);
                 const float wetR = right[i] * shaped * (0.5f + volume * 0.5f);
                 const float hx = (left[i] + right[i]) * 0.5f * hxGain * hxVol;
@@ -4195,9 +4247,9 @@ public:
             {
                 const float xL = softClip (left[i] * (0.5f + gain * 2.0f), gain);
                 const float xR = softClip (right[i] * (0.5f + gain * 2.0f), gain);
-                state[4] += (0.05f + tone * 0.9f) * (xL - state[4]);
-                left[i] = (state[4] * 0.6f + xL * 0.4f) * (0.5f + level * 0.5f);
-                right[i] = (state[4] * 0.6f + xR * 0.4f) * (0.5f + level * 0.5f);
+                stateBluesDriver += (0.05f + tone * 0.9f) * (xL - stateBluesDriver);
+                left[i] = (stateBluesDriver * 0.6f + xL * 0.4f) * (0.5f + level * 0.5f);
+                right[i] = (stateBluesDriver * 0.6f + xR * 0.4f) * (0.5f + level * 0.5f);
             }
             return;
         }
@@ -4231,13 +4283,13 @@ public:
                 float xR = softClip (right[i] * (1.0f + drive * 4.0f), drive);
                 if (mode == 0)
                 {
-                    state[6] += (0.2f + tone * 0.7f) * (xL - state[6]);
-                    xL = state[6];
+                    stateOcd += (0.2f + tone * 0.7f) * (xL - stateOcd);
+                    xL = stateOcd;
                 }
                 else
                 {
-                    state[6] += (0.05f + (1.0f - tone) * 0.4f) * (xL - state[6]);
-                    xL = xL - state[6] * 0.5f;
+                    stateOcd += (0.05f + (1.0f - tone) * 0.4f) * (xL - stateOcd);
+                    xL = xL - stateOcd * 0.5f;
                 }
                 left[i] = xL * (0.5f + volume * 0.5f);
                 right[i] = xR * (0.5f + volume * 0.5f);
@@ -4255,9 +4307,9 @@ public:
             {
                 float xL = std::clamp (left[i] * (1.0f + distortion * 8.0f), -1.0f, 1.0f);
                 float xR = std::clamp (right[i] * (1.0f + distortion * 8.0f), -1.0f, 1.0f);
-                state[7] += (0.1f + tone * 0.8f) * (xL - state[7]);
-                left[i] = (xL * (1.0f - tone) + state[7] * tone) * (0.5f + level * 0.5f);
-                right[i] = (xR * (1.0f - tone) + state[7] * tone) * (0.5f + level * 0.5f);
+                stateClassicDistortion += (0.1f + tone * 0.8f) * (xL - stateClassicDistortion);
+                left[i] = (xL * (1.0f - tone) + stateClassicDistortion * tone) * (0.5f + level * 0.5f);
+                right[i] = (xR * (1.0f - tone) + stateClassicDistortion * tone) * (0.5f + level * 0.5f);
             }
             return;
         }
@@ -4275,9 +4327,9 @@ public:
             {
                 float xL = softClip (left[i] * (1.0f + gain * 5.0f), gain * 0.8f);
                 float xR = softClip (right[i] * (1.0f + gain * 5.0f), gain * 0.8f);
-                state[8] += (0.02f + tight * 0.3f) * (xL - state[8]);
-                xL -= state[8] * (1.0f - tight);
-                xR -= state[8] * (1.0f - tight);
+                stateAmpInABox += (0.02f + tight * 0.3f) * (xL - stateAmpInABox);
+                xL -= stateAmpInABox * (1.0f - tight);
+                xR -= stateAmpInABox * (1.0f - tight);
                 left[i] = xL * (0.7f + bass * 0.3f + treble * 0.3f + presence * 0.2f) * (0.5f + volume * 0.5f);
                 right[i] = xR * (0.7f + bass * 0.3f + treble * 0.3f + presence * 0.2f) * (0.5f + volume * 0.5f);
             }
@@ -4304,8 +4356,8 @@ public:
                     xL *= level / std::max (0.001f, gate * 0.3f);
                     xR *= level / std::max (0.001f, gate * 0.3f);
                 }
-                env[9] += (compression * 0.3f + 0.01f) * (std::abs (xL) - env[9]);
-                const float compGain = 1.0f / (1.0f + env[9] * compression * 2.0f);
+                envGatedFuzz += (compression * 0.3f + 0.01f) * (std::abs (xL) - envGatedFuzz);
+                const float compGain = 1.0f / (1.0f + envGatedFuzz * compression * 2.0f);
                 left[i] = xL * compGain * (0.5f + volume * 0.5f) * (0.8f + stability * 0.2f);
                 right[i] = xR * compGain * (0.5f + volume * 0.5f) * (0.8f + stability * 0.2f);
             }
@@ -4319,19 +4371,21 @@ public:
             const float depth = param (1) / 100.0f;
             const float level = param (2) / 100.0f;
             const int mode = (int) std::round (param (3) / 50.0f);
-            const float rate = 0.5f + speed * 9.5f;
+            const bool sync = param (4) > 50.0f;
+            const float syncNote = param (5);
+            const float rate = (0.5f + speed * 9.5f) * (sync ? (1.0f + (syncNote / 100.0f) * 2.0f) : 1.0f);
             const float wetMix = 0.3f + depth * 0.7f;
             const int bufSize = (int) buffersL[10].size();
             for (int i = 0; i < numSamples; ++i)
             {
-                lfoPhase[10] += (float) (2.0 * juce::MathConstants<double>::pi * rate / sampleRate);
-                if (lfoPhase[10] > (float) (2.0 * juce::MathConstants<double>::pi)) lfoPhase[10] -= (float) (2.0 * juce::MathConstants<double>::pi);
-                const float lfo = std::sin (lfoPhase[10]);
+                lfoUniVibe += (float) (2.0 * juce::MathConstants<double>::pi * rate / sampleRate);
+                if (lfoUniVibe > (float) (2.0 * juce::MathConstants<double>::pi)) lfoUniVibe -= (float) (2.0 * juce::MathConstants<double>::pi);
+                const float lfo = std::sin (lfoUniVibe);
                 const float delayMs = 5.0f + depth * 20.0f + lfo * depth * 10.0f;
                 const float delaySamples = delayMs / 1000.0f * (float) sampleRate;
-                buffersL[10][(size_t) writePos[10]] = left[i];
-                buffersR[10][(size_t) writePos[10]] = right[i];
-                int readPos = writePos[10] - (int) delaySamples;
+                buffersL[10][(size_t) writePosUniVibe] = left[i];
+                buffersR[10][(size_t) writePosUniVibe] = right[i];
+                int readPos = writePosUniVibe - (int) delaySamples;
                 while (readPos < 0) readPos += bufSize;
                 const float wetL = buffersL[10][(size_t) readPos];
                 const float wetR = buffersR[10][(size_t) readPos];
@@ -4345,8 +4399,8 @@ public:
                     left[i] = left[i] * (1.0f - wetMix) + wetL * wetMix * (0.5f + level * 0.5f);
                     right[i] = right[i] * (1.0f - wetMix) + wetR * wetMix * (0.5f + level * 0.5f);
                 }
-                writePos[10]++;
-                if (writePos[10] >= bufSize) writePos[10] = 0;
+                writePosUniVibe++;
+                if (writePosUniVibe >= bufSize) writePosUniVibe = 0;
             }
             return;
         }
@@ -4354,31 +4408,32 @@ public:
         // 11 Dimension Chorus
         if (variant == 11)
         {
+            const int mode = (int) std::round (param (0) / 25.0f);
             const bool b1 = param (1) > 50.0f;
             const bool b2 = param (2) > 50.0f;
             const bool b3 = param (3) > 50.0f;
             const bool b4 = param (4) > 50.0f;
             const float intensity = (float) ((b1?1:0)+(b2?1:0)+(b3?1:0)+(b4?1:0)) / 4.0f;
-            const float rate = 0.8f;
+            const float rate = 0.5f + (float) mode * 0.3f;
             const int bufSize = (int) buffersL[11].size();
             for (int i = 0; i < numSamples; ++i)
             {
-                lfoPhase[11] += (float) (2.0 * juce::MathConstants<double>::pi * rate / sampleRate);
-                if (lfoPhase[11] > (float) (2.0 * juce::MathConstants<double>::pi)) lfoPhase[11] -= (float) (2.0 * juce::MathConstants<double>::pi);
-                const float lfo = std::sin (lfoPhase[11]);
+                lfoDimensionChorus += (float) (2.0 * juce::MathConstants<double>::pi * rate / sampleRate);
+                if (lfoDimensionChorus > (float) (2.0 * juce::MathConstants<double>::pi)) lfoDimensionChorus -= (float) (2.0 * juce::MathConstants<double>::pi);
+                const float lfo = std::sin (lfoDimensionChorus);
                 const float delayMs = 8.0f + intensity * 12.0f + lfo * 4.0f;
                 const float delaySamples = delayMs / 1000.0f * (float) sampleRate;
-                buffersL[11][(size_t) writePos[11]] = left[i];
-                buffersR[11][(size_t) writePos[11]] = right[i];
-                int readPos = writePos[11] - (int) delaySamples;
+                buffersL[11][(size_t) writePosDimensionChorus] = left[i];
+                buffersR[11][(size_t) writePosDimensionChorus] = right[i];
+                int readPos = writePosDimensionChorus - (int) delaySamples;
                 while (readPos < 0) readPos += bufSize;
                 const float wetL = buffersL[11][(size_t) readPos];
                 const float wetR = buffersR[11][(size_t) readPos];
                 const float mix = 0.3f + intensity * 0.5f;
                 left[i] = left[i] * (1.0f - mix) + wetL * mix;
                 right[i] = right[i] * (1.0f - mix) + wetR * mix;
-                writePos[11]++;
-                if (writePos[11] >= bufSize) writePos[11] = 0;
+                writePosDimensionChorus++;
+                if (writePosDimensionChorus >= bufSize) writePosDimensionChorus = 0;
             }
             return;
         }
@@ -4391,27 +4446,32 @@ public:
             const float drive = param (2) / 100.0f;
             const float level = param (3) / 100.0f;
             const int mode = (int) std::round (param (4) / 33.3f);
+            const float riseFall = param (5) / 100.0f;
+            const int func = (int) std::round (param (6) / 50.0f);
+            const float balance = param (7) / 100.0f;
             const float targetRate = mode == 0 ? (0.5f + slow * 2.0f) : (4.0f + fast * 8.0f);
-            state[12] += 0.005f * (targetRate - state[12]);
+            const float accel = 0.001f + riseFall * 0.02f;
+            stateRotary += accel * (targetRate - stateRotary);
             const int bufSize = (int) buffersL[12].size();
             for (int i = 0; i < numSamples; ++i)
             {
-                lfoPhase[12] += (float) (2.0 * juce::MathConstants<double>::pi * state[12] / sampleRate);
-                if (lfoPhase[12] > (float) (2.0 * juce::MathConstants<double>::pi)) lfoPhase[12] -= (float) (2.0 * juce::MathConstants<double>::pi);
-                const float lfo = std::sin (lfoPhase[12]);
-                const float gainMod = 0.7f + drive * 0.3f * lfo;
+                lfoRotary += (float) (2.0 * juce::MathConstants<double>::pi * stateRotary / sampleRate);
+                if (lfoRotary > (float) (2.0 * juce::MathConstants<double>::pi)) lfoRotary -= (float) (2.0 * juce::MathConstants<double>::pi);
+                const float lfo = std::sin (lfoRotary);
+                const float modSource = func == 0 ? drive : balance;
+                const float gainMod = 0.7f + modSource * 0.3f * lfo;
                 const float delayMs = 2.0f + 8.0f * (0.5f + 0.5f * lfo);
                 const float delaySamples = delayMs / 1000.0f * (float) sampleRate;
-                buffersL[12][(size_t) writePos[12]] = left[i] * (0.8f + drive * 0.5f);
-                buffersR[12][(size_t) writePos[12]] = right[i] * (0.8f + drive * 0.5f);
-                int readPos = writePos[12] - (int) delaySamples;
+                buffersL[12][(size_t) writePosRotary] = left[i] * (0.8f + drive * 0.5f);
+                buffersR[12][(size_t) writePosRotary] = right[i] * (0.8f + drive * 0.5f);
+                int readPos = writePosRotary - (int) delaySamples;
                 while (readPos < 0) readPos += bufSize;
                 const float wetL = buffersL[12][(size_t) readPos];
                 const float wetR = buffersR[12][(size_t) readPos];
                 left[i] = (left[i] * 0.4f + wetL * 0.6f) * gainMod * (0.5f + level * 0.5f);
                 right[i] = (right[i] * 0.4f + wetR * 0.6f) * gainMod * (0.5f + level * 0.5f);
-                writePos[12]++;
-                if (writePos[12] >= bufSize) writePos[12] = 0;
+                writePosRotary++;
+                if (writePosRotary >= bufSize) writePosRotary = 0;
             }
             return;
         }
@@ -4419,14 +4479,15 @@ public:
         // 13 Harmonic Tremolo
         if (variant == 13)
         {
+            const bool sync = param (0) > 50.0f;
             const float speed = param (1) / 100.0f;
             const float intensity = param (2) / 100.0f;
-            const float rate = 1.0f + speed * 9.0f;
+            const float rate = (1.0f + speed * 9.0f) * (sync ? 1.5f : 1.0f);
             for (int i = 0; i < numSamples; ++i)
             {
-                lfoPhase[13] += (float) (2.0 * juce::MathConstants<double>::pi * rate / sampleRate);
-                if (lfoPhase[13] > (float) (2.0 * juce::MathConstants<double>::pi)) lfoPhase[13] -= (float) (2.0 * juce::MathConstants<double>::pi);
-                const float lfo = (std::sin (lfoPhase[13]) + 1.0f) * 0.5f;
+                lfoHarmonicTremolo += (float) (2.0 * juce::MathConstants<double>::pi * rate / sampleRate);
+                if (lfoHarmonicTremolo > (float) (2.0 * juce::MathConstants<double>::pi)) lfoHarmonicTremolo -= (float) (2.0 * juce::MathConstants<double>::pi);
+                const float lfo = (std::sin (lfoHarmonicTremolo) + 1.0f) * 0.5f;
                 const float gainMod = 1.0f - intensity * lfo;
                 left[i] *= gainMod;
                 right[i] *= gainMod;
@@ -4438,13 +4499,14 @@ public:
         if (variant == 14)
         {
             const int semis = (int) std::round (param (0) / 100.0f * 7.0f);
+            const bool momentary = param (1) > 50.0f;
             const float ratio = std::pow (2.0f, -(float) semis / 12.0f);
             const int bufSize = (int) buffersL[14].size();
             for (int i = 0; i < numSamples; ++i)
             {
-                buffersL[14][(size_t) writePos[14]] = left[i];
-                buffersR[14][(size_t) writePos[14]] = right[i];
-                float readPos = (float) writePos[14] - (1.0f / std::max (0.25f, ratio));
+                buffersL[14][(size_t) writePosDropTuning] = left[i];
+                buffersR[14][(size_t) writePosDropTuning] = right[i];
+                float readPos = (float) writePosDropTuning - (1.0f / std::max (0.25f, ratio));
                 while (readPos < 0.0f) readPos += (float) bufSize;
                 int i0 = (int) readPos;
                 int i1 = i0 + 1;
@@ -4454,11 +4516,12 @@ public:
                 const float wetR = buffersR[14][(size_t) i0] * (1.0f - frac) + buffersR[14][(size_t) i1] * frac;
                 if (semis != 0)
                 {
-                    left[i] = wetL;
-                    right[i] = wetR;
+                    const float momentaryGain = momentary ? 0.7f : 1.0f;
+                    left[i] = wetL * momentaryGain;
+                    right[i] = wetR * momentaryGain;
                 }
-                writePos[14]++;
-                if (writePos[14] >= bufSize) writePos[14] = 0;
+                writePosDropTuning++;
+                if (writePosDropTuning >= bufSize) writePosDropTuning = 0;
             }
             return;
         }
@@ -4497,14 +4560,23 @@ public:
             const float mix = param (0) / 100.0f;
             const float time = param (1);
             const float feedback = param (2) / 100.0f;
-            const int delaySamples = (int) (std::clamp (time, 20.0f, 4000.0f) * (float) sampleRate / 1000.0f);
+            const bool sync = param (3) > 50.0f;
+            const float syncNote = param (4);
+            const float hp = param (5);
+            const float lp = param (6);
+            const bool trails = param (7) > 50.0f;
+            const float timeScale = sync ? (0.5f + syncNote / 100.0f) : 1.0f;
+            const float adjustedTime = std::clamp (time * timeScale, 20.0f, 4000.0f);
+            const int delaySamples = (int) (adjustedTime * (float) sampleRate / 1000.0f);
             const int chunk = std::max (64, delaySamples);
+            const float fb = feedback * (trails ? 1.0f : 0.5f);
+            const float toneGain = 0.5f + (hp + lp) / 200.0f;
             const int bufSize = (int) buffersL[16].size();
             for (int i = 0; i < numSamples; ++i)
             {
-                buffersL[16][(size_t) writePos[16]] = left[i];
-                buffersR[16][(size_t) writePos[16]] = right[i];
-                int readPos = writePos[16] - chunk;
+                buffersL[16][(size_t) writePosReverseDelay] = left[i];
+                buffersR[16][(size_t) writePosReverseDelay] = right[i];
+                int readPos = writePosReverseDelay - chunk;
                 while (readPos < 0) readPos += bufSize;
                 float wetL = 0.0f, wetR = 0.0f;
                 for (int j = 0; j < chunk && j < bufSize; ++j)
@@ -4516,11 +4588,11 @@ public:
                 }
                 wetL /= (float) chunk;
                 wetR /= (float) chunk;
-                state[16] = state[16] * feedback + wetL * (1.0f - feedback);
-                left[i] = left[i] * (1.0f - mix) + state[16] * mix;
-                right[i] = right[i] * (1.0f - mix) + wetR * mix;
-                writePos[16]++;
-                if (writePos[16] >= bufSize) writePos[16] = 0;
+                stateReverseDelay = stateReverseDelay * fb + wetL * (1.0f - fb);
+                left[i] = left[i] * (1.0f - mix) + stateReverseDelay * mix * toneGain;
+                right[i] = right[i] * (1.0f - mix) + wetR * mix * toneGain;
+                writePosReverseDelay++;
+                if (writePosReverseDelay >= bufSize) writePosReverseDelay = 0;
             }
             return;
         }
@@ -4532,32 +4604,43 @@ public:
             const float delayPitch = param (1);
             const float feedback = param (2) / 100.0f;
             const float chop = param (3) / 100.0f;
+            const int mode = (int) std::round (param (5) / 12.5f);
+            const bool tapSync = param (6) > 50.0f;
             const float paramv = param (4) / 100.0f;
             const bool freeze = param (7) > 50.0f;
+            const float pitchScale = tapSync ? 1.5f : 1.0f;
+            const float modeScale = 1.0f - (float) mode / 100.0f * 0.5f;
             const int bufSize = (int) buffersL[17].size();
-            const int grainSize = std::max (8, (int) (chop * 200.0f + 8.0f));
             for (int i = 0; i < numSamples; ++i)
             {
                 if (!freeze)
                 {
-                    buffersL[17][(size_t) writePos[17]] = left[i] + state[17] * feedback;
-                    buffersR[17][(size_t) writePos[17]] = right[i] + state[17] * feedback;
+                    buffersL[17][(size_t) writePosGranularDelay] = left[i] + stateGranularDelay * feedback * modeScale;
+                    buffersR[17][(size_t) writePosGranularDelay] = right[i] + stateGranularDelay * feedback * modeScale;
                 }
-                grainPhase[17] += 1.0f / (float) grainSize;
-                if (grainPhase[17] >= 1.0f) grainPhase[17] -= 1.0f;
-                int readPos = writePos[17] - (int) (delayPitch * 20.0f + 10.0f);
+                int readPos = writePosGranularDelay - (int) (delayPitch * pitchScale * 20.0f + 10.0f);
                 while (readPos < 0) readPos += bufSize;
-                const float wetL = buffersL[17][(size_t) readPos];
-                const float wetR = buffersR[17][(size_t) readPos];
-                state[17] = wetL * 0.5f + state[17] * 0.5f;
+                const int grainSize = std::clamp ((int) std::round (1.0f + chop * 127.0f), 1, bufSize);
+                float wetL = 0.0f;
+                float wetR = 0.0f;
+                for (int g = 0; g < grainSize; ++g)
+                {
+                    int rp = readPos - g;
+                    while (rp < 0) rp += bufSize;
+                    wetL += buffersL[17][(size_t) rp];
+                    wetR += buffersR[17][(size_t) rp];
+                }
+                wetL /= (float) grainSize;
+                wetR /= (float) grainSize;
+                stateGranularDelay = wetL * 0.5f + stateGranularDelay * 0.5f;
                 const float outL = left[i] * (1.0f - blend) + (wetL * blend) * (0.5f + paramv * 0.5f);
                 const float outR = right[i] * (1.0f - blend) + (wetR * blend) * (0.5f + paramv * 0.5f);
                 left[i] = outL;
                 right[i] = outR;
                 if (!freeze)
                 {
-                    writePos[17]++;
-                    if (writePos[17] >= bufSize) writePos[17] = 0;
+                    writePosGranularDelay++;
+                    if (writePosGranularDelay >= bufSize) writePosGranularDelay = 0;
                 }
             }
             return;
@@ -4604,8 +4687,8 @@ public:
             const float level = param (5) / 100.0f;
             const float preDelay = param (6);
             const float mod = param (7) / 100.0f;
-            state[19] += (attack * 0.1f + 0.01f) * (((std::abs (left[0]) + std::abs (right[0])) * 0.5f) - state[19]);
-            const float swell = std::clamp (state[19] * (1.0f - attack), 0.0f, 1.0f);
+            stateAmbientSwell += (attack * 0.1f + 0.01f) * (((std::abs (left[0]) + std::abs (right[0])) * 0.5f) - stateAmbientSwell);
+            const float swell = std::clamp (stateAmbientSwell * (1.0f - attack), 0.0f, 1.0f);
             const float mix = blend * (0.3f + swell * 0.7f) * level;
             doReverb (mix, 0.4f + size * 0.5f, 1.0f - tone);
             (void) decay; (void) preDelay; (void) mod;
@@ -4616,13 +4699,19 @@ public:
         if (variant == 20)
         {
             const float mix = param (0) / 100.0f;
+            const float preDelay = param (1);
             const float size = param (2) / 100.0f;
+            const float highDamp = param (3) / 100.0f;
             const float tone = param (4) / 100.0f;
+            const float modulation = param (5) / 100.0f;
             const float ducking = param (6) / 100.0f;
             const bool freeze = param (7) > 50.0f;
+            const float feedback = param (8) / 100.0f;
             const float level = param (9) / 100.0f;
             const float duckGain = 1.0f - ducking * 0.5f * ((std::abs (left[0]) + std::abs (right[0])) * 0.5f);
-            doReverb (mix * level * duckGain, 0.3f + size * 0.6f, 1.0f - tone);
+            const float damping = 1.0f - (tone + (1.0f - highDamp)) * 0.5f;
+            doReverb (mix * level * duckGain * (1.0f + feedback * 0.2f) * (0.8f + preDelay / 500.0f),
+                      0.3f + size * 0.6f + modulation * 0.1f, damping);
             if (freeze)
             {
                 for (int i = 0; i < numSamples; ++i) { left[i] *= 0.1f; right[i] *= 0.1f; }
@@ -4635,30 +4724,30 @@ public:
         {
             const bool freezeMode = param (0) > 50.0f;
             const float level = param (1) / 100.0f;
-            const int bufSize = (int) freezeBufferL[21].size();
-            if (freezeMode && !freezeActive[21])
+            const int bufSize = (int) freezeBufferL.size();
+            if (freezeMode && !freezeActive)
             {
-                freezeActive[21] = true;
-                freezeWrite[21] = 0;
+                freezeActive = true;
+                freezeWrite = 0;
             }
-            if (!freezeMode) freezeActive[21] = false;
+            if (!freezeMode) freezeActive = false;
             for (int i = 0; i < numSamples; ++i)
             {
-                if (!freezeActive[21])
+                if (!freezeActive)
                 {
-                    freezeBufferL[21][(size_t) freezeWrite[21]] = left[i];
-                    freezeBufferR[21][(size_t) freezeWrite[21]] = right[i];
-                    freezeWrite[21]++;
-                    if (freezeWrite[21] >= bufSize) freezeWrite[21] = 0;
+                    freezeBufferL[(size_t) freezeWrite] = left[i];
+                    freezeBufferR[(size_t) freezeWrite] = right[i];
+                    freezeWrite++;
+                    if (freezeWrite >= bufSize) freezeWrite = 0;
                     left[i] = left[i] * (0.5f + level * 0.5f);
                     right[i] = right[i] * (0.5f + level * 0.5f);
                 }
                 else
                 {
-                    int rp = freezeWrite[21] - 1;
+                    int rp = freezeWrite - 1;
                     if (rp < 0) rp = bufSize - 1;
-                    left[i] = freezeBufferL[21][(size_t) rp] * (0.5f + level * 0.5f);
-                    right[i] = freezeBufferR[21][(size_t) rp] * (0.5f + level * 0.5f);
+                    left[i] = freezeBufferL[(size_t) rp] * (0.5f + level * 0.5f);
+                    right[i] = freezeBufferR[(size_t) rp] * (0.5f + level * 0.5f);
                 }
             }
             return;
@@ -4668,20 +4757,37 @@ public:
 private:
     static constexpr int variantCount = 22;
     double sampleRate = 48000.0;
-    int maxBlock = 256;
-    std::array<juce::dsp::IIR::Filter<float>, variantCount> filterL {};
-    std::array<juce::dsp::IIR::Filter<float>, variantCount> filterR {};
-    std::array<float, variantCount> state {};
-    std::array<float, variantCount> env {};
-    std::array<float, variantCount> lfoPhase {};
-    std::array<int, variantCount> writePos {};
-    std::array<float, variantCount> grainPhase {};
+    std::array<juce::dsp::IIR::Filter<float>, 3> filterL {};
+    std::array<juce::dsp::IIR::Filter<float>, 3> filterR {};
+    float stateBluesDriver = 0.0f;
+    float stateOcd = 0.0f;
+    float stateClassicDistortion = 0.0f;
+    float stateAmpInABox = 0.0f;
+    float stateRotary = 0.0f;
+    float stateReverseDelay = 0.0f;
+    float stateGranularDelay = 0.0f;
+    float stateAmbientSwell = 0.0f;
+    float envAutoWah = 0.0f;
+    float envEnvelopeFilter = 0.0f;
+    float envAttackDecay = 0.0f;
+    float envGatedFuzz = 0.0f;
+    float lfoAutoWah = 0.0f;
+    float lfoUniVibe = 0.0f;
+    float lfoDimensionChorus = 0.0f;
+    float lfoRotary = 0.0f;
+    float lfoHarmonicTremolo = 0.0f;
+    int writePosUniVibe = 0;
+    int writePosDimensionChorus = 0;
+    int writePosRotary = 0;
+    int writePosDropTuning = 0;
+    int writePosReverseDelay = 0;
+    int writePosGranularDelay = 0;
     std::array<std::vector<float>, variantCount> buffersL {};
     std::array<std::vector<float>, variantCount> buffersR {};
-    std::array<std::vector<float>, variantCount> freezeBufferL {};
-    std::array<std::vector<float>, variantCount> freezeBufferR {};
-    std::array<int, variantCount> freezeWrite {};
-    std::array<bool, variantCount> freezeActive {};
+    std::vector<float> freezeBufferL {};
+    std::vector<float> freezeBufferR {};
+    int freezeWrite = 0;
+    bool freezeActive = false;
     juce::Reverb reverb;
 };
 
