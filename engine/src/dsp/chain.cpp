@@ -38,6 +38,19 @@ namespace
         return std::pow (10.0f, decibels / 20.0f);
     }
 
+    /* Gentle output ceiling for drive pedals. Signals below the knee pass
+     * untouched; extreme peaks roll into a soft limit below full scale. */
+    inline float limitDriveOutput (float sample)
+    {
+        constexpr float knee = 0.80f;
+        constexpr float headroom = 0.18f;
+        const float magnitude = std::abs (sample);
+        if (magnitude <= knee)
+            return sample;
+        const float limited = knee + headroom * std::tanh ((magnitude - knee) / headroom);
+        return std::copysign (limited, sample);
+    }
+
     /* Convert the gate gain cell to a stable 0..80 dB reading, once per block. */
     inline float gainReductionDecibels (float linearGain)
     {
@@ -1139,6 +1152,7 @@ namespace
             if (oversampling != nullptr)
                 oversampling->reset();
             lowState = 0.0f;
+            midState = 0.0f;
             toneState = 0.0f;
         }
 
@@ -1151,25 +1165,33 @@ namespace
             const int count = (int) upsampled.getNumSamples();
             const double rate = sampleRate * 2.0;
 
-            const float preGain = 2.20f + std::clamp (gainValue, 0.0f, 100.0f) * 0.100f;
+            // TS808: the feedback loop rolls off lows near 120 Hz, the diode
+            // feedback stage clips softly and asymmetrically, and the 720 Hz
+            // mid region is pushed forward. The Tone control is a low-pass
+            // filter that opens from roughly 650 Hz to 7 kHz.
+            const float preGain = 1.60f + std::clamp (gainValue, 0.0f, 100.0f) * 0.260f;
             const float midPush = std::clamp (midPushValue, 0.0f, 100.0f) / 100.0f;
-            const float midGain = 0.55f + midPush * 1.05f;
-            const float bassKeep = 0.65f - midPush * 0.45f;
-            const float preAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 320.0 / rate));
-            const float toneCutoff = 1000.0f + std::clamp (toneValue, 0.0f, 100.0f) * 80.0f;
+            const float midGain = 0.65f + midPush * 1.05f;
+            const float bassKeep = 0.55f - midPush * 0.40f;
+            const float preAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 120.0 / rate));
+            const float midAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 900.0 / rate));
+            const float toneCutoff = 650.0f + std::clamp (toneValue, 0.0f, 100.0f) * 67.0f;
             const float toneAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * toneCutoff / rate));
-            const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 50.0f * 0.80f;
+            const float outputGain = 0.08f * std::pow (10.0f, std::clamp (levelValue, 0.0f, 100.0f) / 100.0f * 0.90f);
 
             for (int i = 0; i < count; ++i)
             {
                 const float input = samples[i];
                 lowState += preAlpha * (input - lowState);
-                const float preEmphasised = ((input - lowState) * midGain + lowState * bassKeep) * preGain;
+                midState += midAlpha * (input - midState);
+                const float midBand = midState - lowState;
+                const float preEmphasised = ((input - lowState) * midGain + lowState * bassKeep
+                                             + midBand * midPush * 1.15f) * preGain;
                 const float clipped = preEmphasised >= 0.0f
-                    ? std::tanh (preEmphasised * 1.10f)
-                    : std::tanh (preEmphasised * 0.85f) * 1.05f;
+                    ? std::tanh (preEmphasised * 1.20f)
+                    : std::tanh (preEmphasised * 0.90f) * 1.06f;
                 toneState += toneAlpha * (clipped - toneState);
-                samples[i] = toneState * outputGain;
+                samples[i] = limitDriveOutput (toneState * outputGain);
             }
 
             oversampling->processSamplesDown (block);
@@ -1179,6 +1201,7 @@ namespace
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
         double sampleRate = 48000.0;
         float lowState = 0.0f;
+        float midState = 0.0f;
         float toneState = 0.0f;
     };
 
@@ -1211,13 +1234,13 @@ namespace
             const int count = (int) up.getNumSamples();
             const double rate = sampleRate * 2.0;
 
-            const float gain = 1.0f + std::clamp (gainValue, 0.0f, 100.0f) * 0.115f;
-            const float trebleGain = 0.30f + std::clamp (trebleValue, 0.0f, 100.0f) / 100.0f * 1.70f;
-            const float outGain = std::clamp (outputValue, 0.0f, 100.0f) / 50.0f * 0.72f;
+            const float gain = 1.0f + std::clamp (gainValue, 0.0f, 100.0f) * 0.300f;
+            const float trebleGain = 0.25f + std::clamp (trebleValue, 0.0f, 100.0f) / 100.0f * 2.00f;
+            const float outGain = 0.09f * std::pow (10.0f, std::clamp (outputValue, 0.0f, 100.0f) / 100.0f * 1.20f);
             const float blend = std::clamp (cleanBlendValue, 0.0f, 100.0f) / 100.0f;
             const float headroom = std::clamp (headroomValue, 0.0f, 100.0f) / 100.0f;
-            const float clipCeiling = 0.12f + headroom * 0.95f;
-            const float lowAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 900.0 / rate));
+            const float clipCeiling = 0.10f + headroom * 1.05f;
+            const float lowAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 1400.0 / rate));
 
             for (int i = 0; i < count; ++i)
             {
@@ -1226,7 +1249,7 @@ namespace
                 const float mixed = dry * (1.0f - blend) + clipped * blend;
                 lowState += lowAlpha * (mixed - lowState);
                 const float shaped = lowState + (mixed - lowState) * trebleGain;
-                s[i] = shaped * outGain;
+                s[i] = limitDriveOutput (shaped * outGain);
             }
             oversampling->processSamplesDown (block);
         }
@@ -1265,12 +1288,12 @@ namespace
             const int count = (int) up.getNumSamples();
             const double rate = sampleRate * 2.0;
 
-            const float drive = 1.0f + std::clamp (driveValue, 0.0f, 100.0f) * 0.14f;
-            const float cutoff = 1200.0f + std::clamp (toneValue, 0.0f, 100.0f) * 68.0f;
+            const float drive = 1.0f + std::clamp (driveValue, 0.0f, 100.0f) * 0.16f;
+            const float cutoff = 900.0f + std::clamp (toneValue, 0.0f, 100.0f) * 72.0f;
             const float toneAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * cutoff / rate));
-            const float presenceGain = 0.50f + std::clamp (presenceValue, 0.0f, 100.0f) / 100.0f;
+            const float presenceGain = 0.45f + std::clamp (presenceValue, 0.0f, 100.0f) / 100.0f * 1.10f;
             const float presenceAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 1800.0 / rate));
-            const float level = std::clamp (levelValue, 0.0f, 100.0f) / 50.0f * 0.65f;
+            const float level = 0.10f * std::pow (10.0f, std::clamp (levelValue, 0.0f, 100.0f) / 100.0f * 0.90f);
             const int mode = clippingValue < 33.33f ? 0 : (clippingValue < 66.67f ? 1 : 2);
 
             for (int i = 0; i < count; ++i)
@@ -1280,14 +1303,14 @@ namespace
                 if (mode == 0)
                     y = x / (1.0f + std::abs (x));
                 else if (mode == 1)
-                    y = std::tanh (x * 1.2f);
+                    y = std::tanh (x * 1.15f);
                 else
-                    y = x >= 0.0f ? std::tanh (x * 1.5f) : std::tanh (x * 0.9f) * 0.9f;
+                    y = x >= 0.0f ? std::tanh (x * 1.65f) : std::tanh (x * 0.95f) * 0.92f;
 
                 presenceState += presenceAlpha * (y - presenceState);
                 y = presenceState + (y - presenceState) * presenceGain;
                 toneState += toneAlpha * (y - toneState);
-                s[i] = toneState * level;
+                s[i] = limitDriveOutput (toneState * level);
             }
             oversampling->processSamplesDown (block);
         }
@@ -1326,23 +1349,23 @@ namespace
             const int count = (int) up.getNumSamples();
             const double rate = sampleRate * 2.0;
 
-            const float dist = 1.0f + std::clamp (distortionValue, 0.0f, 100.0f) * 0.15f;
+            const float dist = 1.0f + std::clamp (distortionValue, 0.0f, 100.0f) * 0.45f;
             const float filter = std::clamp (filterValue, 0.0f, 100.0f) / 100.0f;
-            const float filterCutoff = 8000.0f * std::pow (0.07f, filter);
+            const float filterCutoff = 9000.0f * std::pow (0.055f, filter);
             const float filterAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * filterCutoff / rate));
-            const float vol = std::clamp (volumeValue, 0.0f, 100.0f) / 50.0f * 0.65f;
+            const float vol = 0.09f * std::pow (10.0f, std::clamp (volumeValue, 0.0f, 100.0f) / 100.0f * 0.90f);
 
             for (int i = 0; i < count; ++i)
             {
                 float x = s[i] * dist;
                 if (clippingValue < 33.33f)
-                    x = 0.45f * std::tanh (x / 0.45f);
+                    x = 0.55f * std::tanh (x / 0.55f);
                 else if (clippingValue < 66.67f)
-                    x = 0.70f * std::tanh (x / 0.70f) + 0.08f * std::tanh (x * 0.5f);
+                    x = 0.70f * std::tanh (x / 0.70f) + 0.09f * std::tanh (x * 0.45f);
                 else
-                    x = 1.15f * std::tanh (x / 1.15f);
+                    x = 1.25f * std::tanh (x / 1.25f);
                 toneState += filterAlpha * (x - toneState);
-                s[i] = toneState * vol;
+                s[i] = limitDriveOutput (toneState * vol);
             }
             oversampling->processSamplesDown (block);
         }
@@ -1370,6 +1393,7 @@ namespace
         {
             if (oversampling) oversampling->reset();
             toneState = 0.0f;
+            dcState = 0.0f;
         }
         void process (float* data, int numSamples, float fuzzValue, float toneValue, float volumeValue, float biasValue, float cleanupValue)
         {
@@ -1380,20 +1404,26 @@ namespace
             const int count = (int) up.getNumSamples();
             const double rate = sampleRate * 2.0;
 
-            const float fuzz = 1.0f + std::clamp (fuzzValue, 0.0f, 100.0f) * 0.28f;
-            const float cutoff = 600.0f + std::clamp (toneValue, 0.0f, 100.0f) * 80.0f;
+            const float fuzz = 0.80f + std::clamp (fuzzValue, 0.0f, 100.0f) * 0.34f;
+            const float cutoff = 800.0f + std::clamp (toneValue, 0.0f, 100.0f) * 75.0f;
             const float toneAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * cutoff / rate));
-            const float vol = std::clamp (volumeValue, 0.0f, 100.0f) / 50.0f * 0.62f;
-            const float cleanup = 1.0f - std::clamp (cleanupValue, 0.0f, 100.0f) / 100.0f * 0.72f;
-            const float bias = (std::clamp (biasValue, 0.0f, 100.0f) / 100.0f - 0.5f) * 1.10f;
-            const float biasBaseline = std::tanh (bias);
+            const float vol = 0.055f * std::pow (10.0f, std::clamp (volumeValue, 0.0f, 100.0f) / 100.0f * 0.90f);
+            const float cleanup = 1.0f - std::clamp (cleanupValue, 0.0f, 100.0f) / 100.0f * 0.80f;
+            const float bias = (std::clamp (biasValue, 0.0f, 100.0f) / 100.0f - 0.5f) * 1.20f;
+            const float dcAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 25.0 / rate));
 
             for (int i = 0; i < count; ++i)
             {
                 const float driven = s[i] * fuzz * cleanup;
-                const float y = std::tanh (driven + bias) - biasBaseline;
+                // Two-transistor feedback clip: the first stage sets the bias
+                // and asymmetry, the second adds gain and sustain. The 25 Hz
+                // output coupling removes the bias DC shift.
+                const float first = std::tanh (driven + bias);
+                const float second = std::tanh (first * (1.15f + fuzz * 0.06f) - bias * 0.20f);
+                dcState += dcAlpha * (second - dcState);
+                const float y = second - dcState;
                 toneState += toneAlpha * (y - toneState);
-                s[i] = toneState * vol;
+                s[i] = limitDriveOutput (toneState * vol);
             }
             oversampling->processSamplesDown (block);
         }
@@ -1401,6 +1431,7 @@ namespace
         std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
         double sampleRate = 48000.0;
         float toneState = 0.0f;
+        float dcState = 0.0f;
     };
 
     //==============================================================================
@@ -1436,27 +1467,29 @@ namespace
             const float sustain = std::clamp (sustainValue, 0.0f, 100.0f) / 100.0f;
             const float comp = std::clamp (compressionValue, 0.0f, 100.0f) / 100.0f;
             const float texture = std::clamp (textureValue, 0.0f, 100.0f) / 100.0f;
-            const float firstGain = (1.0f + sustain * 16.0f) * (0.65f + comp * 0.90f);
-            const float secondGain = (1.0f + sustain * 10.0f) * (0.65f + comp * 0.90f);
+            const float firstGain = (1.0f + sustain * 15.0f) * (0.80f + comp * 0.55f);
+            const float secondGain = (1.0f + sustain * 9.0f) * (0.80f + comp * 0.55f);
             const float lowAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 400.0 / rate));
             const float highAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 1400.0 / rate));
             const float tone = std::clamp (toneValue, 0.0f, 100.0f) / 100.0f;
-            const float bassGain = 1.0f - tone * 0.85f;
-            const float trebleGain = 0.15f + tone * 1.00f;
-            const float level = std::clamp (levelValue, 0.0f, 100.0f) / 50.0f * 0.50f;
+            // Big Muff tone stack: a low-pass and high-pass mix with a mid
+            // scoop between them.
+            const float bassGain = 0.08f + (1.0f - tone) * 1.20f;
+            const float trebleGain = 0.08f + tone * 1.35f;
+            const float level = 0.06f * std::pow (10.0f, std::clamp (levelValue, 0.0f, 100.0f) / 100.0f * 0.90f);
 
             for (int i = 0; i < count; ++i)
             {
                 float y = std::tanh (s[i] * firstGain);
-                const float hard = std::clamp (y * (1.5f + texture * 2.0f), -1.0f, 1.0f);
-                y = y * (1.0f - texture * 0.6f) + hard * (texture * 0.6f);
+                const float hard = std::clamp (y * (2.0f + texture * 4.0f), -1.0f, 1.0f);
+                y = y * (1.0f - texture * 0.75f) + hard * (texture * 0.75f);
                 y = std::tanh (y * secondGain);
 
                 lowState += lowAlpha * (y - lowState);
                 highState += highAlpha * (y - highState);
                 const float bass = lowState;
                 const float treble = y - highState;
-                s[i] = (bass * bassGain + treble * trebleGain) * level;
+                s[i] = limitDriveOutput ((bass * bassGain + treble * trebleGain) * level);
             }
             oversampling->processSamplesDown (block);
         }
@@ -1496,12 +1529,12 @@ namespace
             const int count = (int) up.getNumSamples();
             const double rate = sampleRate * 2.0;
 
-            const float boostGain = decibelsToGain (std::clamp (boostValue, 0.0f, 100.0f) / 100.0f * 24.0f);
+            const float boostGain = decibelsToGain (std::clamp (boostValue, 0.0f, 100.0f) / 100.0f * 20.0f);
             const float bassGain = decibelsToGain ((std::clamp (bassValue, 0.0f, 100.0f) - 50.0f) / 50.0f * 15.0f);
             const float trebleGain = decibelsToGain ((std::clamp (trebleValue, 0.0f, 100.0f) - 50.0f) / 50.0f * 15.0f);
-            const float clipCeiling = 0.25f + std::clamp (headroomValue, 0.0f, 100.0f) / 100.0f * 1.25f;
-            const float outGain = decibelsToGain ((std::clamp (outputValue, 0.0f, 100.0f) - 50.0f) / 50.0f * 12.0f);
-            const float lowAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 150.0 / rate));
+            const float clipCeiling = 0.20f + std::clamp (headroomValue, 0.0f, 100.0f) / 100.0f * 1.80f;
+            const float outGain = decibelsToGain ((std::clamp (outputValue, 0.0f, 100.0f) - 50.0f) / 50.0f * 9.0f);
+            const float lowAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 100.0 / rate));
             const float highAlpha = (float) (1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 4000.0 / rate));
 
             for (int i = 0; i < count; ++i)
@@ -1512,7 +1545,7 @@ namespace
                 highState += highAlpha * (x - highState);
                 x = highState + (x - highState) * trebleGain;
                 x = clipCeiling * std::tanh (x / clipCeiling);
-                s[i] = x * outGain;
+                s[i] = limitDriveOutput (x * outGain);
             }
             oversampling->processSamplesDown (block);
         }
@@ -1571,16 +1604,18 @@ namespace
 
             const float bright = std::clamp (brightValue, 0.0f, 100.0f) * 0.01f;
             const float bassGain = dbGain (bassValue) * 1.05f;
-            const float midGain = dbGain (midValue) * 0.86f;
+            const float midGain = dbGain (midValue) * 0.82f;
             const float trebleGain = dbGain (trebleValue) * (1.0f + bright * 1.10f);
             const float presenceGain = dbGain (presenceValue) * (1.0f + bright * 0.90f);
-            const float inputGain = 0.65f + std::clamp (gainValue, 0.0f, 100.0f) * 0.045f;
+            // High-headroom tube stage: the Twin stays clean at low Gain and
+            // only reaches gentle compression high on the dial.
+            const float inputGain = 0.55f + std::clamp (gainValue, 0.0f, 100.0f) * 0.038f;
             const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 65.0f;
 
             for (int i = 0; i < count; ++i)
             {
                 const float x = samples[i] * inputGain;
-                const float driven = std::tanh (x * 0.90f) + 0.03f * std::tanh (x * 2.0f);
+                const float driven = std::tanh (x * 0.85f) + 0.025f * std::tanh (x * 2.0f);
                 low120 += a120 * (driven - low120);
                 mid750 += a750 * (driven - mid750);
                 high6000 += a6000 * (driven - high6000);
@@ -1642,21 +1677,23 @@ namespace
             const auto dbGain = [] (float value) { return decibelsToGain ((std::clamp (value, 0.0f, 100.0f) - 50.0f) * 0.24f); };
             const float bassGain = dbGain (bassValue) * 1.02f;
             const float midGain = dbGain (midValue) * 0.94f;
-            const float trebleGain = dbGain (trebleValue) * 1.05f;
-            const float presenceGain = dbGain (presenceValue);
+            const float trebleGain = dbGain (trebleValue) * 1.08f;
+            const float presenceGain = dbGain (presenceValue) * 1.04f;
             const float breakup = std::clamp (breakupValue, 0.0f, 100.0f) * 0.01f;
-            const float breakupDrive = 1.0f + breakup * 1.80f;
-            const float inputGain = 0.80f + std::clamp (gainValue, 0.0f, 100.0f) * 0.05f;
+            const float breakupDrive = 1.0f + breakup * 1.60f;
+            const float inputGain = 0.70f + std::clamp (gainValue, 0.0f, 100.0f) * 0.045f;
             const float sagAmount = std::clamp (sagValue, 0.0f, 100.0f) * 0.01f;
-            const float sagAttack = onePoleCoefficient (rate, 0.006);
-            const float sagRelease = onePoleCoefficient (rate, 0.180);
+            const float sagAttack = onePoleCoefficient (rate, 0.005);
+            const float sagRelease = onePoleCoefficient (rate, 0.150);
             const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 65.0f;
             for (int i = 0; i < count; ++i)
             {
                 const float x = samples[i] * inputGain * breakupDrive;
+                // EL84 asymmetrical clipping gives the Matchless its chime
+                // and softer edge on the negative half-wave.
                 const float clipped = x >= 0.0f
-                    ? std::tanh (x * 1.15f)
-                    : std::tanh (x * 0.80f) * 0.90f;
+                    ? std::tanh (x * 1.10f)
+                    : std::tanh (x * 0.78f) * 0.90f;
                 const float magnitude = std::abs (clipped);
                 const float sagCoefficient = magnitude > sagEnvelope ? sagAttack : sagRelease;
                 sagEnvelope += sagCoefficient * (magnitude - sagEnvelope);
@@ -1724,16 +1761,18 @@ namespace
             const float midGain = dbGain (midValue) * resonanceBoost * 1.06f;
             const float trebleGain = dbGain (trebleValue) * 1.04f;
             const float presenceGain = dbGain (presenceValue);
-            const float inputGain = 1.6f + std::clamp (gainValue, 0.0f, 100.0f) * 0.08f;
+            const float inputGain = 1.3f + std::clamp (gainValue, 0.0f, 100.0f) * 0.065f;
             const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 65.0f;
             for (int i = 0; i < count; ++i)
             {
                 tightState += tightAlpha * (samples[i] - tightState);
                 const float tighted = samples[i] - tightState;
                 const float x = tighted * inputGain;
+                // Top Boost stage: the bass cut feeds a mid-focused, asymmetric
+                // EL84 clip.
                 const float stage = x >= 0.0f
-                    ? std::tanh (x * 1.10f)
-                    : std::tanh (x * 0.72f) * 0.92f;
+                    ? std::tanh (x * 1.12f)
+                    : std::tanh (x * 0.74f) * 0.92f;
                 const float driven = std::tanh (stage * 1.25f + 0.04f * x);
                 low120 += a120 * (driven - low120);
                 mid750 += a750 * (driven - mid750);
@@ -1794,8 +1833,8 @@ namespace
             const float midGain = dbGain (midValue) * resonanceBoost * 0.92f;
             const float trebleGain = dbGain (trebleValue) * 1.04f;
             const float presenceGain = dbGain (presenceValue);
-            const float inputGain = 2.2f + std::clamp (gainValue, 0.0f, 100.0f) * 0.11f;
-            const float leadDrive = 1.0f + std::clamp (leadBoostValue, 0.0f, 100.0f) * 0.02f;
+            const float inputGain = 1.8f + std::clamp (gainValue, 0.0f, 100.0f) * 0.095f;
+            const float leadDrive = 1.0f + std::clamp (leadBoostValue, 0.0f, 100.0f) * 0.015f;
             const float leadBoostGain = decibelsToGain (std::clamp (leadBoostValue, 0.0f, 100.0f) * 0.12f);
             const float outputGain = std::clamp (levelValue, 0.0f, 100.0f) / 60.0f * leadBoostGain * 0.12f;
             for (int i = 0; i < count; ++i)
