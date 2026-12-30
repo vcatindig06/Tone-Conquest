@@ -174,6 +174,7 @@ const List<_FxFamily> _fxFamilies = [
   _FxFamily('Delay', Icons.av_timer_rounded),
   _FxFamily('Modulation', Icons.waves_rounded),
   _FxFamily('Pitch', Icons.swap_horiz_rounded),
+  _FxFamily('Custom', Icons.auto_awesome_rounded),
   _FxFamily('NAM', Icons.graphic_eq_rounded),
   _FxFamily('Utility', Icons.tune_rounded),
 ];
@@ -559,6 +560,45 @@ Map<String, GeneratedPedal>? _copyAiPedals(
   return Map<String, GeneratedPedal>.from(source);
 }
 
+_RigBlock _aiPedalBlock(_RigBlock block, GeneratedPedal pedal) {
+  if (block.family == 'Routing') return block;
+  return _RigBlock(
+    id: block.id,
+    name: pedal.name,
+    family: block.family,
+    icon: block.icon,
+    model: pedal.name,
+    nativeStage: block.nativeStage,
+    parameterIds: block.parameterIds,
+    labels: block.labels,
+    sourceId: block.sourceId,
+    aiPedal: pedal,
+  );
+}
+
+_RigBlock? _baseCatalogBlockById(String id) {
+  for (final family in _fxCatalog.values) {
+    for (final block in family) {
+      if (block.id == id) return block;
+    }
+  }
+  return null;
+}
+
+/// The FX catalog plus the Custom category with the user's AI pedals.
+Map<String, List<_RigBlock>> _fxCatalogWithAi(ToneController controller) {
+  final custom = <_RigBlock>[];
+  for (final pedal in controller.aiPedals.values) {
+    final base = _baseCatalogBlockById(pedal.blockId);
+    if (base == null) continue;
+    custom.add(_aiPedalBlock(base, pedal));
+  }
+  return {
+    ..._fxCatalog,
+    if (custom.isNotEmpty) 'Custom': custom,
+  };
+}
+
 class RigWorkspaceScreen extends StatefulWidget {
   const RigWorkspaceScreen({
     super.key,
@@ -701,19 +741,8 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
 
   _RigBlock _withAiPedal(_RigBlock block) {
     final pedal = widget.controller.aiPedalForBlock(block.id);
-    if (pedal == null || block.family == 'Routing') return block;
-    return _RigBlock(
-      id: block.id,
-      name: pedal.name,
-      family: block.family,
-      icon: block.icon,
-      model: pedal.name,
-      nativeStage: block.nativeStage,
-      parameterIds: block.parameterIds,
-      labels: block.labels,
-      sourceId: block.sourceId,
-      aiPedal: pedal,
-    );
+    if (pedal == null) return block;
+    return _aiPedalBlock(block, pedal);
   }
 
   void _applyPresetRigState() {
@@ -1468,7 +1497,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       context: context,
       builder: (_) => _FxChooserDialog(
         families: _fxFamilies,
-        catalog: _fxCatalog,
+        catalog: _fxCatalogWithAi(widget.controller),
         initialFamily: initialFamily ?? _selectedFamily,
         controller: widget.controller,
       ),
@@ -2787,20 +2816,24 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                               const SizedBox(height: ToneSpacing.tight),
                               Expanded(
                                 child: variants.isEmpty
-                                    ? const Center(
+                                    ? Center(
                                         child: Column(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Icon(Icons.search_off_rounded, color: _rigMuted, size: 24),
-                                            SizedBox(height: ToneSpacing.xs),
+                                            const Icon(Icons.search_off_rounded, color: _rigMuted, size: 24),
+                                            const SizedBox(height: ToneSpacing.xs),
                                             Text(
-                                              'No matching effects',
-                                              style: TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w700),
+                                              _family == 'Custom' && query.isEmpty
+                                                  ? 'No custom pedals yet'
+                                                  : 'No matching effects',
+                                              style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w700),
                                             ),
-                                            SizedBox(height: ToneSpacing.micro),
+                                            const SizedBox(height: ToneSpacing.micro),
                                             Text(
-                                              'Try another name or category.',
-                                              style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption),
+                                              _family == 'Custom' && query.isEmpty
+                                                  ? 'Create a pedal in AI Pedal Maker, then add it to the rig.'
+                                                  : 'Try another name or category.',
+                                              style: const TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption),
                                             ),
                                           ],
                                         ),
@@ -2858,13 +2891,19 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                             ),
                                             child: Row(
                                               children: [
-                                                blockArt(
-                                                  family: block.family,
-                                                  name: block.name,
-                                                  model: block.model,
-                                                  color: _routingColor(block),
-                                                  size: 19,
-                                                ),
+                                                if (block.aiPedal != null)
+                                                  CustomPedalArt(
+                                                    pedal: block.aiPedal!,
+                                                    size: 19,
+                                                  )
+                                                else
+                                                  blockArt(
+                                                    family: block.family,
+                                                    name: block.name,
+                                                    model: block.model,
+                                                    color: _routingColor(block),
+                                                    size: 19,
+                                                  ),
                                                 const SizedBox(width: ToneSpacing.inline),
                                                 Expanded(
                                                   child: Column(

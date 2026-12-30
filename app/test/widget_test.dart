@@ -4571,6 +4571,54 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     expect(find.byType(CustomPedalArt), findsWidgets);
   });
 
+  testWidgets('AI pedals appear in the FX catalog Custom category',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final controller = ToneController();
+    addTearDown(controller.dispose);
+    final pedal = AiPedalMaker.generate('warm analog fuzz with long sustain');
+    controller.registerAiPedal(pedal);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: rig.RigWorkspaceScreen(controller: controller)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add effect'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('fx-chooser-family-Custom')),
+      80,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('fx-chooser-families')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('fx-chooser-family-Custom')));
+    await tester.pumpAndSettle();
+    final item = find.byKey(
+      ValueKey('fx-chooser-item-${pedal.blockId}'),
+    );
+    expect(item, findsOneWidget);
+    expect(find.text(pedal.name), findsOneWidget);
+    expect(
+      find.descendant(of: item, matching: find.byType(CustomPedalArt)),
+      findsOneWidget,
+    );
+
+    await tester.tap(item);
+    await tester.pumpAndSettle();
+    expect(controller.chainLayout, contains(pedal.blockId));
+    expect(controller.aiPedalForBlock(pedal.blockId)?.name, pedal.name);
+  });
+
   test('AI pedal name and art survive presets, scenes, and app restart',
       () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
