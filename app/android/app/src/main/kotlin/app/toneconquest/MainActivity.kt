@@ -799,9 +799,12 @@ class MainActivity : FlutterActivity() {
         if (!preferences.contains(PREF_AUDIO_INPUT_DEVICE)) return
         val inputId = preferences.getInt(PREF_AUDIO_INPUT_DEVICE, -1)
         val outputId = preferences.getInt(PREF_AUDIO_OUTPUT_DEVICE, -1)
-        /* An old id may be gone. Ignore the failure and let the engine use the
-         * automatic USB-first selection instead. */
-        EngineNative.nativeSetAudioDevices(inputId, outputId)
+        if (EngineNative.nativeSetAudioDevices(inputId, outputId) == 0) return
+        /* One saved device may be gone. Keep the pin that still exists and let
+         * automatic USB-first selection cover the other direction. */
+        if (EngineNative.nativeSetAudioDevices(-1, outputId) == 0) return
+        if (EngineNative.nativeSetAudioDevices(inputId, -1) == 0) return
+        EngineNative.nativeSetAudioDevices(-1, -1)
     }
 
     private fun applySavedAudioBufferMode() {

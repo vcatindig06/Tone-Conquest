@@ -6,6 +6,7 @@
 
 #include "audio/buffer_mode.h"
 #include "audio/device_select.h"
+#include "dsp/input_select.h"
 
 #include <cstdio>
 #include <string>
@@ -213,6 +214,55 @@ int main()
                "empty buffer list has no choice");
         check (tc::chooseBufferSizeForMode ({ 64 }, tc::audioBufferModeSafe) == 64,
                "short buffer list is clamped");
+    }
+
+    //==========================================================================
+    /* Reopen rule: an engine with input follows both devices; an output-only
+     * engine ignores input changes. */
+    {
+        tc::AudioDeviceChoice choice;
+        choice.inputId = 30;
+        choice.outputId = 40;
+        check (! tc::audioSelectionChanged (choice, 30, 40, true),
+               "same selection with input does not reopen");
+        check (tc::audioSelectionChanged (choice, 10, 40, true),
+               "new USB input reopens the stream when input is on");
+        check (! tc::audioSelectionChanged (choice, 10, 40, false),
+               "output-only engine ignores an input change");
+        check (tc::audioSelectionChanged (choice, 30, 20, false),
+               "output change reopens an output-only engine");
+    }
+
+    //==========================================================================
+    /* Input channel memory time does not depend on the device buffer size.
+     * The same signal in 64-frame and 256-frame blocks must switch channels
+     * at the same point. */
+    {
+        tc::InputSelector small;
+        tc::InputSelector large;
+        small.reset();
+        large.reset();
+
+        std::vector<float> silent (256, 0.0f);
+        std::vector<float> guitar (256, 0.15f);
+        const float* secondInput[2] = { silent.data(), guitar.data() };
+        const float* firstInput[2] = { guitar.data(), silent.data() };
+
+        for (int block = 0; block < 32; ++block)
+            small.select (secondInput, 2, 64);
+        for (int block = 0; block < 8; ++block)
+            large.select (secondInput, 2, 256);
+
+        int choseSmall = -1;
+        int choseLarge = -1;
+
+        for (int block = 0; block < 32; ++block)
+            choseSmall = small.select (firstInput, 2, 64);
+        for (int block = 0; block < 8; ++block)
+            choseLarge = large.select (firstInput, 2, 256);
+
+        check (choseSmall == 0, "small-buffer selector follows the guitar");
+        check (choseLarge == 0, "large-buffer selector follows the guitar");
     }
 
     std::printf (failures == 0 ? "AUDIO DEVICE SELECT PASS\n" : "AUDIO DEVICE SELECT FAIL\n");

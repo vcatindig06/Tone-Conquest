@@ -159,6 +159,15 @@ namespace
         return hasInput;
     }
 
+    /* True when the engine was asked to open the input (tc_engine_start). It
+     * stays true after an output-only fallback, so a later device plug event
+     * tries the guitar input again. Guarded by stateLock(). */
+    bool& engineWantsInput()
+    {
+        static bool wantsInput = false;
+        return wantsInput;
+    }
+
     /* Slow-side workers: level meter and file load commands on one thread,
      * WAV recording on a dedicated lock-free disk thread. Defined after the
      * callback because their command handlers use the engine. */
@@ -210,6 +219,8 @@ namespace
             const bool muteOutput = tunerOutputMuted.load (std::memory_order_acquire)
                 && tuner.isEnabled();
             backingTrack.adoptPending();
+            const double deviceRate = callbackSampleRate.load (std::memory_order_relaxed) > 0.0
+                ? callbackSampleRate.load (std::memory_order_relaxed) : (double) TC_SAMPLE_RATE;
 
             for (int done = 0; done < numSamples;)
             {
@@ -219,10 +230,37 @@ namespace
                 float* left = outputChannelData[0] + done;
                 float* right = hasRightChannel ? outputChannelData[1] + done : rightScratch;
 
+                /* Keep a bad driver sample out of the chain. */
+                const float* chunkInput = nullptr;
+                if (source != nullptr)
+                {
+                    const float* raw = source + done;
+                    bool allFinite = true;
+                    for (int i = 0; i < chunk; ++i)
+                    {
+                        if (! std::isfinite (raw[i]))
+                        {
+                            allFinite = false;
+                            break;
+                        }
+                    }
+
+                    if (allFinite)
+                    {
+                        chunkInput = raw;
+                    }
+                    else
+                    {
+                        for (int i = 0; i < chunk; ++i)
+                            inputScratch[(size_t) i] = std::isfinite (raw[i]) ? raw[i] : 0.0f;
+                        chunkInput = inputScratch;
+                    }
+                }
+
                 if (useGrid.load (std::memory_order_acquire))
-                    grid.process (source != nullptr ? source + done : nullptr, left, right, chunk);
+                    grid.process (chunkInput, left, right, chunk);
                 else
-                    chain.process (source != nullptr ? source + done : nullptr, left, right, chunk);
+                    chain.process (chunkInput, left, right, chunk);
                 metronome.process(left, right, chunk, hasRightChannel);
                 backingTrack.process(left, right, chunk, hasRightChannel);
 
@@ -245,13 +283,22 @@ namespace
                         juce::FloatVectorOperations::clear(right, chunk);
                 }
 
-                /* Count output-side clipping and non-finite samples. */
+                /* Count output-side clipping and non-finite samples. Bad
+                 * samples become silence so the device never gets NaN. */
                 for (int i = 0; i < chunk; ++i)
                 {
-                    const float l = left[i];
-                    const float r = hasRightChannel ? right[i] : rightScratch[i];
-                    if (! std::isfinite (l) || ! std::isfinite (r))
+                    float& l = left[i];
+                    float& r = hasRightChannel ? right[i] : rightScratch[i];
+                    if (! std::isfinite (l))
+                    {
+                        l = 0.0f;
                         nonFiniteSampleCount.fetch_add (1, std::memory_order_relaxed);
+                    }
+                    if (! std::isfinite (r))
+                    {
+                        r = 0.0f;
+                        nonFiniteSampleCount.fetch_add (1, std::memory_order_relaxed);
+                    }
                     if (std::fabs (l) >= 0.99f || std::fabs (r) >= 0.99f)
                         outputClipCount.fetch_add (1, std::memory_order_relaxed);
                 }
@@ -259,8 +306,7 @@ namespace
                 /* Hand the processed block to the slow workers without waiting.
                  * The worker updates the level meter; the disk thread writes
                  * the recording when one is active. */
-                engineWorkQueue().pushBlock (
-                    source != nullptr ? source + done : nullptr, left, right, chunk);
+                engineWorkQueue().pushBlock (chunkInput, left, right, chunk);
                 engineRecordingThread().pushBlock (left, right, chunk);
 
                 const auto blockEnd = std::chrono::steady_clock::now();
@@ -274,7 +320,7 @@ namespace
                            currentMax, elapsedUs, std::memory_order_relaxed))
                 {
                 }
-                const long long budgetUs = (long long) chunk * 1000000LL / 48000LL;
+                const long long budgetUs = (long long) ((double) chunk * 1000000.0 / deviceRate);
                 if (elapsedUs > budgetUs)
                     missedBlockDeadlineCount.fetch_add (1, std::memory_order_relaxed);
 
@@ -322,6 +368,8 @@ namespace
             testTone.prepare (sampleRate);
             tuner.prepare(sampleRate);
             metronome.prepare(sampleRate);
+            callbackSampleRate.store (sampleRate > 0.0 ? sampleRate : TC_SAMPLE_RATE,
+                                      std::memory_order_relaxed);
 
             const std::lock_guard<std::mutex> lock (namControlMutex);
             namSampleRate = sampleRate > 0.0 ? sampleRate : TC_SAMPLE_RATE;
@@ -804,7 +852,9 @@ namespace
 
         double sessionSeconds()
         {
-            return sessionFrames.load (std::memory_order_relaxed) / 48000.0;
+            const double rate = callbackSampleRate.load (std::memory_order_relaxed);
+            return sessionFrames.load (std::memory_order_relaxed)
+                / (rate > 0.0 ? rate : (double) TC_SAMPLE_RATE);
         }
 
         void setSafetyLimiter (bool enabled)
@@ -873,6 +923,8 @@ namespace
         tc::GuitarTuner tuner;
         std::atomic<bool> tunerOutputMuted { false };
         tc::Metronome metronome;
+        std::atomic<double> callbackSampleRate { TC_SAMPLE_RATE };
+        float inputScratch[tc::ToneChain::maxBlockSize] {};
         float rightScratch[tc::ToneChain::maxBlockSize] {};
     };
 
@@ -1065,6 +1117,8 @@ namespace
         if (engineRunning())
             return 0;
 
+        engineWantsInput() = wantInput;
+
         /* JUCE checks that device calls run on its message thread. The thread
          * that creates the MessageManager becomes that thread, so the UI
          * (platform channel) thread takes the part. It is created once and kept
@@ -1074,38 +1128,86 @@ namespace
         engineRecordingThread().ensureStarted();
 
         const auto catalog = enumerateAudioDevices();
-        const auto choice = tc::chooseAudioDevices (
+        auto choice = tc::chooseAudioDevices (
             catalog.devices,
             pinnedInputDeviceId().load (std::memory_order_relaxed),
             pinnedOutputDeviceId().load (std::memory_order_relaxed),
             true);
-        const juce::String selectedInputName = deviceNameForId (catalog, choice.inputId, true);
-        const juce::String selectedOutputName = deviceNameForId (catalog, choice.outputId, false);
+        juce::String selectedInputName = deviceNameForId (catalog, choice.inputId, true);
+        juce::String selectedOutputName = deviceNameForId (catalog, choice.outputId, false);
 
-        auto manager = std::make_unique<juce::AudioDeviceManager>();
+        const auto tryOpen = [] (const juce::String& inputName,
+                                 const juce::String& outputName,
+                                 int inputChannels) -> std::unique_ptr<juce::AudioDeviceManager>
+        {
+            auto candidate = std::make_unique<juce::AudioDeviceManager>();
+            juce::AudioDeviceManager::AudioDeviceSetup setup;
+            setup.inputDeviceName = inputChannels > 0 ? inputName : juce::String();
+            setup.outputDeviceName = outputName;
+            const juce::String error = candidate->initialise (
+                inputChannels, 2, nullptr, true, juce::String(), &setup);
+            auto* candidateDevice = candidate->getCurrentAudioDevice();
+            if (error.isNotEmpty() || candidateDevice == nullptr || ! candidateDevice->isOpen())
+                return nullptr;
+            return candidate;
+        };
 
-        juce::AudioDeviceManager::AudioDeviceSetup setup;
-        setup.inputDeviceName = wantInput ? selectedInputName : juce::String();
-        setup.outputDeviceName = selectedOutputName;
+        std::unique_ptr<juce::AudioDeviceManager> manager;
 
-        /* selectDefaultDeviceOnFailure lets JUCE fall back to the device the
-         * system reports as default. */
-        juce::String error = manager->initialise (
-            wantInput ? 2 : 0, 2, nullptr, true, juce::String(), &setup);
-        auto* device = manager->getCurrentAudioDevice();
+        if (wantInput)
+        {
+            /* Some interfaces open with two inputs, some only with one. */
+            manager = tryOpen (selectedInputName, selectedOutputName, 2);
+            if (manager == nullptr)
+                manager = tryOpen (selectedInputName, selectedOutputName, 1);
+        }
+        else
+        {
+            manager = tryOpen ({}, selectedOutputName, 0);
+        }
 
         /* An input can fail to open on a device that only has outputs. The
          * output alone still opens, and the chain plays its test tone. */
-        if (wantInput && (error.isNotEmpty() || device == nullptr || ! device->isOpen()))
+        if (manager == nullptr)
+            manager = tryOpen ({}, selectedOutputName, 0);
+
+        /* A USB plug or unplug may change the list while the first open runs.
+         * Enumerate again and try the new best choice once. */
+        if (manager == nullptr)
         {
-            manager = std::make_unique<juce::AudioDeviceManager>();
-            juce::AudioDeviceManager::AudioDeviceSetup outputSetup;
-            outputSetup.outputDeviceName = selectedOutputName;
-            error = manager->initialise (0, 2, nullptr, true, juce::String(), &outputSetup);
-            device = manager->getCurrentAudioDevice();
+            const auto freshCatalog = enumerateAudioDevices();
+            const auto freshChoice = tc::chooseAudioDevices (
+                freshCatalog.devices,
+                pinnedInputDeviceId().load (std::memory_order_relaxed),
+                pinnedOutputDeviceId().load (std::memory_order_relaxed),
+                true);
+            const juce::String freshInputName = wantInput
+                ? deviceNameForId (freshCatalog, freshChoice.inputId, true) : juce::String();
+            const juce::String freshOutputName =
+                deviceNameForId (freshCatalog, freshChoice.outputId, false);
+
+            if (freshInputName != selectedInputName || freshOutputName != selectedOutputName)
+            {
+                choice = freshChoice;
+                selectedInputName = freshInputName;
+                selectedOutputName = freshOutputName;
+
+                if (wantInput)
+                {
+                    manager = tryOpen (selectedInputName, selectedOutputName, 2);
+                    if (manager == nullptr)
+                        manager = tryOpen (selectedInputName, selectedOutputName, 1);
+                }
+                if (manager == nullptr)
+                    manager = tryOpen ({}, selectedOutputName, 0);
+            }
         }
 
-        if (error.isNotEmpty() || device == nullptr || ! device->isOpen())
+        if (manager == nullptr)
+            return 1;
+
+        auto* device = manager->getCurrentAudioDevice();
+        if (device == nullptr || ! device->isOpen())
             return 1;
 
         /* Request the tuned buffer size before the callback is attached. JUCE's
@@ -1175,8 +1277,8 @@ namespace
             pinnedOutputDeviceId().load (std::memory_order_relaxed),
             true);
 
-        if (choice.inputId == activeInputDeviceId()
-            && choice.outputId == activeOutputDeviceId())
+        if (! tc::audioSelectionChanged (choice, activeInputDeviceId(),
+                                         activeOutputDeviceId(), engineWantsInput()))
             return 0;
 
         return restartAudioEngineLocked (lock) == 0 ? 1 : -1;
@@ -1187,7 +1289,7 @@ namespace
      * success, 1 when the reopen failed. */
     int restartAudioEngineLocked (std::unique_lock<std::mutex>& lock)
     {
-        const bool wantInput = engineHasInput();
+        const bool wantInput = engineWantsInput();
         auto manager = std::move (deviceManager());
         engineRunning() = false;
         deviceName().clear();
@@ -1200,6 +1302,9 @@ namespace
         activeOutputDeviceName().clear();
         engineHasInput() = false;
 
+        /* An output-only start is a deliberate user choice. A fallback after
+         * a failed input keeps engineWantsInput(), so the next device change
+         * tries the guitar input again. */
         lock.unlock();
         if (manager != nullptr)
         {
@@ -1327,6 +1432,7 @@ extern "C"
 
             manager = std::move (deviceManager());
             engineRunning() = false;
+            engineWantsInput() = false;
             deviceName().clear();
             deviceSampleRate() = 0;
             inputChannelCount() = 0;

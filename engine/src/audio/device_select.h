@@ -170,6 +170,20 @@ namespace tc
         }
         return choice;
     }
+
+    /* True when the open stream must reopen for a new device choice.
+     * An engine that runs without input (output-only) only follows the output
+     * device, so input plug events do not make it reopen for no reason. */
+    inline bool audioSelectionChanged (const AudioDeviceChoice& choice,
+                                       int activeInputId,
+                                       int activeOutputId,
+                                       bool wantInput)
+    {
+        if (choice.outputId != activeOutputId)
+            return true;
+
+        return wantInput && choice.inputId != activeInputId;
+    }
 }
 
 #endif /* TC_AUDIO_DEVICE_SELECT_H */

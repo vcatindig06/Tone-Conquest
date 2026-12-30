@@ -4290,8 +4290,16 @@ class SettingsScreen extends StatelessWidget {
     int? outputId,
   }) async {
     final status = controller.status;
-    final nextInput = inputId ?? status?.inputDeviceId ?? -1;
-    final nextOutput = outputId ?? status?.outputDeviceId ?? -1;
+    final inputs = controller.audioInputs;
+    final outputs = controller.audioOutputs;
+    int stillPresent(int? id, List<AudioDevice> devices) =>
+        id != null && devices.any((device) => device.id == id) ? id : -1;
+    /* A pinned device can be unplugged. Send -1 for a missing pin so the
+     * other choice is not rejected with the stale id. */
+    final nextInput =
+        inputId ?? stillPresent(status?.inputDeviceId, inputs);
+    final nextOutput =
+        outputId ?? stillPresent(status?.outputDeviceId, outputs);
     final changed = await controller.setAudioDevices(
       inputId: nextInput,
       outputId: nextOutput,

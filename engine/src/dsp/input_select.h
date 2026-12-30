@@ -48,6 +48,10 @@ namespace tc
 
             numChannels = std::min (numChannels, maxChannels);
 
+            /* Keep the memory time the same for every device buffer size:
+             * 0.9 per 256 frames, scaled to this block. */
+            const float decay = std::pow (0.9f, (float) std::max (1, numSamples) / 256.0f);
+
             for (int channel = 0; channel < numChannels; ++channel)
             {
                 const float* data = channels[channel];
@@ -60,7 +64,7 @@ namespace tc
                 /* Fast up, slow down: a picked note keeps its channel chosen
                  * until the string has died away. */
                 levels[channel] = blockPeak > levels[channel] ? blockPeak
-                                                              : levels[channel] * 0.9f;
+                                                              : levels[channel] * decay;
             }
 
             if (fixed >= 0)
