@@ -4938,6 +4938,9 @@ struct tc::ToneChain::Impl
         modulationFx.reset();
         pitchFx.reset();
         additionalFx.reset();
+        trailDryL.fill (0.0f);
+        trailDryR.fill (0.0f);
+        tailActive.fill (false);
         /* juce::Reverb::reset() clears its delay lines but keeps their read
          * indexes, so a repeat render does not start from the same phase.
          * Rebuild the reverb here, on the control thread, to get an exact
@@ -5056,6 +5059,153 @@ struct tc::ToneChain::Impl
         }
         const float* values = currentValues.data();
 
+        const auto hasTrail = [] (ToneChain::Block block)
+        {
+            switch (block)
+            {
+                case ToneChain::Block::delay:
+                case ToneChain::Block::reverb:
+                case ToneChain::Block::reverbHall:
+                case ToneChain::Block::reverbPlate:
+                case ToneChain::Block::reverbSpring:
+                case ToneChain::Block::reverbShimmer:
+                case ToneChain::Block::reverbCloud:
+                case ToneChain::Block::reverbBloom:
+                case ToneChain::Block::analogDelay:
+                case ToneChain::Block::tapeDelay:
+                case ToneChain::Block::dualDelay:
+                case ToneChain::Block::slapbackDelay:
+                case ToneChain::Block::reverseDelay:
+                case ToneChain::Block::granularDelay:
+                case ToneChain::Block::roomReverb:
+                case ToneChain::Block::ambientSwell:
+                case ToneChain::Block::particleReverb:
+                    return true;
+                default:
+                    return false;
+            }
+        };
+
+        /* Feeds silence into a bypassed delay or reverb so its existing
+         * buffer keeps ringing out while the dry signal passes through. */
+        const auto processTrail = [this, values] (ToneChain::Block block, float* left,
+                                                  float* right, int numSamples) -> bool
+        {
+            float trailGain = 1.0f;
+            if (block == ToneChain::Block::delay)
+                trailGain = std::clamp (values[283] / 100.0f, 0.0f, 1.0f);
+            else if (block == ToneChain::Block::analogDelay)
+                trailGain = std::clamp (values[295] / 100.0f, 0.0f, 1.0f);
+            else if (block == ToneChain::Block::tapeDelay)
+                trailGain = std::clamp (values[306] / 100.0f, 0.0f, 1.0f);
+            else if (block == ToneChain::Block::dualDelay)
+                trailGain = std::clamp (values[319] / 100.0f, 0.0f, 1.0f);
+            else if (block == ToneChain::Block::slapbackDelay)
+                trailGain = std::clamp (values[327] / 100.0f, 0.0f, 1.0f);
+            else if (block == ToneChain::Block::reverseDelay)
+                trailGain = values[501] > 50.0f ? 1.0f : 0.0f;
+            if (trailGain <= 0.0f)
+                return false;
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                trailDryL[(size_t) i] = left[i];
+                trailDryR[(size_t) i] = right[i];
+                left[i] = 0.0f;
+                right[i] = 0.0f;
+            }
+
+            switch (block)
+            {
+                case ToneChain::Block::delay:
+                    delayFx.process (0, left, right, numSamples, values[273], values[274], values[275],
+                                     values[276], values[277], values[278], values[279], values[280],
+                                     values[281], values[282], values[283]);
+                    break;
+                case ToneChain::Block::analogDelay:
+                    delayFx.process (1, left, right, numSamples, values[284], values[285], values[286],
+                                     values[287], values[288], values[289], values[290], values[291],
+                                     values[292], values[293], values[294], values[295]);
+                    break;
+                case ToneChain::Block::tapeDelay:
+                    delayFx.process (2, left, right, numSamples, values[296], values[297], values[298],
+                                     values[299], values[300], values[301], values[302], values[303],
+                                     values[304], values[305], values[306]);
+                    break;
+                case ToneChain::Block::dualDelay:
+                    delayFx.process (3, left, right, numSamples, values[307], values[308], values[309],
+                                     values[310], values[311], values[312], values[313], values[314],
+                                     values[315], values[316], values[317], values[318], values[319]);
+                    break;
+                case ToneChain::Block::slapbackDelay:
+                    delayFx.process (4, left, right, numSamples, values[320], values[321], values[322],
+                                     values[323], values[324], values[325], values[326], values[327]);
+                    break;
+                case ToneChain::Block::reverbHall:
+                    reverbFx.process (0, left, right, numSamples, values[226], values[227], values[228],
+                                      values[229], values[230], values[231], values[232]);
+                    break;
+                case ToneChain::Block::reverbPlate:
+                    reverbFx.process (1, left, right, numSamples, values[233], values[234], values[235],
+                                      values[236], values[237], values[238], values[239], values[240]);
+                    break;
+                case ToneChain::Block::reverbSpring:
+                    reverbFx.process (2, left, right, numSamples, values[241], values[242], values[243],
+                                      values[244], values[245], values[246], values[247]);
+                    break;
+                case ToneChain::Block::reverbShimmer:
+                    reverbFx.process (3, left, right, numSamples, values[248], values[249], values[250],
+                                      values[251], values[252], values[253], values[254], values[255]);
+                    break;
+                case ToneChain::Block::reverbCloud:
+                    reverbFx.process (4, left, right, numSamples, values[256], values[257], values[258],
+                                      values[259], values[260], values[261], values[262], values[263]);
+                    break;
+                case ToneChain::Block::reverbBloom:
+                    reverbFx.process (5, left, right, numSamples, values[264], values[265], values[266],
+                                      values[267], values[268], values[269], values[270], values[271],
+                                      values[272]);
+                    break;
+                case ToneChain::Block::reverseDelay:
+                    additionalFx.process (16, left, right, numSamples, values, 494, 8);
+                    break;
+                case ToneChain::Block::granularDelay:
+                    additionalFx.process (17, left, right, numSamples, values, 502, 8);
+                    break;
+                case ToneChain::Block::roomReverb:
+                    additionalFx.process (18, left, right, numSamples, values, 510, 3);
+                    break;
+                case ToneChain::Block::ambientSwell:
+                    additionalFx.process (19, left, right, numSamples, values, 513, 8);
+                    break;
+                case ToneChain::Block::particleReverb:
+                    additionalFx.process (20, left, right, numSamples, values, 521, 10);
+                    break;
+                case ToneChain::Block::reverb:
+                {
+                    reverbParameters.roomSize = values[30] * 0.01f;
+                    reverbParameters.damping = values[31] * 0.01f;
+                    reverbParameters.wetLevel = values[32] * 0.006f;
+                    reverb->setParameters (reverbParameters);
+                    reverb->processStereo (left, right, numSamples);
+                    break;
+                }
+                default:
+                    return false;
+            }
+
+            float peak = 0.0f;
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float wetL = left[i] * trailGain;
+                const float wetR = right[i] * trailGain;
+                left[i] = trailDryL[(size_t) i] + wetL;
+                right[i] = trailDryR[(size_t) i] + wetR;
+                peak = std::max (peak, std::max (std::abs (wetL), std::abs (wetR)));
+            }
+            return peak > 1.0e-5f;
+        };
+
         /* Only the first segment in a signal path seeds the buffer. Subsequent
          * main/branch segments continue from the preceding DSP output. */
         if (initializeInput)
@@ -5113,7 +5263,15 @@ struct tc::ToneChain::Impl
                 continue;
             const auto block = static_cast<ToneChain::Block> (blockIndex);
             if (skipped (block))
+            {
+                if (! hasTrail (block) || ! tailActive[(size_t) blockIndex])
+                    continue;
+                if (! processTrail (block, left, right, numSamples))
+                    tailActive[(size_t) blockIndex] = false;
                 continue;
+            }
+            if (hasTrail (block))
+                tailActive[(size_t) blockIndex] = true;
 
             if (blockIndex >= static_cast<int> (ToneChain::Block::cryBabyWah)
                 && blockIndex <= static_cast<int> (ToneChain::Block::freezeSustain))
@@ -5600,6 +5758,9 @@ struct tc::ToneChain::Impl
     std::array<float, 8192> doublerBufferLeft {};
     std::array<float, 8192> doublerBufferRight {};
     int doublerWritePosition = 0;
+    std::array<float, (size_t) ToneChain::maxBlockSize> trailDryL {};
+    std::array<float, (size_t) ToneChain::maxBlockSize> trailDryR {};
+    std::array<bool, (size_t) ToneChain::blockCount> tailActive {};
 
     static constexpr std::array<ToneChain::Block, ToneChain::blockCount> defaultOrder {
         ToneChain::Block::inputGain,

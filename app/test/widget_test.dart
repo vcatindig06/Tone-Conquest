@@ -852,7 +852,7 @@ void main() {
     expect(find.byKey(const ValueKey('recording-monitor')), findsNothing);
   });
 
-  testWidgets('settings can load, play, loop, set volume and remove a backing track',
+  testWidgets('practice mode can load, play, loop, set volume and remove a backing track',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
@@ -866,9 +866,17 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byKey(const ValueKey('rig-practice-button')));
     await tester.pumpAndSettle();
-    expect(find.text('Backing track'), findsOneWidget);
+    expect(find.byKey(const ValueKey('practice-mode-screen')), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('practice-backing-track-button')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('practice-backing-track-panel')),
+      findsOneWidget,
+    );
     expect(find.text('No backing track'), findsOneWidget);
 
     await tester.ensureVisible(
@@ -933,7 +941,7 @@ void main() {
     expect(find.text('No backing track'), findsOneWidget);
   });
 
-  testWidgets('settings shows backing track import errors',
+  testWidgets('practice mode shows backing track import errors',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
@@ -948,7 +956,11 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byKey(const ValueKey('rig-practice-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('practice-backing-track-button')),
+    );
     await tester.pumpAndSettle();
     await tester.ensureVisible(
       find.byKey(const ValueKey('backing-track-load-button')),
@@ -4004,15 +4016,15 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
 
-    expect(find.text('On · tanh soft clip at 0 dBFS'), findsOneWidget);
     final limiterSwitch = find.byKey(const ValueKey('safety-limiter-switch'));
+    expect(tester.widget<Switch>(limiterSwitch).value, isTrue);
     await tester.ensureVisible(limiterSwitch);
     await tester.pumpAndSettle();
     await tester.tap(limiterSwitch);
     await tester.pumpAndSettle();
 
-        expect(_mockSafetyLimiterWrites, contains(false));
-    expect(find.text('Off'), findsOneWidget);
+    expect(_mockSafetyLimiterWrites, contains(false));
+    expect(tester.widget<Switch>(limiterSwitch).value, isFalse);
   });
 
   testWidgets('name dialog stays above the keyboard on short landscape screens',

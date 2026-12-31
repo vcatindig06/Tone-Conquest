@@ -80,10 +80,27 @@ abstract final class ToneRadii {
   static const double pill = 20;
 }
 
+/// Shared motion timing and easing for interactive feedback.
+abstract final class ToneMotion {
+  static const Duration fast = Duration(milliseconds: 90);
+  static const Duration normal = Duration(milliseconds: 150);
+  static const Duration slow = Duration(milliseconds: 220);
+  static const Duration doubleTap = Duration(milliseconds: 350);
+  static const Duration hold = Duration(milliseconds: 420);
+  static const Duration repeat = Duration(milliseconds: 60);
+  static const Duration tooltipDelay = Duration(milliseconds: 420);
+  static const Curve curve = Curves.easeOutCubic;
+}
+
 /// Minimum touch targets and common rig tile dimensions.
 abstract final class ToneControlMetrics {
   static const double minTapTarget = 44;
   static const double iconButton = 44;
+  static const double buttonIcon = 17;
+  static const double knobSize = 74;
+  static const double knobMinSize = 26;
+  static const double knobInset = 5;
+  static const double knobCompactInset = 2;
   static const double textFieldHeight = 48;
   static const double fxBlockSize = 52;
   static const double endpointWidth = 42;

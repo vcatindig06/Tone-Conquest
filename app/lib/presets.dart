@@ -670,6 +670,9 @@ class ToneController extends ChangeNotifier {
   ToneController({PresetRepository? repository})
       : _repository = repository ?? PresetRepository() {
     _parameters.addAll(_defaultParameters);
+    for (var i = 0; i < parameterCount; i++) {
+      _baselineParameters[i] = _parameters[i] ?? 50;
+    }
     for (final id in nativeBlockIds) {
       _enabled[id] = _defaultEnabledForPresetBlock(id);
     }
@@ -1742,6 +1745,7 @@ class ToneController extends ChangeNotifier {
   int _activeScene = 0;
   double _bpm = 120;
   DateTime? _lastTapTempo;
+  final List<int> _tapTempoIntervals = <int>[];
   List<double> _mixerLevels = List<double>.from(_defaultMixerLevels);
   List<double> _mixerPans = List<double>.from(_defaultMixerPans);
   List<bool> _mixerSeparateB = List<bool>.from(_defaultMixerSeparateB);
@@ -1760,6 +1764,12 @@ class ToneController extends ChangeNotifier {
   double _splitterFrequency = _defaultSplitterFrequency;
   int _presetRigRevision = 0;
   bool _edited = false;
+  bool _otherEdited = false;
+  List<double> _baselineParameters = List<double>.filled(
+    parameterCount,
+    50,
+    growable: false,
+  );
   double _peak = 0;
   double _inputPeak = 0;
   double _feedbackLevel = 0;
@@ -2115,11 +2125,18 @@ class ToneController extends ChangeNotifier {
     _lastTapTempo = current;
     if (previous == null ||
         current.difference(previous).inMilliseconds > 2000) {
+      _tapTempoIntervals.clear();
       return _bpm;
     }
     final elapsed = current.difference(previous).inMilliseconds;
     if (elapsed >= 250 && elapsed <= 1500) {
-      setBpm(60000 / elapsed);
+      _tapTempoIntervals.add(elapsed);
+      if (_tapTempoIntervals.length > 4) {
+        _tapTempoIntervals.removeAt(0);
+      }
+      final average = _tapTempoIntervals.reduce((a, b) => a + b) /
+          _tapTempoIntervals.length;
+      setBpm(60000 / average);
     }
     return _bpm;
   }
@@ -2184,7 +2201,9 @@ class ToneController extends ChangeNotifier {
   bool get hasUnsavedChanges => _edited;
 
   bool _markEdited() {
-    if (_currentPresetId == null || _edited) return false;
+    if (_currentPresetId == null) return false;
+    _otherEdited = true;
+    if (_edited) return false;
     _edited = true;
     return true;
   }
@@ -2424,6 +2443,8 @@ class ToneController extends ChangeNotifier {
       'presetName': _currentPresetName,
       'preset': jsonDecode(presetJson),
       'edited': _edited,
+      'otherEdited': _otherEdited,
+      'baselineParameters': _baselineParameters,
     }));
   }
 
@@ -2499,6 +2520,26 @@ class ToneController extends ChangeNotifier {
           ? storedName
           : (storedId is String && storedId.isNotEmpty ? preset.name : null);
       _edited = decoded['edited'] == true;
+      _otherEdited = decoded['otherEdited'] == true;
+      final baselineRaw = decoded['baselineParameters'];
+      if (baselineRaw is List) {
+        for (var i = 0; i < parameterCount; i++) {
+          final v = i < baselineRaw.length ? baselineRaw[i] : null;
+          _baselineParameters[i] = (v is num) ? v.toDouble() : (_parameters[i] ?? 50);
+        }
+      } else {
+        // Fall back: if edited, use global defaults as baseline so a changed
+        // parameter keeps the marker; otherwise use current parameters.
+        if (_edited) {
+          for (var i = 0; i < parameterCount; i++) {
+            _baselineParameters[i] = _defaultParameters[i] ?? 50;
+          }
+        } else {
+          for (var i = 0; i < parameterCount; i++) {
+            _baselineParameters[i] = _parameters[i] ?? 50;
+          }
+        }
+      }
       _presetRigRevision++;
       await syncControls();
       notifyListeners();
@@ -2984,7 +3025,24 @@ class ToneController extends ChangeNotifier {
     if (_parameters[id] == normalized) return;
     _parameters[id] = normalized;
     _controlRevision.value++;
-    if (_markEdited()) notifyListeners();
+    var editedChanged = false;
+    if (_currentPresetId != null) {
+      final wasEdited = _edited;
+      if (normalized != _baselineParameters[id]) {
+        _edited = true;
+      } else {
+        var anyDiff = false;
+        for (var i = 0; i < parameterCount; i++) {
+          if ((_parameters[i] ?? 50) != _baselineParameters[i]) {
+            anyDiff = true;
+            break;
+          }
+        }
+        if (!anyDiff && !_otherEdited) _edited = false;
+      }
+      editedChanged = _edited != wasEdited;
+    }
+    if (editedChanged) notifyListeners();
     _persistSession();
     await EngineChannel.setParameter(id, normalized);
   }
@@ -3537,6 +3595,10 @@ class ToneController extends ChangeNotifier {
     _currentPresetId = id;
     _currentPresetName = trimmed;
     _edited = false;
+    _otherEdited = false;
+    for (var i = 0; i < parameterCount; i++) {
+      _baselineParameters[i] = _parameters[i] ?? 50;
+    }
     await _rememberLastPreset(id);
     _persistSession();
     await loadPresets();
@@ -3565,6 +3627,10 @@ class ToneController extends ChangeNotifier {
     _currentPresetId = id;
     _currentPresetName = trimmed;
     _edited = false;
+    _otherEdited = false;
+    for (var i = 0; i < parameterCount; i++) {
+      _baselineParameters[i] = _parameters[i] ?? 50;
+    }
     await _rememberLastPreset(id);
     _persistSession();
     await loadPresets();
@@ -3706,6 +3772,10 @@ class ToneController extends ChangeNotifier {
     _currentPresetId = id;
     _currentPresetName = preset.name;
     _edited = false;
+    _otherEdited = false;
+    for (var i = 0; i < parameterCount; i++) {
+      _baselineParameters[i] = _parameters[i] ?? 50;
+    }
     await _rememberLastPreset(id);
     _persistSession();
     await syncControls();
@@ -3744,6 +3814,10 @@ class ToneController extends ChangeNotifier {
     _currentPresetId = null;
     _currentPresetName = null;
     _edited = false;
+    _otherEdited = false;
+    for (var i = 0; i < parameterCount; i++) {
+      _baselineParameters[i] = _parameters[i] ?? 50;
+    }
     _persistSession();
     await syncControls();
     notifyListeners();
@@ -3823,6 +3897,10 @@ class ToneController extends ChangeNotifier {
         _currentPresetId = null;
         _currentPresetName = null;
         _edited = false;
+        _otherEdited = false;
+        for (var i = 0; i < parameterCount; i++) {
+          _baselineParameters[i] = _parameters[i] ?? 50;
+        }
         _persistSession();
       }
       await loadPresets();
@@ -3833,6 +3911,10 @@ class ToneController extends ChangeNotifier {
       _currentPresetId = null;
       _currentPresetName = null;
       _edited = false;
+      _otherEdited = false;
+      for (var i = 0; i < parameterCount; i++) {
+        _baselineParameters[i] = _parameters[i] ?? 50;
+      }
       _persistSession();
     }
     await loadPresets();

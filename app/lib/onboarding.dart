@@ -154,8 +154,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _goTo(int page) {
     _controller.animateToPage(
       page,
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
+      duration: ToneMotion.slow,
+      curve: ToneMotion.curve,
     );
   }
 
@@ -222,7 +222,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           children: [
                             for (var i = 0; i < _pages.length; i++)
                               AnimatedContainer(
-                                duration: const Duration(milliseconds: 160),
+                                duration: ToneMotion.normal,
                                 margin: const EdgeInsets.symmetric(
                                   horizontal: ToneSpacing.micro,
                                 ),
@@ -232,7 +232,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                   color: i == _page
                                       ? _accent
                                       : _muted.withValues(alpha: 0.4),
-                                  borderRadius: BorderRadius.circular(4),
+                                  borderRadius: BorderRadius.circular(
+                                    ToneRadii.tiny,
+                                  ),
                                 ),
                               ),
                           ],
@@ -378,7 +380,7 @@ Future<void> showOnboardingDialog(BuildContext context) {
         backgroundColor: const Color(0xFF0B111A),
         insetPadding: EdgeInsets.all(compact ? 8 : ToneSpacing.md),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(ToneRadii.expanded),
           side: const BorderSide(color: Color(0x24FFFFFF)),
         ),
         child: ConstrainedBox(

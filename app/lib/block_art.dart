@@ -465,6 +465,32 @@ _PedalSpec _pedalSpec(String key, Color fallback) {
       knobs: 2,
     );
   }
+  if (has('m68') || has('uni-vibe')) {
+    return const _PedalSpec(
+      body: Color(0xFF2E8B57),
+      label: Color(0xFFFFFFFF),
+      bar: Color(0xFF1F6B45),
+      knobs: 4,
+      led: Color(0xFFF2F2F2),
+    );
+  }
+  if (has('dimension')) {
+    return const _PedalSpec(
+      body: Color(0xFF2C6DB5),
+      label: Color(0xFFFFFFFF),
+      bar: Color(0xFF1F5A96),
+      knobs: 4,
+    );
+  }
+  if (has('rotary')) {
+    return const _PedalSpec(
+      body: Color(0xFF2C6DB5),
+      label: Color(0xFFFFFFFF),
+      bar: Color(0xFF1F5A96),
+      knobs: 4,
+      led: Color(0xFFE23B32),
+    );
+  }
 
   // Pitch.
   if (has('oc-2')) {

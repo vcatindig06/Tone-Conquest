@@ -1,6 +1,6 @@
-import 'brand.dart';
-
 import 'package:flutter/material.dart';
+
+import 'brand.dart';
 
 const Color _stageBg = Color(0xFF080E17);
 const Color _stageBar = Color(0xFF121D2A);
@@ -502,7 +502,7 @@ class RoutingStage extends StatelessWidget {
                 bottom: -5,
                 child: IgnorePointer(
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 120),
+                    duration: ToneMotion.normal,
                     decoration: BoxDecoration(
                       color: _stageAccent.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(ToneRadii.panel),
@@ -630,7 +630,7 @@ class _MovableRoutingNodeState extends State<_MovableRoutingNode> {
                     widget.label,
                     style: const TextStyle(
                       color: Color(0xFF071018),
-                      fontSize: 12,
+                      fontSize: ToneTypeScale.bodySmall,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -791,7 +791,7 @@ class _RoutingTopBar extends StatelessWidget {
                                       key: ValueKey('preset-edited-marker'),
                                       style: TextStyle(
                                         color: Color(0xFFFFC08A),
-                                        fontSize: 16,
+                                        fontSize: ToneTypeScale.title,
                                         fontWeight: FontWeight.w900,
                                         height: 1.0,
                                       ),
@@ -870,7 +870,7 @@ class _RoutingTopBar extends StatelessWidget {
             ),
           ),
           if (showHistory) ...[
-            const SizedBox(width: 3),
+            const SizedBox(width: ToneSpacing.micro),
             _TopIconButton(
               key: const ValueKey('rig-undo'),
               icon: Icons.undo_rounded,
@@ -1019,7 +1019,9 @@ class _RoutingTopBar extends StatelessWidget {
                   color: selected || lit
                       ? const Color(0xFF141414)
                       : const Color(0xFFD0D0D0),
-                  fontSize: compact ? 12.5 : 11.5,
+                  fontSize: compact
+                      ? ToneTypeScale.bodyEmphasis
+                      : ToneTypeScale.captionEmphasis,
                   fontWeight: FontWeight.w700,
                   height: 1.0,
                 ),
@@ -1142,11 +1144,11 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
         onExit: (_) => setState(() => _hovered = false),
         child: Tooltip(
           message: value.label,
-          waitDuration: const Duration(milliseconds: 420),
+          waitDuration: ToneMotion.tooltipDelay,
           child: AnimatedScale(
             scale: _hovered ? 1.04 : 1,
-            duration: const Duration(milliseconds: 130),
-            curve: Curves.easeOutCubic,
+            duration: ToneMotion.normal,
+            curve: ToneMotion.curve,
             child: Material(
               type: MaterialType.transparency,
               child: InkWell(
@@ -1178,14 +1180,14 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
       onExit: (_) => setState(() => _hovered = false),
       child: Tooltip(
         message: value.label,
-        waitDuration: const Duration(milliseconds: 420),
+        waitDuration: ToneMotion.tooltipDelay,
         child: AnimatedScale(
           scale: _hovered ? 1.045 : 1,
-          duration: const Duration(milliseconds: 130),
-          curve: Curves.easeOutCubic,
+          duration: ToneMotion.normal,
+          curve: ToneMotion.curve,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 130),
-            curve: Curves.easeOutCubic,
+            duration: ToneMotion.normal,
+            curve: ToneMotion.curve,
             width: widget.size,
             height: widget.size,
             decoration: BoxDecoration(
@@ -1265,7 +1267,7 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(width: widget.size, height: widget.size, child: tile),
-        const SizedBox(height: 2),
+        const SizedBox(height: ToneSpacing.nano),
         SizedBox(
           width: widget.size,
           height: 14,
@@ -1280,7 +1282,7 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
                       color: Colors.white.withValues(
                         alpha: value.enabled ? 0.86 : 0.36,
                       ),
-                      fontSize: 11,
+                      fontSize: ToneTypeScale.caption,
                       fontWeight: FontWeight.w700,
                       height: 1,
                     ),

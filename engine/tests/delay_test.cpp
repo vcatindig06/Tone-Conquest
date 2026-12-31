@@ -250,7 +250,7 @@ int main()
     };
     const std::vector<Control> dualControls {
         { 307, "Mix", false }, { 308, "Delay Time L", false }, { 309, "Delay Time R", false },
-        { 310, "Sync L", false }, { 311, "Sync R", false }, { 312, "Sync Note", false },
+        { 310, "Sync L", false }, { 311, "Sync R", false }, { 312, "Sync Note R", false },
         { 313, "Feedback L", false }, { 314, "Feedback R", false },
         { 315, "X-Feedback", false }, { 316, "Link Feedback", false },
         { 317, "High Pass", false }, { 318, "Low Pass", false }, { 319, "Trails", false }

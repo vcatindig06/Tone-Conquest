@@ -256,6 +256,11 @@ else()
     target_include_directories(tc_delay_test PRIVATE src)
     target_link_libraries(tc_delay_test PRIVATE tc_engine)
 
+    # Delay and reverb tails keep ringing after the block is switched off.
+    add_executable(tc_trails_test tests/trails_test.cpp)
+    target_include_directories(tc_trails_test PRIVATE src)
+    target_link_libraries(tc_trails_test PRIVATE tc_engine)
+
     # Modulation pedals: every control changes the sound.
     add_executable(tc_modulation_test tests/modulation_test.cpp)
     target_include_directories(tc_modulation_test PRIVATE src)

@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'brand.dart';
+
 /// Dark rotary knob with a 270-degree value arc.
 ///
 /// Drag vertically to change the value. The [min] and [max] range can be any
@@ -48,8 +50,7 @@ class _ToneKnobState extends State<ToneKnob> {
     if (reset == null) return;
     final now = DateTime.now();
     final last = _lastTap;
-    if (last != null &&
-        now.difference(last) <= const Duration(milliseconds: 350)) {
+    if (last != null && now.difference(last) <= ToneMotion.doubleTap) {
       _lastTap = null;
       _setValue(reset);
     } else {
@@ -106,13 +107,17 @@ class _ToneKnobState extends State<ToneKnob> {
       onDecrease: () => _setValue(widget.value - _step),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final width =
-              constraints.hasBoundedWidth ? constraints.maxWidth : 74.0;
-          final height =
-              constraints.hasBoundedHeight ? constraints.maxHeight : 74.0;
-          final inset = widget.compact ? 2.0 : 5.0;
+          final width = constraints.hasBoundedWidth
+              ? constraints.maxWidth
+              : ToneControlMetrics.knobSize;
+          final height = constraints.hasBoundedHeight
+              ? constraints.maxHeight
+              : ToneControlMetrics.knobSize;
+          final inset = widget.compact
+              ? ToneControlMetrics.knobCompactInset
+              : ToneControlMetrics.knobInset;
           final diameter = math.max(
-            26.0,
+            ToneControlMetrics.knobMinSize,
             math.min(width, height) - inset,
           );
           return GestureDetector(
@@ -246,45 +251,114 @@ class _KnobValueDialogState extends State<_KnobValueDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text('Set ${widget.label}'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            key: const ValueKey('knob-value-input'),
-            controller: _controller,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(
-              decimal: true,
-              signed: true,
-            ),
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _submit(),
-            decoration: InputDecoration(
-              labelText: widget.label,
-              errorText: _error,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Range ${formatKnobNumber(widget.min)} to ${formatKnobNumber(widget.max)}',
-            style: const TextStyle(fontSize: 12, color: Color(0xFF9AA7B8)),
-          ),
-        ],
+    final media = MediaQuery.of(context);
+    final keyboardOpen = media.viewInsets.bottom > 0;
+    final availableHeight = media.size.height - media.viewInsets.bottom;
+    final compact = keyboardOpen || availableHeight < 320;
+    return Dialog(
+      backgroundColor: const Color(0xFF101922),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: compact ? 10 : 20,
+        vertical: compact ? 6 : 16,
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ToneRadii.expanded),
+        side: const BorderSide(color: Color(0x24FFFFFF)),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Padding(
+          padding: EdgeInsets.all(compact ? 10 : 18),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Set ${widget.label}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: const Color(0xFFE2E8F0),
+                    fontSize: compact
+                        ? ToneTypeScale.label
+                        : ToneTypeScale.titleEmphasis,
+                    fontWeight: FontWeight.w800,
+                    height: 1.1,
+                  ),
+                ),
+                SizedBox(height: compact ? 6 : 12),
+                TextField(
+                  key: const ValueKey('knob-value-input'),
+                  controller: _controller,
+                  autofocus: true,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                    signed: true,
+                  ),
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _submit(),
+                  style: const TextStyle(
+                    color: Color(0xFFE2E8F0),
+                    fontSize: ToneTypeScale.label,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: widget.label,
+                    errorText: _error,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
+                SizedBox(height: compact ? 4 : 8),
+                Text(
+                  'Range ${formatKnobNumber(widget.min)} to ${formatKnobNumber(widget.max)}',
+                  style: const TextStyle(
+                    fontSize: ToneTypeScale.bodySmall,
+                    color: Color(0xFF9AA7B8),
+                  ),
+                ),
+                SizedBox(height: compact ? 6 : 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(
+                          0,
+                          ToneControlMetrics.minTapTarget,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: ToneSpacing.sm,
+                        ),
+                      ),
+                      child: const Text('Cancel'),
+                    ),
+                    const SizedBox(width: ToneSpacing.xs),
+                    FilledButton(
+                      key: const ValueKey('knob-value-set'),
+                      onPressed: _submit,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(
+                          0,
+                          ToneControlMetrics.minTapTarget,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: ToneSpacing.md,
+                        ),
+                      ),
+                      child: const Text('Set'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
-        FilledButton(
-          key: const ValueKey('knob-value-set'),
-          onPressed: _submit,
-          child: const Text('Set'),
-        ),
-      ],
+      ),
     );
   }
 }

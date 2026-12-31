@@ -1742,7 +1742,7 @@ extern "C"
         if (path == nullptr || path[0] == '\0')
             return 1;
 
-#if defined(TC_USE_NAM)
+#if TC_USE_NAM
         const std::filesystem::path modelPath (path);
         double sampleRate = (double) TC_SAMPLE_RATE;
         {

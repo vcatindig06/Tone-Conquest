@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'brand.dart';
+
 /// A compact name dialog that stays usable when the on-screen keyboard opens
 /// in landscape. It avoids the inner scrolling that can clip the title and
 /// text field in AlertDialog.
@@ -51,7 +53,7 @@ class _ToneTextPromptDialogState extends State<ToneTextPromptDialog> {
         vertical: compact ? 6 : 16,
       ),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(ToneRadii.expanded),
         side: const BorderSide(color: Color(0x24FFFFFF)),
       ),
       child: ConstrainedBox(
@@ -69,7 +71,9 @@ class _ToneTextPromptDialogState extends State<ToneTextPromptDialog> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: const Color(0xFFE2E8F0),
-                    fontSize: compact ? 14 : 18,
+                    fontSize: compact
+                        ? ToneTypeScale.label
+                        : ToneTypeScale.titleEmphasis,
                     fontWeight: FontWeight.w800,
                     height: 1.1,
                   ),
@@ -82,7 +86,7 @@ class _ToneTextPromptDialogState extends State<ToneTextPromptDialog> {
                   textInputAction: TextInputAction.done,
                   style: const TextStyle(
                     color: Color(0xFFE2E8F0),
-                    fontSize: 14,
+                    fontSize: ToneTypeScale.label,
                   ),
                   decoration: InputDecoration(
                     labelText: widget.fieldLabel,
@@ -103,17 +107,27 @@ class _ToneTextPromptDialogState extends State<ToneTextPromptDialog> {
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
                       style: TextButton.styleFrom(
-                        minimumSize: Size(0, compact ? 40 : 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        minimumSize: const Size(
+                          0,
+                          ToneControlMetrics.minTapTarget,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: ToneSpacing.sm,
+                        ),
                       ),
                       child: const Text('Cancel'),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: ToneSpacing.xs),
                     FilledButton(
                       onPressed: _submit,
                       style: FilledButton.styleFrom(
-                        minimumSize: Size(0, compact ? 40 : 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        minimumSize: const Size(
+                          0,
+                          ToneControlMetrics.minTapTarget,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: ToneSpacing.md,
+                        ),
                       ),
                       child: Text(widget.confirmLabel),
                     ),

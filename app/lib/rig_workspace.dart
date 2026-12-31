@@ -558,11 +558,11 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _RigBlock(id: 'mod_tremolo', name: 'Tremulator', family: 'Modulation', icon: Icons.waves_rounded, model: 'Demeter Tremulator', nativeStage: 45, parameterIds: [352, 353, 354, 355, 356, 357, 358], labels: ['Rate', 'Depth', 'Waveform', 'Symmetry', 'Stereo Phase', 'Level', 'Sync']),
     _RigBlock(id: 'mod_vibrato', name: 'VB-2 Vibrato', family: 'Modulation', icon: Icons.waves_rounded, model: 'Boss VB-2 Vibrato', nativeStage: 46, parameterIds: [359, 360, 361, 362, 363, 364, 365], labels: ['Rate', 'Pitch Depth', 'Waveform', 'Stereo Width', 'Tone', 'Mix', 'Sync']),
     _RigBlock(id: 'mod_univibe', name: 'Modern Uni-Vibe', family: 'Modulation', icon: Icons.waves_rounded, model: 'Dunlop MXR M68 Uni-Vibe', nativeStage: 78, parameterIds: [460, 461, 462, 463, 464, 465], labels: ['Speed', 'Depth', 'Level', 'Mode', 'Sync', 'Sync Note']),
-    _RigBlock(id: 'mod_dimension', name: 'Dimension Chorus', family: 'Modulation', icon: Icons.waves_rounded, model: 'BOSS DC-2W Dimension C', nativeStage: 79, parameterIds: [466, 467, 468, 469, 470], labels: ['Mode', 'Button 1', 'Button 2', 'Button 3', 'Button 4']),
+    _RigBlock(id: 'mod_dimension', name: 'Dimension Chorus', family: 'Modulation', icon: Icons.waves_rounded, model: 'BOSS DC-2W Dimension C', nativeStage: 79, parameterIds: [466, 467, 468, 469, 470], labels: ['Rate Mode', 'Dimension I', 'Dimension II', 'Dimension III', 'Dimension IV']),
     _RigBlock(id: 'mod_rotary', name: 'Rotary Speaker', family: 'Modulation', icon: Icons.waves_rounded, model: 'BOSS RT-2 Rotary Ensemble', nativeStage: 80, parameterIds: [471, 472, 473, 474, 475, 476, 477, 478], labels: ['Slow Speed', 'Fast Speed', 'Drive', 'Level', 'Mode', 'Rise / Fall Time', 'Drive Control Function', 'Drive / Balance']),
     _RigBlock(id: 'mod_harmonic_trem', name: 'Harmonic Tremolo', family: 'Modulation', icon: Icons.waves_rounded, model: 'Electro-Harmonix MOD 11', nativeStage: 81, parameterIds: [479, 480, 481], labels: ['Sync', 'Speed', 'Intensity']),
     _RigBlock(id: 'mod_drop', name: 'Drop Tuning', family: 'Modulation', icon: Icons.waves_rounded, model: 'DigiTech Drop', nativeStage: 82, parameterIds: [482, 483], labels: ['Drop Interval', 'Momentary']),
-    _RigBlock(id: 'mod_poly_octave', name: 'Polyphonic Octave', family: 'Modulation', icon: Icons.waves_rounded, model: 'Electro-Harmonix POG2', nativeStage: 83, parameterIds: [484, 485, 486, 487, 488, 489, 490, 491, 492, 493], labels: ['Dry', 'Sub Octave (-1)', 'Octave Down (-2)', 'Octave Up (+1)', 'Octave Up (+2)', 'Attack', 'Low Pass Filter', 'Detune', 'Filter Q', 'Dry FX']),
+    _RigBlock(id: 'mod_poly_octave', name: 'Polyphonic Octave', family: 'Pitch', icon: Icons.waves_rounded, model: 'Electro-Harmonix POG2', nativeStage: 83, parameterIds: [484, 485, 486, 487, 488, 489, 490, 491, 492, 493], labels: ['Dry', 'Sub Octave (-1)', 'Octave Down (-2)', 'Octave Up (+1)', 'Octave Up (+2)', 'Attack', 'Low Pass Filter', 'Detune', 'Filter Q', 'Dry FX']),
   ],
   'Pitch': [
     _RigBlock(id: 'pitch_octave', name: 'OC-2 Octaver', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Boss OC-2 Octaver', nativeStage: 47, parameterIds: [366, 367, 368, 369, 370], labels: ['Dry', 'Sub Octave', 'Octave Up', 'Octave -2', 'Tone']),
@@ -3236,7 +3236,9 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: _rigText,
-                          fontSize: widget.fullScreen ? 20 : 15,
+                          fontSize: widget.fullScreen
+                              ? ToneTypeScale.brand
+                              : ToneTypeScale.titleSmall,
                           fontWeight: FontWeight.w800,
                         ),
                       );
@@ -3780,6 +3782,35 @@ const Map<int, List<_ChoiceOption>> _choiceOptions = {
     _ChoiceOption('Stereo', 50),
     _ChoiceOption('Right', 100),
   ],
+  464: _offOnOptions,
+  465: _syncNoteOptions,
+  466: [
+    _ChoiceOption('Slow', 0),
+    _ChoiceOption('Medium Slow', 25),
+    _ChoiceOption('Medium', 50),
+    _ChoiceOption('Medium Fast', 75),
+    _ChoiceOption('Fast', 100),
+  ],
+  467: _offOnOptions,
+  468: _offOnOptions,
+  469: _offOnOptions,
+  470: _offOnOptions,
+  479: _offOnOptions,
+  497: _offOnOptions,
+  498: _syncNoteOptions,
+  501: _offOnOptions,
+  508: _offOnOptions,
+  509: _offOnOptions,
+  482: [
+    _ChoiceOption('Standard E', 0),
+    _ChoiceOption('Eb', 100 / 7),
+    _ChoiceOption('Drop D', 200 / 7),
+    _ChoiceOption('Db', 300 / 7),
+    _ChoiceOption('Drop C', 400 / 7),
+    _ChoiceOption('B', 500 / 7),
+    _ChoiceOption('Bb', 600 / 7),
+    _ChoiceOption('A', 100),
+  ],
   168: _eqBandBypassOptions,
   173: _eqBandBypassOptions,
   178: _eqBandBypassOptions,
@@ -3977,7 +4008,7 @@ class _BottomParameter extends StatelessWidget {
         ),
         const SizedBox(height: ToneSpacing.micro),
         if (hasChoice)
-          const SizedBox(height: 22)
+          const SizedBox(height: ToneSpacing.wide)
         else ...[
           SizedBox(
             height: 18,
@@ -4074,6 +4105,22 @@ int _choiceIndexFor(int id, double value, List<_ChoiceOption> options) {
     case 354:
     case 361:
       return value < 25 ? 0 : (value < 75 ? 1 : 2);
+    case 464:
+    case 467:
+    case 468:
+    case 469:
+    case 470:
+    case 479:
+    case 497:
+    case 501:
+    case 508:
+    case 509:
+      return value > 50 ? 1 : 0;
+    case 482:
+      return (value.clamp(0.0, 100.0) / 100.0 * 7.0)
+          .round()
+          .clamp(0, high)
+          .toInt();
     case 391:
       return value < 33 ? 0 : (value > 66 ? 2 : 1);
     case 262:
@@ -4550,7 +4597,7 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
               onChanged: (next) => widget.controller.setParameter(id, next),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: ToneSpacing.xs),
           Expanded(
             child: Text(
               value.round().toString(),
@@ -4617,7 +4664,10 @@ class _SplitterControlsDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: ToneSpacing.md,
+        vertical: ToneSpacing.sm,
+      ),
       child: AnimatedBuilder(
         animation: Listenable.merge([controller, controller.controlRevision]),
         builder: (context, _) {
@@ -4633,7 +4683,7 @@ class _SplitterControlsDialog extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 10, 12, 14),
               decoration: BoxDecoration(
                 color: _rigDock,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(ToneRadii.expanded),
                 border: Border.all(color: const Color(0x24FFFFFF)),
                 boxShadow: const [
                   BoxShadow(
@@ -4651,13 +4701,13 @@ class _SplitterControlsDialog extends StatelessWidget {
                     Row(
                       children: [
                         const Icon(Icons.call_split_rounded, color: Color(0xFF4DD0E1), size: 19),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: ToneSpacing.xs),
                         const Expanded(
                           child: Text(
                             'Splitter · Rows 1–2',
                             style: TextStyle(
                               color: _rigText,
-                              fontSize: 15,
+                              fontSize: ToneTypeScale.titleSmall,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -4676,12 +4726,12 @@ class _SplitterControlsDialog extends StatelessWidget {
                       'Drag S on the signal chain to move the split. Before block ${column + 1}.',
                       style: const TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: ToneSpacing.xs),
                     Container(
                       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
                       decoration: BoxDecoration(
                         color: _rigCard,
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(ToneRadii.tile),
                         border: Border.all(color: const Color(0x1AFFFFFF)),
                       ),
                       child: Column(
@@ -4691,7 +4741,7 @@ class _SplitterControlsDialog extends StatelessWidget {
                             'TYPE',
                             style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800, letterSpacing: 0.4),
                           ),
-                          const SizedBox(height: 5),
+                          const SizedBox(height: ToneSpacing.fine),
                           Container(
                             height: 38,
                             padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.xs),
@@ -4720,7 +4770,7 @@ class _SplitterControlsDialog extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: ToneSpacing.xs),
                           Row(
                             children: [
                               const Expanded(
@@ -4733,7 +4783,7 @@ class _SplitterControlsDialog extends StatelessWidget {
                                 stereo ? 'Left → A · Right → B' : 'Mono split',
                                 style: const TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption),
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(width: ToneSpacing.tight),
                               _PowerChoiceToggle(
                                 key: const ValueKey('rig-splitter-stereo'),
                                 active: stereo,
@@ -4743,7 +4793,7 @@ class _SplitterControlsDialog extends StatelessWidget {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: ToneSpacing.xxs),
                           Row(
                             children: [
                               const Expanded(
@@ -4764,12 +4814,12 @@ class _SplitterControlsDialog extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: ToneSpacing.xs),
                     Container(
                       padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
                       decoration: BoxDecoration(
                         color: _rigCard,
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(ToneRadii.tile),
                         border: Border.all(color: const Color(0x1AFFFFFF)),
                       ),
                       child: Column(
@@ -4793,7 +4843,7 @@ class _SplitterControlsDialog extends StatelessWidget {
                               color: const Color(0xFF4DD0E1),
                               onChanged: controller.setSplitterLevelA,
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: ToneSpacing.tight),
                             _MixerLabeledBar(
                               barKey: ValueKey('rig-splitter-level-b-$pair'),
                               label: 'Level to B',
@@ -4811,7 +4861,7 @@ class _SplitterControlsDialog extends StatelessWidget {
                               color: const Color(0xFF4DD0E1),
                               onChanged: controller.setSplitterFrequency,
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: ToneSpacing.xs),
                             Row(
                               children: [
                                 Expanded(
@@ -4856,7 +4906,10 @@ class _MixerControlsDialog extends StatelessWidget {
     final rowB = rowA + 1;
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: ToneSpacing.md,
+        vertical: ToneSpacing.sm,
+      ),
       child: AnimatedBuilder(
         animation: Listenable.merge([controller, controller.controlRevision]),
         builder: (context, _) {
@@ -4870,7 +4923,7 @@ class _MixerControlsDialog extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 10, 12, 14),
               decoration: BoxDecoration(
                 color: _rigDock,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(ToneRadii.expanded),
                 border: Border.all(color: const Color(0x24FFFFFF)),
                 boxShadow: const [
                   BoxShadow(
@@ -4888,13 +4941,13 @@ class _MixerControlsDialog extends StatelessWidget {
                     Row(
                       children: [
                         const Icon(Icons.tune_rounded, color: _rigCyan, size: 18),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: ToneSpacing.xs),
                         Expanded(
                           child: Text(
                             'Mixer · Rows ${rowA + 1}–${rowB + 1}',
                             style: const TextStyle(
                               color: _rigText,
-                              fontSize: 14,
+                              fontSize: ToneTypeScale.label,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -4916,7 +4969,7 @@ class _MixerControlsDialog extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: ToneSpacing.tight),
                     _MixerPathControls(
                       title: 'Path A · Row ${rowA + 1}',
                       color: _rigCyan,
@@ -4928,7 +4981,7 @@ class _MixerControlsDialog extends StatelessWidget {
                       onPanChanged: (value) =>
                           controller.setMixerPan(rowA, value),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: ToneSpacing.xs),
                     _MixerPathControls(
                       title: 'Path B · Row ${rowB + 1}',
                       color: const Color(0xFFF59E0B),
@@ -4940,12 +4993,12 @@ class _MixerControlsDialog extends StatelessWidget {
                       onPanChanged: (value) =>
                           controller.setMixerPan(rowB, value),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: ToneSpacing.xs),
                     Container(
                       padding: const EdgeInsets.fromLTRB(10, 6, 8, 8),
                       decoration: BoxDecoration(
                         color: _rigCard,
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(ToneRadii.tile),
                         border: Border.all(color: const Color(0x1AFFFFFF)),
                       ),
                       child: Column(
@@ -4960,18 +5013,18 @@ class _MixerControlsDialog extends StatelessWidget {
                             onChanged: (value) =>
                                 controller.setMixerOutputLevel(pair, value),
                           ),
-                          const SizedBox(height: 3),
+                          const SizedBox(height: ToneSpacing.micro),
                           Row(
                             children: [
                               const Text(
                                 'Phase B',
                                 style: TextStyle(
                                   color: _rigMuted,
-                                  fontSize: 11,
+                                  fontSize: ToneTypeScale.caption,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              const SizedBox(width: 4),
+                              const SizedBox(width: ToneSpacing.xxs),
                               _PowerChoiceToggle(
                                 key: ValueKey('rig-mixer-phase-$pair'),
                                 active: phaseB,
@@ -4987,11 +5040,11 @@ class _MixerControlsDialog extends StatelessWidget {
                                 'Mute',
                                 style: TextStyle(
                                   color: _rigMuted,
-                                  fontSize: 11,
+                                  fontSize: ToneTypeScale.caption,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              const SizedBox(width: 4),
+                              const SizedBox(width: ToneSpacing.xxs),
                               _PowerChoiceToggle(
                                 key: ValueKey('rig-mixer-mute-$pair'),
                                 active: mute,
@@ -5005,12 +5058,12 @@ class _MixerControlsDialog extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: ToneSpacing.xs),
                     Container(
                       padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
                       decoration: BoxDecoration(
                         color: _rigCard,
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(ToneRadii.tile),
                         border: Border.all(
                           color: separate
                               ? _rigTeal.withValues(alpha: 0.55)
@@ -5026,7 +5079,7 @@ class _MixerControlsDialog extends StatelessWidget {
                             color: separate ? _rigTeal : _rigMuted,
                             size: 18,
                           ),
-                          const SizedBox(width: 9),
+                          const SizedBox(width: ToneSpacing.inline),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -5036,7 +5089,7 @@ class _MixerControlsDialog extends StatelessWidget {
                                   'Separate output for Path B',
                                   style: TextStyle(
                                     color: _rigText,
-                                    fontSize: 11.5,
+                                    fontSize: ToneTypeScale.captionEmphasis,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -5046,14 +5099,14 @@ class _MixerControlsDialog extends StatelessWidget {
                                       : 'Path B merges into Path A before output.',
                                   style: const TextStyle(
                                     color: _rigMuted,
-                                    fontSize: 11,
+                                    fontSize: ToneTypeScale.caption,
                                     height: 1.2,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: ToneSpacing.xs),
                           _PowerChoiceToggle(
                             key: ValueKey('rig-mixer-separate-$pair'),
                             active: separate,
@@ -5103,7 +5156,7 @@ class _MixerPathControls extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
       decoration: BoxDecoration(
         color: _rigCard,
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(ToneRadii.tile),
         border: Border.all(color: const Color(0x1AFFFFFF)),
       ),
       child: Column(
@@ -5116,7 +5169,7 @@ class _MixerPathControls extends StatelessWidget {
                 height: 8,
                 decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),
-              const SizedBox(width: 7),
+              const SizedBox(width: ToneSpacing.tightPlus),
               Text(
                 title,
                 style: TextStyle(
@@ -5128,7 +5181,7 @@ class _MixerPathControls extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: ToneSpacing.fine),
           _MixerLabeledBar(
             barKey: ValueKey('rig-mixer-level-$row'),
             label: 'Level',
@@ -5137,7 +5190,7 @@ class _MixerPathControls extends StatelessWidget {
             color: color,
             onChanged: onLevelChanged,
           ),
-          const SizedBox(height: 3),
+          const SizedBox(height: ToneSpacing.micro),
           _MixerLabeledBar(
             barKey: ValueKey('rig-mixer-pan-$row'),
             label: 'Pan',
@@ -5176,7 +5229,7 @@ class _MixerLabeledBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
       decoration: BoxDecoration(
         color: const Color(0xFF0E1724),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(ToneRadii.control),
         border: Border.all(color: const Color(0x1AFFFFFF)),
       ),
       child: Row(
@@ -5193,7 +5246,7 @@ class _MixerLabeledBar extends StatelessWidget {
               compact: true,
             ),
           ),
-          const SizedBox(width: 7),
+          const SizedBox(width: ToneSpacing.tightPlus),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -5209,7 +5262,7 @@ class _MixerLabeledBar extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 1),
+                const SizedBox(height: ToneSpacing.hairline),
                 Text(
                   valueLabel,
                   maxLines: 1,
@@ -5219,7 +5272,7 @@ class _MixerLabeledBar extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: ToneSpacing.micro),
                 Row(
                   children: [
                     _StepButton(
@@ -5273,7 +5326,7 @@ class _PowerChoiceToggle extends StatelessWidget {
           color: active
               ? accentColor.withValues(alpha: 0.16)
               : const Color(0xFF111B28),
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: BorderRadius.circular(ToneRadii.compact),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => onChanged(!active),
@@ -5327,7 +5380,7 @@ class _KnobParameterState extends State<_KnobParameter> {
     final now = DateTime.now();
     final last = _lastTap;
     if (last != null &&
-        now.difference(last) <= const Duration(milliseconds: 350)) {
+        now.difference(last) <= ToneMotion.doubleTap) {
       _lastTap = null;
       _setValue(reset);
     } else {
@@ -5423,9 +5476,9 @@ class _StepButtonState extends State<_StepButton> {
   void _startHold() {
     _stopHold();
     widget.onTap();
-    _delayTimer = Timer(const Duration(milliseconds: 420), () {
+    _delayTimer = Timer(ToneMotion.hold, () {
       _repeatTimer = Timer.periodic(
-        const Duration(milliseconds: 60),
+        ToneMotion.repeat,
         (_) => widget.onTap(),
       );
     });
@@ -5760,14 +5813,14 @@ class _GigViewScreenState extends State<GigViewScreen> {
       label: 'Switch $letter, $title, ${active ? 'on' : 'off'}',
       child: Material(
         color: color,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(ToneRadii.expanded),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: ValueKey('gig-tile-$index'),
           onTap: onTap,
           child: Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(ToneRadii.expanded),
               border: Border.all(
                 color: active
                     ? Colors.white
@@ -5788,24 +5841,24 @@ class _GigViewScreenState extends State<GigViewScreen> {
                     letter,
                     style: TextStyle(
                       color: textColor.withValues(alpha: 0.65),
-                      fontSize: 13,
+                      fontSize: ToneTypeScale.body,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: ToneSpacing.xxs),
                   Text(
                     title,
                     maxLines: 2,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: textColor,
-                      fontSize: 17,
+                      fontSize: ToneTypeScale.titleEmphasis,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                   if (subtitle.isNotEmpty) ...[
-                    const SizedBox(height: 4),
+                    const SizedBox(height: ToneSpacing.xxs),
                     Text(
                       subtitle,
                       maxLines: 1,
@@ -5813,7 +5866,7 @@ class _GigViewScreenState extends State<GigViewScreen> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: textColor.withValues(alpha: 0.8),
-                        fontSize: 11,
+                        fontSize: ToneTypeScale.caption,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -6130,6 +6183,246 @@ class PracticeModeScreen extends StatelessWidget {
     await controller.loadPresetAt(next);
   }
 
+  void _showBackingNotice(BuildContext context, String message) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _loadBackingTrack(BuildContext context) async {
+    final loaded = await controller.selectBackingTrack();
+    if (!context.mounted) return;
+    if (loaded) {
+      final name = controller.backingTrackName;
+      _showBackingNotice(
+        context,
+        name == null || name.isEmpty
+            ? 'Backing track loaded.'
+            : 'Loaded backing track $name.',
+      );
+    } else {
+      final error = controller.backingTrackError;
+      if (error != null && error.isNotEmpty) {
+        _showBackingNotice(context, error);
+      }
+    }
+  }
+
+  Future<void> _unloadBackingTrack(BuildContext context) async {
+    final unloaded = await controller.unloadBackingTrack();
+    if (!context.mounted) return;
+    if (unloaded) {
+      _showBackingNotice(context, 'Backing track removed.');
+    } else {
+      final error = controller.backingTrackError;
+      if (error != null && error.isNotEmpty) {
+        _showBackingNotice(context, error);
+      }
+    }
+  }
+
+  Future<void> _toggleBackingTrack(BuildContext context) async {
+    final changed = await controller.toggleBackingTrack();
+    if (!context.mounted) return;
+    if (!changed) {
+      _showBackingNotice(
+        context,
+        'Backing track playback could not be changed.',
+      );
+    }
+  }
+
+  void _openBackingTrack(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _rigCard,
+      builder: (_) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(ToneSpacing.cardInset),
+          child: AnimatedBuilder(
+            animation: controller,
+            builder: (context, _) => _buildBackingTrackPanel(context),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBackingTrackPanel(BuildContext context) {
+    return Column(
+      key: const ValueKey('practice-backing-track-panel'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(Icons.library_music_rounded, color: _rigCyan),
+            SizedBox(width: ToneSpacing.dense),
+            Text(
+              'Backing track',
+              style: TextStyle(
+                color: _rigText,
+                fontSize: ToneTypeScale.title,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: ToneSpacing.cardInset),
+        Text(
+          controller.backingTrackStatusLabel,
+          key: const ValueKey('backing-track-status'),
+          style: const TextStyle(
+            color: _rigText,
+            fontSize: ToneTypeScale.bodySmall,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        if (controller.backingTrackBusy) ...[
+          const SizedBox(height: ToneSpacing.smPlus),
+          const LinearProgressIndicator(minHeight: 2),
+        ],
+        if (controller.backingTrackError != null) ...[
+          const SizedBox(height: ToneSpacing.smPlus),
+          Text(
+            controller.backingTrackError!,
+            key: const ValueKey('backing-track-error'),
+            style: const TextStyle(
+              color: Color(0xFFFF8B80),
+              fontSize: ToneTypeScale.caption,
+            ),
+          ),
+        ],
+        if (controller.backingTrackLoaded) ...[
+          const SizedBox(height: ToneSpacing.smPlus),
+          ValueListenableBuilder<int>(
+            valueListenable: controller.meterRevision,
+            builder: (context, _, __) => LinearProgressIndicator(
+              key: const ValueKey('backing-track-progress'),
+              value: controller.backingTrackProgress,
+              minHeight: 3,
+            ),
+          ),
+        ],
+        const SizedBox(height: ToneSpacing.mdPlus),
+        Wrap(
+          spacing: ToneSpacing.dense,
+          runSpacing: ToneSpacing.xs,
+          children: [
+            FilledButton.tonalIcon(
+              key: const ValueKey('backing-track-load-button'),
+              onPressed: controller.backingTrackBusy
+                  ? null
+                  : () => _loadBackingTrack(context),
+              icon: const Icon(Icons.file_upload_outlined, size: 17),
+              label: Text(
+                controller.backingTrackName == null
+                    ? 'Load .wav'
+                    : 'Change .wav',
+              ),
+            ),
+            if (controller.backingTrackLoaded)
+              FilledButton.tonalIcon(
+                key: const ValueKey('backing-track-play-button'),
+                onPressed: controller.backingTrackBusy
+                    ? null
+                    : () => _toggleBackingTrack(context),
+                icon: Icon(
+                  controller.backingTrackPlaying
+                      ? Icons.stop_rounded
+                      : Icons.play_arrow_rounded,
+                  size: 17,
+                ),
+                label: Text(
+                  controller.backingTrackPlaying ? 'Stop' : 'Play',
+                ),
+              ),
+            if (controller.backingTrackLoaded ||
+                controller.backingTrackName != null)
+              OutlinedButton.icon(
+                key: const ValueKey('backing-track-unload-button'),
+                onPressed: controller.backingTrackBusy
+                    ? null
+                    : () => _unloadBackingTrack(context),
+                icon: const Icon(Icons.restart_alt_rounded, size: 17),
+                label: const Text('Remove'),
+              ),
+          ],
+        ),
+        if (controller.backingTrackLoaded) ...[
+          const SizedBox(height: ToneSpacing.smPlus),
+          Row(
+            children: [
+              const Text(
+                'Loop',
+                style: TextStyle(
+                  color: _rigMuted,
+                  fontSize: ToneTypeScale.caption,
+                ),
+              ),
+              const SizedBox(width: ToneSpacing.xs),
+              Switch(
+                key: const ValueKey('backing-track-loop-switch'),
+                value: controller.backingTrackLoop,
+                onChanged: (value) => controller.setBackingTrackLoop(value),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              const Text(
+                'Volume',
+                style: TextStyle(
+                  color: _rigMuted,
+                  fontSize: ToneTypeScale.caption,
+                ),
+              ),
+              const SizedBox(width: ToneSpacing.xs),
+              SizedBox(
+                width: 44,
+                height: 44,
+                child: ToneKnob(
+                  key: const ValueKey('backing-track-volume-slider'),
+                  value: controller.backingTrackVolume * 100,
+                  min: 0,
+                  max: 100,
+                  color: _rigCyan,
+                  label: 'Backing track volume',
+                  defaultValue: 80,
+                  compact: true,
+                  semanticValue:
+                      '${(controller.backingTrackVolume * 100).round()}%',
+                  onChanged: (value) =>
+                      controller.setBackingTrackVolume(value / 100),
+                ),
+              ),
+              const SizedBox(width: ToneSpacing.xs),
+              Text(
+                '${(controller.backingTrackVolume * 100).round()}%',
+                style: const TextStyle(
+                  color: _rigMuted,
+                  fontSize: ToneTypeScale.caption,
+                ),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: ToneSpacing.smPlus),
+        const Text(
+          'Load a mono or stereo PCM/float .wav file up to 10 minutes long. The track is resampled to the device rate and mixed into the output after the rig and metronome.',
+          style: TextStyle(
+            color: _rigMuted,
+            fontSize: ToneTypeScale.caption,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -6235,6 +6528,20 @@ class PracticeModeScreen extends StatelessWidget {
                               ],
                             ),
                             const SizedBox(height: ToneSpacing.xs),
+                            FilledButton.tonalIcon(
+                              key: const ValueKey('practice-backing-track-button'),
+                              onPressed: () => _openBackingTrack(context),
+                              icon: const Icon(
+                                Icons.library_music_rounded,
+                                size: 18,
+                              ),
+                              label: Text(
+                                controller.backingTrackPlaying
+                                    ? 'Backing track · Playing'
+                                    : 'Backing track',
+                              ),
+                            ),
+                            const SizedBox(height: ToneSpacing.xs),
                             Row(
                               children: [
                                 Expanded(
@@ -6304,7 +6611,7 @@ class PracticeModeScreen extends StatelessWidget {
                                     Brightness.dark;
                                 return Material(
                                   color: color,
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(ToneRadii.panel),
                                   clipBehavior: Clip.antiAlias,
                                   child: InkWell(
                                     key: ValueKey('practice-scene-$i'),
@@ -6313,7 +6620,7 @@ class PracticeModeScreen extends StatelessWidget {
                                       alignment: Alignment.center,
                                       padding: const EdgeInsets.all(ToneSpacing.xs),
                                       decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius: BorderRadius.circular(ToneRadii.panel),
                                         border: Border.all(
                                           color: active ? Colors.white : Colors.white24,
                                           width: active ? 2.5 : 1,
@@ -6847,7 +7154,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                               },
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: ToneSpacing.xxs),
                           const Text(
                             'Drag the wheel for hue and saturation. Use the knob for brightness.',
                             maxLines: 1,
@@ -6858,7 +7165,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                               fontSize: ToneTypeScale.caption,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: ToneSpacing.tight),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
@@ -6907,7 +7214,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: ToneSpacing.tight),
                           const Text(
                             'QUICK PICKS',
                             style: TextStyle(
@@ -6917,7 +7224,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                               letterSpacing: 0.6,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: ToneSpacing.xxs),
                           Wrap(
                             spacing: 3,
                             runSpacing: 4,
@@ -7080,7 +7387,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
               child: Container(
                 decoration: BoxDecoration(
                   color: tileColor,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(ToneRadii.panel),
                   border: Border.all(
                     color: active
                         ? const Color(0xFFFFFFFF)
@@ -7118,7 +7425,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
         widget.controller.scenes.any((scene) => scene != null);
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(ToneSpacing.md),
         child: Stack(
           children: [
             Positioned.fill(
@@ -7130,10 +7437,10 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                       child: Container(
                         key: const ValueKey('scene-empty-state'),
                         width: double.infinity,
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(ToneSpacing.sm),
                         decoration: BoxDecoration(
                           color: const Color(0xFF172433),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(ToneRadii.panel),
                           border: Border.all(color: const Color(0x33FFFFFF)),
                         ),
                         child: Wrap(
@@ -7149,16 +7456,16 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                                   'No scenes yet',
                                   style: TextStyle(
                                     color: Colors.white,
-                                    fontSize: 14,
+                                    fontSize: ToneTypeScale.label,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                SizedBox(height: 2),
+                                SizedBox(height: ToneSpacing.nano),
                                 Text(
                                   'Capture the current tone as your first scene.',
                                   style: TextStyle(
                                     color: Color(0xFFC7D2E0),
-                                    fontSize: 12,
+                                    fontSize: ToneTypeScale.bodySmall,
                                   ),
                                 ),
                               ],
@@ -7348,14 +7655,14 @@ class _StompModeScreenState extends State<StompModeScreen> {
                   color: on
                       ? const Color(0xFF50ACB8)
                       : const Color(0xFF172433),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(ToneRadii.panel),
                   border: Border.all(
                     color: on ? const Color(0xFFFFFFFF) : Colors.white24,
                     width: on ? 2 : 1,
                   ),
                 ),
                 alignment: Alignment.center,
-                padding: const EdgeInsets.all(4),
+                padding: const EdgeInsets.all(ToneSpacing.xxs),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: SizedBox(
@@ -7371,17 +7678,17 @@ class _StompModeScreenState extends State<StompModeScreen> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: ToneSpacing.xxs),
                         Text(
                           on ? 'ON' : 'OFF',
                           style: TextStyle(
                             color: on ? Colors.white : Colors.white54,
-                            fontSize: 12,
+                            fontSize: ToneTypeScale.bodySmall,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                         if (labels.isNotEmpty) ...[
-                          const SizedBox(height: 4),
+                          const SizedBox(height: ToneSpacing.xxs),
                           Text(
                             labels,
                             maxLines: 2,
@@ -7389,7 +7696,7 @@ class _StompModeScreenState extends State<StompModeScreen> {
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               color: Colors.white70,
-                              fontSize: 12,
+                              fontSize: ToneTypeScale.bodySmall,
                             ),
                           ),
                         ],
@@ -7408,7 +7715,7 @@ class _StompModeScreenState extends State<StompModeScreen> {
   Widget _body(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(ToneSpacing.md),
         child: Stack(
           children: [
             Positioned.fill(child: _fitGrid(context, spacing: 12)),

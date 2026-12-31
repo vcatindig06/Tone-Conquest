@@ -36,6 +36,22 @@ const int tone3000TabIndex = 2;
 const int libraryTabIndex = 3;
 const int settingsTabIndex = 4;
 
+ButtonStyle _toneButtonStyle(EdgeInsets padding) => ButtonStyle(
+  minimumSize: const WidgetStatePropertyAll(
+    Size(0, ToneControlMetrics.minTapTarget),
+  ),
+  padding: WidgetStatePropertyAll(padding),
+  tapTargetSize: MaterialTapTargetSize.padded,
+  textStyle: const WidgetStatePropertyAll(
+    TextStyle(fontSize: ToneTypeScale.label, fontWeight: FontWeight.w700),
+  ),
+  shape: WidgetStatePropertyAll(
+    RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(ToneRadii.medium),
+    ),
+  ),
+);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
@@ -130,26 +146,25 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
         ),
         visualDensity: VisualDensity.standard,
         filledButtonTheme: FilledButtonThemeData(
-          style: ButtonStyle(
-            minimumSize: const WidgetStatePropertyAll(Size(0, ToneControlMetrics.minTapTarget)),
-            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: ToneSpacing.md)),
+          style: _toneButtonStyle(
+            const EdgeInsets.symmetric(horizontal: ToneSpacing.md),
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
-          style: ButtonStyle(
-            minimumSize: const WidgetStatePropertyAll(Size(0, ToneControlMetrics.minTapTarget)),
-            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: ToneSpacing.md)),
+          style: _toneButtonStyle(
+            const EdgeInsets.symmetric(horizontal: ToneSpacing.md),
           ),
         ),
         textButtonTheme: TextButtonThemeData(
-          style: ButtonStyle(
-            minimumSize: const WidgetStatePropertyAll(Size(0, ToneControlMetrics.minTapTarget)),
-            padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: ToneSpacing.sm)),
+          style: _toneButtonStyle(
+            const EdgeInsets.symmetric(horizontal: ToneSpacing.sm),
           ),
         ),
         iconButtonTheme: IconButtonThemeData(
           style: ButtonStyle(
-            minimumSize: const WidgetStatePropertyAll(Size.square(ToneControlMetrics.iconButton)),
+            minimumSize: const WidgetStatePropertyAll(
+              Size.square(ToneControlMetrics.iconButton),
+            ),
             tapTargetSize: MaterialTapTargetSize.padded,
           ),
         ),
@@ -169,10 +184,10 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
           ),
         ),
         tooltipTheme: const TooltipThemeData(
-          waitDuration: Duration(milliseconds: 450),
+          waitDuration: ToneMotion.tooltipDelay,
           decoration: BoxDecoration(
             color: Color(0xFF172231),
-            borderRadius: BorderRadius.all(Radius.circular(6)),
+            borderRadius: BorderRadius.all(Radius.circular(ToneRadii.compact)),
           ),
           textStyle: TextStyle(
             color: _white,
@@ -377,7 +392,7 @@ class _StartupScreenState extends State<StartupScreen> {
                                         onOpenAudioSettings: _openAudioSettings,
                                       ),
                                       if (!tight) ...[
-                                        const SizedBox(height: 12),
+                                        const SizedBox(height: ToneSpacing.sm),
                                         const _StartupFeatures(),
                                       ],
                                     ],
@@ -437,7 +452,7 @@ class _StartupScreenState extends State<StartupScreen> {
                                 ),
                               ),
                               if (!tight && !compact) ...[
-                                const SizedBox(height: 12),
+                                const SizedBox(height: ToneSpacing.sm),
                                 const _StartupFeatures(),
                               ],
                             ],
@@ -583,7 +598,10 @@ class _StartupConnectionCard extends StatelessWidget {
           backgroundColor: _cyan,
           foregroundColor: _slate0,
           padding: EdgeInsets.zero,
-          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: ToneTypeScale.titleSmall,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(ToneRadii.surface),
           ),
@@ -772,7 +790,7 @@ class _StartupSetupGuide extends StatelessWidget {
               ],
             ),
             if (expanded) ...[
-              const SizedBox(height: 2),
+              const SizedBox(height: ToneSpacing.nano),
               for (var i = 0; i < _steps.length; i++)
                 Padding(
                   padding: const EdgeInsets.only(top: ToneSpacing.tight),
@@ -814,7 +832,7 @@ class _StartupSetupGuide extends StatelessWidget {
                     ],
                   ),
                 ),
-              const SizedBox(height: 2),
+              const SizedBox(height: ToneSpacing.nano),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
@@ -1058,7 +1076,7 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
           backgroundColor: const Color(0xFF0B111A),
           insetPadding: EdgeInsets.all(compact ? 8 : ToneSpacing.md),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(ToneRadii.expanded),
             side: const BorderSide(color: Color(0x24FFFFFF)),
           ),
           child: ConstrainedBox(
@@ -1202,7 +1220,9 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
                           _labels[_selectedIndex],
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            fontSize: shortLandscape ? 15 : null,
+                            fontSize: shortLandscape
+                                ? ToneTypeScale.titleSmall
+                                : null,
                           ),
                         ),
                       ],
@@ -1280,7 +1300,9 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
                           excludeFromSemantics: true,
                           child: InkWell(
                             key: const ValueKey('audio-connect-button'),
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(
+                              ToneRadii.control,
+                            ),
                             onTap: () => widget.controller.connect(),
                             child: SizedBox(
                               width: ToneControlMetrics.minTapTarget,
@@ -1550,8 +1572,8 @@ class _RigModeSwitch extends StatelessWidget {
             Tooltip(
               message: '${entry.$2} mode',
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                curve: Curves.easeOutCubic,
+                duration: ToneMotion.normal,
+                curve: ToneMotion.curve,
                 decoration: BoxDecoration(
                   color: mode == entry.$1
                       ? _cyan.withValues(alpha: 0.18)
@@ -2791,10 +2813,10 @@ class _LibraryTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(ToneSpacing.micro),
       decoration: BoxDecoration(
         color: const Color(0xFF0E1724),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(ToneRadii.panel),
         border: Border.all(color: const Color(0x1FFFFFFF)),
       ),
       child: Row(
@@ -2802,7 +2824,9 @@ class _LibraryTabs extends StatelessWidget {
           for (final item in _items)
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: ToneSpacing.nano,
+                ),
                 child: Semantics(
                   button: true,
                   selected: selected == item.$1,
@@ -2811,7 +2835,7 @@ class _LibraryTabs extends StatelessWidget {
                     color: selected == item.$1
                         ? _cyan.withValues(alpha: 0.20)
                         : Colors.transparent,
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(ToneRadii.tile),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       key: ValueKey('library-tab-${item.$3}'),
@@ -3432,7 +3456,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
               children: [
                 for (var beat = 0; beat < 4; beat++)
                   AnimatedContainer(
-                    duration: const Duration(milliseconds: 90),
+                    duration: ToneMotion.fast,
                     width: beat == 0 ? 13 : 10,
                     height: beat == 0 ? 13 : 10,
                     margin: const EdgeInsets.symmetric(horizontal: ToneSpacing.xs),
@@ -3564,7 +3588,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
             onChanged: _changeA4Reference,
           ),
         ),
-        const SizedBox(width: 7),
+        const SizedBox(width: ToneSpacing.tightPlus),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3588,7 +3612,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: ToneSpacing.xxs),
                   Flexible(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -3606,7 +3630,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: ToneSpacing.nano),
               Row(
                 children: [
                   const Expanded(
@@ -3616,9 +3640,21 @@ class _ToolsScreenState extends State<ToolsScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text('430 Hz', style: TextStyle(color: _slate2, fontSize: 11)),
-                          SizedBox(width: 4),
-                          Text('450 Hz', style: TextStyle(color: _slate2, fontSize: 11)),
+                          Text(
+                        '430 Hz',
+                        style: TextStyle(
+                          color: _slate2,
+                          fontSize: ToneTypeScale.caption,
+                        ),
+                      ),
+                          SizedBox(width: ToneSpacing.xxs),
+                          Text(
+                        '450 Hz',
+                        style: TextStyle(
+                          color: _slate2,
+                          fontSize: ToneTypeScale.caption,
+                        ),
+                      ),
                         ],
                       ),
                     ),
@@ -3628,14 +3664,22 @@ class _ToolsScreenState extends State<ToolsScreen> {
                     child: TextButton(
                       key: const ValueKey('tuner-a4-reset'),
                       style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        minimumSize: const Size(0, 26),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: ToneSpacing.tight,
+                        ),
+                        minimumSize: const Size(
+                          0,
+                          ToneControlMetrics.minTapTarget,
+                        ),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       onPressed: _a4Reference == 440
                           ? null
                           : () => _changeA4Reference(440),
-                      child: const Text('Reset', style: TextStyle(fontSize: 12)),
+                      child: const Text(
+                        'Reset',
+                        style: TextStyle(fontSize: ToneTypeScale.bodySmall),
+                      ),
                     ),
                   ),
                 ],
@@ -3690,8 +3734,11 @@ class _ToolsScreenState extends State<ToolsScreen> {
         ? OutlinedButton.icon(
             onPressed: () => _ensureAudio(),
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 38),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              minimumSize: const Size(
+                0,
+                ToneControlMetrics.minTapTarget,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.sm),
             ),
             icon: const Icon(Icons.cable_rounded, size: 17),
             label: const Text('Connect audio'),
@@ -3715,7 +3762,11 @@ class _ToolsScreenState extends State<ToolsScreen> {
     final footer = const Text(
       'Pitch is measured from the selected input before gate, amp, and effects.',
       textAlign: TextAlign.center,
-      style: TextStyle(color: _slate2, fontSize: 12, height: 1.15),
+      style: TextStyle(
+        color: _slate2,
+        fontSize: ToneTypeScale.bodySmall,
+        height: 1.15,
+      ),
     );
     final header = const Row(
       children: [
@@ -3735,7 +3786,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(ToneSpacing.medium),
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (constraints.maxWidth >= 520) {
@@ -3757,13 +3808,13 @@ class _ToolsScreenState extends State<ToolsScreen> {
                           ),
                         ),
                         subtitle,
-                        const SizedBox(height: 8),
+                        const SizedBox(height: ToneSpacing.xs),
                         meter,
                         meterLabels,
                       ],
                     ),
                   ),
-                  const SizedBox(width: 22),
+                  const SizedBox(width: ToneSpacing.wide),
                   Expanded(
                     flex: 4,
                     child: Column(
@@ -3772,9 +3823,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
                         reference,
                         const Spacer(),
                         mute,
-                        const SizedBox(height: 3),
+                        const SizedBox(height: ToneSpacing.micro),
                         action,
-                        const SizedBox(height: 4),
+                        const SizedBox(height: ToneSpacing.xxs),
                         footer,
                       ],
                     ),
@@ -3795,16 +3846,16 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   ),
                 ),
                 subtitle,
-                const SizedBox(height: 8),
+                const SizedBox(height: ToneSpacing.xs),
                 meter,
                 meterLabels,
-                const SizedBox(height: 12),
+                const SizedBox(height: ToneSpacing.sm),
                 reference,
-                const SizedBox(height: 8),
+                const SizedBox(height: ToneSpacing.xs),
                 mute,
-                const SizedBox(height: 6),
+                const SizedBox(height: ToneSpacing.tight),
                 action,
-                const SizedBox(height: 4),
+                const SizedBox(height: ToneSpacing.xxs),
                 footer,
               ],
             );
@@ -3852,15 +3903,18 @@ class _ToolsScreenState extends State<ToolsScreen> {
             ),
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: ToneSpacing.dense),
         SizedBox(
           height: 42,
           child: OutlinedButton.icon(
             key: const ValueKey('metronome-tap-tempo'),
             onPressed: _tapTempo,
             style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              minimumSize: const Size(0, 42),
+              padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.sm),
+              minimumSize: const Size(
+                0,
+                ToneControlMetrics.minTapTarget,
+              ),
             ),
             icon: const Icon(Icons.touch_app_rounded, size: 17),
             label: const Text('Tap tempo'),
@@ -3887,7 +3941,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
             onChanged: _changeBpm,
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: ToneSpacing.xs),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3915,7 +3969,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: ToneSpacing.nano),
               const Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -3946,7 +4000,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
             onChanged: _changeLevel,
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: ToneSpacing.xs),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -3961,7 +4015,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   letterSpacing: 0.6,
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: ToneSpacing.nano),
               Text(
                 '${_level.round()}%',
                 style: const TextStyle(
@@ -3980,10 +4034,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
       children: [
         for (var beat = 0; beat < 4; beat++)
           AnimatedContainer(
-            duration: const Duration(milliseconds: 90),
+            duration: ToneMotion.fast,
             width: beat == 0 ? 16 : 12,
             height: beat == 0 ? 16 : 12,
-            margin: const EdgeInsets.symmetric(horizontal: 8),
+            margin: const EdgeInsets.symmetric(horizontal: ToneSpacing.xs),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: _metronomeEnabled && _beatCount % 4 == beat
@@ -3999,7 +4053,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
     final start = FilledButton.icon(
       key: const ValueKey('metronome-toggle'),
       onPressed: _metronomeBusy ? null : _toggleMetronome,
-      style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, ToneControlMetrics.minTapTarget),
+      ),
       icon: Icon(_metronomeEnabled
           ? Icons.stop_rounded
           : Icons.play_arrow_rounded),
@@ -4032,7 +4088,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(ToneSpacing.medium),
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (constraints.maxWidth >= 520) {
@@ -4045,30 +4101,30 @@ class _ToolsScreenState extends State<ToolsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         header,
-                        const SizedBox(height: 6),
+                        const SizedBox(height: ToneSpacing.tight),
                         Expanded(
                           child: Align(
                             alignment: Alignment.bottomLeft,
                             child: bpmRow,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: ToneSpacing.xxs),
                         bpmKnob,
                       ],
                     ),
                   ),
-                  const SizedBox(width: 24),
+                  const SizedBox(width: ToneSpacing.xl),
                   Expanded(
                     flex: 4,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         level,
-                        const SizedBox(height: 10),
+                        const SizedBox(height: ToneSpacing.dense),
                         beats,
                         const Spacer(),
                         start,
-                        const SizedBox(height: 8),
+                        const SizedBox(height: ToneSpacing.xs),
                         footer,
                       ],
                     ),
@@ -4080,16 +4136,16 @@ class _ToolsScreenState extends State<ToolsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 header,
-                const SizedBox(height: 8),
+                const SizedBox(height: ToneSpacing.xs),
                 SizedBox(height: 86, child: bpmRow),
                 bpmKnob,
-                const SizedBox(height: 12),
+                const SizedBox(height: ToneSpacing.sm),
                 level,
-                const SizedBox(height: 8),
+                const SizedBox(height: ToneSpacing.xs),
                 beats,
-                const SizedBox(height: 12),
+                const SizedBox(height: ToneSpacing.sm),
                 start,
-                const SizedBox(height: 6),
+                const SizedBox(height: ToneSpacing.tight),
                 footer,
               ],
             );
@@ -4133,7 +4189,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: ToneSpacing.xxs),
                 Expanded(
                   child: widget.tool == 'tuner'
                       ? _buildTunerDialogCard()
@@ -4200,40 +4256,6 @@ class SettingsScreen extends StatelessWidget {
       context,
       changed ? 'Input selection updated.' : 'Input selection could not be changed.',
     );
-  }
-
-  Future<void> _loadBackingTrack(BuildContext context) async {
-    final loaded = await controller.selectBackingTrack();
-    if (!context.mounted) return;
-    if (loaded) {
-      final name = controller.backingTrackName;
-      _showNotice(
-        context,
-        name == null || name.isEmpty
-            ? 'Backing track loaded.'
-            : 'Loaded backing track $name.',
-      );
-    } else {
-      final error = controller.backingTrackError;
-      if (error != null && error.isNotEmpty) _showNotice(context, error);
-    }
-  }
-
-  Future<void> _unloadBackingTrack(BuildContext context) async {
-    final unloaded = await controller.unloadBackingTrack();
-    if (!context.mounted) return;
-    if (unloaded) {
-      _showNotice(context, 'Backing track removed.');
-    } else {
-      final error = controller.backingTrackError;
-      if (error != null && error.isNotEmpty) _showNotice(context, error);
-    }
-  }
-
-  Future<void> _toggleBackingTrack(BuildContext context) async {
-    final changed = await controller.toggleBackingTrack();
-    if (!context.mounted) return;
-    if (!changed) _showNotice(context, 'Backing track playback could not be changed.');
   }
 
   Future<void> _toggleRecording(BuildContext context) async {
@@ -4386,25 +4408,7 @@ class SettingsScreen extends StatelessWidget {
                         onSearch: () => _refresh(context),
                       ),
                       const SizedBox(height: ToneSpacing.mdPlus),
-                      _InfoRow(
-                        label: 'Engine',
-                        value: status == null
-                            ? 'Checking'
-                            : !status.available
-                                ? 'Unavailable'
-                                : status.running
-                                    ? 'Running'
-                                    : 'Stopped',
-                      ),
-                      const SizedBox(height: ToneSpacing.smPlus),
                       _InfoRow(label: 'Device', value: deviceName),
-                      const SizedBox(height: ToneSpacing.smPlus),
-                      _InfoRow(
-                        label: 'Sample rate',
-                        value: status != null && status.sampleRate > 0
-                            ? '${status.sampleRate} Hz'
-                            : '—',
-                      ),
                       const SizedBox(height: ToneSpacing.smPlus),
                       _InfoRow(
                         label: 'Buffer',
@@ -4412,8 +4416,6 @@ class SettingsScreen extends StatelessWidget {
                             ? '$bufferSize frames · ${bufferLatency.toStringAsFixed(1)} ms'
                             : '—',
                       ),
-                      const SizedBox(height: ToneSpacing.smPlus),
-                      _InfoRow(label: 'Input channels', value: inputChannels.toString()),
                       const SizedBox(height: ToneSpacing.mdPlus),
                       const Text(
                         'Input device',
@@ -4523,11 +4525,6 @@ class SettingsScreen extends StatelessWidget {
                         onChanged: (mode) => _changeBufferMode(context, mode),
                       ),
                       const SizedBox(height: ToneSpacing.xs),
-                      const Text(
-                        'Changing this reopens the audio device. Use Fix glitches if the sound drops out or crackles.',
-                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
-                      ),
-                      const SizedBox(height: ToneSpacing.xs),
                       Wrap(
                         spacing: ToneSpacing.dense,
                         runSpacing: ToneSpacing.xs,
@@ -4581,11 +4578,11 @@ class SettingsScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      const Row(
                         children: [
-                          const Icon(Icons.music_note_rounded, color: _cyan),
-                          const SizedBox(width: ToneSpacing.dense),
-                          const Expanded(
+                          Icon(Icons.music_note_rounded, color: _cyan),
+                          SizedBox(width: ToneSpacing.dense),
+                          Expanded(
                             child: Text(
                               'MIDI control',
                               style: TextStyle(
@@ -4595,35 +4592,7 @@ class SettingsScreen extends StatelessWidget {
                               ),
                             ),
                           ),
-                          Container(
-                            key: const ValueKey('midi-status'),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: ToneSpacing.xs,
-                              vertical: ToneSpacing.xxs,
-                            ),
-                            decoration: BoxDecoration(
-                              color: controller.midi.connected
-                                  ? const Color(0xFF34C759).withValues(alpha: 0.16)
-                                  : const Color(0x1FFFFFFF),
-                              borderRadius: BorderRadius.circular(ToneRadii.tiny),
-                            ),
-                            child: Text(
-                              controller.midi.connected
-                                  ? 'Connected · ${controller.midi.connectedName ?? 'MIDI'}'
-                                  : 'Not connected',
-                              style: const TextStyle(
-                                color: _white,
-                                fontSize: ToneTypeScale.caption,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
                         ],
-                      ),
-                      const SizedBox(height: ToneSpacing.xs),
-                      const Text(
-                        'Connect a USB MIDI controller to change presets, scenes, stomp switches, and parameters.',
-                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall),
                       ),
                       const SizedBox(height: ToneSpacing.sm),
                       Wrap(
@@ -4636,7 +4605,7 @@ class SettingsScreen extends StatelessWidget {
                                 ? null
                                 : () => controller.midi.refreshDevices(),
                             icon: const Icon(Icons.refresh_rounded, size: 17),
-                            label: const Text('Refresh MIDI devices'),
+                            label: const Text('Refresh'),
                           ),
                           if (controller.midi.connected)
                             OutlinedButton.icon(
@@ -4670,7 +4639,7 @@ class SettingsScreen extends StatelessWidget {
                       const SizedBox(height: ToneSpacing.sm),
                       if (controller.midi.devices.isEmpty)
                         const Text(
-                          'No USB MIDI devices found. Connect a controller, then tap Refresh.',
+                          'No MIDI devices found.',
                           style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                         )
                       else
@@ -4687,10 +4656,6 @@ class SettingsScreen extends StatelessWidget {
                               device.name,
                               style: const TextStyle(color: _white),
                             ),
-                            subtitle: Text(
-                              '${device.inputPorts} in · ${device.outputPorts} out',
-                              style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
-                            ),
                             trailing: device.connected
                                 ? const Icon(Icons.check_circle_rounded, color: Color(0xFF34C759))
                                 : FilledButton.tonal(
@@ -4702,27 +4667,6 @@ class SettingsScreen extends StatelessWidget {
                                   ),
                           ),
                       const SizedBox(height: ToneSpacing.sm),
-                      const Text(
-                        'MIDI MAP',
-                        style: TextStyle(
-                          color: _slate2,
-                          fontSize: ToneTypeScale.caption,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                      const SizedBox(height: ToneSpacing.xxs),
-                      for (final line in midiMappingHelp)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: ToneSpacing.xxs),
-                          child: Text(
-                            line,
-                            style: const TextStyle(
-                              color: _slate2,
-                              fontSize: ToneTypeScale.caption,
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                 ),
@@ -4801,10 +4745,6 @@ class SettingsScreen extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: ToneSpacing.smPlus),
-                      const Text(
-                        'Records the processed stereo output to a 16-bit WAV file in app storage. The audio callback queues blocks and a dedicated disk thread writes the file.',
-                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
-                      ),
                     ],
                   ),
                 ),
@@ -4837,12 +4777,6 @@ class SettingsScreen extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: ToneSpacing.cardInset),
-                      _InfoRow(
-                        label: 'Output limiter',
-                        value: controller.safetyLimiterEnabled
-                            ? 'On · tanh soft clip at 0 dBFS'
-                            : 'Off',
-                      ),
                       ValueListenableBuilder<int>(
                         valueListenable: controller.meterRevision,
                         builder: (context, _, __) => Column(
@@ -4903,10 +4837,6 @@ class SettingsScreen extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: ToneSpacing.smPlus),
-                      const Text(
-                        'The limiter prevents the final output from exceeding 0 dBFS. Input clipping and feedback are detected from live audio levels.',
-                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
-                      ),
                                           ],
                   ),
                 ),
@@ -4995,173 +4925,11 @@ class SettingsScreen extends StatelessWidget {
               ],
               const SizedBox(height: ToneSpacing.md),
               Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(ToneSpacing.cardInset),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.library_music_rounded, color: _cyan),
-                          SizedBox(width: ToneSpacing.dense),
-                          Text(
-                            'Backing track',
-                            style: TextStyle(
-                              color: _white,
-                              fontSize: ToneTypeScale.title,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: ToneSpacing.cardInset),
-                      _InfoRow(
-                        label: 'Track',
-                        value: controller.backingTrackStatusLabel,
-                      ),
-                      if (controller.backingTrackBusy) ...[
-                        const SizedBox(height: ToneSpacing.smPlus),
-                        const LinearProgressIndicator(minHeight: 2),
-                      ],
-                      if (controller.backingTrackError != null) ...[
-                        const SizedBox(height: ToneSpacing.smPlus),
-                        Text(
-                          controller.backingTrackError!,
-                          key: const ValueKey('backing-track-error'),
-                          style: const TextStyle(
-                            color: Color(0xFFFF8B80),
-                            fontSize: ToneTypeScale.caption,
-                          ),
-                        ),
-                      ],
-                      if (controller.backingTrackLoaded) ...[
-                        const SizedBox(height: ToneSpacing.smPlus),
-                        ValueListenableBuilder<int>(
-                          valueListenable: controller.meterRevision,
-                          builder: (context, _, __) => LinearProgressIndicator(
-                            key: const ValueKey('backing-track-progress'),
-                            value: controller.backingTrackProgress,
-                            minHeight: 3,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: ToneSpacing.mdPlus),
-                      Wrap(
-                        spacing: ToneSpacing.dense,
-                        runSpacing: ToneSpacing.xs,
-                        children: [
-                          FilledButton.tonalIcon(
-                            key: const ValueKey('backing-track-load-button'),
-                            onPressed: controller.backingTrackBusy
-                                ? null
-                                : () => _loadBackingTrack(context),
-                            icon: const Icon(Icons.file_upload_outlined, size: 17),
-                            label: Text(
-                              controller.backingTrackName == null
-                                  ? 'Load .wav'
-                                  : 'Change .wav',
-                            ),
-                          ),
-                          if (controller.backingTrackLoaded)
-                            FilledButton.tonalIcon(
-                              key: const ValueKey('backing-track-play-button'),
-                              onPressed: controller.backingTrackBusy
-                                  ? null
-                                  : () => _toggleBackingTrack(context),
-                              icon: Icon(
-                                controller.backingTrackPlaying
-                                    ? Icons.stop_rounded
-                                    : Icons.play_arrow_rounded,
-                                size: 17,
-                              ),
-                              label: Text(
-                                controller.backingTrackPlaying ? 'Stop' : 'Play',
-                              ),
-                            ),
-                          if (controller.backingTrackLoaded ||
-                              controller.backingTrackName != null)
-                            OutlinedButton.icon(
-                              key: const ValueKey('backing-track-unload-button'),
-                              onPressed: controller.backingTrackBusy
-                                  ? null
-                                  : () => _unloadBackingTrack(context),
-                              icon: const Icon(Icons.restart_alt_rounded, size: 17),
-                              label: const Text('Remove'),
-                            ),
-                        ],
-                      ),
-                      if (controller.backingTrackLoaded) ...[
-                        const SizedBox(height: ToneSpacing.smPlus),
-                        Row(
-                          children: [
-                            const Text(
-                              'Loop',
-                              style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
-                            ),
-                            const SizedBox(width: ToneSpacing.xs),
-                            Switch(
-                              key: const ValueKey('backing-track-loop-switch'),
-                              value: controller.backingTrackLoop,
-                              onChanged: (value) => controller.setBackingTrackLoop(value),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          children: [
-                            const Text(
-                              'Volume',
-                              style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
-                            ),
-                            const SizedBox(width: ToneSpacing.xs),
-                            SizedBox(
-                              width: 44,
-                              height: 44,
-                              child: ToneKnob(
-                                key: const ValueKey('backing-track-volume-slider'),
-                                value: controller.backingTrackVolume * 100,
-                                min: 0,
-                                max: 100,
-                                color: _cyan,
-                                label: 'Backing track volume',
-                                defaultValue: 80,
-                                compact: true,
-                                semanticValue:
-                                    '${(controller.backingTrackVolume * 100).round()}%',
-                                onChanged: (value) =>
-                                    controller.setBackingTrackVolume(value / 100),
-                              ),
-                            ),
-                            const SizedBox(width: ToneSpacing.xs),
-                            Text(
-                              '${(controller.backingTrackVolume * 100).round()}%',
-                              style: const TextStyle(
-                                color: _slate2,
-                                fontSize: ToneTypeScale.caption,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: ToneSpacing.smPlus),
-                      const Text(
-                        'Load a mono or stereo PCM/float .wav file up to 10 minutes long. The track is resampled to the device rate and mixed into the output after the rig and metronome.',
-                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: ToneSpacing.md),
-              Card(
                 child: Column(
                   children: [
                     ListTile(
                       leading: const Icon(Icons.storage_rounded, color: _cyan),
                       title: const Text('Local preset storage'),
-                      subtitle: const Text(
-                        'Saved in the app-private device storage. No account or cloud connection required.',
-                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
-                      ),
                       trailing: Text(
                         controller.presets.length.toString(),
                         style: const TextStyle(color: _cyan, fontWeight: FontWeight.w700),
@@ -5172,10 +4940,6 @@ class SettingsScreen extends StatelessWidget {
                       key: const ValueKey('settings-show-onboarding'),
                       leading: const Icon(Icons.school_outlined, color: _cyan),
                       title: const Text('Show onboarding'),
-                      subtitle: const Text(
-                        'See the quick guide to the rig, presets, scenes, and stomp switches.',
-                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
-                      ),
                       trailing: const Icon(Icons.chevron_right_rounded, color: _slate2),
                       onTap: () => showOnboardingDialog(context),
                     ),
@@ -5198,11 +4962,6 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: ToneSpacing.medium),
-              const Text(
-                _legalNote,
-                style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
               ),
             ],
           ),

@@ -51,7 +51,7 @@ class _AiPedalMakerPageState extends State<AiPedalMakerPage> {
     });
     // A short pause shows the working state. The design itself is local and
     // deterministic, so it never needs a network request.
-    Future<void>.delayed(const Duration(milliseconds: 180), () {
+    Future<void>.delayed(ToneMotion.normal, () {
       if (!mounted) return;
       setState(() {
         _pedal = AiPedalMaker.generate(text);

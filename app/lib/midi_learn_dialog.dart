@@ -129,7 +129,7 @@ class _MidiLearnDialogState extends State<MidiLearnDialog> {
         constraints: BoxConstraints(maxHeight: screen.height * 0.92),
         decoration: BoxDecoration(
           color: _panel,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(ToneRadii.expanded),
           border: Border.all(color: const Color(0x24FFFFFF)),
         ),
         child: AnimatedBuilder(

@@ -8,6 +8,7 @@ import 'brand.dart';
 import 'engine.dart';
 
 const String _tone3000Home = 'https://www.tone3000.com/';
+const String _tone3000Browse = 'https://www.tone3000.com/models';
 
 const Color _pageBackground = Color(0xFF0B0B0D);
 const Color _pageBar = Color(0xFF111114);
@@ -220,7 +221,7 @@ class _Tone3000PageState extends State<Tone3000Page> {
         }
       });
     }
-    _controller.loadRequest(Uri.parse(_tone3000Home));
+    _controller.loadRequest(Uri.parse(_tone3000Browse));
   }
 
   Future<void> _installDownloadHook() async {
@@ -469,7 +470,7 @@ class _Tone3000PageState extends State<Tone3000Page> {
                     : 'Open NAM library',
                 child: InkWell(
                   key: const ValueKey('tone3000-nam-target'),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(ToneRadii.control),
                   onTap: widget.onOpenLibrary,
                   child: Container(
                     height: 36,
@@ -478,7 +479,7 @@ class _Tone3000PageState extends State<Tone3000Page> {
                     ),
                     decoration: BoxDecoration(
                       color: const Color(0xFF2A1B10),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(ToneRadii.control),
                       border: Border.all(color: _pageAccent, width: 1.2),
                     ),
                     child: Row(
@@ -492,7 +493,7 @@ class _Tone3000PageState extends State<Tone3000Page> {
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        const SizedBox(width: 2),
+                        const SizedBox(width: ToneSpacing.nano),
                         Icon(
                           Icons.keyboard_arrow_down_rounded,
                           color: _pageAccent.withValues(alpha: 0.9),
@@ -524,12 +525,12 @@ class _Tone3000PageState extends State<Tone3000Page> {
           child: Material(
             color: const Color(0xFF17171B),
             elevation: 12,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(ToneRadii.pill),
             child: Container(
               key: const ValueKey('tone3000-download-card'),
               padding: const EdgeInsets.fromLTRB(16, 12, 8, 14),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(ToneRadii.pill),
                 border: Border.all(color: const Color(0x22FFFFFF)),
               ),
               child: Column(
@@ -566,11 +567,11 @@ class _Tone3000PageState extends State<Tone3000Page> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: _pageText,
-                            fontSize: 18,
+                            fontSize: ToneTypeScale.titleEmphasis,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: ToneSpacing.nano),
                         const Text(
                           '@tone3000 · NAM capture',
                           style: TextStyle(
@@ -584,7 +585,7 @@ class _Tone3000PageState extends State<Tone3000Page> {
                           padding: const EdgeInsets.all(ToneSpacing.sm),
                           decoration: BoxDecoration(
                             color: const Color(0xFF232329),
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(ToneRadii.panel),
                           ),
                           child: switch (card.state) {
                             _DownloadState.downloading => const Row(
@@ -635,7 +636,7 @@ class _Tone3000PageState extends State<Tone3000Page> {
                                     ],
                                   ),
                                   if (widget.onOpenLibrary != null) ...[
-                                    const SizedBox(height: 4),
+                                    const SizedBox(height: ToneSpacing.xxs),
                                     TextButton(
                                       key: const ValueKey(
                                         'tone3000-open-library',

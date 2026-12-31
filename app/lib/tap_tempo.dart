@@ -175,7 +175,7 @@ class _TapTempoControlState extends State<TapTempoControl>
                     height: 1.0,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: ToneSpacing.nano),
                 Text(
                   '${widget.bpm.round()}',
                   key: widget.bpmKey,
@@ -217,7 +217,7 @@ class _TapTempoControlState extends State<TapTempoControl>
                     letterSpacing: 1,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: ToneSpacing.xxs),
                 Text(
                   '${widget.bpm.round()} BPM',
                   key: widget.bpmKey,
@@ -227,12 +227,12 @@ class _TapTempoControlState extends State<TapTempoControl>
                       const Color(0xFFFFD7AD),
                       wave,
                     ),
-                    fontSize: 28,
+                    fontSize: ToneTypeScale.display,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
                 if (widget.hint) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: ToneSpacing.xxs),
                   const Text(
                     'Tap two or more times to set the tempo.',
                     textAlign: TextAlign.center,
