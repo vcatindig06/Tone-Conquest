@@ -1764,7 +1764,7 @@ class ToneController extends ChangeNotifier {
   double _splitterFrequency = _defaultSplitterFrequency;
   int _presetRigRevision = 0;
   bool _edited = false;
-  bool _otherEdited = false;
+  String _baselineOther = '{}';
   List<double> _baselineParameters = List<double>.filled(
     parameterCount,
     50,
@@ -2200,12 +2200,56 @@ class ToneController extends ChangeNotifier {
   /// True when the live rig differs from the loaded or saved preset.
   bool get hasUnsavedChanges => _edited;
 
+  String _otherStateJson() => jsonEncode({
+        'enabled': _enabled,
+        'chain': _chainLayout,
+        'scenes': [for (final scene in _scenes) scene?.toJson()],
+        'stomps': _stompAssignments,
+        'activeScene': _activeScene,
+        'mixerLevels': _mixerLevels,
+        'mixerPans': _mixerPans,
+        'mixerSeparateB': _mixerSeparateB,
+        'mixerPhaseB': _mixerPhaseB,
+        'mixerMute': _mixerMute,
+        'mixerOutputLevels': _mixerOutputLevels,
+        'splitterColumn': _splitterColumn,
+        'mixerColumn': _mixerColumn,
+        'splitterType': _splitterType,
+        'splitterStereo': _splitterStereo,
+        'splitterMode': _splitterMode,
+        'splitterMute': _splitterMute,
+        'splitterBalance': _splitterBalance,
+        'splitterLevelA': _splitterLevelA,
+        'splitterLevelB': _splitterLevelB,
+        'splitterFrequency': _splitterFrequency,
+        'cabMicTypes': _cabMicTypes,
+        'aiPedals': _aiPedalsToJson(_aiPedals),
+      });
+
+  bool _hasEdits() {
+    for (var i = 0; i < parameterCount; i++) {
+      if ((_parameters[i] ?? 50) != _baselineParameters[i]) return true;
+    }
+    return _otherStateJson() != _baselineOther;
+  }
+
+  /// Records the loaded or saved preset as the clean baseline for edits.
+  void _captureEditBaseline() {
+    for (var i = 0; i < parameterCount; i++) {
+      _baselineParameters[i] = _parameters[i] ?? 50;
+    }
+    _baselineOther = _otherStateJson();
+    _edited = false;
+  }
+
   bool _markEdited() {
-    if (_currentPresetId == null) return false;
-    _otherEdited = true;
-    if (_edited) return false;
-    _edited = true;
-    return true;
+    if (_currentPresetId == null) {
+      _edited = false;
+      return false;
+    }
+    final wasEdited = _edited;
+    _edited = _hasEdits();
+    return _edited != wasEdited;
   }
 
   void updateRigState({
@@ -2443,7 +2487,7 @@ class ToneController extends ChangeNotifier {
       'presetName': _currentPresetName,
       'preset': jsonDecode(presetJson),
       'edited': _edited,
-      'otherEdited': _otherEdited,
+      'baselineOther': _baselineOther,
       'baselineParameters': _baselineParameters,
     }));
   }
@@ -2519,26 +2563,31 @@ class ToneController extends ChangeNotifier {
       _currentPresetName = storedName is String && storedName.isNotEmpty
           ? storedName
           : (storedId is String && storedId.isNotEmpty ? preset.name : null);
-      _edited = decoded['edited'] == true;
-      _otherEdited = decoded['otherEdited'] == true;
+      final storedEdited = decoded['edited'] == true;
       final baselineRaw = decoded['baselineParameters'];
       if (baselineRaw is List) {
         for (var i = 0; i < parameterCount; i++) {
           final v = i < baselineRaw.length ? baselineRaw[i] : null;
           _baselineParameters[i] = (v is num) ? v.toDouble() : (_parameters[i] ?? 50);
         }
-      } else {
-        // Fall back: if edited, use global defaults as baseline so a changed
-        // parameter keeps the marker; otherwise use current parameters.
-        if (_edited) {
-          for (var i = 0; i < parameterCount; i++) {
-            _baselineParameters[i] = _defaultParameters[i] ?? 50;
-          }
-        } else {
-          for (var i = 0; i < parameterCount; i++) {
-            _baselineParameters[i] = _parameters[i] ?? 50;
-          }
+      } else if (storedEdited) {
+        // Older sessions did not store a baseline. Use global defaults so a
+        // changed parameter keeps the marker.
+        for (var i = 0; i < parameterCount; i++) {
+          _baselineParameters[i] = _defaultParameters[i] ?? 50;
         }
+      } else {
+        for (var i = 0; i < parameterCount; i++) {
+          _baselineParameters[i] = _parameters[i] ?? 50;
+        }
+      }
+      final storedOther = decoded['baselineOther'];
+      if (storedOther is String) {
+        _baselineOther = storedOther;
+        _edited = _hasEdits();
+      } else {
+        _baselineOther = _otherStateJson();
+        _edited = storedEdited;
       }
       _presetRigRevision++;
       await syncControls();
@@ -3025,24 +3074,7 @@ class ToneController extends ChangeNotifier {
     if (_parameters[id] == normalized) return;
     _parameters[id] = normalized;
     _controlRevision.value++;
-    var editedChanged = false;
-    if (_currentPresetId != null) {
-      final wasEdited = _edited;
-      if (normalized != _baselineParameters[id]) {
-        _edited = true;
-      } else {
-        var anyDiff = false;
-        for (var i = 0; i < parameterCount; i++) {
-          if ((_parameters[i] ?? 50) != _baselineParameters[i]) {
-            anyDiff = true;
-            break;
-          }
-        }
-        if (!anyDiff && !_otherEdited) _edited = false;
-      }
-      editedChanged = _edited != wasEdited;
-    }
-    if (editedChanged) notifyListeners();
+    if (_markEdited()) notifyListeners();
     _persistSession();
     await EngineChannel.setParameter(id, normalized);
   }
@@ -3594,11 +3626,7 @@ class ToneController extends ChangeNotifier {
     await _repository.save(id, trimmed, snapshot.toJson());
     _currentPresetId = id;
     _currentPresetName = trimmed;
-    _edited = false;
-    _otherEdited = false;
-    for (var i = 0; i < parameterCount; i++) {
-      _baselineParameters[i] = _parameters[i] ?? 50;
-    }
+    _captureEditBaseline();
     await _rememberLastPreset(id);
     _persistSession();
     await loadPresets();
@@ -3626,11 +3654,7 @@ class ToneController extends ChangeNotifier {
     await _repository.save(id, trimmed, snapshot.toJson());
     _currentPresetId = id;
     _currentPresetName = trimmed;
-    _edited = false;
-    _otherEdited = false;
-    for (var i = 0; i < parameterCount; i++) {
-      _baselineParameters[i] = _parameters[i] ?? 50;
-    }
+    _captureEditBaseline();
     await _rememberLastPreset(id);
     _persistSession();
     await loadPresets();
@@ -3771,11 +3795,7 @@ class ToneController extends ChangeNotifier {
     _presetRigRevision++;
     _currentPresetId = id;
     _currentPresetName = preset.name;
-    _edited = false;
-    _otherEdited = false;
-    for (var i = 0; i < parameterCount; i++) {
-      _baselineParameters[i] = _parameters[i] ?? 50;
-    }
+    _captureEditBaseline();
     await _rememberLastPreset(id);
     _persistSession();
     await syncControls();
@@ -3813,11 +3833,7 @@ class ToneController extends ChangeNotifier {
     _presetRigRevision++;
     _currentPresetId = null;
     _currentPresetName = null;
-    _edited = false;
-    _otherEdited = false;
-    for (var i = 0; i < parameterCount; i++) {
-      _baselineParameters[i] = _parameters[i] ?? 50;
-    }
+    _captureEditBaseline();
     _persistSession();
     await syncControls();
     notifyListeners();
@@ -3896,11 +3912,7 @@ class ToneController extends ChangeNotifier {
       if (_currentPresetId == id) {
         _currentPresetId = null;
         _currentPresetName = null;
-        _edited = false;
-        _otherEdited = false;
-        for (var i = 0; i < parameterCount; i++) {
-          _baselineParameters[i] = _parameters[i] ?? 50;
-        }
+        _captureEditBaseline();
         _persistSession();
       }
       await loadPresets();
@@ -3910,11 +3922,7 @@ class ToneController extends ChangeNotifier {
     if (_currentPresetId == id) {
       _currentPresetId = null;
       _currentPresetName = null;
-      _edited = false;
-      _otherEdited = false;
-      for (var i = 0; i < parameterCount; i++) {
-        _baselineParameters[i] = _parameters[i] ?? 50;
-      }
+      _captureEditBaseline();
       _persistSession();
     }
     await loadPresets();

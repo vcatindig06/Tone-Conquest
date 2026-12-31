@@ -562,12 +562,12 @@ const Map<String, List<_RigBlock>> _fxCatalog = {
     _RigBlock(id: 'mod_rotary', name: 'Rotary Speaker', family: 'Modulation', icon: Icons.waves_rounded, model: 'BOSS RT-2 Rotary Ensemble', nativeStage: 80, parameterIds: [471, 472, 473, 474, 475, 476, 477, 478], labels: ['Slow Speed', 'Fast Speed', 'Drive', 'Level', 'Mode', 'Rise / Fall Time', 'Drive Control Function', 'Drive / Balance']),
     _RigBlock(id: 'mod_harmonic_trem', name: 'Harmonic Tremolo', family: 'Modulation', icon: Icons.waves_rounded, model: 'Electro-Harmonix MOD 11', nativeStage: 81, parameterIds: [479, 480, 481], labels: ['Sync', 'Speed', 'Intensity']),
     _RigBlock(id: 'mod_drop', name: 'Drop Tuning', family: 'Modulation', icon: Icons.waves_rounded, model: 'DigiTech Drop', nativeStage: 82, parameterIds: [482, 483], labels: ['Drop Interval', 'Momentary']),
-    _RigBlock(id: 'mod_poly_octave', name: 'Polyphonic Octave', family: 'Pitch', icon: Icons.waves_rounded, model: 'Electro-Harmonix POG2', nativeStage: 83, parameterIds: [484, 485, 486, 487, 488, 489, 490, 491, 492, 493], labels: ['Dry', 'Sub Octave (-1)', 'Octave Down (-2)', 'Octave Up (+1)', 'Octave Up (+2)', 'Attack', 'Low Pass Filter', 'Detune', 'Filter Q', 'Dry FX']),
   ],
   'Pitch': [
     _RigBlock(id: 'pitch_octave', name: 'OC-2 Octaver', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Boss OC-2 Octaver', nativeStage: 47, parameterIds: [366, 367, 368, 369, 370], labels: ['Dry', 'Sub Octave', 'Octave Up', 'Octave -2', 'Tone']),
     _RigBlock(id: 'pitch_chromatic', name: 'PS-6 Harmonist', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Boss PS-6 Harmonist', nativeStage: 48, parameterIds: [371, 372, 373, 374, 375], labels: ['Pitch', 'Fine Tune', 'Mode', 'Mix', 'Level']),
     _RigBlock(id: 'pitch_expression', name: 'Whammy', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Digitech Whammy', nativeStage: 49, parameterIds: [376, 377, 378, 379, 380, 381], labels: ['Heel Pitch', 'Toe Pitch', 'Pedal Position', 'Mix', 'Level', 'Pedal Curve']),
+    _RigBlock(id: 'mod_poly_octave', name: 'Polyphonic Octave', family: 'Pitch', icon: Icons.swap_horiz_rounded, model: 'Electro-Harmonix POG2', nativeStage: 83, parameterIds: [484, 485, 486, 487, 488, 489, 490, 491, 492, 493], labels: ['Dry', 'Sub Octave (-1)', 'Octave Down (-2)', 'Octave Up (+1)', 'Octave Up (+2)', 'Attack', 'Low Pass Filter', 'Detune', 'Filter Q', 'Dry FX']),
   ],
   'Utility': [
     _RigBlock(id: 'volume', name: 'Volume', family: 'Utility', icon: Icons.volume_up_rounded, model: 'Volume', nativeStage: 61, parameterIds: [382], labels: ['Volume']),

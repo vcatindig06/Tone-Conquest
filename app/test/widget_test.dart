@@ -3755,8 +3755,19 @@ test('controller sends grid layout, splitter and output routes to the engine', (
 
     await controller.setParameter(11, 77);
     expect(controller.hasUnsavedChanges, isTrue);
+    await controller.setParameter(11, 24);
+    expect(controller.hasUnsavedChanges, isFalse);
+    await controller.setParameter(11, 77);
+    final baselineChain = controller.chainLayout;
+    controller.updateRigState(chainLayout: [...baselineChain]..[0] = null);
+    expect(controller.hasUnsavedChanges, isTrue);
+    controller.updateRigState(chainLayout: baselineChain);
+    expect(controller.hasUnsavedChanges, isTrue);
     await controller.saveCurrentPreset('Clean');
     expect(controller.hasUnsavedChanges, isFalse);
+    controller.updateRigState(chainLayout: [...controller.chainLayout]..[0] = null);
+    controller.updateRigState(chainLayout: controller.chainLayout);
+    expect(controller.hasUnsavedChanges, isTrue);
 
     controller.setCabMicType('cab_american', 1, 2);
     expect(controller.hasUnsavedChanges, isTrue);
