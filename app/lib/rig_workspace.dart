@@ -3891,7 +3891,7 @@ class _BottomParameter extends StatelessWidget {
     if (id == 38) return (-12 + value * 0.24).toStringAsFixed(1) + ' dB';
     if (id == 39) return value.round().toString() + '%';
     // Studio Compressor
-    if (id == 40) return (-36 + value * 0.36).toStringAsFixed(1) + ' dBFS';
+    if (id == 40) return (-48 + value * 0.48).toStringAsFixed(1) + ' dBFS';
     if (id == 41) return (1.5 + value * 0.085).toStringAsFixed(1) + ':1';
     if (id == 42) return (0.1 + value * 0.999).toStringAsFixed(1) + ' ms';
     if (id == 43) return (10 + value * 9.9).round().toString() + ' ms';

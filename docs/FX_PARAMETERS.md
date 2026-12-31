@@ -95,7 +95,7 @@ Choice lists used by several blocks:
 
 | ID | Parameter | Control | Range / format |
 | --- | --- | --- | --- |
-| 40 | Threshold | Knob | -36.0 to 0.0 dBFS |
+| 40 | Threshold | Knob | -48.0 to 0.0 dBFS |
 | 41 | Ratio | Knob | 1.5 to 10.0 :1 |
 | 42 | Attack | Knob | 0.1 to 100.0 ms |
 | 43 | Release | Knob | 10 to 1000 ms |

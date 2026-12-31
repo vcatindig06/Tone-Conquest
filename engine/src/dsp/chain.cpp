@@ -897,13 +897,13 @@ namespace
                       float makeupValue, float mixValue)
         {
             const float clampAmount = std::clamp (thresholdValue, 0.0f, 100.0f);
-            const float thresholdDb = -6.0f - clampAmount * 0.40f;
+            const float thresholdDb = -10.0f - clampAmount * 0.60f;
             const float ratio = 1.5f + clampAmount * 0.16f;
-            const float attackMs = 0.05f
-                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.0295f;
-            const float releaseMs = 5.0f
-                + std::clamp (attackValue, 0.0f, 100.0f) * 2.95f;
-            const float maxReductionDb = std::clamp (releaseValue, 0.0f, 100.0f) * 0.14f;
+            const float attackMs = 0.1f
+                + std::clamp (ratioValue, 0.0f, 100.0f) * 0.499f;
+            const float releaseMs = 10.0f
+                + std::clamp (attackValue, 0.0f, 100.0f) * 4.9f;
+            const float maxReductionDb = std::clamp (releaseValue, 0.0f, 100.0f) * 0.24f;
             const float detectorHpfHz = std::clamp (makeupValue, 0.0f, 100.0f) < 1.0f
                 ? 0.0f : 20.0f + std::clamp (makeupValue, 0.0f, 100.0f) * 2.8f;
             const float hpfCoeff = detectorHpfHz <= 0.0f ? 0.0f :
@@ -3095,8 +3095,8 @@ namespace
                       float kneeValue, float makeupValue,
                       float sidechainHpfValue)
         {
-            const float thresholdDb = -36.0f
-                + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.36f;
+            const float thresholdDb = -48.0f
+                + std::clamp (thresholdValue, 0.0f, 100.0f) * 0.48f;
             const float ratio = 1.5f
                 + std::clamp (ratioValue, 0.0f, 100.0f) * 0.085f;
             const float attackMs = 0.1f
