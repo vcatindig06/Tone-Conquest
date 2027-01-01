@@ -32,6 +32,33 @@ jobs:
       - name: Run the engine stability test
         run: build/host/tc_stability_test
 
+      - name: Run the amp and cab tests
+        run: build/host/tc_amp_cab_test
+
+      - name: Run the drive tests
+        run: build/host/tc_drive_test
+
+      - name: Run the compressor and gate tests
+        run: build/host/tc_dynamics_test
+
+      - name: Run the EQ tests
+        run: build/host/tc_eq_test
+
+      - name: Run the delay tests
+        run: build/host/tc_delay_test
+
+      - name: Run the reverb tests
+        run: build/host/tc_reverb_test
+
+      - name: Run the modulation tests
+        run: build/host/tc_modulation_test
+
+      - name: Run the pitch tests
+        run: build/host/tc_pitch_test
+
+      - name: Run the FX trails tests
+        run: build/host/tc_trails_test
+
       - name: Run the routing test
         run: build/host/tc_routing_test
 
@@ -44,8 +71,17 @@ jobs:
       - name: Run the impulse response loader test
         run: build/host/tc_ir_test
 
+      - name: Run the work queue test
+        run: build/host/tc_work_queue_test
+
+      - name: Run the backing track test
+        run: build/host/tc_backing_track_test
+
       - name: Run the NeuralAmpModelerCore backend test
         run: build/host/tc_nam_test
+
+      - name: Run the AIDA-X model test
+        run: build/host/tc_aida_model_test
 
   android-apk:
     name: Android debug APK
