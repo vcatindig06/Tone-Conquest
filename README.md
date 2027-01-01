@@ -91,69 +91,33 @@ CI runs the same test on an Android emulator. See
 [`docs/MANUAL_TEST_CHECKLIST.md`](docs/MANUAL_TEST_CHECKLIST.md) for the matching
 manual checklist.
 
-## Marketing assets
-
-Promotional flyers and app screenshots are in [`docs/marketing/`](docs/marketing/README.md).
-The gallery includes the rig workspace, scene and stomp modes, Gig View, NAM
-library, practice tools, tuner, and audio settings.
-
-### Flyers
-
-**Rig workspace flyer**
+## Screenshots
 
 ![Rig workspace flyer](docs/marketing/flyers/02-rig-workspace-portrait.png)
 
-**Stage performance flyer**
-
 ![Stage performance flyer](docs/marketing/flyers/03-stage-performance-portrait.png)
-
-### App screenshots
-
-**Startup and audio connection**
 
 ![Startup and audio connection](docs/marketing/screenshots/01-startup.png)
 
-**Rig workspace with 2×8 routing grid**
-
 ![Rig workspace](docs/marketing/screenshots/03-rig-workspace.png)
-
-**Selected effect and parameter dock**
 
 ![Selected effect and parameter dock](docs/marketing/screenshots/04-rig-parameters.png)
 
-**Scene mode with coloured scene banks**
-
 ![Scene mode](docs/marketing/screenshots/05-scene-mode.png)
-
-**Stomp mode with eight footswitches**
 
 ![Stomp mode](docs/marketing/screenshots/06-stomp-mode.png)
 
-**Amp block parameters**
-
 ![Amp block parameters](docs/marketing/screenshots/07-amp-parameters.png)
-
-**Library with installed NAM captures**
 
 ![Library with installed NAM captures](docs/marketing/screenshots/08-library-nam.png)
 
-**Audio connection settings**
-
 ![Audio connection settings](docs/marketing/screenshots/09-settings-audio.png)
-
-**Practice mode**
 
 ![Practice mode](docs/marketing/screenshots/10-practice-mode.png)
 
-**Backing track controls**
-
 ![Backing track controls](docs/marketing/screenshots/11-backing-track.png)
 
-**Full-screen Gig View**
-
 ![Full-screen Gig View](docs/marketing/screenshots/12-gig-view.png)
-
-**Tuner with A4 reference**
 
 ![Tuner with A4 reference](docs/marketing/screenshots/13-tuner.png)
 
