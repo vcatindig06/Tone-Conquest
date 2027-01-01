@@ -126,6 +126,8 @@ object EngineNative {
         bypassCount: Int,
     ): Int
     external fun nativeTakePeakLevel(): Float
+    external fun nativeReadOutputMetrics(): FloatArray
+    external fun nativeOutputChannelCount(): Int
     external fun nativeTakeInputPeakLevel(): Float
     external fun nativeTakeFeedbackLevel(): Float
     external fun nativeTakeInputClipCount(): Int

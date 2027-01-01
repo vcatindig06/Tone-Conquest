@@ -216,6 +216,9 @@ namespace
             }
 
             const bool hasRightChannel = numOutputChannels > 1 && outputChannelData[1] != nullptr;
+            double leftEnergy = 0.0;
+            double rightEnergy = 0.0;
+            double differenceEnergy = 0.0;
             const bool muteOutput = tunerOutputMuted.load (std::memory_order_acquire)
                 && tuner.isEnabled();
             backingTrack.adoptPending();
@@ -303,6 +306,18 @@ namespace
                         outputClipCount.fetch_add (1, std::memory_order_relaxed);
                 }
 
+                // Measure the exact buffers submitted to the Android audio
+                // device. A mono device is reported as one channel.
+                for (int i = 0; i < chunk; ++i)
+                {
+                    const float leftSample = left[i];
+                    const float rightSample = hasRightChannel ? right[i] : 0.0f;
+                    leftEnergy += (double) leftSample * leftSample;
+                    rightEnergy += (double) rightSample * rightSample;
+                    const double difference = (double) leftSample - rightSample;
+                    differenceEnergy += difference * difference;
+                }
+
                 /* Hand the processed block to the slow workers without waiting.
                  * The worker updates the level meter; the disk thread writes
                  * the recording when one is active. */
@@ -327,6 +342,14 @@ namespace
                 done += chunk;
             }
 
+            const double inverseSampleCount = 1.0 / (double) (numSamples > 0 ? numSamples : 1);
+            outputLeftRms.store ((float) std::sqrt (leftEnergy * inverseSampleCount),
+                                 std::memory_order_relaxed);
+            outputRightRms.store ((float) std::sqrt (rightEnergy * inverseSampleCount),
+                                  std::memory_order_relaxed);
+            outputDifferenceRms.store ((float) std::sqrt (differenceEnergy * inverseSampleCount),
+                                       std::memory_order_relaxed);
+            outputChannels.store (hasRightChannel ? 2 : 1, std::memory_order_relaxed);
             sessionFrames.fetch_add ((long long) numSamples, std::memory_order_relaxed);
         }
 
@@ -348,6 +371,7 @@ namespace
         {
             const std::lock_guard<std::mutex> lock (namControlMutex);
             callbackRunning = false;
+            outputChannels.store (0, std::memory_order_relaxed);
         }
 
     private:
@@ -448,6 +472,10 @@ namespace
             grid.reset();
             testTone.reset();
             inputSelector.reset();
+            outputLeftRms.store (0.0f, std::memory_order_relaxed);
+            outputRightRms.store (0.0f, std::memory_order_relaxed);
+            outputDifferenceRms.store (0.0f, std::memory_order_relaxed);
+            outputChannels.store (0, std::memory_order_relaxed);
         }
 
         void setBypass (int block, bool bypassed)
@@ -885,6 +913,20 @@ namespace
             return engineWorkQueue().takePeakLevel();
         }
 
+        void readOutputMetrics (float* metrics) const noexcept
+        {
+            if (metrics == nullptr)
+                return;
+            metrics[0] = outputLeftRms.load (std::memory_order_relaxed);
+            metrics[1] = outputRightRms.load (std::memory_order_relaxed);
+            metrics[2] = outputDifferenceRms.load (std::memory_order_relaxed);
+        }
+
+        int activeOutputChannels() const noexcept
+        {
+            return outputChannels.load (std::memory_order_relaxed);
+        }
+
         float takeInputPeakLevel()
         {
             return engineWorkQueue().takeInputPeakLevel();
@@ -1005,6 +1047,10 @@ namespace
         std::atomic<double> callbackSampleRate { TC_SAMPLE_RATE };
         float inputScratch[tc::ToneChain::maxBlockSize] {};
         float rightScratch[tc::ToneChain::maxBlockSize] {};
+        std::atomic<float> outputLeftRms { 0.0f };
+        std::atomic<float> outputRightRms { 0.0f };
+        std::atomic<float> outputDifferenceRms { 0.0f };
+        std::atomic<int> outputChannels { 0 };
     };
 
     ToneChainOutput outputCallback;
@@ -2207,6 +2253,19 @@ extern "C"
     float tc_engine_take_peak_level(void)
     {
         return outputCallback.takePeakLevel();
+    }
+
+    int tc_engine_read_output_metrics(float* metrics, int count)
+    {
+        if (metrics == nullptr || count < 3)
+            return 1;
+        outputCallback.readOutputMetrics (metrics);
+        return 0;
+    }
+
+    int tc_engine_output_channel_count(void)
+    {
+        return outputCallback.activeOutputChannels();
     }
 
     float tc_engine_take_input_peak_level(void)
