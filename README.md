@@ -99,27 +99,63 @@ library, practice tools, tuner, and audio settings.
 
 ### Flyers
 
-| Rig workspace flyer | Stage performance flyer |
-| --- | --- |
-| ![Rig workspace flyer](docs/marketing/flyers/02-rig-workspace-portrait.png) | ![Stage performance flyer](docs/marketing/flyers/03-stage-performance-portrait.png) |
+**Rig workspace flyer**
+
+![Rig workspace flyer](docs/marketing/flyers/02-rig-workspace-portrait.png)
+
+**Stage performance flyer**
+
+![Stage performance flyer](docs/marketing/flyers/03-stage-performance-portrait.png)
 
 ### App screenshots
 
-| Startup and audio connection | Rig workspace | Selected effect parameters | Amp block parameters |
-| --- | --- | --- | --- |
-| ![Startup and audio connection](docs/marketing/screenshots/01-startup.png) | ![Rig workspace](docs/marketing/screenshots/03-rig-workspace.png) | ![Selected effect and parameter dock](docs/marketing/screenshots/04-rig-parameters.png) | ![Amp block parameters](docs/marketing/screenshots/07-amp-parameters.png) |
+**Startup and audio connection**
 
-| Scene mode | Stomp mode | Full-screen Gig View |
-| --- | --- | --- |
-| ![Scene mode](docs/marketing/screenshots/05-scene-mode.png) | ![Stomp mode](docs/marketing/screenshots/06-stomp-mode.png) | ![Full-screen Gig View](docs/marketing/screenshots/12-gig-view.png) |
+![Startup and audio connection](docs/marketing/screenshots/01-startup.png)
 
-| Library with NAM captures | Audio connection settings | Tuner with A4 reference |
-| --- | --- | --- |
-| ![Library with installed NAM captures](docs/marketing/screenshots/08-library-nam.png) | ![Audio connection settings](docs/marketing/screenshots/09-settings-audio.png) | ![Tuner with A4 reference](docs/marketing/screenshots/13-tuner.png) |
+**Rig workspace with 2×8 routing grid**
 
-| Practice mode | Backing track controls |
-| --- | --- |
-| ![Practice mode](docs/marketing/screenshots/10-practice-mode.png) | ![Backing track controls](docs/marketing/screenshots/11-backing-track.png) |
+![Rig workspace](docs/marketing/screenshots/03-rig-workspace.png)
+
+**Selected effect and parameter dock**
+
+![Selected effect and parameter dock](docs/marketing/screenshots/04-rig-parameters.png)
+
+**Scene mode with coloured scene banks**
+
+![Scene mode](docs/marketing/screenshots/05-scene-mode.png)
+
+**Stomp mode with eight footswitches**
+
+![Stomp mode](docs/marketing/screenshots/06-stomp-mode.png)
+
+**Amp block parameters**
+
+![Amp block parameters](docs/marketing/screenshots/07-amp-parameters.png)
+
+**Library with installed NAM captures**
+
+![Library with installed NAM captures](docs/marketing/screenshots/08-library-nam.png)
+
+**Audio connection settings**
+
+![Audio connection settings](docs/marketing/screenshots/09-settings-audio.png)
+
+**Practice mode**
+
+![Practice mode](docs/marketing/screenshots/10-practice-mode.png)
+
+**Backing track controls**
+
+![Backing track controls](docs/marketing/screenshots/11-backing-track.png)
+
+**Full-screen Gig View**
+
+![Full-screen Gig View](docs/marketing/screenshots/12-gig-view.png)
+
+**Tuner with A4 reference**
+
+![Tuner with A4 reference](docs/marketing/screenshots/13-tuner.png)
 
 ## Repository layout
 
