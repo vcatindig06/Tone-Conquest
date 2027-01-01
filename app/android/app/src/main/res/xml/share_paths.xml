@@ -3,4 +3,5 @@
     <cache-path name="shared_cache" path="share/" />
     <files-path name="nam_models" path="nam-models/" />
     <files-path name="ir_files" path="ir-files/" />
+    <files-path name="audio_sampler" path="audio-sampler/" />
 </paths>

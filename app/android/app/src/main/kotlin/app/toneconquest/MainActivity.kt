@@ -548,6 +548,18 @@ class MainActivity : FlutterActivity() {
                             file.writeText(content, Charsets.UTF_8)
                             result.success(file.absolutePath)
                         }
+                        "shareSamplerCsv" -> {
+                            val path = call.argument<String>("path")
+                                ?: throw IllegalArgumentException("Missing sampler CSV path")
+                            val directory = File(filesDir, "audio-sampler").canonicalFile
+                            val file = File(path).canonicalFile
+                            if (file.parentFile != directory || !file.isFile) {
+                                result.success(false)
+                            } else {
+                                shareStoredFile(file, "text/csv", file.name)
+                                result.success(true)
+                            }
+                        }
                         "setSafetyLimiter" -> result.success(EngineNative.nativeSetSafetyLimiter(call.argument<Boolean>("enabled") == true) == 0)
                         "takeStudioGainReductionDb" -> result.success(EngineNative.nativeTakeStudioGainReductionDb().toDouble())
                         "takeOpticalGainReductionDb" -> result.success(EngineNative.nativeTakeOpticalGainReductionDb().toDouble())

@@ -110,4 +110,10 @@ class AudioSampler {
     lastPath = await EngineChannel.writeSamplerCsv(csv);
     return lastPath;
   }
+
+  Future<bool> shareLast() async {
+    final path = lastPath;
+    if (path == null) return false;
+    return EngineChannel.shareSamplerCsv(path);
+  }
 }

@@ -4971,6 +4971,23 @@ class SettingsScreen extends StatelessWidget {
                                   : null,
                               child: const Text('Stop and save'),
                             ),
+                            OutlinedButton(
+                              key: const ValueKey('sampler-share-button'),
+                              onPressed: AudioSampler.instance.lastPath == null
+                                  ? null
+                                  : () async {
+                                      final shared = await AudioSampler.instance
+                                          .shareLast();
+                                      if (!context.mounted) return;
+                                      _showNotice(
+                                        context,
+                                        shared
+                                            ? 'Share sheet opened.'
+                                            : 'Could not share the CSV file.',
+                                      );
+                                    },
+                              child: const Text('Share CSV'),
+                            ),
                           ],
                         ),
                         const SizedBox(height: ToneSpacing.smPlus),

@@ -868,6 +868,19 @@ class EngineChannel {
     }
   }
 
+  /// Opens the Android share sheet for a saved sampler CSV file.
+  static Future<bool> shareSamplerCsv(String path) async {
+    try {
+      return await _channel.invokeMethod<bool>(
+            'shareSamplerCsv',
+            {'path': path},
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<double> cpuLoadPercent() async {
     try {
       return (await _channel.invokeMethod<double>('cpuLoadPercent') ?? 0.0)
