@@ -42,8 +42,8 @@ ButtonStyle _toneButtonStyle(EdgeInsets padding) => ButtonStyle(
   ),
   padding: WidgetStatePropertyAll(padding),
   tapTargetSize: MaterialTapTargetSize.padded,
-  textStyle: const WidgetStatePropertyAll(
-    TextStyle(fontSize: ToneTypeScale.label, fontWeight: FontWeight.w700),
+  textStyle: WidgetStatePropertyAll(
+    ToneTypography.button.copyWith(fontSize: ToneTypeScale.label),
   ),
   shape: WidgetStatePropertyAll(
     RoundedRectangleBorder(
@@ -134,15 +134,51 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
           onSurfaceVariant: Color(0xFFB2C0D0),
         ),
         textTheme: const TextTheme(
-          titleLarge: TextStyle(fontSize: ToneTypeScale.headline, fontWeight: FontWeight.w800),
-          titleMedium: TextStyle(fontSize: ToneTypeScale.title, fontWeight: FontWeight.w700),
-          titleSmall: TextStyle(fontSize: ToneTypeScale.label, fontWeight: FontWeight.w700),
-          bodyLarge: TextStyle(fontSize: ToneTypeScale.label),
-          bodyMedium: TextStyle(fontSize: ToneTypeScale.body),
-          bodySmall: TextStyle(fontSize: ToneTypeScale.bodySmall),
-          labelLarge: TextStyle(fontSize: ToneTypeScale.label, fontWeight: FontWeight.w700),
-          labelMedium: TextStyle(fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w600),
-          labelSmall: TextStyle(fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w600),
+          titleLarge: TextStyle(
+            fontFamily: toneBrandFontFamily,
+            fontSize: ToneTypeScale.headline,
+            fontWeight: FontWeight.w600,
+          ),
+          titleMedium: TextStyle(
+            fontFamily: toneBrandFontFamily,
+            fontSize: ToneTypeScale.title,
+            fontWeight: FontWeight.w600,
+          ),
+          titleSmall: TextStyle(
+            fontFamily: toneBrandFontFamily,
+            fontSize: ToneTypeScale.label,
+            fontWeight: FontWeight.w600,
+          ),
+          bodyLarge: TextStyle(
+            fontFamily: toneUiFontFamily,
+            fontSize: ToneTypeScale.label,
+            fontWeight: FontWeight.w400,
+          ),
+          bodyMedium: TextStyle(
+            fontFamily: toneUiFontFamily,
+            fontSize: ToneTypeScale.body,
+            fontWeight: FontWeight.w400,
+          ),
+          bodySmall: TextStyle(
+            fontFamily: toneUiFontFamily,
+            fontSize: ToneTypeScale.bodySmall,
+            fontWeight: FontWeight.w400,
+          ),
+          labelLarge: TextStyle(
+            fontFamily: toneUiFontFamily,
+            fontSize: ToneTypeScale.label,
+            fontWeight: FontWeight.w600,
+          ),
+          labelMedium: TextStyle(
+            fontFamily: toneUiFontFamily,
+            fontSize: ToneTypeScale.bodySmall,
+            fontWeight: FontWeight.w500,
+          ),
+          labelSmall: TextStyle(
+            fontFamily: toneUiFontFamily,
+            fontSize: ToneTypeScale.caption,
+            fontWeight: FontWeight.w500,
+          ),
         ),
         visualDensity: VisualDensity.standard,
         filledButtonTheme: FilledButtonThemeData(
@@ -173,6 +209,12 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
           foregroundColor: _white,
           elevation: 0,
           centerTitle: false,
+          titleTextStyle: TextStyle(
+            color: _white,
+            fontFamily: toneBrandFontFamily,
+            fontSize: ToneTypeScale.headline,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         cardTheme: CardThemeData(
           color: _slate1,
@@ -191,8 +233,9 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
           ),
           textStyle: TextStyle(
             color: _white,
+            fontFamily: toneUiFontFamily,
             fontSize: ToneTypeScale.bodySmall,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w400,
           ),
         ),
         dividerTheme: const DividerThemeData(
@@ -537,8 +580,9 @@ class _StartupHeading extends StatelessWidget {
         textAlign: align,
         style: TextStyle(
           color: _white,
+          fontFamily: toneBrandFontFamily,
           fontSize: size,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           letterSpacing: -0.6,
           height: 1.1,
         ),
@@ -599,7 +643,8 @@ class _StartupConnectionCard extends StatelessWidget {
           foregroundColor: _slate0,
           padding: EdgeInsets.zero,
           textStyle: const TextStyle(
-            fontWeight: FontWeight.w700,
+            fontFamily: toneUiFontFamily,
+            fontWeight: FontWeight.w600,
             fontSize: ToneTypeScale.titleSmall,
           ),
           shape: RoundedRectangleBorder(
@@ -652,8 +697,9 @@ class _StartupConnectionCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: _white,
+                          fontFamily: toneUiFontFamily,
                           fontSize: tight ? ToneTypeScale.bodySmall : ToneTypeScale.label,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           height: 1.15,
                         ),
                       ),
@@ -764,8 +810,9 @@ class _StartupSetupGuide extends StatelessWidget {
                     'First-time setup',
                     style: TextStyle(
                       color: _white,
+                      fontFamily: toneBrandFontFamily,
                       fontSize: ToneTypeScale.bodySmall,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -808,10 +855,9 @@ class _StartupSetupGuide extends StatelessWidget {
                           ),
                           child: Text(
                             '${i + 1}',
-                            style: const TextStyle(
+                            style: ToneTypography.parameterValue.copyWith(
                               color: _teal,
                               fontSize: ToneTypeScale.caption,
-                              fontWeight: FontWeight.w800,
                               height: 1.0,
                             ),
                           ),
@@ -845,8 +891,9 @@ class _StartupSetupGuide extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.xs),
                     foregroundColor: _teal,
                     textStyle: const TextStyle(
+                      fontFamily: toneUiFontFamily,
                       fontSize: ToneTypeScale.caption,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -902,8 +949,9 @@ class _StartupFeatures extends StatelessWidget {
                   item.$2,
                   style: const TextStyle(
                     color: _slate2,
+                    fontFamily: toneUiFontFamily,
                     fontSize: ToneTypeScale.caption,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
@@ -1218,11 +1266,10 @@ class _ToneConquestShellState extends State<ToneConquestShell> {
                         const SizedBox(width: ToneSpacing.inline),
                         Text(
                           _labels[_selectedIndex],
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
+                          style: ToneTypography.screenTitle.copyWith(
                             fontSize: shortLandscape
                                 ? ToneTypeScale.titleSmall
-                                : null,
+                                : ToneTypeScale.headline,
                           ),
                         ),
                       ],
@@ -1614,8 +1661,9 @@ class _RigModeSwitch extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: mode == entry.$1 ? _white : _slate2,
+                                  fontFamily: toneUiFontFamily,
                                   fontSize: ToneTypeScale.caption,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w500,
                                   letterSpacing: 0.2,
                                 ),
                               ),
@@ -1730,10 +1778,9 @@ class _Sidebar extends StatelessWidget {
                                             _items[i].$1,
                                             style: TextStyle(
                                               color: selectedIndex == i ? _white : _slate2,
+                                              fontFamily: toneUiFontFamily,
                                               fontSize: ToneTypeScale.bodySmall,
-                                              fontWeight: selectedIndex == i
-                                                  ? FontWeight.w800
-                                                  : FontWeight.w600,
+                                              fontWeight: FontWeight.w500,
                                             ),
                                           ),
                                           const Spacer(),
@@ -1809,16 +1856,15 @@ class CommunityScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.auto_awesome_rounded, color: _cyan),
+                          const Icon(Icons.auto_awesome_rounded, color: _cyan),
                           SizedBox(width: ToneSpacing.dense),
                           Text(
                             'AI Pedal Maker',
-                            style: TextStyle(
+                            style: ToneTypography.screenTitle.copyWith(
                               color: _white,
                               fontSize: ToneTypeScale.titleEmphasis,
-                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ],
@@ -1850,12 +1896,11 @@ class CommunityScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Preset exchange',
-                        style: TextStyle(
+                        style: ToneTypography.screenTitle.copyWith(
                           color: _white,
                           fontSize: ToneTypeScale.titleEmphasis,
-                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: ToneSpacing.tight),
@@ -1910,13 +1955,12 @@ class CommunityScreen extends StatelessWidget {
               const SizedBox(height: ToneSpacing.cardInset),
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Your shareable presets',
-                      style: TextStyle(
+                      style: ToneTypography.screenTitle.copyWith(
                         color: _white,
                         fontSize: ToneTypeScale.title,
-                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -1944,7 +1988,10 @@ class CommunityScreen extends StatelessWidget {
                     child: Card(
                       child: ListTile(
                         leading: const Icon(Icons.graphic_eq_rounded, color: _cyan),
-                        title: Text(preset.name, style: const TextStyle(color: _white)),
+                        title: Text(
+                          preset.name,
+                          style: ToneTypography.presetName.copyWith(color: _white),
+                        ),
                         subtitle: const Text(
                           'Local preset · ready to share',
                           style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
@@ -2334,10 +2381,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
               const SizedBox(height: ToneSpacing.medium),
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Saved presets',
-                      style: TextStyle(color: _white, fontWeight: FontWeight.w700),
+                      style: ToneTypography.screenTitle.copyWith(color: _white),
                     ),
                   ),
                   Text(
@@ -2378,7 +2425,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         leading: const Icon(Icons.graphic_eq_rounded, color: _cyan),
                         title: Text(
                           preset.name,
-                          style: const TextStyle(color: _white, fontWeight: FontWeight.w600),
+                          style: ToneTypography.presetName.copyWith(color: _white),
                         ),
                         subtitle: Text(
                           'Updated ${_formatDate(preset.updatedAt)}',
@@ -2429,8 +2476,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
                         ToneSpacing.cardInset,
                         ToneSpacing.cardInset,
                         ToneSpacing.cardInset,
@@ -2446,9 +2493,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                               children: [
                                 Text(
                                   'AMP / CAB / NAM',
-                                  style: TextStyle(
+                                  style: ToneTypography.screenTitle.copyWith(
                                     color: _white,
-                                    fontWeight: FontWeight.w700,
                                     fontSize: ToneTypeScale.title,
                                   ),
                                 ),
@@ -2522,7 +2568,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           leading: const Icon(Icons.speaker_rounded, color: _cyan),
                           title: Text(
                             model.name,
-                            style: const TextStyle(color: _white, fontWeight: FontWeight.w600),
+                            style: ToneTypography.fxBlockName.copyWith(color: _white),
                           ),
                           subtitle: Text(
                             model.model,
@@ -2617,7 +2663,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           leading: const Icon(Icons.waves_rounded, color: _cyan),
                           title: Text(
                             model.name,
-                            style: const TextStyle(color: _white, fontWeight: FontWeight.w600),
+                            style: ToneTypography.fxBlockName.copyWith(color: _white),
                           ),
                           subtitle: Text(
                             model.model,
@@ -2709,7 +2755,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             model.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: _white, fontWeight: FontWeight.w600),
+                            style: ToneTypography.fxBlockName.copyWith(color: _white),
                           ),
                           subtitle: Text(
                             '${_formatBytes(model.sizeBytes)} · Added ${_formatDate(model.updatedAt)}'
@@ -2847,8 +2893,9 @@ class _LibraryTabs extends StatelessWidget {
                             item.$2,
                             style: TextStyle(
                               color: selected == item.$1 ? _white : _slate2,
+                              fontFamily: toneUiFontFamily,
                               fontSize: ToneTypeScale.bodySmall,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w600,
                               letterSpacing: 0.8,
                             ),
                           ),
@@ -3115,13 +3162,12 @@ class _ToolsScreenState extends State<ToolsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.graphic_eq_rounded, color: _cyan),
-                SizedBox(width: ToneSpacing.inline),
-                Text('TUNER', style: TextStyle(
-                  color: _white, fontSize: ToneTypeScale.body, fontWeight: FontWeight.w900,
-                  letterSpacing: 1.1,
+                const Icon(Icons.graphic_eq_rounded, color: _cyan),
+                const SizedBox(width: ToneSpacing.inline),
+                Text('TUNER', style: ToneTypography.screenTitle.copyWith(
+                  color: _white, fontSize: ToneTypeScale.body, letterSpacing: 1.1,
                 )),
               ],
             ),
@@ -3129,9 +3175,11 @@ class _ToolsScreenState extends State<ToolsScreen> {
             Text(
               pitch?.note ?? '—',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: _white, fontSize: ToneTypeScale.meterLarge, height: 1.05,
-                fontWeight: FontWeight.w800, letterSpacing: -1.5,
+              style: ToneTypography.bpm.copyWith(
+                color: _white,
+                fontSize: ToneTypeScale.meterLarge,
+                height: 1.05,
+                letterSpacing: -1.5,
               ),
             ),
             const SizedBox(height: ToneSpacing.tight),
@@ -3141,7 +3189,15 @@ class _ToolsScreenState extends State<ToolsScreen> {
                   : _frequencyHz.toStringAsFixed(1) + ' Hz  ·  ' +
                       (cents >= 0 ? '+' : '') + cents.toStringAsFixed(1) + ' cents',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall),
+              style: pitch == null
+                  ? ToneTypography.description.copyWith(
+                      color: _slate2,
+                      fontSize: ToneTypeScale.bodySmall,
+                    )
+                  : ToneTypography.bpm.copyWith(
+                      color: _slate2,
+                      fontSize: ToneTypeScale.bodySmall,
+                    ),
             ),
             const SizedBox(height: ToneSpacing.smPlus),
             SizedBox(
@@ -3195,16 +3251,15 @@ class _ToolsScreenState extends State<ToolsScreen> {
             const SizedBox(height: ToneSpacing.medium),
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
                       'REFERENCE PITCH',
-                      style: TextStyle(
+                      style: ToneTypography.parameterLabel.copyWith(
                         color: _slate2,
                         fontSize: ToneTypeScale.caption,
-                        fontWeight: FontWeight.w800,
                         letterSpacing: 0.6,
                       ),
                     ),
@@ -3217,10 +3272,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
                     child: Text(
                       'A4 · ${_a4Reference.round()} Hz',
                       key: const ValueKey('tuner-a4-value'),
-                      style: const TextStyle(
+                      style: ToneTypography.bpm.copyWith(
                         color: _cyan,
                         fontSize: ToneTypeScale.caption,
-                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
@@ -3275,8 +3329,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
                         'MUTE OUTPUT',
                         style: TextStyle(
                           color: _slate2,
+                          fontFamily: toneUiFontFamily,
                           fontSize: ToneTypeScale.caption,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w500,
                           letterSpacing: 0.6,
                         ),
                       ),
@@ -3319,7 +3374,8 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: inTune ? _teal : _slate2,
-                  fontWeight: FontWeight.w800,
+                  fontFamily: toneUiFontFamily,
+                  fontWeight: FontWeight.w600,
                   fontSize: ToneTypeScale.caption,
                   letterSpacing: 0.8,
                 ),
@@ -3343,13 +3399,12 @@ class _ToolsScreenState extends State<ToolsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.timer_outlined, color: _cyan),
-                SizedBox(width: ToneSpacing.inline),
-                Text('METRONOME', style: TextStyle(
-                  color: _white, fontSize: ToneTypeScale.body, fontWeight: FontWeight.w900,
-                  letterSpacing: 1.1,
+                const Icon(Icons.timer_outlined, color: _cyan),
+                const SizedBox(width: ToneSpacing.inline),
+                Text('METRONOME', style: ToneTypography.screenTitle.copyWith(
+                  color: _white, fontSize: ToneTypeScale.body, letterSpacing: 1.1,
                 )),
               ],
             ),
@@ -3367,9 +3422,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
                       children: [
                         Text(
                           _bpm.round().toString(),
-                          style: const TextStyle(
-                            color: _white, fontSize: ToneTypeScale.meter, height: 1,
-                            fontWeight: FontWeight.w800,
+                          style: ToneTypography.bpm.copyWith(
+                            color: _white,
+                            fontSize: ToneTypeScale.meter,
+                            height: 1,
                           ),
                         ),
                         const Padding(
@@ -3424,12 +3480,12 @@ class _ToolsScreenState extends State<ToolsScreen> {
             Row(
               children: [
                 const Text('CLICK LEVEL', style: TextStyle(
-                  color: _slate2, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800,
+                  color: _slate2, fontFamily: toneUiFontFamily, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w500,
                   letterSpacing: 0.6,
                 )),
                 const Spacer(),
-                Text(_level.round().toString() + '%', style: const TextStyle(
-                  color: _cyan, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800,
+                Text(_level.round().toString() + '%', style: ToneTypography.parameterValue.copyWith(
+                  color: _cyan, fontSize: ToneTypeScale.caption,
                 )),
               ],
             ),
@@ -3504,11 +3560,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
     final noteText = Text(
       pitch?.note ?? '—',
       textAlign: TextAlign.center,
-      style: const TextStyle(
+      style: ToneTypography.bpm.copyWith(
         color: _white,
         fontSize: 128,
         height: 0.92,
-        fontWeight: FontWeight.w900,
         letterSpacing: -4,
       ),
     );
@@ -3518,7 +3573,15 @@ class _ToolsScreenState extends State<ToolsScreen> {
           : '${_frequencyHz.toStringAsFixed(1)} Hz  ·  '
               '${cents >= 0 ? '+' : ''}${cents.toStringAsFixed(1)} cents',
       textAlign: TextAlign.center,
-      style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall),
+      style: pitch == null
+          ? ToneTypography.description.copyWith(
+              color: _slate2,
+              fontSize: ToneTypeScale.bodySmall,
+            )
+          : ToneTypography.bpm.copyWith(
+              color: _slate2,
+              fontSize: ToneTypeScale.bodySmall,
+            ),
     );
     final meter = SizedBox(
       height: 46,
@@ -3605,8 +3668,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
                         maxLines: 1,
                         style: TextStyle(
                           color: _slate2,
+                          fontFamily: toneUiFontFamily,
                           fontSize: ToneTypeScale.caption,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w500,
                           letterSpacing: 0.6,
                         ),
                       ),
@@ -3620,10 +3684,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
                         'A4 · ${_a4Reference.round()} Hz',
                         key: const ValueKey('tuner-a4-value'),
                         maxLines: 1,
-                        style: const TextStyle(
+                        style: ToneTypography.bpm.copyWith(
                           color: _cyan,
                           fontSize: ToneTypeScale.caption,
-                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
@@ -3696,12 +3759,11 @@ class _ToolsScreenState extends State<ToolsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 'MUTE OUTPUT',
-                style: TextStyle(
+                style: ToneTypography.parameterLabel.copyWith(
                   color: _slate2,
                   fontSize: ToneTypeScale.caption,
-                  fontWeight: FontWeight.w800,
                   letterSpacing: 0.6,
                 ),
               ),
@@ -3754,7 +3816,8 @@ class _ToolsScreenState extends State<ToolsScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(
               color: inTune ? _teal : _slate2,
-              fontWeight: FontWeight.w800,
+              fontFamily: toneUiFontFamily,
+              fontWeight: FontWeight.w600,
               fontSize: ToneTypeScale.caption,
               letterSpacing: 0.8,
             ),
@@ -3768,16 +3831,15 @@ class _ToolsScreenState extends State<ToolsScreen> {
         height: 1.15,
       ),
     );
-    final header = const Row(
+    final header = Row(
       children: [
-        Icon(Icons.graphic_eq_rounded, color: _cyan, size: 20),
-        SizedBox(width: ToneSpacing.inline),
+        const Icon(Icons.graphic_eq_rounded, color: _cyan, size: 20),
+        const SizedBox(width: ToneSpacing.inline),
         Text(
           'TUNER',
-          style: TextStyle(
+          style: ToneTypography.screenTitle.copyWith(
             color: _white,
             fontSize: ToneTypeScale.body,
-            fontWeight: FontWeight.w900,
             letterSpacing: 1.1,
           ),
         ),
@@ -3880,11 +3942,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 Text(
                   _bpm.round().toString(),
                   key: const ValueKey('metronome-bpm-value'),
-                  style: const TextStyle(
+                  style: ToneTypography.bpm.copyWith(
                     color: _white,
                     fontSize: 96,
                     height: 0.9,
-                    fontWeight: FontWeight.w900,
                     letterSpacing: -3,
                   ),
                 ),
@@ -3953,18 +4014,18 @@ class _ToolsScreenState extends State<ToolsScreen> {
                     'TEMPO',
                     style: TextStyle(
                       color: _slate2,
+                      fontFamily: toneUiFontFamily,
                       fontSize: ToneTypeScale.caption,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w500,
                       letterSpacing: 0.6,
                     ),
                   ),
                   const Spacer(),
                   Text(
                     '${_bpm.round()} BPM',
-                    style: const TextStyle(
+                    style: ToneTypography.bpm.copyWith(
                       color: _cyan,
                       fontSize: ToneTypeScale.caption,
-                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ],
@@ -4006,22 +4067,20 @@ class _ToolsScreenState extends State<ToolsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 'CLICK LEVEL',
-                style: TextStyle(
+                style: ToneTypography.parameterLabel.copyWith(
                   color: _slate2,
                   fontSize: ToneTypeScale.caption,
-                  fontWeight: FontWeight.w800,
                   letterSpacing: 0.6,
                 ),
               ),
               const SizedBox(height: ToneSpacing.nano),
               Text(
                 '${_level.round()}%',
-                style: const TextStyle(
+                style: ToneTypography.parameterValue.copyWith(
                   color: _cyan,
                   fontSize: ToneTypeScale.caption,
-                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],
@@ -4070,16 +4129,15 @@ class _ToolsScreenState extends State<ToolsScreen> {
       textAlign: TextAlign.center,
       style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption, height: 1.35),
     );
-    final header = const Row(
+    final header = Row(
       children: [
-        Icon(Icons.timer_outlined, color: _cyan, size: 20),
-        SizedBox(width: ToneSpacing.inline),
+        const Icon(Icons.timer_outlined, color: _cyan, size: 20),
+        const SizedBox(width: ToneSpacing.inline),
         Text(
           'METRONOME',
-          style: TextStyle(
+          style: ToneTypography.screenTitle.copyWith(
             color: _white,
             fontSize: ToneTypeScale.body,
-            fontWeight: FontWeight.w900,
             letterSpacing: 1.1,
           ),
         ),
@@ -4174,10 +4232,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
                       Expanded(
                         child: Text(
                           title,
-                          style: const TextStyle(
+                          style: ToneTypography.screenTitle.copyWith(
                             color: _white,
                             fontSize: ToneTypeScale.title,
-                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
@@ -4372,9 +4429,9 @@ class SettingsScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.usb_rounded, color: _cyan),
+                          const Icon(Icons.usb_rounded, color: _cyan),
                           SizedBox(width: ToneSpacing.dense),
                           Flexible(
                             child: FittedBox(
@@ -4382,10 +4439,9 @@ class SettingsScreen extends StatelessWidget {
                               alignment: Alignment.centerLeft,
                               child: Text(
                                 'Audio connection',
-                                style: TextStyle(
+                                style: ToneTypography.screenTitle.copyWith(
                                   color: _white,
                                   fontSize: ToneTypeScale.title,
-                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
@@ -4417,9 +4473,12 @@ class SettingsScreen extends StatelessWidget {
                             : '—',
                       ),
                       const SizedBox(height: ToneSpacing.mdPlus),
-                      const Text(
+                      Text(
                         'Input device',
-                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w600),
+                        style: ToneTypography.parameterLabel.copyWith(
+                          color: _slate2,
+                          fontSize: ToneTypeScale.bodySmall,
+                        ),
                       ),
                       const SizedBox(height: ToneSpacing.micro),
                       DropdownButton<int>(
@@ -4442,9 +4501,12 @@ class SettingsScreen extends StatelessWidget {
                         onChanged: (value) => _changeDevices(context, inputId: value),
                       ),
                       const SizedBox(height: ToneSpacing.xs),
-                      const Text(
+                      Text(
                         'Output device',
-                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w600),
+                        style: ToneTypography.parameterLabel.copyWith(
+                          color: _slate2,
+                          fontSize: ToneTypeScale.bodySmall,
+                        ),
                       ),
                       const SizedBox(height: ToneSpacing.micro),
                       DropdownButton<int>(
@@ -4467,9 +4529,12 @@ class SettingsScreen extends StatelessWidget {
                         onChanged: (value) => _changeDevices(context, outputId: value),
                       ),
                       const SizedBox(height: ToneSpacing.mdPlus),
-                      const Text(
+                      Text(
                         'Guitar input',
-                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w600),
+                        style: ToneTypography.parameterLabel.copyWith(
+                          color: _slate2,
+                          fontSize: ToneTypeScale.bodySmall,
+                        ),
                       ),
                       const SizedBox(height: ToneSpacing.micro),
                       DropdownButton<int>(
@@ -4493,9 +4558,12 @@ class SettingsScreen extends StatelessWidget {
                             : null,
                       ),
                       const SizedBox(height: ToneSpacing.xs),
-                      const Text(
+                      Text(
                         'Latency / buffer',
-                        style: TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w600),
+                        style: ToneTypography.parameterLabel.copyWith(
+                          color: _slate2,
+                          fontSize: ToneTypeScale.bodySmall,
+                        ),
                       ),
                       const SizedBox(height: ToneSpacing.micro),
                       DropdownButton<int>(
@@ -4578,17 +4646,16 @@ class SettingsScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.music_note_rounded, color: _cyan),
+                          const Icon(Icons.music_note_rounded, color: _cyan),
                           SizedBox(width: ToneSpacing.dense),
                           Expanded(
                             child: Text(
                               'MIDI control',
-                              style: TextStyle(
+                              style: ToneTypography.screenTitle.copyWith(
                                 color: _white,
                                 fontSize: ToneTypeScale.title,
-                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -4678,9 +4745,9 @@ class SettingsScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.fiber_manual_record_rounded, color: _cyan),
+                          const Icon(Icons.fiber_manual_record_rounded, color: _cyan),
                           SizedBox(width: ToneSpacing.dense),
                           Flexible(
                             child: FittedBox(
@@ -4688,10 +4755,9 @@ class SettingsScreen extends StatelessWidget {
                               alignment: Alignment.centerLeft,
                               child: Text(
                                 'Output recording',
-                                style: TextStyle(
+                                style: ToneTypography.screenTitle.copyWith(
                                   color: _white,
                                   fontSize: ToneTypeScale.title,
-                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
@@ -4756,9 +4822,9 @@ class SettingsScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.shield_rounded, color: _cyan),
+                          const Icon(Icons.shield_rounded, color: _cyan),
                           SizedBox(width: ToneSpacing.dense),
                           Flexible(
                             child: FittedBox(
@@ -4766,10 +4832,9 @@ class SettingsScreen extends StatelessWidget {
                               alignment: Alignment.centerLeft,
                               child: Text(
                                 'Real-time safety',
-                                style: TextStyle(
+                                style: ToneTypography.screenTitle.copyWith(
                                   color: _white,
                                   fontSize: ToneTypeScale.title,
-                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
@@ -4986,18 +5051,18 @@ class _SectionHeading extends StatelessWidget {
           eyebrow,
           style: const TextStyle(
             color: _slate2,
+            fontFamily: toneUiFontFamily,
             fontSize: ToneTypeScale.caption,
             letterSpacing: 1.5,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w500,
           ),
         ),
         const SizedBox(height: ToneSpacing.tight),
         Text(
           title,
-          style: const TextStyle(
+          style: ToneTypography.screenTitle.copyWith(
             color: _white,
             fontSize: ToneTypeScale.displaySmall,
-            fontWeight: FontWeight.w700,
           ),
         ),
       ],
@@ -5032,9 +5097,8 @@ class _EmptyState extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: ToneTypography.screenTitle.copyWith(
                 color: _white,
-                fontWeight: FontWeight.w700,
                 fontSize: ToneTypeScale.titleSmall,
               ),
             ),
@@ -5042,7 +5106,10 @@ class _EmptyState extends StatelessWidget {
             Text(
               description,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.bodySmall),
+              style: ToneTypography.description.copyWith(
+                color: _slate2,
+                fontSize: ToneTypeScale.bodySmall,
+              ),
             ),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: ToneSpacing.md),
@@ -5201,10 +5268,9 @@ class _SystemMeter extends StatelessWidget {
               Text(
                 label,
                 maxLines: 1,
-                style: const TextStyle(
+                style: ToneTypography.parameterLabel.copyWith(
                   color: _slate2,
                   fontSize: ToneTypeScale.micro,
-                  fontWeight: FontWeight.w800,
                   letterSpacing: 0.3,
                   height: 1.0,
                 ),
@@ -5230,10 +5296,9 @@ class _SystemMeter extends StatelessWidget {
                 readout.split(' ').last,
                 maxLines: 1,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: ToneTypography.parameterValue.copyWith(
                   color: _slate2,
                   fontSize: ToneTypeScale.micro,
-                  fontWeight: FontWeight.w700,
                   height: 1.0,
                 ),
               ),
@@ -5301,12 +5366,11 @@ class _RecordingMonitorState extends State<_RecordingMonitor> {
             children: [
               const Icon(Icons.graphic_eq_rounded, color: _teal, size: 16),
               const SizedBox(width: ToneSpacing.tight),
-              const Text(
+              Text(
                 'LIVE OUTPUT',
-                style: TextStyle(
+                style: ToneTypography.parameterLabel.copyWith(
                   color: _slate2,
                   fontSize: ToneTypeScale.caption,
-                  fontWeight: FontWeight.w800,
                   letterSpacing: 0.6,
                 ),
               ),
@@ -5314,10 +5378,9 @@ class _RecordingMonitorState extends State<_RecordingMonitor> {
               Text(
                 '${peakDb.toStringAsFixed(1)} dBFS',
                 key: const ValueKey('recording-peak-readout'),
-                style: TextStyle(
+                style: ToneTypography.parameterValue.copyWith(
                   color: clipping ? const Color(0xFFFF8B80) : _teal,
                   fontSize: ToneTypeScale.caption,
-                  fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(width: ToneSpacing.xs),
@@ -5459,7 +5522,7 @@ class _InfoRow extends StatelessWidget {
           flex: 2,
           child: Text(
             label,
-            style: const TextStyle(color: _slate2),
+            style: ToneTypography.parameterLabel.copyWith(color: _slate2),
           ),
         ),
         const SizedBox(width: ToneSpacing.inline),
@@ -5470,7 +5533,7 @@ class _InfoRow extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.end,
-            style: const TextStyle(color: _white, fontWeight: FontWeight.w600),
+            style: ToneTypography.parameterValue.copyWith(color: _white),
           ),
         ),
       ],

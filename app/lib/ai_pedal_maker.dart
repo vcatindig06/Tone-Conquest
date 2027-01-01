@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'brand.dart';
+
 /// Background motif painted on a generated pedal.
 enum PedalArtStyle {
   stripes,
@@ -1312,8 +1314,9 @@ class _CustomPedalArtPainter extends CustomPainter {
         text: pedal.name.toUpperCase(),
         style: TextStyle(
           color: pedal.labelColor,
+          fontFamily: toneBrandFontFamily,
           fontSize: w * 0.085,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w700,
           letterSpacing: w * 0.006,
           shadows: [
             Shadow(
@@ -1341,8 +1344,9 @@ class _CustomPedalArtPainter extends CustomPainter {
         text: pedal.family.toUpperCase(),
         style: TextStyle(
           color: pedal.labelColor.withValues(alpha: 0.82),
+          fontFamily: toneBrandFontFamily,
           fontSize: w * 0.042,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w600,
           letterSpacing: w * 0.012,
         ),
       ),

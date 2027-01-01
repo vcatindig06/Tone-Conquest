@@ -126,9 +126,9 @@ class _AiPedalMakerPageState extends State<AiPedalMakerPage> {
       appBar: AppBar(
         backgroundColor: _pageCard,
         foregroundColor: _pageText,
-        title: const Text(
+        title: Text(
           'AI Pedal Maker',
-          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.4),
+          style: ToneTypography.screenTitle.copyWith(letterSpacing: 0.4),
         ),
       ),
       body: SingleChildScrollView(
@@ -140,17 +140,16 @@ class _AiPedalMakerPageState extends State<AiPedalMakerPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.auto_awesome_rounded, color: _pageAccent),
+                      const Icon(Icons.auto_awesome_rounded, color: _pageAccent),
                       SizedBox(width: ToneSpacing.dense),
                       Expanded(
                         child: Text(
                           'Describe your pedal',
-                          style: TextStyle(
+                          style: ToneTypography.screenTitle.copyWith(
                             color: _pageText,
                             fontSize: ToneTypeScale.titleEmphasis,
-                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
@@ -210,12 +209,11 @@ class _AiPedalMakerPageState extends State<AiPedalMakerPage> {
                     ),
                   ),
                   const SizedBox(height: ToneSpacing.md),
-                  const Text(
+                  Text(
                     'TRY A PROMPT',
-                    style: TextStyle(
+                    style: ToneTypography.parameterLabel.copyWith(
                       color: _pageMuted,
                       fontSize: ToneTypeScale.caption,
-                      fontWeight: FontWeight.w800,
                       letterSpacing: 0.6,
                     ),
                   ),
@@ -256,10 +254,9 @@ class _AiPedalMakerPageState extends State<AiPedalMakerPage> {
                       pedal.name,
                       key: const ValueKey('ai-pedal-name'),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: ToneTypography.fxBlockName.copyWith(
                         color: _pageText,
                         fontSize: ToneTypeScale.title,
-                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: ToneSpacing.xxs),
@@ -267,7 +264,7 @@ class _AiPedalMakerPageState extends State<AiPedalMakerPage> {
                       pedal.description,
                       key: const ValueKey('ai-pedal-description'),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: ToneTypography.description.copyWith(
                         color: _pageMuted,
                         fontSize: ToneTypeScale.bodySmall,
                       ),
@@ -276,10 +273,9 @@ class _AiPedalMakerPageState extends State<AiPedalMakerPage> {
                     Text(
                       'Sound engine: ${pedal.hardwareName}',
                       key: const ValueKey('ai-pedal-engine'),
-                      style: const TextStyle(
+                      style: ToneTypography.parameterValue.copyWith(
                         color: _pageMuted,
                         fontSize: ToneTypeScale.caption,
-                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: ToneSpacing.xs),
@@ -320,17 +316,17 @@ class _AiPedalMakerPageState extends State<AiPedalMakerPage> {
             else
               _card(
                 child: Column(
-                  children: const [
-                    Icon(
+                  children: [
+                    const Icon(
                       Icons.pedal_bike_rounded,
                       size: 42,
                       color: _pageMuted,
                     ),
-                    SizedBox(height: ToneSpacing.sm),
+                    const SizedBox(height: ToneSpacing.sm),
                     Text(
                       'Your new pedal will appear here.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: ToneTypography.description.copyWith(
                         color: _pageMuted,
                         fontSize: ToneTypeScale.body,
                       ),
@@ -375,10 +371,9 @@ class _ControlBar extends StatelessWidget {
               control.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: ToneTypography.parameterLabel.copyWith(
                 color: _pageText,
                 fontSize: ToneTypeScale.caption,
-                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -398,10 +393,9 @@ class _ControlBar extends StatelessWidget {
             child: Text(
               '${control.value.round()}',
               textAlign: TextAlign.right,
-              style: const TextStyle(
+              style: ToneTypography.parameterValue.copyWith(
                 color: _pageMuted,
                 fontSize: ToneTypeScale.caption,
-                fontWeight: FontWeight.w700,
               ),
             ),
           ),

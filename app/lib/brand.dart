@@ -3,7 +3,54 @@ import 'package:flutter/material.dart';
 const Color toneConquestOrange = Color(0xFFF07832);
 const Color toneConquestIvory = Color(0xFFF5EBDD);
 const Color toneConquestCharcoal = Color(0xFF11161C);
-const String toneConquestFontFamily = 'Roboto';
+const String toneBrandFontFamily = 'SpaceGrotesk';
+const String toneUiFontFamily = 'Inter';
+const String toneMonoFontFamily = 'RobotoMono';
+const String toneConquestFontFamily = toneUiFontFamily;
+
+/// Recommended type roles used across Tone Conquest surfaces.
+abstract final class ToneTypography {
+  static const TextStyle brand = TextStyle(
+    fontFamily: toneBrandFontFamily,
+    fontWeight: FontWeight.w700,
+  );
+  static const TextStyle screenTitle = TextStyle(
+    fontFamily: toneBrandFontFamily,
+    fontWeight: FontWeight.w600,
+  );
+  static const TextStyle fxBlockName = TextStyle(
+    fontFamily: toneBrandFontFamily,
+    fontWeight: FontWeight.w600,
+  );
+  static const TextStyle presetName = TextStyle(
+    fontFamily: toneBrandFontFamily,
+    fontWeight: FontWeight.w500,
+  );
+  static const TextStyle navigation = TextStyle(
+    fontFamily: toneUiFontFamily,
+    fontWeight: FontWeight.w500,
+  );
+  static const TextStyle parameterLabel = TextStyle(
+    fontFamily: toneUiFontFamily,
+    fontWeight: FontWeight.w500,
+  );
+  static const TextStyle button = TextStyle(
+    fontFamily: toneUiFontFamily,
+    fontWeight: FontWeight.w600,
+  );
+  static const TextStyle parameterValue = TextStyle(
+    fontFamily: toneMonoFontFamily,
+    fontWeight: FontWeight.w500,
+  );
+  static const TextStyle bpm = TextStyle(
+    fontFamily: toneMonoFontFamily,
+    fontWeight: FontWeight.w700,
+  );
+  static const TextStyle description = TextStyle(
+    fontFamily: toneUiFontFamily,
+    fontWeight: FontWeight.w400,
+  );
+}
 
 /// Shared semantic typography tokens for every application surface.
 abstract final class ToneTypeScale {
@@ -153,8 +200,9 @@ class ToneConquestBrandLockup extends StatelessWidget {
           text: TextSpan(children: [
             TextSpan(text: 'TONE', style: TextStyle(
               color: toneConquestIvory,
+              fontFamily: toneBrandFontFamily,
               fontSize: vertical ? ToneTypeScale.display : ToneTypeScale.brandCompact,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               letterSpacing: vertical ? 4.0 : 1.7,
               height: 1.0,
             )),
@@ -163,8 +211,9 @@ class ToneConquestBrandLockup extends StatelessWidget {
             )),
             TextSpan(text: 'CONQUEST', style: TextStyle(
               color: toneConquestOrange,
+              fontFamily: toneBrandFontFamily,
               fontSize: vertical ? ToneTypeScale.display : ToneTypeScale.brandCompact,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               letterSpacing: vertical ? 3.2 : 1.25,
               height: 1.05,
             )),
@@ -190,8 +239,9 @@ class ToneConquestBrandLockup extends StatelessWidget {
             textAlign: vertical ? TextAlign.center : TextAlign.start,
             style: TextStyle(
               color: toneConquestIvory.withValues(alpha: 0.64),
+              fontFamily: toneUiFontFamily,
               fontSize: vertical ? ToneTypeScale.tiny : ToneTypeScale.micro,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w400,
               letterSpacing: vertical ? 1.9 : 1.05,
             ),
           ),

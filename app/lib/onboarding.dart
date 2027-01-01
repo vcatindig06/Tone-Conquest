@@ -188,8 +188,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 'TONE CONQUEST',
                                 style: TextStyle(
                                   color: toneConquestIvory,
+                                  fontFamily: toneBrandFontFamily,
                                   fontSize: ToneTypeScale.body,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                   letterSpacing: 1.2,
                                 ),
                               ),
@@ -335,10 +336,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             Text(
               page.title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: ToneTypography.screenTitle.copyWith(
                 color: _text,
                 fontSize: ToneTypeScale.headline,
-                fontWeight: FontWeight.w800,
                 height: 1.15,
               ),
             ),
@@ -346,7 +346,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             Text(
               page.body,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: ToneTypography.description.copyWith(
                 color: _muted,
                 fontSize: ToneTypeScale.label,
                 height: 1.35,
@@ -356,10 +356,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             Text(
               '${index + 1} of ${_pages.length}',
               key: const ValueKey('onboarding-step'),
-              style: const TextStyle(
+              style: ToneTypography.parameterLabel.copyWith(
                 color: _muted,
                 fontSize: ToneTypeScale.caption,
-                fontWeight: FontWeight.w700,
               ),
             ),
           ],

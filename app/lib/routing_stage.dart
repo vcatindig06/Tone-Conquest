@@ -396,8 +396,9 @@ class RoutingStage extends StatelessWidget {
                 label,
                 style: const TextStyle(
                   color: Color(0xFFF2F2F2),
+                  fontFamily: toneUiFontFamily,
                   fontSize: ToneTypeScale.caption,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   letterSpacing: 0.4,
                 ),
               ),
@@ -630,8 +631,9 @@ class _MovableRoutingNodeState extends State<_MovableRoutingNode> {
                     widget.label,
                     style: const TextStyle(
                       color: Color(0xFF071018),
+                      fontFamily: toneUiFontFamily,
                       fontSize: ToneTypeScale.bodySmall,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -773,10 +775,9 @@ class _RoutingTopBar extends StatelessWidget {
                                   activeName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: ToneTypography.presetName.copyWith(
                                     color: Color(0xFFF0F0F0),
                                     fontSize: ToneTypeScale.titleSmall,
-                                    fontWeight: FontWeight.w700,
                                     letterSpacing: -0.1,
                                   ),
                                 ),
@@ -919,8 +920,9 @@ class _RoutingTopBar extends StatelessWidget {
                           allBanksLabel,
                           style: const TextStyle(
                             color: Color(0xFFE4E4E4),
+                            fontFamily: toneUiFontFamily,
                             fontSize: ToneTypeScale.caption,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             height: 1.0,
                           ),
                         ),
@@ -1019,10 +1021,11 @@ class _RoutingTopBar extends StatelessWidget {
                   color: selected || lit
                       ? const Color(0xFF141414)
                       : const Color(0xFFD0D0D0),
+                  fontFamily: toneUiFontFamily,
                   fontSize: compact
                       ? ToneTypeScale.bodyEmphasis
                       : ToneTypeScale.captionEmphasis,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   height: 1.0,
                 ),
               ),
@@ -1282,8 +1285,9 @@ class _SignalBlockTileState extends State<_SignalBlockTile> {
                       color: Colors.white.withValues(
                         alpha: value.enabled ? 0.86 : 0.36,
                       ),
+                      fontFamily: toneBrandFontFamily,
                       fontSize: ToneTypeScale.caption,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       height: 1,
                     ),
                   ),

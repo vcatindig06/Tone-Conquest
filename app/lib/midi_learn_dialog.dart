@@ -148,13 +148,12 @@ class _MidiLearnDialogState extends State<MidiLearnDialog> {
                     children: [
                       const Icon(Icons.tune_rounded, color: _accent),
                       const SizedBox(width: ToneSpacing.xs),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'MIDI Learn',
-                          style: TextStyle(
+                          style: ToneTypography.screenTitle.copyWith(
                             color: _text,
                             fontSize: ToneTypeScale.titleEmphasis,
-                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
@@ -174,9 +173,12 @@ class _MidiLearnDialogState extends State<MidiLearnDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
+                        Text(
                           '1. Pick a parameter.  2. Start learn.  3. Move a knob or fader on your MIDI controller.',
-                          style: TextStyle(color: _muted, fontSize: ToneTypeScale.bodySmall),
+                          style: ToneTypography.description.copyWith(
+                            color: _muted,
+                            fontSize: ToneTypeScale.bodySmall,
+                          ),
                         ),
                         const SizedBox(height: ToneSpacing.sm),
                         Material(
@@ -202,11 +204,9 @@ class _MidiLearnDialogState extends State<MidiLearnDialog> {
                                       selected?.displayLabel ?? 'Choose a parameter',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
+                                      style: ToneTypography.parameterLabel.copyWith(
                                         color: selected == null ? _muted : _text,
                                         fontSize: ToneTypeScale.bodySmall,
-                                        fontWeight:
-                                            selected == null ? FontWeight.w500 : FontWeight.w700,
                                       ),
                                     ),
                                   ),
@@ -265,7 +265,7 @@ class _MidiLearnDialogState extends State<MidiLearnDialog> {
                           Text(
                             'Selected: ${selected.displayLabel}',
                             key: const ValueKey('midi-learn-selected'),
-                            style: const TextStyle(
+                            style: ToneTypography.parameterLabel.copyWith(
                               color: _muted,
                               fontSize: ToneTypeScale.caption,
                             ),
@@ -286,10 +286,9 @@ class _MidiLearnDialogState extends State<MidiLearnDialog> {
                             ),
                             child: Text(
                               'Incoming: CC $_incomingCc · value $_incomingValue',
-                              style: const TextStyle(
+                              style: ToneTypography.parameterValue.copyWith(
                                 color: _accent,
                                 fontSize: ToneTypeScale.bodySmall,
-                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),
@@ -299,20 +298,18 @@ class _MidiLearnDialogState extends State<MidiLearnDialog> {
                           Text(
                             _status!,
                             key: const ValueKey('midi-learn-status'),
-                            style: TextStyle(
+                            style: ToneTypography.parameterLabel.copyWith(
                               color: _learning ? _accent : _text,
                               fontSize: ToneTypeScale.bodySmall,
-                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ],
                         const SizedBox(height: ToneSpacing.md),
-                        const Text(
+                        Text(
                           'MAPPED CONTROLS',
-                          style: TextStyle(
+                          style: ToneTypography.parameterLabel.copyWith(
                             color: _muted,
                             fontSize: ToneTypeScale.caption,
-                            fontWeight: FontWeight.w800,
                             letterSpacing: 0.8,
                           ),
                         ),
@@ -339,17 +336,18 @@ class _MidiLearnDialogState extends State<MidiLearnDialog> {
                                 ),
                                 child: Text(
                                   'CC ${entry.key}',
-                                  style: const TextStyle(
+                                  style: ToneTypography.parameterValue.copyWith(
                                     color: _accent,
                                     fontSize: ToneTypeScale.caption,
-                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
                               ),
                               title: Text(
                                 _choiceFor(entry.value)?.displayLabel ??
                                     'Parameter ${entry.value}',
-                                style: const TextStyle(color: _text),
+                                style: ToneTypography.parameterLabel.copyWith(
+                                  color: _text,
+                                ),
                               ),
                               trailing: IconButton(
                                 key: ValueKey('midi-unmap-${entry.key}'),
@@ -413,13 +411,12 @@ class _ParameterPickerDialogState extends State<_ParameterPickerDialog> {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Pick a parameter',
-                    style: TextStyle(
+                    style: ToneTypography.screenTitle.copyWith(
                       color: Color(0xFFE2E8F0),
                       fontSize: ToneTypeScale.title,
-                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -465,15 +462,14 @@ class _ParameterPickerDialogState extends State<_ParameterPickerDialog> {
                           contentPadding: EdgeInsets.zero,
                           title: Text(
                             choice.label,
-                            style: const TextStyle(
+                            style: ToneTypography.parameterLabel.copyWith(
                               color: Color(0xFFE2E8F0),
                               fontSize: ToneTypeScale.bodySmall,
-                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           subtitle: Text(
                             '${choice.family} · ${choice.blockName}',
-                            style: const TextStyle(
+                            style: ToneTypography.description.copyWith(
                               color: Color(0xFFA7B5C7),
                               fontSize: ToneTypeScale.caption,
                             ),

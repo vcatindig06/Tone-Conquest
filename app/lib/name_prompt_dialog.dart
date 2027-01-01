@@ -69,12 +69,11 @@ class _ToneTextPromptDialogState extends State<ToneTextPromptDialog> {
                   widget.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: ToneTypography.screenTitle.copyWith(
                     color: const Color(0xFFE2E8F0),
                     fontSize: compact
                         ? ToneTypeScale.label
                         : ToneTypeScale.titleEmphasis,
-                    fontWeight: FontWeight.w800,
                     height: 1.1,
                   ),
                 ),

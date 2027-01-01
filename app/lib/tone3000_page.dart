@@ -96,8 +96,9 @@ class _LogoText extends StatelessWidget {
   Widget build(BuildContext context) {
     TextStyle style(Color color) => TextStyle(
           color: color,
+          fontFamily: toneBrandFontFamily,
           fontSize: fontSize,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w700,
           fontStyle: lean ? FontStyle.italic : FontStyle.normal,
           height: 1.0,
           letterSpacing: -0.4,
@@ -489,8 +490,9 @@ class _Tone3000PageState extends State<Tone3000Page> {
                           'NAM · A2',
                           style: TextStyle(
                             color: _pageAccent,
+                            fontFamily: toneUiFontFamily,
                             fontSize: ToneTypeScale.bodySmall,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(width: ToneSpacing.nano),
@@ -565,10 +567,9 @@ class _Tone3000PageState extends State<Tone3000Page> {
                           title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: ToneTypography.screenTitle.copyWith(
                             color: _pageText,
                             fontSize: ToneTypeScale.titleEmphasis,
-                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(height: ToneSpacing.nano),
@@ -604,7 +605,8 @@ class _Tone3000PageState extends State<Tone3000Page> {
                                     'Download file…',
                                     style: TextStyle(
                                       color: _pageAccent,
-                                      fontWeight: FontWeight.w800,
+                                      fontFamily: toneUiFontFamily,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ],
@@ -629,7 +631,8 @@ class _Tone3000PageState extends State<Tone3000Page> {
                                           ),
                                           style: TextStyle(
                                             color: _pageAccent,
-                                            fontWeight: FontWeight.w800,
+                                            fontFamily: toneUiFontFamily,
+                                            fontWeight: FontWeight.w600,
                                           ),
                                         ),
                                       ),
@@ -653,9 +656,8 @@ class _Tone3000PageState extends State<Tone3000Page> {
                             _DownloadState.failed => Text(
                                 card.message ?? 'Download failed.',
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(
+                                style: ToneTypography.description.copyWith(
                                   color: Color(0xFFFF8B80),
-                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                           },
@@ -680,9 +682,9 @@ class _Tone3000PageState extends State<Tone3000Page> {
           children: [
             const Icon(Icons.cloud_off_rounded, color: _pageMuted, size: 36),
             const SizedBox(height: ToneSpacing.sm),
-            const Text(
+            Text(
               'Could not reach TONE3000.',
-              style: TextStyle(color: _pageText, fontWeight: FontWeight.w700),
+              style: ToneTypography.screenTitle.copyWith(color: _pageText),
             ),
             const SizedBox(height: ToneSpacing.dense),
             FilledButton.icon(

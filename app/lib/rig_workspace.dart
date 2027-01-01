@@ -1381,7 +1381,10 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
             ),
             title: Text(
               'Assign ${block.name} to footswitch',
-              style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.title, fontWeight: FontWeight.w700),
+              style: ToneTypography.screenTitle.copyWith(
+                color: _rigText,
+                fontSize: ToneTypeScale.title,
+              ),
             ),
             content: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 320),
@@ -1659,10 +1662,9 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                   ),
                   child: Text(
                     entry.code,
-                    style: const TextStyle(
+                    style: ToneTypography.parameterValue.copyWith(
                       color: Color(0xFFE8E8E8),
                       fontSize: ToneTypeScale.caption,
-                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -1672,14 +1674,11 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                     entry.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: ToneTypography.presetName.copyWith(
                       color: entry.slot == activeSlot
                           ? const Color(0xFFF1F1F1)
                           : const Color(0xFFC5C5C5),
                       fontSize: ToneTypeScale.bodyEmphasis,
-                      fontWeight: entry.slot == activeSlot
-                          ? FontWeight.w700
-                          : FontWeight.w500,
                     ),
                   ),
                 ),
@@ -1753,9 +1752,12 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: const Color(0xFF171717),
-        title: const Text(
+        title: Text(
           'Discard unsaved changes?',
-          style: TextStyle(color: _rigText, fontSize: ToneTypeScale.titleEmphasis, fontWeight: FontWeight.w700),
+          style: ToneTypography.screenTitle.copyWith(
+            color: _rigText,
+            fontSize: ToneTypeScale.titleEmphasis,
+          ),
         ),
         content: const Text(
           'This preset has edits that are not saved. If you switch presets, these edits will be lost.',
@@ -1905,9 +1907,12 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: const Color(0xFF171717),
-        title: const Text(
+        title: Text(
           'Reset preset?',
-          style: TextStyle(color: _rigText, fontSize: ToneTypeScale.titleEmphasis, fontWeight: FontWeight.w700),
+          style: ToneTypography.screenTitle.copyWith(
+            color: _rigText,
+            fontSize: ToneTypeScale.titleEmphasis,
+          ),
         ),
         content: Text(
           'Reset "${entry.name}" to factory settings? Edits, scenes, and stomp setup for this preset will be removed.',
@@ -1946,9 +1951,12 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: const Color(0xFF171717),
-        title: const Text(
+        title: Text(
           'Delete preset?',
-          style: TextStyle(color: _rigText, fontSize: ToneTypeScale.titleEmphasis, fontWeight: FontWeight.w700),
+          style: ToneTypography.screenTitle.copyWith(
+            color: _rigText,
+            fontSize: ToneTypeScale.titleEmphasis,
+          ),
         ),
         content: Text(
           'Delete "${entry.name}" from this device?',
@@ -2661,10 +2669,9 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                           children: [
                             Text(
                               widget.title,
-                              style: const TextStyle(
+                              style: ToneTypography.screenTitle.copyWith(
                                 color: _rigText,
                                 fontSize: ToneTypeScale.titleEmphasis,
-                                fontWeight: FontWeight.w800,
                               ),
                             ),
                             const SizedBox(height: ToneSpacing.nano),
@@ -2787,14 +2794,11 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                               family.name,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
+                                              style: ToneTypography.navigation.copyWith(
                                                 color: selected
                                                     ? _rigText
                                                     : _rigMuted,
                                                 fontSize: ToneTypeScale.bodyEmphasis,
-                                                fontWeight: selected
-                                                    ? FontWeight.w800
-                                                    : FontWeight.w600,
                                               ),
                                             ),
                                           ),
@@ -2819,8 +2823,9 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                     widget.lockFamily ? widget.initialFamily.toUpperCase() : resultHeading,
                                     style: const TextStyle(
                                       color: _rigText,
+                                      fontFamily: toneUiFontFamily,
                                       fontSize: ToneTypeScale.caption,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w500,
                                       letterSpacing: 1,
                                     ),
                                   ),
@@ -2847,7 +2852,10 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                               _family == 'Custom' && query.isEmpty
                                                   ? 'No custom pedals yet'
                                                   : 'No matching effects',
-                                              style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w700),
+                                              style: ToneTypography.parameterValue.copyWith(
+                                                color: _rigText,
+                                                fontSize: ToneTypeScale.bodySmall,
+                                              ),
                                             ),
                                             const SizedBox(height: ToneSpacing.micro),
                                             Text(
@@ -2939,11 +2947,9 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                                                         maxLines: 1,
                                                         overflow: TextOverflow
                                                             .ellipsis,
-                                                        style: const TextStyle(
+                                                        style: ToneTypography.fxBlockName.copyWith(
                                                           color: _rigText,
                                                           fontSize: ToneTypeScale.bodySmall,
-                                                          fontWeight:
-                                                              FontWeight.w700,
                                                         ),
                                                       ),
                                                       const SizedBox(height: ToneSpacing.nano),
@@ -3238,12 +3244,11 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: ToneTypography.fxBlockName.copyWith(
                           color: _rigText,
                           fontSize: widget.fullScreen
                               ? ToneTypeScale.brand
                               : ToneTypeScale.titleSmall,
-                          fontWeight: FontWeight.w800,
                         ),
                       );
                       if (!canSwap) return titleText;
@@ -3272,9 +3277,10 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                       isNamAmp ? 'NEURAL AMP MODELER' : (block.isNative ? 'NATIVE DSP PARAMETERS' : 'CATALOG PREVIEW · DSP NOT CONNECTED'),
                       style: const TextStyle(
                         color: _rigMuted,
+                        fontFamily: toneUiFontFamily,
                         fontSize: ToneTypeScale.caption,
                         letterSpacing: 0.8,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
@@ -3454,9 +3460,12 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                             : 'REDUCING';
                 return Row(
                   children: [
-                    const Text(
+                    Text(
                       'GATE REDUCTION',
-                      style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800),
+                      style: ToneTypography.parameterLabel.copyWith(
+                        color: _rigMuted,
+                        fontSize: ToneTypeScale.caption,
+                      ),
                     ),
                     const SizedBox(width: ToneSpacing.dense),
                     Expanded(
@@ -3474,15 +3483,17 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                       gateStatus == 'OPEN' || gateStatus == 'REDUCING'
                           ? '${gateReductionDb.toStringAsFixed(1)} dB'
                           : '-- dB',
-                      style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.caption),
+                      style: ToneTypography.parameterValue.copyWith(
+                        color: _rigText,
+                        fontSize: ToneTypeScale.caption,
+                      ),
                     ),
                     const SizedBox(width: ToneSpacing.xs),
                     Text(
                       gateStatus,
-                      style: const TextStyle(
+                      style: ToneTypography.parameterLabel.copyWith(
                         color: _rigMuted,
                         fontSize: ToneTypeScale.caption,
-                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ],
@@ -3506,9 +3517,12 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 };
                 return Row(
                   children: [
-                    const Text(
+                    Text(
                       'GAIN REDUCTION',
-                      style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800),
+                      style: ToneTypography.parameterLabel.copyWith(
+                        color: _rigMuted,
+                        fontSize: ToneTypeScale.caption,
+                      ),
                     ),
                     const SizedBox(width: ToneSpacing.dense),
                     Expanded(
@@ -3522,7 +3536,10 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                     const SizedBox(width: ToneSpacing.xs),
                     Text(
                       '${compressorReductionDb.toStringAsFixed(1)} dB',
-                      style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.caption),
+                      style: ToneTypography.parameterValue.copyWith(
+                        color: _rigText,
+                        fontSize: ToneTypeScale.caption,
+                      ),
                     ),
                   ],
                 );
@@ -3538,7 +3555,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                     pageSectionLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+                    style: const TextStyle(color: _rigMuted, fontFamily: toneUiFontFamily, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w500, letterSpacing: 0.8),
                   ),
                 ),
                 IconButton(
@@ -3552,7 +3569,10 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 Text(
                   '${page + 1} / $pageCount',
                   key: const ValueKey('rig-parameter-page-indicator'),
-                  style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w700),
+                  style: ToneTypography.parameterValue.copyWith(
+                    color: _rigText,
+                    fontSize: ToneTypeScale.bodySmall,
+                  ),
                 ),
                 IconButton(
                   key: const ValueKey('rig-parameter-next'),
@@ -3985,10 +4005,9 @@ class _BottomParameter extends StatelessWidget {
             child: Text(
               label.toUpperCase(),
               maxLines: 1,
-              style: const TextStyle(
+              style: ToneTypography.parameterLabel.copyWith(
                 color: _rigMuted,
                 fontSize: ToneTypeScale.caption,
-                fontWeight: FontWeight.w800,
                 letterSpacing: 0.35,
               ),
             ),
@@ -4006,10 +4025,9 @@ class _BottomParameter extends StatelessWidget {
               child: Text(
                 _displayValue,
                 maxLines: 1,
-                style: const TextStyle(
+                style: ToneTypography.parameterValue.copyWith(
                   color: _rigText,
                   fontSize: ToneTypeScale.bodySmall,
-                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
@@ -4181,7 +4199,10 @@ class _ChoiceDropdown extends StatelessWidget {
           icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
           dropdownColor: _rigCard,
           borderRadius: BorderRadius.circular(ToneRadii.medium),
-          style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w700),
+          style: ToneTypography.parameterLabel.copyWith(
+            color: _rigText,
+            fontSize: ToneTypeScale.bodySmall,
+          ),
           items: [
             for (final option in options)
               DropdownMenuItem<double>(
@@ -4230,7 +4251,10 @@ class _EqBandTypeSelector extends StatelessWidget {
           icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
           dropdownColor: _rigCard,
           borderRadius: BorderRadius.circular(ToneRadii.medium),
-          style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w700),
+          style: ToneTypography.parameterLabel.copyWith(
+            color: _rigText,
+            fontSize: ToneTypeScale.bodySmall,
+          ),
           items: [
             for (var i = 0; i < labels.length; i++)
               DropdownMenuItem<double>(value: values[i], child: Text(labels[i])),
@@ -4320,10 +4344,9 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
         children: [
           Text(
             mic == 0 ? 'MIC 1' : 'MIC 2',
-            style: TextStyle(
+            style: ToneTypography.parameterLabel.copyWith(
               color: selected ? _rigCyan : _rigMuted,
               fontSize: ToneTypeScale.caption,
-              fontWeight: FontWeight.w800,
               letterSpacing: 0.7,
             ),
           ),
@@ -4381,10 +4404,9 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
           isExpanded: true,
           dropdownColor: _rigCard,
           borderRadius: BorderRadius.circular(ToneRadii.medium),
-          style: const TextStyle(
+          style: ToneTypography.parameterLabel.copyWith(
             color: _rigText,
             fontSize: ToneTypeScale.caption,
-            fontWeight: FontWeight.w700,
           ),
           items: const [
             DropdownMenuItem(value: 0, child: Text('Shure SM57')),
@@ -4556,13 +4578,12 @@ class _SplitterControlsDialog extends StatelessWidget {
                       children: [
                         const Icon(Icons.call_split_rounded, color: Color(0xFF4DD0E1), size: 19),
                         const SizedBox(width: ToneSpacing.xs),
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Splitter · Rows 1–2',
-                            style: TextStyle(
+                            style: ToneTypography.screenTitle.copyWith(
                               color: _rigText,
                               fontSize: ToneTypeScale.titleSmall,
-                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
@@ -4591,9 +4612,13 @@ class _SplitterControlsDialog extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Text(
+                          Text(
                             'TYPE',
-                            style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800, letterSpacing: 0.4),
+                            style: ToneTypography.parameterLabel.copyWith(
+                              color: _rigMuted,
+                              fontSize: ToneTypeScale.caption,
+                              letterSpacing: 0.4,
+                            ),
                           ),
                           const SizedBox(height: ToneSpacing.fine),
                           Container(
@@ -4612,7 +4637,10 @@ class _SplitterControlsDialog extends StatelessWidget {
                                 dropdownColor: _rigCard,
                                 borderRadius: BorderRadius.circular(ToneRadii.medium),
                                 icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
-                                style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w700),
+                                style: ToneTypography.parameterLabel.copyWith(
+                                  color: _rigText,
+                                  fontSize: ToneTypeScale.bodySmall,
+                                ),
                                 items: const [
                                   DropdownMenuItem<int>(value: 0, child: Text('Balance')),
                                   DropdownMenuItem<int>(value: 1, child: Text('A/B')),
@@ -4721,7 +4749,10 @@ class _SplitterControlsDialog extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     mode ? 'Mode · Low → B / High → A' : 'Mode · Low → A / High → B',
-                                    style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.bodySmall, fontWeight: FontWeight.w700),
+                                    style: ToneTypography.parameterLabel.copyWith(
+                                  color: _rigText,
+                                  fontSize: ToneTypeScale.bodySmall,
+                                ),
                                   ),
                                 ),
                                 _PowerChoiceToggle(
@@ -4799,10 +4830,9 @@ class _MixerControlsDialog extends StatelessWidget {
                         Expanded(
                           child: Text(
                             'Mixer · Rows ${rowA + 1}–${rowB + 1}',
-                            style: const TextStyle(
+                            style: ToneTypography.screenTitle.copyWith(
                               color: _rigText,
                               fontSize: ToneTypeScale.label,
-                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
@@ -4870,12 +4900,11 @@ class _MixerControlsDialog extends StatelessWidget {
                           const SizedBox(height: ToneSpacing.micro),
                           Row(
                             children: [
-                              const Text(
+                              Text(
                                 'Phase B',
-                                style: TextStyle(
+                                style: ToneTypography.parameterLabel.copyWith(
                                   color: _rigMuted,
                                   fontSize: ToneTypeScale.caption,
-                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                               const SizedBox(width: ToneSpacing.xxs),
@@ -4890,12 +4919,11 @@ class _MixerControlsDialog extends StatelessWidget {
                                     controller.setMixerPhaseB(pair, value),
                               ),
                               const Spacer(),
-                              const Text(
+                              Text(
                                 'Mute',
-                                style: TextStyle(
+                                style: ToneTypography.parameterLabel.copyWith(
                                   color: _rigMuted,
                                   fontSize: ToneTypeScale.caption,
-                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                               const SizedBox(width: ToneSpacing.xxs),
@@ -4939,12 +4967,11 @@ class _MixerControlsDialog extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Text(
+                                Text(
                                   'Separate output for Path B',
-                                  style: TextStyle(
+                                  style: ToneTypography.parameterLabel.copyWith(
                                     color: _rigText,
                                     fontSize: ToneTypeScale.captionEmphasis,
-                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Text(
@@ -5026,11 +5053,10 @@ class _MixerPathControls extends StatelessWidget {
               const SizedBox(width: ToneSpacing.tightPlus),
               Text(
                 title,
-                style: TextStyle(
+                style: ToneTypography.parameterLabel.copyWith(
                   color: color,
                   fontSize: ToneTypeScale.bodySmall,
                   letterSpacing: 0.3,
-                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],
@@ -5110,20 +5136,18 @@ class _MixerLabeledBar extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: ToneTypography.parameterLabel.copyWith(
                     color: _rigMuted,
                     fontSize: ToneTypeScale.caption,
-                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: ToneSpacing.hairline),
                 Text(
                   valueLabel,
                   maxLines: 1,
-                  style: const TextStyle(
+                  style: ToneTypography.parameterValue.copyWith(
                     color: _rigText,
                     fontSize: ToneTypeScale.captionEmphasis,
-                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: ToneSpacing.micro),
@@ -5695,10 +5719,9 @@ class _GigViewScreenState extends State<GigViewScreen> {
                 children: [
                   Text(
                     letter,
-                    style: TextStyle(
+                    style: ToneTypography.parameterValue.copyWith(
                       color: textColor.withValues(alpha: 0.65),
                       fontSize: ToneTypeScale.body,
-                      fontWeight: FontWeight.w800,
                       letterSpacing: 1,
                     ),
                   ),
@@ -5707,10 +5730,9 @@ class _GigViewScreenState extends State<GigViewScreen> {
                     title,
                     maxLines: 2,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: ToneTypography.presetName.copyWith(
                       color: textColor,
                       fontSize: ToneTypeScale.titleEmphasis,
-                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   if (subtitle.isNotEmpty) ...[
@@ -5720,10 +5742,9 @@ class _GigViewScreenState extends State<GigViewScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: ToneTypography.parameterValue.copyWith(
                         color: textColor.withValues(alpha: 0.8),
                         fontSize: ToneTypeScale.caption,
-                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
@@ -5808,10 +5829,9 @@ class _GigViewScreenState extends State<GigViewScreen> {
               child: Center(
                 child: Text(
                   label,
-                  style: TextStyle(
+                  style: ToneTypography.navigation.copyWith(
                     color: selected ? _rigText : _rigMuted,
                     fontSize: ToneTypeScale.bodySmall,
-                    fontWeight: FontWeight.w800,
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -5862,12 +5882,11 @@ class _GigViewScreenState extends State<GigViewScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text(
+                            Text(
                               'GIG VIEW',
-                              style: TextStyle(
+                              style: ToneTypography.parameterLabel.copyWith(
                                 color: _rigMuted,
                                 fontSize: ToneTypeScale.caption,
-                                fontWeight: FontWeight.w800,
                                 letterSpacing: 1,
                               ),
                             ),
@@ -5876,10 +5895,9 @@ class _GigViewScreenState extends State<GigViewScreen> {
                               key: const ValueKey('gig-current-preset'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: ToneTypography.presetName.copyWith(
                                 color: _rigText,
                                 fontSize: ToneTypeScale.title,
-                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ],
@@ -5921,10 +5939,9 @@ class _GigViewScreenState extends State<GigViewScreen> {
                               const SizedBox(width: ToneSpacing.xs),
                               Text(
                                 'SCENE $sceneLetter · $sceneName',
-                                style: const TextStyle(
+                                style: ToneTypography.parameterLabel.copyWith(
                                   color: _rigText,
                                   fontSize: ToneTypeScale.bodySmall,
-                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],
@@ -6114,16 +6131,15 @@ class PracticeModeScreen extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Row(
+        Row(
           children: [
-            Icon(Icons.library_music_rounded, color: _rigCyan),
+            const Icon(Icons.library_music_rounded, color: _rigCyan),
             SizedBox(width: ToneSpacing.dense),
             Text(
               'Backing track',
-              style: TextStyle(
+              style: ToneTypography.screenTitle.copyWith(
                 color: _rigText,
                 fontSize: ToneTypeScale.title,
-                fontWeight: FontWeight.w700,
               ),
             ),
           ],
@@ -6132,10 +6148,9 @@ class PracticeModeScreen extends StatelessWidget {
         Text(
           controller.backingTrackStatusLabel,
           key: const ValueKey('backing-track-status'),
-          style: const TextStyle(
+          style: ToneTypography.description.copyWith(
             color: _rigText,
             fontSize: ToneTypeScale.bodySmall,
-            fontWeight: FontWeight.w600,
           ),
         ),
         if (controller.backingTrackBusy) ...[
@@ -6259,7 +6274,7 @@ class PracticeModeScreen extends StatelessWidget {
               const SizedBox(width: ToneSpacing.xs),
               Text(
                 '${(controller.backingTrackVolume * 100).round()}%',
-                style: const TextStyle(
+                style: ToneTypography.parameterValue.copyWith(
                   color: _rigMuted,
                   fontSize: ToneTypeScale.caption,
                 ),
@@ -6311,12 +6326,11 @@ class PracticeModeScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text(
+                            Text(
                               'PRACTICE MODE',
-                              style: TextStyle(
+                              style: ToneTypography.parameterLabel.copyWith(
                                 color: _rigMuted,
                                 fontSize: ToneTypeScale.caption,
-                                fontWeight: FontWeight.w800,
                                 letterSpacing: 1,
                               ),
                             ),
@@ -6324,10 +6338,9 @@ class PracticeModeScreen extends StatelessWidget {
                               '${controller.currentPresetName ?? 'Unsaved rig'} · Scene $sceneLetter',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: ToneTypography.presetName.copyWith(
                                 color: _rigText,
                                 fontSize: ToneTypeScale.title,
-                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ],
@@ -6486,9 +6499,9 @@ class PracticeModeScreen extends StatelessWidget {
                                         fit: BoxFit.scaleDown,
                                         child: Text(
                                           name,
-                                          style: TextStyle(
+                                          style: ToneTypography.presetName.copyWith(
                                             color: dark ? Colors.white : Colors.black87,
-                                            fontWeight: active ? FontWeight.w900 : FontWeight.bold,
+                                            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
                                           ),
                                         ),
                                       ),
@@ -6741,7 +6754,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
               leading: const Icon(Icons.edit_rounded, color: Colors.white),
               title: const Text(
                 'Rename scene',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                style: TextStyle(color: Colors.white, fontFamily: toneUiFontFamily, fontWeight: FontWeight.w500),
               ),
               onTap: () => Navigator.of(sheetContext).pop('rename'),
             ),
@@ -6750,7 +6763,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
               leading: const Icon(Icons.palette_rounded, color: Colors.white),
               title: const Text(
                 'Modify scene color',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                style: TextStyle(color: Colors.white, fontFamily: toneUiFontFamily, fontWeight: FontWeight.w500),
               ),
               onTap: () => Navigator.of(sheetContext).pop('color'),
             ),
@@ -6760,7 +6773,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                 leading: const Icon(Icons.download_rounded, color: Colors.white),
                 title: const Text(
                   'Export scene',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                  style: TextStyle(color: Colors.white, fontFamily: toneUiFontFamily, fontWeight: FontWeight.w500),
                 ),
                 onTap: () => Navigator.of(sheetContext).pop('export'),
               ),
@@ -6769,7 +6782,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                 leading: const Icon(Icons.ios_share_rounded, color: Colors.white),
                 title: const Text(
                   'Share scene',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                  style: TextStyle(color: Colors.white, fontFamily: toneUiFontFamily, fontWeight: FontWeight.w500),
                 ),
                 onTap: () => Navigator.of(sheetContext).pop('share'),
               ),
@@ -6970,13 +6983,12 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                           children: [
                           Row(
                             children: [
-                              const Expanded(
+                              Expanded(
                                 child: Text(
                                   'Scene color palette',
-                                  style: TextStyle(
+                                  style: ToneTypography.screenTitle.copyWith(
                                     color: _rigText,
                                     fontSize: ToneTypeScale.title,
-                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
@@ -7011,12 +7023,12 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                             ),
                           ),
                           const SizedBox(height: ToneSpacing.xxs),
-                          const Text(
+                          Text(
                             'Drag the wheel for hue and saturation. Use the knob for brightness.',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
-                            style: TextStyle(
+                            style: ToneTypography.description.copyWith(
                               color: _rigMuted,
                               fontSize: ToneTypeScale.caption,
                             ),
@@ -7071,12 +7083,11 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                             ],
                           ),
                           const SizedBox(height: ToneSpacing.tight),
-                          const Text(
+                          Text(
                             'QUICK PICKS',
-                            style: TextStyle(
+                            style: ToneTypography.parameterLabel.copyWith(
                               color: _rigMuted,
                               fontSize: ToneTypeScale.caption,
-                              fontWeight: FontWeight.w800,
                               letterSpacing: 0.6,
                             ),
                           ),
@@ -7259,9 +7270,9 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     name,
-                    style: TextStyle(
+                    style: ToneTypography.presetName.copyWith(
                       color: textColor,
-                      fontWeight: active ? FontWeight.w900 : FontWeight.bold,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
                 ),
@@ -7304,22 +7315,21 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                           spacing: 12,
                           runSpacing: 8,
                           children: [
-                            const Column(
+                            Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
                                   'No scenes yet',
-                                  style: TextStyle(
+                                  style: ToneTypography.screenTitle.copyWith(
                                     color: Colors.white,
                                     fontSize: ToneTypeScale.label,
-                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                SizedBox(height: ToneSpacing.nano),
+                                const SizedBox(height: ToneSpacing.nano),
                                 Text(
                                   'Capture the current tone as your first scene.',
-                                  style: TextStyle(
+                                  style: ToneTypography.description.copyWith(
                                     color: Color(0xFFC7D2E0),
                                     fontSize: ToneTypeScale.bodySmall,
                                   ),
@@ -7529,18 +7539,16 @@ class _StompModeScreenState extends State<StompModeScreen> {
                       children: [
                         Text(
                           'Switch ${String.fromCharCode(65 + i)}',
-                          style: const TextStyle(
+                          style: ToneTypography.parameterLabel.copyWith(
                             color: Colors.white,
-                            fontWeight: FontWeight.bold,
                           ),
                         ),
                         const SizedBox(height: ToneSpacing.xxs),
                         Text(
                           on ? 'ON' : 'OFF',
-                          style: TextStyle(
+                          style: ToneTypography.parameterValue.copyWith(
                             color: on ? Colors.white : Colors.white54,
                             fontSize: ToneTypeScale.bodySmall,
-                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         if (labels.isNotEmpty) ...[
@@ -7550,7 +7558,7 @@ class _StompModeScreenState extends State<StompModeScreen> {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: ToneTypography.description.copyWith(
                               color: Colors.white70,
                               fontSize: ToneTypeScale.bodySmall,
                             ),

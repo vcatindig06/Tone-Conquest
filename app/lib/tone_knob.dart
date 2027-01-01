@@ -278,12 +278,11 @@ class _KnobValueDialogState extends State<_KnobValueDialog> {
                   'Set ${widget.label}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: ToneTypography.screenTitle.copyWith(
                     color: const Color(0xFFE2E8F0),
                     fontSize: compact
                         ? ToneTypeScale.label
                         : ToneTypeScale.titleEmphasis,
-                    fontWeight: FontWeight.w800,
                     height: 1.1,
                   ),
                 ),
@@ -298,7 +297,7 @@ class _KnobValueDialogState extends State<_KnobValueDialog> {
                   ),
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _submit(),
-                  style: const TextStyle(
+                  style: ToneTypography.parameterValue.copyWith(
                     color: Color(0xFFE2E8F0),
                     fontSize: ToneTypeScale.label,
                   ),
@@ -315,7 +314,7 @@ class _KnobValueDialogState extends State<_KnobValueDialog> {
                 SizedBox(height: compact ? 4 : 8),
                 Text(
                   'Range ${formatKnobNumber(widget.min)} to ${formatKnobNumber(widget.max)}',
-                  style: const TextStyle(
+                  style: ToneTypography.description.copyWith(
                     fontSize: ToneTypeScale.bodySmall,
                     color: Color(0xFF9AA7B8),
                   ),
