@@ -17,6 +17,17 @@ subprojects {
 }
 subprojects {
     project.evaluationDependsOn(":app")
+    val applyNdkVersion = {
+        val android = extensions.findByName("android")
+        if (android is com.android.build.api.dsl.LibraryExtension) {
+            android.ndkVersion = "27.2.12479018"
+        }
+    }
+    if (state.executed) {
+        applyNdkVersion()
+    } else {
+        afterEvaluate { applyNdkVersion() }
+    }
 }
 
 tasks.register<Delete>("clean") {
