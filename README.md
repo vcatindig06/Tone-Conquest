@@ -97,13 +97,29 @@ Promotional flyers and app screenshots are in [`docs/marketing/`](docs/marketing
 The gallery includes the rig workspace, scene and stomp modes, Gig View, NAM
 library, practice tools, tuner, and audio settings.
 
+### Flyers
+
 | Rig workspace flyer | Stage performance flyer |
 | --- | --- |
 | ![Rig workspace flyer](docs/marketing/flyers/02-rig-workspace-portrait.png) | ![Stage performance flyer](docs/marketing/flyers/03-stage-performance-portrait.png) |
 
-| Rig workspace | Scene mode | Stomp mode | Gig View |
+### App screenshots
+
+| Startup and audio connection | Rig workspace | Selected effect parameters | Amp block parameters |
 | --- | --- | --- | --- |
-| ![Rig workspace](docs/marketing/screenshots/03-rig-workspace.png) | ![Scene mode](docs/marketing/screenshots/05-scene-mode.png) | ![Stomp mode](docs/marketing/screenshots/06-stomp-mode.png) | ![Gig View](docs/marketing/screenshots/12-gig-view.png) |
+| ![Startup and audio connection](docs/marketing/screenshots/01-startup.png) | ![Rig workspace](docs/marketing/screenshots/03-rig-workspace.png) | ![Selected effect and parameter dock](docs/marketing/screenshots/04-rig-parameters.png) | ![Amp block parameters](docs/marketing/screenshots/07-amp-parameters.png) |
+
+| Scene mode | Stomp mode | Full-screen Gig View |
+| --- | --- | --- |
+| ![Scene mode](docs/marketing/screenshots/05-scene-mode.png) | ![Stomp mode](docs/marketing/screenshots/06-stomp-mode.png) | ![Full-screen Gig View](docs/marketing/screenshots/12-gig-view.png) |
+
+| Library with NAM captures | Audio connection settings | Tuner with A4 reference |
+| --- | --- | --- |
+| ![Library with installed NAM captures](docs/marketing/screenshots/08-library-nam.png) | ![Audio connection settings](docs/marketing/screenshots/09-settings-audio.png) | ![Tuner with A4 reference](docs/marketing/screenshots/13-tuner.png) |
+
+| Practice mode | Backing track controls |
+| --- | --- |
+| ![Practice mode](docs/marketing/screenshots/10-practice-mode.png) | ![Backing track controls](docs/marketing/screenshots/11-backing-track.png) |
 
 ## Repository layout
 
