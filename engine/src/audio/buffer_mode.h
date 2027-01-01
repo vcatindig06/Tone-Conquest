@@ -9,6 +9,7 @@
 #ifndef TC_AUDIO_BUFFER_MODE_H
 #define TC_AUDIO_BUFFER_MODE_H
 
+#include <cstdlib>
 #include <vector>
 
 namespace tc
@@ -21,6 +22,28 @@ namespace tc
     inline bool isValidAudioBufferMode (int mode)
     {
         return mode >= audioBufferModeLowLatency && mode <= audioBufferModeGlitchFix;
+    }
+
+    /* Pick a buffer size closest to an explicit frame request for latency
+     * measurement. An exact match wins; otherwise the nearest available size
+     * is used. Returns 0 for an empty list or a non-positive request. */
+    inline int chooseBufferSizeForFrames (const std::vector<int>& available, int frames)
+    {
+        if (available.empty() || frames <= 0)
+            return 0;
+
+        int best = available.front();
+        int bestDistance = std::abs (best - frames);
+        for (const int size : available)
+        {
+            const int distance = std::abs (size - frames);
+            if (distance < bestDistance || (distance == bestDistance && size < best))
+            {
+                best = size;
+                bestDistance = distance;
+            }
+        }
+        return best;
     }
 
     /* Pick a buffer size from the device list. Low latency uses one burst,

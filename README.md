@@ -5,7 +5,35 @@ native C++ audio engine. Build a rig on a 2-row by 8-slot grid, route parallel
 paths to stereo outputs, and shape the sound with native effects, cab impulse
 responses, or a Neural Amp Modeler (`.nam`) capture.
 
-![Tone Conquest hero flyer](docs/marketing/flyers/01-hero-landscape.png)
+## Screenshots
+
+<table>
+<tr>
+<td><img src="docs/marketing/flyers/01-hero-landscape.png" alt="Tone Conquest hero flyer" width="260"></td>
+<td><img src="docs/marketing/flyers/02-rig-workspace-portrait.png" alt="Rig workspace flyer" width="260"></td>
+<td><img src="docs/marketing/flyers/03-stage-performance-portrait.png" alt="Stage performance flyer" width="260"></td>
+</tr>
+<tr>
+<td><img src="docs/marketing/screenshots/01-startup.png" alt="Startup and audio connection" width="260"></td>
+<td><img src="docs/marketing/screenshots/03-rig-workspace.png" alt="Rig workspace" width="260"></td>
+<td><img src="docs/marketing/screenshots/04-rig-parameters.png" alt="Selected effect parameters" width="260"></td>
+</tr>
+<tr>
+<td><img src="docs/marketing/screenshots/05-scene-mode.png" alt="Scene mode" width="260"></td>
+<td><img src="docs/marketing/screenshots/06-stomp-mode.png" alt="Stomp mode" width="260"></td>
+<td><img src="docs/marketing/screenshots/07-amp-parameters.png" alt="Amp parameters" width="260"></td>
+</tr>
+<tr>
+<td><img src="docs/marketing/screenshots/08-library-nam.png" alt="Library with NAM captures" width="260"></td>
+<td><img src="docs/marketing/screenshots/09-settings-audio.png" alt="Audio connection settings" width="260"></td>
+<td><img src="docs/marketing/screenshots/10-practice-mode.png" alt="Practice mode" width="260"></td>
+</tr>
+<tr>
+<td><img src="docs/marketing/screenshots/11-backing-track.png" alt="Backing track controls" width="260"></td>
+<td><img src="docs/marketing/screenshots/12-gig-view.png" alt="Gig View" width="260"></td>
+<td><img src="docs/marketing/screenshots/13-tuner.png" alt="Tuner" width="260"></td>
+</tr>
+</table>
 
 ## What it does
 
@@ -43,6 +71,7 @@ build/host/tc_routing_test
 build/host/tc_modulation_test
 build/host/tc_tools_test
 build/host/tc_audio_device_test
+build/host/tc_loopback_test
 build/host/tc_nam_test
 ```
 
@@ -91,35 +120,23 @@ CI runs the same test on an Android emulator. See
 [`docs/MANUAL_TEST_CHECKLIST.md`](docs/MANUAL_TEST_CHECKLIST.md) for the matching
 manual checklist.
 
-## Screenshots
+### Latency loopback tool
 
-![Rig workspace flyer](docs/marketing/flyers/02-rig-workspace-portrait.png)
+The loopback tool measures real round-trip latency. Wire one interface output to
+one interface input, connect the interface, and run the tool at 128 and 256
+frame buffer requests. It compares each result with the release target.
 
-![Stage performance flyer](docs/marketing/flyers/03-stage-performance-portrait.png)
+For an Android phone, run:
 
-![Startup and audio connection](docs/marketing/screenshots/01-startup.png)
+```sh
+./tools/loopback_check.sh
+```
 
-![Rig workspace](docs/marketing/screenshots/03-rig-workspace.png)
-
-![Selected effect and parameter dock](docs/marketing/screenshots/04-rig-parameters.png)
-
-![Scene mode](docs/marketing/screenshots/05-scene-mode.png)
-
-![Stomp mode](docs/marketing/screenshots/06-stomp-mode.png)
-
-![Amp block parameters](docs/marketing/screenshots/07-amp-parameters.png)
-
-![Library with installed NAM captures](docs/marketing/screenshots/08-library-nam.png)
-
-![Audio connection settings](docs/marketing/screenshots/09-settings-audio.png)
-
-![Practice mode](docs/marketing/screenshots/10-practice-mode.png)
-
-![Backing track controls](docs/marketing/screenshots/11-backing-track.png)
-
-![Full-screen Gig View](docs/marketing/screenshots/12-gig-view.png)
-
-![Tuner with A4 reference](docs/marketing/screenshots/13-tuner.png)
+The script runs `LatencyLoopbackDeviceTest` and saves the CSV results under
+`docs/loopback_results/`. For a desktop host, build the engine and run
+`build/host/tc_loopback_check`. See
+[`docs/LATENCY_LOOPBACK.md`](docs/LATENCY_LOOPBACK.md) for the setup, targets,
+and result table.
 
 ## Repository layout
 
@@ -127,7 +144,7 @@ manual checklist.
 | --- | --- |
 | `app/` | Flutter app, Android integration, and widget tests |
 | `engine/` | C++20 audio engine, C API, DSP implementation, and host tests |
-| `tools/` | Android toolchain installer and standalone Android engine build |
+| `tools/` | Android toolchain installer, standalone Android engine build, and loopback latency script |
 | `docs/` | Developer wiki, UI guides, manual device checklist, and marketing assets |
 | `.github/workflows/ci.yml` | Host engine tests, Android APK, and emulator tests |
 

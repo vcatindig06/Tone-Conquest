@@ -267,7 +267,7 @@ class _ToneConquestAppState extends State<ToneConquestApp> {
           data: media.copyWith(
             textScaler: media.textScaler.clamp(
               minScaleFactor: 0.9,
-              maxScaleFactor: 1.25,
+              maxScaleFactor: 1.5,
             ),
           ),
           child: child ?? const SizedBox.shrink(),
@@ -945,13 +945,15 @@ class _StartupFeatures extends StatelessWidget {
               children: [
                 Icon(item.$1, color: _teal, size: 15),
                 const SizedBox(width: ToneSpacing.tight),
-                Text(
-                  item.$2,
-                  style: const TextStyle(
-                    color: _slate2,
-                    fontFamily: toneUiFontFamily,
-                    fontSize: ToneTypeScale.caption,
-                    fontWeight: FontWeight.w500,
+                Flexible(
+                  child: Text(
+                    item.$2,
+                    style: const TextStyle(
+                      color: _slate2,
+                      fontFamily: toneUiFontFamily,
+                      fontSize: ToneTypeScale.caption,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],
@@ -1774,16 +1776,24 @@ class _Sidebar extends StatelessWidget {
                                             compact: false,
                                           ),
                                           const SizedBox(width: ToneSpacing.densePlus),
-                                          Text(
-                                            _items[i].$1,
-                                            style: TextStyle(
-                                              color: selectedIndex == i ? _white : _slate2,
-                                              fontFamily: toneUiFontFamily,
-                                              fontSize: ToneTypeScale.bodySmall,
-                                              fontWeight: FontWeight.w500,
+                                          Expanded(
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: Alignment.centerLeft,
+                                              child: Text(
+                                                _items[i].$1,
+                                                maxLines: 1,
+                                                softWrap: false,
+                                                style: TextStyle(
+                                                  color: selectedIndex == i ? _white : _slate2,
+                                                  fontFamily: toneUiFontFamily,
+                                                  fontSize: ToneTypeScale.bodySmall,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
                                             ),
                                           ),
-                                          const Spacer(),
+                                          const SizedBox(width: ToneSpacing.xxs),
                                           if (selectedIndex == i)
                                             Container(
                                               width: 5,
@@ -3623,12 +3633,28 @@ class _ToolsScreenState extends State<ToolsScreen> {
         },
       ),
     );
-    final meterLabels = const Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final meterLabels = Row(
       children: [
-        Text('FLAT', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
-        Text('IN TUNE', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
-        Text('SHARP', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: const Text('FLAT', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+          ),
+        ),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: const Text('IN TUNE', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+          ),
+        ),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: const Text('SHARP', style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption)),
+          ),
+        ),
       ],
     );
     final reference = Row(
@@ -3853,15 +3879,17 @@ class _ToolsScreenState extends State<ToolsScreen> {
           builder: (context, constraints) {
             if (constraints.maxWidth >= 520) {
               return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     flex: 5,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         header,
-                        Expanded(
+                        SizedBox(
+                          height: 120,
                           child: Center(
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
@@ -3881,9 +3909,10 @@ class _ToolsScreenState extends State<ToolsScreen> {
                     flex: 4,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         reference,
-                        const Spacer(),
+                        const SizedBox(height: ToneSpacing.sm),
                         mute,
                         const SizedBox(height: ToneSpacing.micro),
                         action,
@@ -3897,9 +3926,11 @@ class _ToolsScreenState extends State<ToolsScreen> {
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 header,
-                Expanded(
+                SizedBox(
+                  height: 140,
                   child: Center(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -4151,16 +4182,18 @@ class _ToolsScreenState extends State<ToolsScreen> {
           builder: (context, constraints) {
             if (constraints.maxWidth >= 520) {
               return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     flex: 5,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         header,
                         const SizedBox(height: ToneSpacing.tight),
-                        Expanded(
+                        SizedBox(
+                          height: 86,
                           child: Align(
                             alignment: Alignment.bottomLeft,
                             child: bpmRow,
@@ -4176,11 +4209,12 @@ class _ToolsScreenState extends State<ToolsScreen> {
                     flex: 4,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         level,
                         const SizedBox(height: ToneSpacing.dense),
                         beats,
-                        const Spacer(),
+                        const SizedBox(height: ToneSpacing.sm),
                         start,
                         const SizedBox(height: ToneSpacing.xs),
                         footer,
@@ -4192,6 +4226,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 header,
                 const SizedBox(height: ToneSpacing.xs),
@@ -4248,9 +4283,11 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 ),
                 const SizedBox(height: ToneSpacing.xxs),
                 Expanded(
-                  child: widget.tool == 'tuner'
-                      ? _buildTunerDialogCard()
-                      : _buildMetronomeDialogCard(),
+                  child: SingleChildScrollView(
+                    child: widget.tool == 'tuner'
+                        ? _buildTunerDialogCard()
+                        : _buildMetronomeDialogCard(),
+                  ),
                 ),
               ],
             ),
@@ -4888,9 +4925,15 @@ class SettingsScreen extends StatelessWidget {
                       const SizedBox(height: ToneSpacing.mdPlus),
                       Row(
                         children: [
-                          const Text(
-                            'Output limiter',
-                            style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: const Text(
+                                'Output limiter',
+                                style: TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
+                              ),
+                            ),
                           ),
                           const SizedBox(width: ToneSpacing.xs),
                           Switch(

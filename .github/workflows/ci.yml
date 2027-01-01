@@ -68,6 +68,9 @@ jobs:
       - name: Run the audio device selection test
         run: build/host/tc_audio_device_test
 
+      - name: Run the loopback latency probe test
+        run: build/host/tc_loopback_test
+
       - name: Run the impulse response loader test
         run: build/host/tc_ir_test
 

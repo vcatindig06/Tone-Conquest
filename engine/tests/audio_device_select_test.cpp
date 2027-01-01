@@ -214,6 +214,16 @@ int main()
                "empty buffer list has no choice");
         check (tc::chooseBufferSizeForMode ({ 64 }, tc::audioBufferModeSafe) == 64,
                "short buffer list is clamped");
+        check (tc::chooseBufferSizeForFrames (sizes, 128) == 96,
+               "frame request picks the nearest available size");
+        check (tc::chooseBufferSizeForFrames ({ 128, 256, 512 }, 256) == 256,
+               "exact frame request wins");
+        check (tc::chooseBufferSizeForFrames (sizes, 256) == 288,
+               "frame request ties and rounds by distance");
+        check (tc::chooseBufferSizeForFrames (sizes, 0) == 0,
+               "zero frame request has no choice");
+        check (tc::chooseBufferSizeForFrames ({}, 128) == 0,
+               "empty frame request list has no choice");
     }
 
     //==========================================================================

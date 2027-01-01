@@ -5205,6 +5205,130 @@ test('controller sends grid layout, splitter and output routes to the engine', (
     await tester.pumpAndSettle();
     expect(controller.midiLearnMap[11], isNull);
   });
+
+  testWidgets('startup and rig stay usable with large text on supported sizes',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    for (final scale in const [1.25, 1.5]) {
+      for (final size in const <Size>[
+        Size(360, 640),
+        Size(640, 360),
+        Size(800, 480),
+        Size(1280, 800),
+      ]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        Widget scaled(Widget home) => MaterialApp(
+          key: UniqueKey(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(scale),
+            ),
+            child: child ?? const SizedBox.shrink(),
+          ),
+          home: home,
+        );
+
+        final startupController = ToneController();
+        addTearDown(startupController.dispose);
+        await tester.pumpWidget(scaled(StartupScreen(controller: startupController)));
+        await tester.pump();
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'Startup at $size with scale $scale',
+        );
+        expect(find.byKey(const ValueKey('startup-connect-button')), findsOneWidget);
+        expect(find.byKey(const ValueKey('startup-open-rig-button')), findsOneWidget);
+
+        final controller = ToneController();
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(scaled(_SeededRigShell(controller: controller)));
+        await tester.pump();
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'Rig shell at $size with scale $scale',
+        );
+        expect(find.byKey(const ValueKey('routing-wires')), findsOneWidget);
+
+        final gateBlock = find.byWidgetPredicate(
+          (widget) =>
+              widget.key is ValueKey<String> &&
+              (widget.key as ValueKey<String>).value.startsWith('rig-block-gate-'),
+        );
+        expect(gateBlock, findsOneWidget, reason: 'Gate block at $size scale $scale');
+        await tester.tap(gateBlock);
+        await tester.pumpAndSettle();
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'Parameter panel at $size with scale $scale',
+        );
+        final closeParams = find.byTooltip('Close parameters');
+        if (closeParams.evaluate().isNotEmpty) {
+          await tester.tap(closeParams);
+          await tester.pumpAndSettle();
+        }
+
+        final emptySlot = find.byKey(const ValueKey('rig-block-empty-8-6'));
+        expect(emptySlot, findsOneWidget, reason: 'Empty slot at $size scale $scale');
+        await tester.tap(emptySlot);
+        await tester.pumpAndSettle();
+        expect(find.text('Add effect'), findsOneWidget);
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'FX chooser at $size with scale $scale',
+        );
+        await tester.tap(find.byTooltip('Close FX chooser'));
+        await tester.pumpAndSettle();
+
+        for (final tool in const ['rig-tuner-button', 'rig-metronome-button']) {
+          final button = find.byKey(ValueKey(tool));
+          expect(button, findsOneWidget, reason: '$tool at $size scale $scale');
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: '$tool dialog at $size with scale $scale',
+          );
+          final close = find.byTooltip('Close');
+          expect(close, findsOneWidget, reason: '$tool close at $size scale $scale');
+          await tester.tap(close);
+          await tester.pumpAndSettle();
+        }
+
+        final narrow = size.width < 700;
+        if (narrow) {
+          tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byTooltip('Settings').last);
+        await tester.pumpAndSettle();
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'Settings at $size with scale $scale',
+        );
+        if (narrow) {
+          tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byTooltip('Rig').last);
+        await tester.pumpAndSettle();
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'Rig return at $size with scale $scale',
+        );
+      }
+    }
+  });
 }
 
 class _TestApp extends StatefulWidget {

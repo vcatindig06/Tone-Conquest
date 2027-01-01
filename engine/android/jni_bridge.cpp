@@ -168,6 +168,42 @@ extern "C"
     }
 
     JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeSetAudioBufferFrames (JNIEnv*, jobject, jint frames)
+    {
+        return (jint) tc_engine_set_audio_buffer_frames ((int) frames);
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeStartLoopback (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_loopback_start();
+    }
+
+    JNIEXPORT jint JNICALL
+    Java_app_toneconquest_EngineNative_nativeLoopbackStatus (JNIEnv*, jobject)
+    {
+        return (jint) tc_engine_loopback_status();
+    }
+
+    JNIEXPORT jdoubleArray JNICALL
+    Java_app_toneconquest_EngineNative_nativeLoopbackResult (JNIEnv* env, jobject)
+    {
+        double latencyMs = 0.0;
+        int lagSamples = 0;
+        const int status = tc_engine_loopback_result (&latencyMs, &lagSamples);
+        jdouble values[4] {
+            (jdouble) status,
+            (jdouble) latencyMs,
+            (jdouble) lagSamples,
+            (jdouble) tc_engine_audio_sample_rate()
+        };
+        jdoubleArray result = env->NewDoubleArray (4);
+        if (result != nullptr)
+            env->SetDoubleArrayRegion (result, 0, 4, values);
+        return result;
+    }
+
+    JNIEXPORT jint JNICALL
     Java_app_toneconquest_EngineNative_nativeInputChannels (JNIEnv*, jobject)
     {
         return (jint) tc_engine_input_channels();

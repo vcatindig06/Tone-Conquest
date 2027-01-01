@@ -65,6 +65,14 @@ Host tests verify the tuner against a synthetic 440 Hz tone and verify metronome
 - [ ] Confirm the Library distinguishes a saved/selected capture from a capture actually loaded in the engine; retry loading after a device-rate fallback.
 - [ ] Replace a capture while audio is running; confirm a clean block-boundary model handoff.
 
+## Latency loopback
+
+- [ ] Wire one audio interface output to one interface input with a loopback cable.
+- [ ] Run `tools/loopback_check.sh` with the phone connected over ADB.
+- [ ] Confirm the CSV records results for 128 and 256 frame requests and the actual frame counts.
+- [ ] Compare the measured medians with the latency targets in `docs/LATENCY_LOOPBACK.md`.
+- [ ] Copy the CSV to `docs/loopback_results/` and add the phone to the summary table.
+
 ## Android stereo pan regression
 
 - [ ] Run `StereoPanDeviceTest` on an Android emulator or a stereo-capable Android output device.

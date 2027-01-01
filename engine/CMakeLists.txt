@@ -275,6 +275,15 @@ else()
     target_include_directories(tc_routing_test PRIVATE src)
     target_link_libraries(tc_routing_test PRIVATE tc_engine)
 
+    # Loopback latency probe math with no audio device needed.
+    add_executable(tc_loopback_test tests/loopback_test.cpp)
+    target_include_directories(tc_loopback_test PRIVATE src)
+
+    # Repeatable round-trip latency measurement on a real audio interface.
+    add_executable(tc_loopback_check ../tools/loopback_check.cpp)
+    target_include_directories(tc_loopback_check PRIVATE src)
+    target_link_libraries(tc_loopback_check PRIVATE tc_engine)
+
     # Standalone signal-analysis and output-click checks for the Tools screen.
     add_executable(tc_tools_test tests/tools_test.cpp)
     target_include_directories(tc_tools_test PRIVATE src)

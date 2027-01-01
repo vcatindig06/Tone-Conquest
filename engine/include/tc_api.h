@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define TC_API_VERSION 29
+#define TC_API_VERSION 30
 
 /* Engine sample rate and the frame count of one block. Fixed by design. */
 #define TC_SAMPLE_RATE 48000
@@ -101,6 +101,26 @@ int tc_engine_audio_buffer_mode(void);
 
 /* Actual buffer size in frames of the open device, or 0 when stopped. */
 int tc_engine_audio_buffer_size(void);
+
+/* Request a specific device buffer size in frames for latency measurement.
+ * 128 or 256 are the usual targets. The device picks the closest size it
+ * offers; read tc_engine_audio_buffer_size for the actual value. Pass 0 to go
+ * back to the buffer mode choice. Changing this while the engine runs reopens
+ * the audio device. Returns 0 on success, 1 for an invalid request or a failed
+ * reopen. */
+int tc_engine_set_audio_buffer_frames(int frames);
+
+/* Round-trip latency loopback probe for real interfaces. Wire an output back
+ * to an input, start the engine with input, then arm the probe. The engine
+ * plays one short chirp and captures the input for up to one second. Poll
+ * tc_engine_loopback_status: 0 idle, 1 armed, 2 capturing, 3 done, 4 no signal.
+ * When status is 3, tc_engine_loopback_result returns 0 and writes the lag in
+ * frames and the latency in milliseconds. It returns 1 while still capturing,
+ * and 2 when no loopback chirp was detected. Cancel returns the probe to idle. */
+int tc_engine_loopback_start(void);
+int tc_engine_loopback_status(void);
+int tc_engine_loopback_result(double* latency_ms, int* lag_samples);
+int tc_engine_loopback_cancel(void);
 
 /* Switch to the largest device buffer to stop dropouts. Returns 0 on success. */
 int tc_engine_fix_audio_glitches(void);

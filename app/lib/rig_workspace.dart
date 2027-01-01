@@ -2819,17 +2819,23 @@ class _FxChooserDialogState extends State<_FxChooserDialog> {
                             children: [
                               Row(
                                 children: [
-                                  Text(
-                                    widget.lockFamily ? widget.initialFamily.toUpperCase() : resultHeading,
-                                    style: const TextStyle(
-                                      color: _rigText,
-                                      fontFamily: toneUiFontFamily,
-                                      fontSize: ToneTypeScale.caption,
-                                      fontWeight: FontWeight.w500,
-                                      letterSpacing: 1,
+                                  Expanded(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        widget.lockFamily ? widget.initialFamily.toUpperCase() : resultHeading,
+                                        style: const TextStyle(
+                                          color: _rigText,
+                                          fontFamily: toneUiFontFamily,
+                                          fontSize: ToneTypeScale.caption,
+                                          fontWeight: FontWeight.w500,
+                                          letterSpacing: 1,
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                  const Spacer(),
+                                  const SizedBox(width: ToneSpacing.xs),
                                   Text(
                                     '${variants.length} FX',
                                     style: const TextStyle(
@@ -3460,15 +3466,23 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                             : 'REDUCING';
                 return Row(
                   children: [
-                    Text(
-                      'GATE REDUCTION',
-                      style: ToneTypography.parameterLabel.copyWith(
-                        color: _rigMuted,
-                        fontSize: ToneTypeScale.caption,
+                    Flexible(
+                      flex: 2,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'GATE REDUCTION',
+                          style: ToneTypography.parameterLabel.copyWith(
+                            color: _rigMuted,
+                            fontSize: ToneTypeScale.caption,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: ToneSpacing.dense),
                     Expanded(
+                      flex: 3,
                       child: LinearProgressIndicator(
                         value: gateStatus == 'OPEN' || gateStatus == 'REDUCING'
                             ? gateReductionDb / 80.0
@@ -3479,21 +3493,35 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                       ),
                     ),
                     const SizedBox(width: ToneSpacing.xs),
-                    Text(
-                      gateStatus == 'OPEN' || gateStatus == 'REDUCING'
-                          ? '${gateReductionDb.toStringAsFixed(1)} dB'
-                          : '-- dB',
-                      style: ToneTypography.parameterValue.copyWith(
-                        color: _rigText,
-                        fontSize: ToneTypeScale.caption,
+                    Flexible(
+                      flex: 2,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          gateStatus == 'OPEN' || gateStatus == 'REDUCING'
+                              ? '${gateReductionDb.toStringAsFixed(1)} dB'
+                              : '-- dB',
+                          style: ToneTypography.parameterValue.copyWith(
+                            color: _rigText,
+                            fontSize: ToneTypeScale.caption,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: ToneSpacing.xs),
-                    Text(
-                      gateStatus,
-                      style: ToneTypography.parameterLabel.copyWith(
-                        color: _rigMuted,
-                        fontSize: ToneTypeScale.caption,
+                    Flexible(
+                      flex: 2,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          gateStatus,
+                          style: ToneTypography.parameterLabel.copyWith(
+                            color: _rigMuted,
+                            fontSize: ToneTypeScale.caption,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -3517,15 +3545,23 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                 };
                 return Row(
                   children: [
-                    Text(
-                      'GAIN REDUCTION',
-                      style: ToneTypography.parameterLabel.copyWith(
-                        color: _rigMuted,
-                        fontSize: ToneTypeScale.caption,
+                    Flexible(
+                      flex: 2,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'GAIN REDUCTION',
+                          style: ToneTypography.parameterLabel.copyWith(
+                            color: _rigMuted,
+                            fontSize: ToneTypeScale.caption,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: ToneSpacing.dense),
                     Expanded(
+                      flex: 3,
                       child: LinearProgressIndicator(
                         value: (compressorReductionDb / 24).clamp(0.0, 1.0),
                         minHeight: 5,
@@ -3534,11 +3570,18 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                       ),
                     ),
                     const SizedBox(width: ToneSpacing.xs),
-                    Text(
-                      '${compressorReductionDb.toStringAsFixed(1)} dB',
-                      style: ToneTypography.parameterValue.copyWith(
-                        color: _rigText,
-                        fontSize: ToneTypeScale.caption,
+                    Flexible(
+                      flex: 2,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          '${compressorReductionDb.toStringAsFixed(1)} dB',
+                          style: ToneTypography.parameterValue.copyWith(
+                            color: _rigText,
+                            fontSize: ToneTypeScale.caption,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -3626,10 +3669,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                               scrollDirection: Axis.horizontal,
                               child: SizedBox(
                                 width: contentWidth,
-                                height: math.min(
-                                  widget.cardHeight ?? 132.0,
-                                  constraints.maxHeight,
-                                ),
+                                height: widget.cardHeight ?? 132.0,
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [

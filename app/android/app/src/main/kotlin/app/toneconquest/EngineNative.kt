@@ -32,6 +32,10 @@ object EngineNative {
     external fun nativeAudioBufferMode(): Int
     external fun nativeAudioBufferSize(): Int
     external fun nativeFixAudioGlitches(): Int
+    external fun nativeSetAudioBufferFrames(frames: Int): Int
+    external fun nativeStartLoopback(): Int
+    external fun nativeLoopbackStatus(): Int
+    external fun nativeLoopbackResult(): DoubleArray
     external fun nativeInputChannels(): Int
     external fun nativeInputChannel(): Int
     external fun nativeSetInputChannel(channel: Int): Int

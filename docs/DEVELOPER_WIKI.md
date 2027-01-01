@@ -19,6 +19,7 @@ quickstart.
 | Stable engine boundary | `engine/include/tc_api.h` | C API used across the platform boundary |
 | Audio engine and DSP | `engine/src/engine.cpp`, `engine/src/dsp/chain.*` | Audio lifecycle, block processing, chain and grid routing |
 | Tuner and metronome | `engine/src/tools/audio_tools.h` | Input-side pitch analysis and post-rig metronome signal |
+| Loopback latency tool | `engine/src/audio/loopback_probe.h`, `tools/loopback_check.cpp`, `app/android/app/src/androidTest/java/app/toneconquest/LatencyLoopbackDeviceTest.kt` | Round-trip latency measurement at 128 and 256 frame buffer requests |
 
 ## Data flow and invariants
 
@@ -88,6 +89,7 @@ build/host/tc_smoke
 build/host/tc_chain_test
 build/host/tc_routing_test
 build/host/tc_tools_test
+build/host/tc_loopback_test
 build/host/tc_nam_test
 
 cd app

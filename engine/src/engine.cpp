@@ -19,6 +19,7 @@
 
 #include "tc_api.h"
 #include "audio/buffer_mode.h"
+#include "audio/loopback_probe.h"
 #include "audio/device_select.h"
 #include "audio/work_queue.h"
 #include "audio/backing_track.h"
@@ -34,6 +35,7 @@
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_dsp/juce_dsp.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -128,6 +130,14 @@ namespace
         return mode;
     }
 
+    /* Explicit device buffer size in frames for latency measurement. 0 means
+     * use the buffer mode above. Guarded by stateLock(). */
+    int& requestedBufferFrames()
+    {
+        static int frames = 0;
+        return frames;
+    }
+
     /* Devices the open stream is using now. Guarded by stateLock(). */
     int& activeInputDeviceId()
     {
@@ -201,6 +211,11 @@ namespace
             selectedInputChannel().store (chosen, std::memory_order_relaxed);
 
             const float* source = chosen >= 0 ? inputChannelData[chosen] : nullptr;
+            if (loopbackActive())
+            {
+                renderLoopback (source, outputChannelData, numOutputChannels, numSamples);
+                return;
+            }
             tuner.process(source, numSamples);
 
             /* Count input-side clipping and non-finite samples for this block. */
@@ -374,6 +389,65 @@ namespace
             outputChannels.store (0, std::memory_order_relaxed);
         }
 
+        void armLoopback() noexcept
+        {
+            loopbackAnalyzed = false;
+            loopbackResultLag = 0;
+            loopbackResultMs = 0.0;
+            loopbackState.store (1, std::memory_order_release);
+        }
+
+        void cancelLoopback() noexcept
+        {
+            loopbackState.store (0, std::memory_order_release);
+        }
+
+        int loopbackStatus() const noexcept
+        {
+            return loopbackState.load (std::memory_order_acquire);
+        }
+
+        int loopbackResult (double* latencyMs, int* lagSamples) noexcept
+        {
+            if (latencyMs != nullptr)
+                *latencyMs = 0.0;
+            if (lagSamples != nullptr)
+                *lagSamples = 0;
+
+            const int state = loopbackState.load (std::memory_order_acquire);
+            if (state == 4)
+                return 2;
+            if (state != 3)
+                return 1;
+
+            if (! loopbackAnalyzed)
+            {
+                int lag = 0;
+                double ms = 0.0;
+                double confidence = 0.0;
+                const bool found = tc::LoopbackProbe::measure (
+                    loopbackProbe.samples,
+                    loopbackCapture.data(),
+                    loopbackCaptureLength,
+                    (double) loopbackCaptureRate,
+                    lag, ms, confidence);
+                loopbackAnalyzed = true;
+                if (! found)
+                {
+                    loopbackState.store (4, std::memory_order_release);
+                    return 2;
+                }
+                loopbackResultLag = lag;
+                loopbackResultMs = ms;
+            }
+
+            if (latencyMs != nullptr)
+                *latencyMs = loopbackResultMs;
+            if (lagSamples != nullptr)
+                *lagSamples = loopbackResultLag;
+            return 0;
+        }
+
     private:
         static inline std::atomic<long long> inputClipCount { 0 };
         static inline std::atomic<long long> outputClipCount { 0 };
@@ -390,6 +464,8 @@ namespace
             chain.prepare (sampleRate, tc::ToneChain::maxBlockSize);
             grid.prepare (sampleRate, tc::ToneChain::maxBlockSize);
             testTone.prepare (sampleRate);
+            tc::LoopbackProbe::fill (loopbackProbe.samples, sampleRate);
+            loopbackState.store (0, std::memory_order_release);
             tuner.prepare(sampleRate);
             metronome.prepare(sampleRate);
             callbackSampleRate.store (sampleRate > 0.0 ? sampleRate : TC_SAMPLE_RATE,
@@ -1051,6 +1127,73 @@ namespace
         std::atomic<float> outputRightRms { 0.0f };
         std::atomic<float> outputDifferenceRms { 0.0f };
         std::atomic<int> outputChannels { 0 };
+
+        bool loopbackActive() const noexcept
+        {
+            const int state = loopbackState.load (std::memory_order_acquire);
+            return state == 1 || state == 2;
+        }
+
+        void renderLoopback (const float* source, float* const* outputChannelData,
+                             int numOutputChannels, int numSamples) noexcept
+        {
+            if (loopbackState.load (std::memory_order_acquire) == 1)
+            {
+                const int rate = std::max (1, (int) std::lround (
+                    callbackSampleRate.load (std::memory_order_relaxed)));
+                loopbackCaptureRate = rate;
+                loopbackCaptureLength = std::min (
+                    tc::LoopbackProbe::maxCaptureSamples,
+                    std::max (tc::LoopbackProbe::length * 4, rate / 2));
+                loopbackWrite = 0;
+                loopbackProbePos = 0;
+                loopbackState.store (2, std::memory_order_release);
+            }
+
+            if (loopbackState.load (std::memory_order_acquire) != 2)
+                return;
+
+            const bool hasRight = numOutputChannels > 1 && outputChannelData[1] != nullptr;
+            float* left = outputChannelData[0];
+            float* right = hasRight ? outputChannelData[1] : nullptr;
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                if (loopbackWrite < loopbackCaptureLength)
+                {
+                    const float input = source != nullptr ? source[i] : 0.0f;
+                    loopbackCapture[(size_t) loopbackWrite] =
+                        std::isfinite (input) ? input : 0.0f;
+                    ++loopbackWrite;
+                }
+
+                float value = 0.0f;
+                if (loopbackProbePos < tc::LoopbackProbe::length)
+                {
+                    value = loopbackProbe.samples[(size_t) loopbackProbePos];
+                    ++loopbackProbePos;
+                }
+                left[i] = value;
+                if (right != nullptr)
+                    right[i] = value;
+            }
+
+            outputChannels.store (hasRight ? 2 : 1, std::memory_order_relaxed);
+            sessionFrames.fetch_add (numSamples, std::memory_order_relaxed);
+            if (loopbackWrite >= loopbackCaptureLength)
+                loopbackState.store (3, std::memory_order_release);
+        }
+
+        tc::LoopbackProbe loopbackProbe;
+        std::array<float, tc::LoopbackProbe::maxCaptureSamples> loopbackCapture {};
+        int loopbackCaptureLength = 0;
+        int loopbackCaptureRate = TC_SAMPLE_RATE;
+        int loopbackWrite = 0;
+        int loopbackProbePos = 0;
+        bool loopbackAnalyzed = false;
+        int loopbackResultLag = 0;
+        double loopbackResultMs = 0.0;
+        std::atomic<int> loopbackState { 0 };
     };
 
     ToneChainOutput outputCallback;
@@ -1343,7 +1486,10 @@ namespace
             for (const int size : device->getAvailableBufferSizes())
                 available.push_back (size);
 
-            const int target = tc::chooseBufferSizeForMode (available, requestedBufferMode());
+            const int explicitFrames = requestedBufferFrames();
+            const int target = explicitFrames > 0
+                ? tc::chooseBufferSizeForFrames (available, explicitFrames)
+                : tc::chooseBufferSizeForMode (available, requestedBufferMode());
             if (target > 0 && target != device->getCurrentBufferSizeSamples())
             {
                 auto bufferSetup = manager->getAudioDeviceSetup();
@@ -1574,6 +1720,7 @@ extern "C"
         manager->removeAudioCallback (&outputCallback);
         manager->closeAudioDevice();
 
+        outputCallback.cancelLoopback();
         outputCallback.pauseBackingTrack();
         outputCallback.collectBackingTrackRetired();
 
@@ -1688,10 +1835,12 @@ extern "C"
 
         std::unique_lock<std::mutex> lock (stateLock());
         const int previous = requestedBufferMode();
-        if (previous == mode)
+        if (previous == mode && requestedBufferFrames() == 0)
             return 0;
 
+        const int previousFrames = requestedBufferFrames();
         requestedBufferMode() = mode;
+        requestedBufferFrames() = 0;
         if (! engineRunning())
             return 0;
 
@@ -1700,6 +1849,29 @@ extern "C"
 
         /* Keep the engine usable even if the new buffer size failed. */
         requestedBufferMode() = previous;
+        requestedBufferFrames() = previousFrames;
+        restartAudioEngineLocked (lock);
+        return 1;
+    }
+
+    int tc_engine_set_audio_buffer_frames(int frames)
+    {
+        if (frames < 0 || (frames > 0 && (frames < 32 || frames > 8192)))
+            return 1;
+
+        std::unique_lock<std::mutex> lock (stateLock());
+        const int previous = requestedBufferFrames();
+        if (previous == frames)
+            return 0;
+
+        requestedBufferFrames() = frames;
+        if (! engineRunning())
+            return 0;
+
+        if (restartAudioEngineLocked (lock) == 0)
+            return 0;
+
+        requestedBufferFrames() = previous;
         restartAudioEngineLocked (lock);
         return 1;
     }
@@ -2266,6 +2438,32 @@ extern "C"
     int tc_engine_output_channel_count(void)
     {
         return outputCallback.activeOutputChannels();
+    }
+
+    int tc_engine_loopback_start(void)
+    {
+        const std::lock_guard<std::mutex> lock (stateLock());
+        if (! engineRunning() || inputChannelCount() <= 0)
+            return 1;
+        outputCallback.armLoopback();
+        return 0;
+    }
+
+    int tc_engine_loopback_status(void)
+    {
+        return outputCallback.loopbackStatus();
+    }
+
+    int tc_engine_loopback_result(double* latency_ms, int* lag_samples)
+    {
+        const std::lock_guard<std::mutex> lock (stateLock());
+        return outputCallback.loopbackResult (latency_ms, lag_samples);
+    }
+
+    int tc_engine_loopback_cancel(void)
+    {
+        outputCallback.cancelLoopback();
+        return 0;
     }
 
     float tc_engine_take_input_peak_level(void)
