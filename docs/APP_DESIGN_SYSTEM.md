@@ -6,7 +6,7 @@ All shared UI foundations live in `app/lib/brand.dart` so the startup page, navi
 
 ### Typography
 
-Use `ToneTypeScale` semantic values rather than screen-local font-size literals. The scale separates metadata, captions, body copy, labels, titles, headings, and numeric performance readouts. The app uses the Roboto family through `toneConquestFontFamily`.
+Use `ToneTypeScale` semantic values rather than screen-local font-size literals. The scale separates metadata, captions, body copy, labels, titles, headings, and numeric performance readouts. Use `ToneTypography` from `app/lib/brand.dart` for font families: Space Grotesk for brand titles, mode names, preset names, and FX names; Inter for navigation, labels, buttons, and descriptions; and Roboto Mono for numeric values, BPM, and tuner readouts.
 
 ### Spacing
 
@@ -29,5 +29,5 @@ Use `ToneControlMetrics` for reusable controls and interaction targets. Interact
 1. Reuse an existing token when a size has the same semantic role.
 2. Add a named token before introducing a repeated size.
 3. Avoid screen-specific font-size values.
-4. Preserve custom physical dimensions only where they encode actual geometry, such as the 4×8 routing grid, diagram coordinates, meters, and responsive breakpoints.
+4. Preserve custom physical dimensions only where they encode actual geometry, such as the 2×8 routing grid, diagram coordinates, meters, and responsive breakpoints.
 5. Add or update widget coverage when a shared token changes an interactive component's dimensions.

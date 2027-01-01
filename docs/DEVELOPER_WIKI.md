@@ -27,11 +27,11 @@ quickstart.
   `tc_api.h`.
 - `nativeBlockOrder` maps app block identifiers to native stage identifiers.
   Keep it consistent with the effect catalog and engine stage definitions.
-- The grid contains 32 app slots. Empty slots are sent as `-1`; native routing
-  expects four rows and eight columns, with each row assigned to Out 1 or Out 2.
+- The grid contains 16 app slots. Empty slots are sent as `-1`; native routing
+  expects two rows and eight columns, with each row assigned to Out 1 or Out 2.
   Output routes select endpoints; mixer controls per-row level and true
   left/right pan, Path B separation, polarity and mute, and pair output level.
-- Main-lane splits feed a parallel branch from the post-column-4 signal and
+- Main-lane splits feed a parallel branch from the movable splitter column and
   rejoin at the output mixer. Keep the visual split/merge in `routing_stage.dart`
   consistent with the DSP routing in `chain.*`.
 - The tuner listens to the selected input before the DSP chain. The metronome
@@ -58,10 +58,10 @@ quickstart.
 
 ### Change grid topology
 
-The current native and Dart contracts are fixed at four rows by eight columns.
+The current native and Dart contracts are fixed at two rows by eight columns.
 If changing those dimensions, update together:
 
-1. The default 32-slot layout and row/output state in `app/lib/presets.dart`.
+1. The default 16-slot layout and row/output state in `app/lib/presets.dart`.
 2. Layout centers, drawing loops, and interaction geometry in
    `app/lib/routing_stage.dart`.
 3. The grid constants and validation in `engine/include/tc_api.h` and
@@ -87,7 +87,6 @@ cmake --build build/host --parallel
 build/host/tc_smoke
 build/host/tc_chain_test
 build/host/tc_routing_test
-build/host/tc_grid_routing_test
 build/host/tc_tools_test
 build/host/tc_nam_test
 

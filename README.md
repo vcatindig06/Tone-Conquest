@@ -1,20 +1,19 @@
 # Tone Conquest
 
 Tone Conquest is a landscape-oriented guitar rig builder with a Flutter UI and a
-native C++ audio engine. Build a rig on a 4-row by 8-slot grid, route rows to
+native C++ audio engine. Build a rig on a 2-row by 8-slot grid, route rows to
 stereo outputs, and shape the sound with native effects or a Neural Amp Modeler
 (`.nam`) capture.
 
 ## What it does
 
-- Arrange and reorder effects across four parallel rows, with optional splits
-  and per-row Out 1 / Out 2 routing.
-- Use dynamics, drive, amp, cab, EQ, delay, reverb, modulation, pitch, and
-  routing effects.
+- Arrange and reorder effects across two parallel rows (main lane and parallel
+  branch), with optional splits and per-row Out 1 / Out 2 routing.
+- Use dynamics, drive, amp, cab, EQ, delay, reverb, modulation, and pitch effects.
 - Save and load presets; use scenes for snapshots and assign effects to stomp
   switches.
 - Tune from the selected dry input and run a metronome mixed after the rig.
-- Load and manage locally installed `.nam` captures from Library; the separate NAM Amp + Cab block applies the selected model.
+- Load and manage locally installed `.nam` captures from Library; the separate NAM capture block applies the selected model.
 
 ## Repository layout
 
@@ -39,7 +38,6 @@ cmake --build build/host --parallel
 build/host/tc_smoke
 build/host/tc_chain_test
 build/host/tc_routing_test
-build/host/tc_grid_routing_test
 build/host/tc_tools_test
 build/host/tc_audio_device_test
 build/host/tc_nam_test

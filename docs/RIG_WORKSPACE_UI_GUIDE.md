@@ -7,7 +7,7 @@
 - Use 12–16 px for compact rig panels and 20–24 px for full-screen editing.
 - Primary labels should remain at least 12 px; metadata should remain at least 9 px.
 - Interactive controls should provide a minimum 44 px hit area.
-- The app theme and workspace share the Roboto family and type scale; avoid introducing per-screen font-size literals.
+- The app theme and workspace use the `ToneTypography` font roles and `ToneTypeScale`; avoid introducing per-screen font-size literals.
 
 ## Parameter pages
 - Display no more than five parameters on a page.
@@ -22,11 +22,12 @@
 - Endpoint labels are ports only and never consume an FX slot. Output routing effects remain in the Routing catalogue.
 - Secondary rows remain disconnected until the user creates a split.
 - Open split paths use straight, orthogonal splitter and mixer legs; no curved line segments are used.
-- The native four-row grid processes populated rows independently and sums them to their selected output bus.
+- The native two-row grid processes both populated rows independently and sums them to their selected output bus.
 
 ## NAM
-- NAM Amp + Cab is a separate effect in the NAM category.
-- Load, change, and unload captures from the NAM block, not from the built-in Amp block. NAM is an independent native stage and can coexist with a regular Amp block.
+- The NAM capture block is a separate effect in the NAM category.
+- Manage `.nam` captures in Library; choose an uploaded capture from the NAM family in the FX chooser or change it from the NAM block. NAM is an independent native stage and can coexist with a regular Amp block.
+- The block title shows the capture name and its panel header reads `NEURAL AMP MODELER`.
 
 
 ## App-wide component sizing

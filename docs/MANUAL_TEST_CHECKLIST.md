@@ -43,14 +43,14 @@ Host tests verify the tuner against a synthetic 440 Hz tone and verify metronome
 
 
 ## Native split/merge routing
-- [ ] Confirm all eight branch slots appear after the column-4 split node and before the merge node; the branch add control sits at the split junction.
-- [ ] Put a gain block in main-lane column 1 and a volume block in the parallel branch; confirm the branch receives the post-column-4 main signal.
+- [ ] Confirm all eight parallel-lane slots appear below the main lane; the branch add control sits at the split junction.
+- [ ] Put a gain block in main-lane column 1 and a volume block in the parallel branch; confirm the branch receives the post-split main signal.
 - [ ] Move the main-lane gain to column 5; confirm the branch no longer inherits that post-split gain.
 - [ ] Bypass or remove every block in a branch; confirm the branch stops contributing at its merge node.
 - [ ] Route the main and branch outputs to different buses; confirm each lane reaches only its selected output.
-- [ ] Open a pair mixer and lower its Output level; confirm both rows in the pair get quieter. Set Output to 0 and confirm the pair is silent.
-- [ ] Enable Mute on one pair; confirm only that pair is silent and the other pair still plays.
-- [ ] On a split pair with equal centered levels, enable Phase B; confirm the branch and main path cancel at the mixer. Disable Phase B and confirm the sound returns.
+- [ ] Open the mixer and lower its Output level; confirm both rows get quieter. Set Output to 0 and confirm the rig is silent.
+- [ ] Enable Mute; confirm the output is silent without stopping the audio engine.
+- [ ] With a split and equal centered levels, enable Phase B; confirm the branch and main path cancel at the mixer. Disable Phase B and confirm the sound returns.
 - [ ] Save and reload a preset with mixer output level, Phase B, and Mute set; confirm all three values return.
 
 ## NAM capture library and lifecycle

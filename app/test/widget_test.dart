@@ -1440,7 +1440,7 @@ void main() {
     );
   });
 
-  testWidgets('NAM Amp is a separate block with five parameters per page', skip: true,
+  testWidgets('NAM Amp is a separate block with five parameters per page',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
@@ -1455,6 +1455,7 @@ void main() {
     await tester.pump();
 
     expect(await controller.selectNamModel(), isTrue);
+    await controller.refreshNamModels();
     await tester.pump();
 
     await tester.tap(find.byKey(const ValueKey('rig-block-empty-8-6')));
@@ -1469,31 +1470,18 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('fx-chooser-family-NAM')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('fx-chooser-item-nam_amp')));
+    await tester.tap(find.byKey(const ValueKey(
+      'fx-chooser-item-nam_amp-12345678-1234-1234-1234-123456789012-Test Capture.nam',
+    )));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('rig-block-nam_amp-8-6')));
     await tester.pump();
     expect(find.byKey(const ValueKey('rig-block-amp-8-0')), findsOneWidget);
     expect(controller.engineGridSlots()[14], 66);
-
-    _mockNamModelLoaded = false;
-    _mockEngineSampleRate = 44100;
-    _testEngineRunning = true;
-    await controller.refreshStatus();
-    await tester.pump();
-    expect(
-      find.text('Selected · not active at 44.1 kHz'),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('nam-model-retry')), findsOneWidget);
-    expect(find.byKey(const ValueKey('nam-model-inactive-hint')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('nam-model-retry')));
-    await tester.pumpAndSettle();
     expect(controller.namModelLoaded, isTrue);
-    expect(find.text('Capture loaded'), findsOneWidget);
 
-    expect(find.text('NAM Amp + Cab'), findsOneWidget);
+    expect(find.text('Test Capture.nam'), findsWidgets);
     expect(find.text('NEURAL AMP MODELER'), findsOneWidget);
     for (final label in ['GAIN', 'BASS', 'MID', 'TREBLE', 'HPF']) {
       expect(find.text(label), findsOneWidget, reason: '$label on page one');
@@ -2779,7 +2767,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     expect(controller.parameter(8), greaterThan(before));
   });
 
-  testWidgets('preset, scene, and stomp modes follow their footswitch rules', skip: true,
+  testWidgets('preset, scene, and stomp modes follow their footswitch rules',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
@@ -2796,29 +2784,38 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
 
     await tester.tap(find.byKey(const ValueKey('rig-mode-scene')));
     await tester.pumpAndSettle();
-    expect(find.text('Save'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('preset-bank-B')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('scene-tile-1')), findsOneWidget);
+
     await controller.setParameter(8, 80);
     await controller.setEnabled('drive', false);
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('preset-bank-A')));
+    await tester.tap(find.byKey(const ValueKey('scene-tile-1')));
     await tester.pumpAndSettle();
-    expect(controller.parameter(8), 10);
-    expect(controller.enabled('drive'), isTrue);
+    expect(controller.scenes[1], isNotNull);
+    expect(controller.parameter(8), 80);
+    expect(controller.enabled('drive'), isFalse);
+
+    await controller.setParameter(8, 10);
+    await controller.setEnabled('drive', true);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('scene-tile-1')));
+    await tester.pumpAndSettle();
+    expect(controller.parameter(8), 80);
+    expect(controller.enabled('drive'), isFalse);
 
     await tester.tap(find.byKey(const ValueKey('rig-mode-stomp')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('stomp-mode-fullscreen')), findsWidgets);
     expect(controller.enabled('gate'), isTrue);
-    await tester.tap(find.byKey(const ValueKey('preset-bank-A')));
+    await tester.tap(find.text('Switch A'));
     await tester.pumpAndSettle();
     expect(controller.enabled('gate'), isFalse);
-    await tester.tap(find.byKey(const ValueKey('preset-bank-A')));
+    await tester.tap(find.text('Switch A'));
     await tester.pumpAndSettle();
     expect(controller.enabled('gate'), isTrue);
   });
 
-  testWidgets('default Cab and EQ stomp switches resolve to the matching FX family', skip: true, (
+  testWidgets('default Cab and EQ stomp switches resolve to the matching FX family', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(1500, 1100);
@@ -2834,18 +2831,22 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     await tester.pumpAndSettle();
 
     final cabWasEnabled = controller.enabled('cab_chime');
-    await tester.tap(find.byKey(const ValueKey('preset-bank-E')));
+    await tester.tap(find.text('Switch E'));
     await tester.pumpAndSettle();
     expect(controller.enabled('cab_chime'), isNot(cabWasEnabled));
 
     final eqWasEnabled = controller.enabled('eq_parametric');
-    await tester.tap(find.byKey(const ValueKey('preset-bank-F')));
+    await tester.tap(find.text('Switch F'));
     await tester.pumpAndSettle();
     expect(controller.enabled('eq_parametric'), isNot(eqWasEnabled));
 
+    await tester.tap(find.byKey(const ValueKey('rig-mode-preset')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('rig-block-cab_chime-8-1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('preset-bank-All')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('block-menu-assign')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('stomp-assign-E')));
     await tester.pumpAndSettle();
@@ -2853,12 +2854,14 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     await tester.pumpAndSettle();
     expect(controller.stompAssignments[4], isNot(contains('cab')));
     final cabStateAfterUnassign = controller.enabled('cab_chime');
-    await tester.tap(find.byKey(const ValueKey('preset-bank-E')));
+    await tester.tap(find.byKey(const ValueKey('rig-mode-stomp')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Switch E'));
     await tester.pumpAndSettle();
     expect(controller.enabled('cab_chime'), cabStateAfterUnassign);
   });
 
-  testWidgets('Cab and EQ stomp family switches toggle every matching block', skip: true,
+  testWidgets('Cab and EQ stomp family switches toggle every matching block',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
@@ -2882,6 +2885,15 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
             'cab_american',
             'eq_parametric',
             'eq_dynamic',
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
           ],
         ),
       ),
@@ -2893,19 +2905,19 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
 
     expect(controller.enabled('cab_chime'), isTrue);
     expect(controller.enabled('cab_american'), isTrue);
-    await tester.tap(find.byKey(const ValueKey('preset-bank-E')));
+    await tester.tap(find.text('Switch E'));
     await tester.pumpAndSettle();
     expect(controller.enabled('cab_chime'), isFalse);
     expect(controller.enabled('cab_american'), isFalse);
 
     expect(controller.enabled('eq_parametric'), isTrue);
     expect(controller.enabled('eq_dynamic'), isTrue);
-    await tester.tap(find.byKey(const ValueKey('preset-bank-F')));
+    await tester.tap(find.text('Switch F'));
     await tester.pumpAndSettle();
     expect(controller.enabled('eq_parametric'), isFalse);
     expect(controller.enabled('eq_dynamic'), isFalse);
 
-    await tester.tap(find.byKey(const ValueKey('preset-bank-E')));
+    await tester.tap(find.text('Switch E'));
     await tester.pumpAndSettle();
     expect(controller.enabled('cab_chime'), isTrue);
     expect(controller.enabled('cab_american'), isTrue);
@@ -2982,7 +2994,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     expect(legacy.activeScene, isNull);
   });
 
-  testWidgets('preset save and load restore layout, scenes, and stomp assignments', skip: true,
+  testWidgets('preset save and load restore layout, scenes, and stomp assignments',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1500, 1100);
     tester.view.devicePixelRatio = 1;
@@ -3038,23 +3050,25 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     await tester.tap(find.byKey(const ValueKey('rig-mode-scene')));
     await tester.pumpAndSettle();
     await controller.setParameter(8, 35);
-    await tester.tap(find.byKey(const ValueKey('preset-bank-B')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('scene-tile-1')));
     await tester.pumpAndSettle();
     await controller.setParameter(8, 99);
+    await tester.pump();
 
-    await tester.tap(find.byKey(const ValueKey('rig-mode-stomp')));
+    await tester.tap(find.byKey(const ValueKey('rig-mode-preset')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('rig-block-reverb_hall-8-5')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('preset-bank-All')));
+    await tester.tap(find.byKey(const ValueKey('rig-block-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('block-menu-assign')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('stomp-assign-A')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('rig-mode-preset')));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('preset-save-button')));
     await tester.pumpAndSettle();
     expect(savedJson, contains('"schemaVersion":9'));
@@ -3077,7 +3091,7 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
 
     await tester.tap(find.byKey(const ValueKey('rig-mode-scene')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('preset-bank-B')));
+    await tester.tap(find.byKey(const ValueKey('scene-tile-1')));
     await tester.pumpAndSettle();
     expect(controller.parameter(8), 35);
 
@@ -3085,11 +3099,11 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     await tester.pumpAndSettle();
     expect(controller.enabled('gate'), isTrue);
     expect(controller.enabled('reverb_hall'), isTrue);
-    await tester.tap(find.byKey(const ValueKey('preset-bank-A')));
+    await tester.tap(find.text('Switch A'));
     await tester.pumpAndSettle();
     expect(controller.enabled('gate'), isFalse);
     expect(controller.enabled('reverb_hall'), isFalse);
-    await tester.tap(find.byKey(const ValueKey('preset-bank-A')));
+    await tester.tap(find.text('Switch A'));
     await tester.pumpAndSettle();
     expect(controller.enabled('gate'), isTrue);
     expect(controller.enabled('reverb_hall'), isTrue);

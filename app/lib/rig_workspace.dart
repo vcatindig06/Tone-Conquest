@@ -1104,7 +1104,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         ? preferredSlot
         : _chain.indexWhere((item) => item == null);
     if (index < 0) {
-      _showRigNotice(context, 'All 32 slots are occupied. Remove an effect block first.');
+      _showRigNotice(context, 'All 16 slots are occupied. Remove an effect block first.');
       return;
     }
 
@@ -1239,7 +1239,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         if (copied == null) return;
         final empty = _chain.indexWhere((block) => block == null);
         if (empty < 0) {
-          _showRigNotice(context, 'All 32 slots are occupied. Remove an effect block first.');
+          _showRigNotice(context, 'All 16 slots are occupied. Remove an effect block first.');
           return;
         }
         _addBlock(copied, preferredSlot: empty);
@@ -1252,7 +1252,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
         }
         final empty = _chain.indexWhere((block) => block == null);
         if (empty < 0) {
-          _showRigNotice(context, 'All 32 slots are occupied. Remove an effect block first.');
+          _showRigNotice(context, 'All 16 slots are occupied. Remove an effect block first.');
           return;
         }
         _addBlock(selected, preferredSlot: empty);
