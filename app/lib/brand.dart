@@ -98,6 +98,7 @@ abstract final class ToneControlMetrics {
   static const double iconButton = 44;
   static const double buttonIcon = 17;
   static const double knobSize = 74;
+  static const double parameterKnobSize = 64;
   static const double knobMinSize = 26;
   static const double knobInset = 5;
   static const double knobCompactInset = 2;

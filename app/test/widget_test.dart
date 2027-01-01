@@ -3392,32 +3392,22 @@ testWidgets('routing stage keeps usable tap targets at Android landscape sizes',
     await tester.pumpAndSettle();
     expect(find.text('2 / 2'), findsOneWidget);
     expect(find.byKey(const ValueKey('cab-mic-editor')), findsOneWidget);
-    expect(find.byKey(const ValueKey('cab-mic-visual')), findsOneWidget);
-    expect(find.byKey(const ValueKey('cab-mic-selector')), findsOneWidget);
+    expect(find.byKey(const ValueKey('cab-mic-visual-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('cab-mic-visual-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('cab-mic-selector')), findsNothing);
     expect(find.byKey(const ValueKey('cab-mic-dot-0')), findsOneWidget);
     expect(find.byKey(const ValueKey('cab-mic-dot-1')), findsOneWidget);
     expect(find.byType(Slider), findsNothing);
     for (final label in ['position', 'proximity', 'level', 'pan']) {
       expect(
         find.byKey(ValueKey('cab-mic-$label-knob')),
-        findsOneWidget,
+        findsNothing,
       );
     }
 
-    await tester.tap(find.byKey(const ValueKey('cab-mic-selector')));
+    await tester.tap(find.byKey(const ValueKey('cab-mic-type-1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Microphone 2').last);
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<DropdownButton<int>>(
-        find.byKey(const ValueKey('cab-mic-selector')),
-      ).value,
-      1,
-    );
-
-    await tester.tap(find.byKey(const ValueKey('cab-mic-type')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Royer R-121'));
+    await tester.tap(find.text('Royer R-121').last);
     await tester.pumpAndSettle();
     expect(controller.cabMicType('cab_chime', 1), 1);
     expect(controller.cabMicType('cab_chime', 0), 0);

@@ -2056,16 +2056,11 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
           builder: (context, constraints) {
             final compactLandscape =
                 constraints.maxHeight < 620 && constraints.maxWidth > constraints.maxHeight;
-            final needsRoomyParameters = selected?.id == 'eq_parametric' ||
-                (selected?.id.startsWith('cab_') ?? false) ||
-                selected?.id == 'nam_amp';
-            final parameterHeight = needsRoomyParameters
-                ? (constraints.maxHeight * math.max(_paramsHeight, 0.50))
-                    .clamp(224.0, 480.0)
-                    .toDouble()
-                : (constraints.maxHeight * _paramsHeight)
-                    .clamp(176.0, 420.0)
-                    .toDouble();
+            final parameterHeight = (constraints.maxHeight * _paramsHeight)
+                .clamp(176.0, 420.0)
+                .toDouble();
+            final parameterCardHeight =
+                (parameterHeight - 161.0).clamp(63.0, 132.0).toDouble();
             final sceneLetter = String.fromCharCode(65 + _activeScene);
             final selectedBank = switch (widget.mode) {
               RigMode.preset => _selectedBank,
@@ -2201,13 +2196,11 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
             }
 
             if (compactLandscape) {
-              final overlayHeight = (constraints.maxHeight *
-                      (needsRoomyParameters ? 0.70 : 0.64))
-                  .clamp(
-                    needsRoomyParameters ? 248.0 : 232.0,
-                    needsRoomyParameters ? 330.0 : 272.0,
-                  )
+              final overlayHeight = (constraints.maxHeight * 0.64)
+                  .clamp(232.0, 272.0)
                   .toDouble();
+              final parameterCardHeight =
+                  (overlayHeight - 135.0).clamp(63.0, 132.0).toDouble();
               return Stack(
                 children: [
                   Positioned.fill(child: stage),
@@ -2229,6 +2222,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                             controller: controller,
                             parameterPage: _selectedParameterPage,
                             onParameterPageChanged: (page) => setState(() => _selectedParameterPage = page),
+                            cardHeight: parameterCardHeight,
                             onRemove: canRemoveSelected ? _removeSelected : null,
                             onSwapBlock: _openSwapDialog,
                             onBlockAction: _handleBlockAction,
@@ -2321,6 +2315,7 @@ class _RigWorkspaceScreenState extends State<RigWorkspaceScreen> {
                           controller: controller,
                           parameterPage: _selectedParameterPage,
                           onParameterPageChanged: (page) => setState(() => _selectedParameterPage = page),
+                          cardHeight: parameterCardHeight,
                           onRemove: canRemoveSelected ? _removeSelected : null,
                           onSwapBlock: _openSwapDialog,
                           onBlockAction: _handleBlockAction,
@@ -3061,6 +3056,7 @@ class _BottomParameterPanel extends StatefulWidget {
     this.onSwapBlock,
     this.onBlockAction,
     this.canPaste = false,
+    this.cardHeight,
     this.onClose,
     this.fullScreen = false,
     this.onToggleFullscreen,
@@ -3078,6 +3074,7 @@ class _BottomParameterPanel extends StatefulWidget {
   final VoidCallback? onSwapBlock;
   final ValueChanged<String>? onBlockAction;
   final bool canPaste;
+  final double? cardHeight;
   final VoidCallback? onClose;
   final bool fullScreen;
   final VoidCallback? onToggleFullscreen;
@@ -3166,6 +3163,13 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
         ? (page == 0 ? labels.take(4).toList(growable: false) : const <String>[])
         : labels.skip(first).take(5).toList(growable: false);
     final title = block.model.isEmpty ? block.name : block.model;
+    final pageSectionLabel = isCab
+        ? 'CAB / MIC CONTROLS'
+        : block.id == 'gate_sidechain'
+            ? 'INTERNAL SIDECHAIN DETECTOR · HPF APPLIES TO DETECTION ONLY'
+            : block.id == 'gate_adaptive'
+                ? 'ADAPTIVE NOISE-FLOOR TRACKING'
+                : 'PARAMETERS';
 
     Widget parameterControl(int index) {
       final id = pageIds[index];
@@ -3174,7 +3178,7 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
         margin: const EdgeInsets.symmetric(horizontal: ToneSpacing.xxs, vertical: ToneSpacing.xxs),
         padding: EdgeInsets.symmetric(
           horizontal: widget.fullScreen ? ToneSpacing.sm : ToneSpacing.tightPlus,
-          vertical: widget.fullScreen ? ToneSpacing.sm : ToneSpacing.xs,
+          vertical: widget.fullScreen ? ToneSpacing.sm : ToneSpacing.tightPlus,
         ),
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -3525,39 +3529,18 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
               },
             ),
           ],
-          if (block.id == 'gate_sidechain' && !widget.fullScreen)
-            const Padding(
-              padding: EdgeInsets.only(top: ToneSpacing.xxs),
-              child: Text(
-                'INTERNAL SIDECHAIN DETECTOR · HPF APPLIES TO DETECTION ONLY',
-                style: TextStyle(
-                  color: _rigMuted,
-                  fontSize: ToneTypeScale.caption,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          if (block.id == 'gate_adaptive' && !widget.fullScreen)
-            const Padding(
-              padding: EdgeInsets.only(top: ToneSpacing.xxs),
-              child: Text(
-                'ADAPTIVE NOISE-FLOOR TRACKING',
-                style: TextStyle(
-                  color: _rigMuted,
-                  fontSize: ToneTypeScale.caption,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
           const SizedBox(height: ToneSpacing.xs),
           if (pageCount > 1)
             Row(
               children: [
-                Text(
-                  isCab ? 'CAB / MIC CONTROLS' : 'PARAMETERS',
-                  style: const TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+                Expanded(
+                  child: Text(
+                    pageSectionLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+                  ),
                 ),
-                const Spacer(),
                 IconButton(
                   key: const ValueKey('rig-parameter-previous'),
                   tooltip: 'Previous parameter page',
@@ -3619,16 +3602,21 @@ class _BottomParameterPanelState extends State<_BottomParameterPanel> {
                               )
                               .toDouble();
                           return SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: SizedBox(
-                              width: contentWidth,
-                              height: constraints.maxHeight,
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  for (var index = 0; index < pageIds.length; index++)
-                                    Expanded(child: parameterControl(index)),
-                                ],
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: SizedBox(
+                                width: contentWidth,
+                                height: math.min(
+                                  widget.cardHeight ?? 132.0,
+                                  constraints.maxHeight,
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    for (var index = 0; index < pageIds.length; index++)
+                                      Expanded(child: parameterControl(index)),
+                                  ],
+                                ),
                               ),
                             ),
                           );
@@ -4006,7 +3994,7 @@ class _BottomParameter extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: ToneSpacing.micro),
+        const SizedBox(height: ToneSpacing.nano),
         if (hasChoice)
           const SizedBox(height: ToneSpacing.wide)
         else ...[
@@ -4026,7 +4014,7 @@ class _BottomParameter extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: ToneSpacing.tight),
+          const SizedBox(height: ToneSpacing.fine),
         ],
         Expanded(
           child: _eqBandTypeIds.contains(id)
@@ -4279,13 +4267,6 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
     return widget.block.parameterIds.sublist(offset, offset + 4);
   }
 
-  void _setMic(int mic) {
-    setState(() {
-      _selectedMic = mic;
-      _draggingMic = null;
-    });
-  }
-
   IconData _micTypeIcon(int type) {
     switch (type) {
       case 1:
@@ -4299,193 +4280,125 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final ids = _idsFor(_selectedMic);
-    final position = widget.controller.parameter(ids[0]);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final maxSize = math.min(
-          140.0,
-          math.min(constraints.maxHeight - 8, constraints.maxWidth * 0.38),
+        final size = (constraints.maxHeight - 72)
+            .clamp(72.0, 140.0)
+            .toDouble();
+        final columnWidth = math.max(184.0, size + 44);
+        final contentWidth = math.max(
+          constraints.maxWidth,
+          columnWidth * 2 + ToneSpacing.xl,
         );
-        final size = maxSize.clamp(72.0, 140.0).toDouble();
         return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              GestureDetector(
-                key: const ValueKey('cab-mic-visual'),
-                behavior: HitTestBehavior.opaque,
-                onPanStart: (details) => _startDrag(details.localPosition, size),
-                onPanUpdate: (details) => _updateDrag(details.localPosition, size),
-                onPanEnd: (_) => setState(() => _draggingMic = null),
-                onPanCancel: () => setState(() => _draggingMic = null),
-                child: SizedBox(
-                  width: size,
-                  height: size,
-                  child: Stack(
-                    children: [
-                      CustomPaint(
-                        size: Size(size, size),
-                        painter: const _CabSpeakerPainter(),
-                      ),
-                      for (var mic = 0; mic < 2; mic++)
-                        _micDot(mic, _idsFor(mic), size),
-                    ],
-                  ),
-                ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: contentWidth,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _micColumn(0, size, columnWidth),
+                  const SizedBox(width: ToneSpacing.xl),
+                  _micColumn(1, size, columnWidth),
+                ],
               ),
-              const SizedBox(width: ToneSpacing.cardInset),
-              SizedBox(
-                width: math.max(250.0, constraints.maxWidth - size - 24).toDouble(),
-                height: size,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                    const Text(
-                      'MIC PLACEMENT',
-                      style: TextStyle(
-                        color: _rigMuted,
-                        fontSize: ToneTypeScale.caption,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.7,
-                      ),
-                    ),
-                    const SizedBox(height: ToneSpacing.tight),
-                    Container(
-                      height: 42,
-                      padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.dense),
-                      decoration: BoxDecoration(
-                        color: _rigCard,
-                        borderRadius: BorderRadius.circular(ToneRadii.tile),
-                        border: Border.all(color: _rigCyan.withValues(alpha: 0.38)),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<int>(
-                          key: const ValueKey('cab-mic-selector'),
-                          value: _selectedMic,
-                          isExpanded: true,
-                          dropdownColor: _rigCard,
-                          borderRadius: BorderRadius.circular(ToneRadii.medium),
-                          style: const TextStyle(
-                            color: _rigText,
-                            fontSize: ToneTypeScale.bodySmall,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          items: const [
-                            DropdownMenuItem(value: 0, child: Text('Microphone 1')),
-                            DropdownMenuItem(value: 1, child: Text('Microphone 2')),
-                          ],
-                          onChanged: (value) {
-                            if (value != null) _setMic(value);
-                          },
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: ToneSpacing.tightPlus),
-                    const Text(
-                      'MIC TYPE',
-                      style: TextStyle(
-                        color: _rigMuted,
-                        fontSize: ToneTypeScale.caption,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.7,
-                      ),
-                    ),
-                    const SizedBox(height: ToneSpacing.tight),
-                    Container(
-                      height: 42,
-                      padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.dense),
-                      decoration: BoxDecoration(
-                        color: _rigCard,
-                        borderRadius: BorderRadius.circular(ToneRadii.tile),
-                        border: Border.all(color: _rigCyan.withValues(alpha: 0.38)),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<int>(
-                          key: const ValueKey('cab-mic-type'),
-                          value: widget.controller.cabMicType(
-                            widget.block.id,
-                            _selectedMic,
-                          ),
-                          isExpanded: true,
-                          dropdownColor: _rigCard,
-                          borderRadius: BorderRadius.circular(ToneRadii.medium),
-                          style: const TextStyle(
-                            color: _rigText,
-                            fontSize: ToneTypeScale.bodySmall,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          items: [
-                            DropdownMenuItem(
-                              value: 0,
-                              child: Row(
-                                children: const [
-                                  Icon(Icons.mic_rounded, size: 18),
-                                  SizedBox(width: ToneSpacing.tight),
-                                  Text('Shure SM57'),
-                                  Spacer(),
-                                  Text('Dynamic', style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption)),
-                                ],
-                              ),
-                            ),
-                            DropdownMenuItem(
-                              value: 1,
-                              child: Row(
-                                children: const [
-                                  Icon(Icons.graphic_eq_rounded, size: 18),
-                                  SizedBox(width: ToneSpacing.tight),
-                                  Text('Royer R-121'),
-                                  Spacer(),
-                                  Text('Ribbon', style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption)),
-                                ],
-                              ),
-                            ),
-                            DropdownMenuItem(
-                              value: 2,
-                              child: Row(
-                                children: const [
-                                  Icon(Icons.radio_button_checked_rounded, size: 18),
-                                  SizedBox(width: ToneSpacing.tight),
-                                  Text('AKG C414'),
-                                  Spacer(),
-                                  Text('Condenser', style: TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption)),
-                                ],
-                              ),
-                            ),
-                          ],
-                          onChanged: (value) {
-                            if (value != null) {
-                              widget.controller.setCabMicType(
-                                widget.block.id,
-                                _selectedMic,
-                                value,
-                              );
-                              setState(() {});
-                            }
-                          },
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: ToneSpacing.tightPlus),
-                    _micSlider('Position', ids[0]),
-                    _micSlider('Proximity', ids[1]),
-                    _micSlider('Level', ids[2]),
-                    _micSlider('Pan', ids[3]),
-                    Text(
-                      'Position ${position.round()}%',
-                      style: const TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption),
-                    ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         );
       },
+    );
+  }
+
+  Widget _micColumn(int mic, double size, double columnWidth) {
+    final selected = _selectedMic == mic;
+    return SizedBox(
+      width: columnWidth,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            mic == 0 ? 'MIC 1' : 'MIC 2',
+            style: TextStyle(
+              color: selected ? _rigCyan : _rigMuted,
+              fontSize: ToneTypeScale.caption,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.7,
+            ),
+          ),
+          const SizedBox(height: ToneSpacing.tight),
+          GestureDetector(
+            key: ValueKey('cab-mic-visual-$mic'),
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (_) => setState(() {
+              _selectedMic = mic;
+              _draggingMic = null;
+            }),
+            onPanStart: (details) =>
+                _startDrag(mic, details.localPosition, size),
+            onPanUpdate: (details) =>
+                _updateDrag(mic, details.localPosition, size),
+            onPanEnd: (_) => setState(() => _draggingMic = null),
+            onPanCancel: () => setState(() => _draggingMic = null),
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: Stack(
+                children: [
+                  CustomPaint(
+                    size: Size(size, size),
+                    painter: const _CabSpeakerPainter(),
+                  ),
+                  _micDot(mic, _idsFor(mic), size),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: ToneSpacing.tight),
+          _micTypeDropdown(mic),
+        ],
+      ),
+    );
+  }
+
+  Widget _micTypeDropdown(int mic) {
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.xs),
+      decoration: BoxDecoration(
+        color: _rigCard,
+        borderRadius: BorderRadius.circular(ToneRadii.tile),
+        border: Border.all(
+          color: (_selectedMic == mic ? _rigCyan : _rigMuted)
+              .withValues(alpha: 0.38),
+        ),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<int>(
+          key: ValueKey('cab-mic-type-$mic'),
+          value: widget.controller.cabMicType(widget.block.id, mic),
+          isExpanded: true,
+          dropdownColor: _rigCard,
+          borderRadius: BorderRadius.circular(ToneRadii.medium),
+          style: const TextStyle(
+            color: _rigText,
+            fontSize: ToneTypeScale.caption,
+            fontWeight: FontWeight.w700,
+          ),
+          items: const [
+            DropdownMenuItem(value: 0, child: Text('Shure SM57')),
+            DropdownMenuItem(value: 1, child: Text('Royer R-121')),
+            DropdownMenuItem(value: 2, child: Text('AKG C414')),
+          ],
+          onChanged: (value) {
+            if (value != null) {
+              widget.controller.setCabMicType(widget.block.id, mic, value);
+              setState(() {});
+            }
+          },
+        ),
+      ),
     );
   }
 
@@ -4516,38 +4429,21 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
     );
   }
 
-  void _startDrag(Offset local, double size) {
-    var best = double.infinity;
-    int? bestIndex;
-    for (var mic = 0; mic < 2; mic++) {
-      final ids = _idsFor(mic);
-      final position = widget.controller.parameter(ids[0]);
-      final proximity = widget.controller.parameter(ids[1]);
-      final point = Offset(
-        (position / 100.0) * (size - 24) + 10,
-        (proximity / 100.0) * (size - 24) + 10,
-      );
-      final distance = (point - local).distance;
-      if (distance < best) {
-        best = distance;
-        bestIndex = mic;
-      }
-    }
-    if (bestIndex == null || best >= 40) return;
+  void _startDrag(int mic, Offset local, double size) {
     setState(() {
-      _draggingMic = bestIndex;
-      _selectedMic = bestIndex!;
+      _selectedMic = mic;
+      _draggingMic = mic;
     });
-    _applyDrag(local, size);
+    _applyDrag(mic, local, size);
   }
 
-  void _updateDrag(Offset local, double size) {
-    if (_draggingMic == null) return;
-    _applyDrag(local, size);
+  void _updateDrag(int mic, Offset local, double size) {
+    if (_draggingMic != mic) return;
+    _applyDrag(mic, local, size);
   }
 
-  void _applyDrag(Offset local, double size) {
-    final ids = _idsFor(_draggingMic!);
+  void _applyDrag(int mic, Offset local, double size) {
+    final ids = _idsFor(mic);
     final center = Offset(size / 2, size / 2);
     final radius = size / 2 - 12;
     var dx = local.dx - center.dx;
@@ -4566,48 +4462,6 @@ class _CabMicPositionPanelState extends State<_CabMicPositionPanel> {
         .toDouble();
     widget.controller.setParameter(ids[0], position);
     widget.controller.setParameter(ids[1], proximity);
-  }
-
-  Widget _micSlider(String label, int id) {
-    final value = widget.controller.parameter(id);
-    return SizedBox(
-      height: 44,
-      child: Row(
-        children: [
-          SizedBox(
-            width: 76,
-            child: Text(
-              label,
-              style: const TextStyle(color: _rigMuted, fontSize: ToneTypeScale.caption),
-            ),
-          ),
-          SizedBox(
-            width: ToneControlMetrics.minTapTarget,
-            height: ToneControlMetrics.minTapTarget,
-            child: ToneKnob(
-              key: ValueKey('cab-mic-${label.toLowerCase()}-knob'),
-              value: value,
-              min: 0,
-              max: 100,
-              color: _rigCyan,
-              label: label,
-              defaultValue: 50,
-              compact: true,
-              semanticValue: value.round().toString(),
-              onChanged: (next) => widget.controller.setParameter(id, next),
-            ),
-          ),
-          const SizedBox(width: ToneSpacing.xs),
-          Expanded(
-            child: Text(
-              value.round().toString(),
-              textAlign: TextAlign.end,
-              style: const TextStyle(color: _rigText, fontSize: ToneTypeScale.caption),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -5409,10 +5263,12 @@ class _KnobParameterState extends State<_KnobParameter> {
           final width = constraints.hasBoundedWidth ? constraints.maxWidth : 74.0;
           final height = constraints.hasBoundedHeight ? constraints.maxHeight : 74.0;
           final inset = widget.compact ? 2.0 : 5.0;
-          final diameter = math.max(
-            30.0,
-            math.min(84.0, math.min(width, height) - inset),
-          );
+          final diameter = widget.compact
+              ? math.max(
+                  30.0,
+                  math.min(84.0, math.min(width, height) - inset),
+                )
+              : ToneControlMetrics.parameterKnobSize;
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onVerticalDragStart: (_) {
