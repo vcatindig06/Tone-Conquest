@@ -5867,6 +5867,7 @@ class _GigViewScreenState extends State<GigViewScreen> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.smPlus),
               child: Center(
+                widthFactor: 1,
                 child: Text(
                   label,
                   style: ToneTypography.navigation.copyWith(
@@ -5899,166 +5900,215 @@ class _GigViewScreenState extends State<GigViewScreen> {
         final sceneName = activeScene != null && activeScene.name.trim().isNotEmpty
             ? activeScene.name.trim()
             : 'Scene $sceneLetter';
+        final title = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'GIG VIEW',
+              style: ToneTypography.parameterLabel.copyWith(
+                color: _rigMuted,
+                fontSize: ToneTypeScale.caption,
+                letterSpacing: 1,
+              ),
+            ),
+            Text(
+              controller.currentPresetName ?? 'Unsaved rig',
+              key: const ValueKey('gig-current-preset'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ToneTypography.presetName.copyWith(
+                color: _rigText,
+                fontSize: ToneTypeScale.title,
+              ),
+            ),
+          ],
+        );
+        final exitButton = IconButton(
+          key: const ValueKey('gig-exit-button'),
+          tooltip: 'Exit Gig View',
+          onPressed: widget.onExit,
+          icon: const Icon(Icons.close_rounded, color: _rigText),
+        );
+        final sceneSelector = PopupMenuButton<int>(
+          key: const ValueKey('gig-scene-selector'),
+          tooltip: 'Select scene',
+          color: const Color(0xFF1B1B1B),
+          onSelected: _loadScene,
+          itemBuilder: (context) => [
+            for (var i = 0; i < 8; i++)
+              PopupMenuItem<int>(
+                key: ValueKey('gig-scene-option-$i'),
+                value: i,
+                height: 44,
+                child: Text(
+                  i < scenes.length && scenes[i] != null
+                      ? (scenes[i]!.name.trim().isNotEmpty
+                          ? scenes[i]!.name.trim()
+                          : 'Scene ${String.fromCharCode(65 + i)}')
+                      : 'Empty ${String.fromCharCode(65 + i)}',
+                ),
+              ),
+          ],
+          child: Container(
+            height: ToneControlMetrics.minTapTarget,
+            padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.sm),
+            decoration: BoxDecoration(
+              color: const Color(0xFF172433),
+              borderRadius: BorderRadius.circular(ToneRadii.control),
+              border: Border.all(color: const Color(0x24FFFFFF)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.photo_library_outlined,
+                    color: _rigCyan, size: 18),
+                const SizedBox(width: ToneSpacing.xs),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'SCENE $sceneLetter · $sceneName',
+                      style: ToneTypography.parameterLabel.copyWith(
+                        color: _rigText,
+                        fontSize: ToneTypeScale.bodySmall,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        final practiceButton = widget.onPractice == null
+            ? null
+            : IconButton(
+                key: const ValueKey('gig-practice-button'),
+                tooltip: 'Practice Mode',
+                onPressed: widget.onPractice,
+                icon: const Icon(Icons.school_outlined, color: _rigText),
+              );
+        final presetButtons = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            OutlinedButton.icon(
+              key: const ValueKey('gig-prev-preset'),
+              onPressed: () async {
+                final presets = controller.presets;
+                if (presets.isEmpty) return;
+                final current = presets.indexWhere(
+                  (preset) => preset.id == controller.currentPresetId,
+                );
+                final next = (current <= 0 ? presets.length : current) - 1;
+                await _loadPreset(next);
+              },
+              icon: const Icon(Icons.chevron_left_rounded, size: 18),
+              label: const Text('Prev'),
+            ),
+            const SizedBox(width: ToneSpacing.xs),
+            OutlinedButton.icon(
+              key: const ValueKey('gig-next-preset'),
+              onPressed: () async {
+                final presets = controller.presets;
+                if (presets.isEmpty) return;
+                final current = presets.indexWhere(
+                  (preset) => preset.id == controller.currentPresetId,
+                );
+                await _loadPreset((current + 1) % presets.length);
+              },
+              icon: const Icon(Icons.chevron_right_rounded, size: 18),
+              label: const Text('Next'),
+            ),
+          ],
+        );
+        final modeChips = [
+          _modeChip('PRESET', RigMode.preset, 'gig-mode-preset'),
+          _modeChip('SCENE', RigMode.scene, 'gig-mode-scene'),
+          _modeChip('STOMP', RigMode.stomp, 'gig-mode-stomp'),
+        ];
+        final grid = Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final spacing = 10.0;
+              final cellW = (constraints.maxWidth - spacing * 3) / 4;
+              final cellH = (constraints.maxHeight - spacing) / 2;
+              final ratio = cellW <= 0 || cellH <= 0 ? 1.0 : cellW / cellH;
+              return GridView.builder(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  mainAxisSpacing: spacing,
+                  crossAxisSpacing: spacing,
+                  childAspectRatio: ratio,
+                ),
+                itemCount: 8,
+                itemBuilder: (context, i) => _tileFor(i, controller),
+              );
+            },
+          ),
+        );
         return Container(
           key: const ValueKey('gig-view-screen'),
           color: const Color(0xFF070D15),
           child: SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(ToneSpacing.smPlus),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      IconButton(
-                        key: const ValueKey('gig-exit-button'),
-                        tooltip: 'Exit Gig View',
-                        onPressed: widget.onExit,
-                        icon: const Icon(Icons.close_rounded, color: _rigText),
-                      ),
-                      const SizedBox(width: ToneSpacing.xs),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final compactHeader = constraints.maxWidth < 560;
+                  if (compactHeader) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
                           children: [
-                            Text(
-                              'GIG VIEW',
-                              style: ToneTypography.parameterLabel.copyWith(
-                                color: _rigMuted,
-                                fontSize: ToneTypeScale.caption,
-                                letterSpacing: 1,
-                              ),
-                            ),
-                            Text(
-                              controller.currentPresetName ?? 'Unsaved rig',
-                              key: const ValueKey('gig-current-preset'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: ToneTypography.presetName.copyWith(
-                                color: _rigText,
-                                fontSize: ToneTypeScale.title,
-                              ),
-                            ),
+                            exitButton,
+                            const SizedBox(width: ToneSpacing.xs),
+                            Expanded(child: title),
+                            if (practiceButton != null) practiceButton,
                           ],
                         ),
-                      ),
-                      PopupMenuButton<int>(
-                        key: const ValueKey('gig-scene-selector'),
-                        tooltip: 'Select scene',
-                        color: const Color(0xFF1B1B1B),
-                        onSelected: _loadScene,
-                        itemBuilder: (context) => [
-                          for (var i = 0; i < 8; i++)
-                            PopupMenuItem<int>(
-                              key: ValueKey('gig-scene-option-$i'),
-                              value: i,
-                              height: 44,
-                              child: Text(
-                                i < scenes.length && scenes[i] != null
-                                    ? (scenes[i]!.name.trim().isNotEmpty
-                                        ? scenes[i]!.name.trim()
-                                        : 'Scene ${String.fromCharCode(65 + i)}')
-                                    : 'Empty ${String.fromCharCode(65 + i)}',
-                              ),
-                            ),
-                        ],
-                        child: Container(
-                          height: ToneControlMetrics.minTapTarget,
-                          padding: const EdgeInsets.symmetric(horizontal: ToneSpacing.sm),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF172433),
-                            borderRadius: BorderRadius.circular(ToneRadii.control),
-                            border: Border.all(color: const Color(0x24FFFFFF)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.photo_library_outlined,
-                                  color: _rigCyan, size: 18),
-                              const SizedBox(width: ToneSpacing.xs),
-                              Text(
-                                'SCENE $sceneLetter · $sceneName',
-                                style: ToneTypography.parameterLabel.copyWith(
-                                  color: _rigText,
-                                  fontSize: ToneTypeScale.bodySmall,
-                                ),
-                              ),
-                            ],
-                          ),
+                        const SizedBox(height: ToneSpacing.xs),
+                        Row(children: [Expanded(child: sceneSelector)]),
+                        const SizedBox(height: ToneSpacing.xs),
+                        Wrap(
+                          spacing: ToneSpacing.xs,
+                          runSpacing: ToneSpacing.xs,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [...modeChips, presetButtons],
                         ),
-                      ),
-                      const SizedBox(width: ToneSpacing.xs),
-                      if (widget.onPractice != null)
-                        IconButton(
-                          key: const ValueKey('gig-practice-button'),
-                          tooltip: 'Practice Mode',
-                          onPressed: widget.onPractice,
-                          icon: const Icon(Icons.school_outlined, color: _rigText),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: ToneSpacing.xs),
-                  Row(
+                        const SizedBox(height: ToneSpacing.xs),
+                        grid,
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _modeChip('PRESET', RigMode.preset, 'gig-mode-preset'),
-                      _modeChip('SCENE', RigMode.scene, 'gig-mode-scene'),
-                      _modeChip('STOMP', RigMode.stomp, 'gig-mode-stomp'),
-                      const Spacer(),
-                      OutlinedButton.icon(
-                        key: const ValueKey('gig-prev-preset'),
-                        onPressed: () async {
-                          final presets = controller.presets;
-                          if (presets.isEmpty) return;
-                          final current = presets.indexWhere(
-                            (preset) => preset.id == controller.currentPresetId,
-                          );
-                          final next = (current <= 0 ? presets.length : current) - 1;
-                          await _loadPreset(next);
-                        },
-                        icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                        label: const Text('Prev'),
+                      Row(
+                        children: [
+                          exitButton,
+                          const SizedBox(width: ToneSpacing.xs),
+                          Expanded(child: title),
+                          Flexible(child: sceneSelector),
+                          const SizedBox(width: ToneSpacing.xs),
+                          if (practiceButton != null) practiceButton,
+                        ],
                       ),
-                      const SizedBox(width: ToneSpacing.xs),
-                      OutlinedButton.icon(
-                        key: const ValueKey('gig-next-preset'),
-                        onPressed: () async {
-                          final presets = controller.presets;
-                          if (presets.isEmpty) return;
-                          final current = presets.indexWhere(
-                            (preset) => preset.id == controller.currentPresetId,
-                          );
-                          await _loadPreset((current + 1) % presets.length);
-                        },
-                        icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                        label: const Text('Next'),
+                      const SizedBox(height: ToneSpacing.xs),
+                      Wrap(
+                        spacing: ToneSpacing.xs,
+                        runSpacing: ToneSpacing.xs,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [...modeChips, presetButtons],
                       ),
+                      const SizedBox(height: ToneSpacing.xs),
+                      grid,
                     ],
-                  ),
-                  const SizedBox(height: ToneSpacing.xs),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final spacing = 10.0;
-                        final cellW = (constraints.maxWidth - spacing * 3) / 4;
-                        final cellH = (constraints.maxHeight - spacing) / 2;
-                        final ratio = cellW <= 0 || cellH <= 0 ? 1.0 : cellW / cellH;
-                        return GridView.builder(
-                          physics: const NeverScrollableScrollPhysics(),
-                          padding: EdgeInsets.zero,
-                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 4,
-                            mainAxisSpacing: spacing,
-                            crossAxisSpacing: spacing,
-                            childAspectRatio: ratio,
-                          ),
-                          itemCount: 8,
-                          itemBuilder: (context, i) => _tileFor(i, controller),
-                        );
-                      },
-                    ),
-                  ),
-                ],
+                  );
+                },
               ),
             ),
           ),
@@ -6402,7 +6452,8 @@ class PracticeModeScreen extends StatelessWidget {
                         final controls = Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Expanded(
+                            SizedBox(
+                              height: 156,
                               child: TapTempoControl(
                                 large: true,
                                 hint: true,
@@ -6415,24 +6466,21 @@ class PracticeModeScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: ToneSpacing.xs),
-                            Row(
+                            Wrap(
+                              spacing: ToneSpacing.xs,
+                              runSpacing: ToneSpacing.xs,
                               children: [
-                                Expanded(
-                                  child: FilledButton.tonalIcon(
-                                    key: const ValueKey('practice-tuner-button'),
-                                    onPressed: () => onOpenTool('tuner'),
-                                    icon: const Icon(Icons.speed_rounded, size: 18),
-                                    label: const Text('Tuner'),
-                                  ),
+                                FilledButton.tonalIcon(
+                                  key: const ValueKey('practice-tuner-button'),
+                                  onPressed: () => onOpenTool('tuner'),
+                                  icon: const Icon(Icons.speed_rounded, size: 18),
+                                  label: const Text('Tuner'),
                                 ),
-                                const SizedBox(width: ToneSpacing.xs),
-                                Expanded(
-                                  child: FilledButton.tonalIcon(
-                                    key: const ValueKey('practice-metronome-button'),
-                                    onPressed: () => onOpenTool('metronome'),
-                                    icon: const Icon(Icons.av_timer_rounded, size: 18),
-                                    label: const Text('Metronome'),
-                                  ),
+                                FilledButton.tonalIcon(
+                                  key: const ValueKey('practice-metronome-button'),
+                                  onPressed: () => onOpenTool('metronome'),
+                                  icon: const Icon(Icons.av_timer_rounded, size: 18),
+                                  label: const Text('Metronome'),
                                 ),
                               ],
                             ),
@@ -6451,36 +6499,30 @@ class PracticeModeScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: ToneSpacing.xs),
-                            Row(
+                            Wrap(
+                              spacing: ToneSpacing.xs,
+                              runSpacing: ToneSpacing.xs,
                               children: [
-                                Expanded(
-                                  child: OutlinedButton.icon(
-                                    key: const ValueKey('practice-record-button'),
-                                    onPressed: controller.recordingBusy ? null : onToggleRecord,
-                                    icon: Icon(
-                                      controller.recording
-                                          ? Icons.stop_rounded
-                                          : Icons.fiber_manual_record_rounded,
-                                      size: 18,
-                                    ),
-                                    label: Text(controller.recording ? 'Stop' : 'Record'),
+                                OutlinedButton.icon(
+                                  key: const ValueKey('practice-record-button'),
+                                  onPressed: controller.recordingBusy ? null : onToggleRecord,
+                                  icon: Icon(
+                                    controller.recording
+                                        ? Icons.stop_rounded
+                                        : Icons.fiber_manual_record_rounded,
+                                    size: 18,
                                   ),
+                                  label: Text(controller.recording ? 'Stop' : 'Record'),
                                 ),
-                                const SizedBox(width: ToneSpacing.xs),
-                                Expanded(
-                                  child: OutlinedButton(
-                                    key: const ValueKey('practice-preset-prev'),
-                                    onPressed: () => _stepPreset(-1),
-                                    child: const Text('Prev preset'),
-                                  ),
+                                OutlinedButton(
+                                  key: const ValueKey('practice-preset-prev'),
+                                  onPressed: () => _stepPreset(-1),
+                                  child: const Text('Prev preset'),
                                 ),
-                                const SizedBox(width: ToneSpacing.xs),
-                                Expanded(
-                                  child: OutlinedButton(
-                                    key: const ValueKey('practice-preset-next'),
-                                    onPressed: () => _stepPreset(1),
-                                    child: const Text('Next preset'),
-                                  ),
+                                OutlinedButton(
+                                  key: const ValueKey('practice-preset-next'),
+                                  onPressed: () => _stepPreset(1),
+                                  child: const Text('Next preset'),
                                 ),
                               ],
                             ),
@@ -6553,17 +6595,27 @@ class PracticeModeScreen extends StatelessWidget {
                           },
                         );
                         if (narrow) {
-                          return Row(
-                            children: [
-                              Expanded(flex: 2, child: controls),
-                              const SizedBox(width: ToneSpacing.sm),
-                              Expanded(flex: 3, child: sceneGrid),
-                            ],
+                          final gridHeight = math.max(
+                            240.0,
+                            (constraints.maxWidth - 30) / 4 * 2 + 10,
+                          );
+                          return SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                controls,
+                                const SizedBox(height: ToneSpacing.sm),
+                                SizedBox(height: gridHeight, child: sceneGrid),
+                              ],
+                            ),
                           );
                         }
                         return Row(
                           children: [
-                            Expanded(flex: 2, child: controls),
+                            Expanded(
+                              flex: 2,
+                              child: SingleChildScrollView(child: controls),
+                            ),
                             const SizedBox(width: ToneSpacing.sm),
                             Expanded(flex: 3, child: sceneGrid),
                           ],
@@ -7021,17 +7073,18 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                          Row(
+                          Text(
+                            'Scene color palette',
+                            style: ToneTypography.screenTitle.copyWith(
+                              color: _rigText,
+                              fontSize: ToneTypeScale.title,
+                            ),
+                          ),
+                          Wrap(
+                            alignment: WrapAlignment.end,
+                            spacing: ToneSpacing.xs,
+                            runSpacing: ToneSpacing.xxs,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  'Scene color palette',
-                                  style: ToneTypography.screenTitle.copyWith(
-                                    color: _rigText,
-                                    fontSize: ToneTypeScale.title,
-                                  ),
-                                ),
-                              ),
                               TextButton(
                                 key: const ValueKey('scene-color-default'),
                                 style: compactActionStyle,

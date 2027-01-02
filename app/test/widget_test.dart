@@ -5329,6 +5329,254 @@ test('controller sends grid layout, splitter and output routes to the engine', (
       }
     }
   });
+
+  testWidgets(
+      'library, community, scene, stomp, practice and gig view stay usable with large text on supported sizes',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    for (final size in const <Size>[
+      Size(360, 640),
+      Size(640, 360),
+      Size(800, 480),
+      Size(1280, 800),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      Widget scaled(Widget home) => MaterialApp(
+            key: UniqueKey(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(1.5),
+              ),
+              child: child ?? const SizedBox.shrink(),
+            ),
+            home: home,
+          );
+
+      final controller = ToneController();
+      addTearDown(controller.dispose);
+      controller.updateRigState(
+        scenes: [
+          const PresetScene(
+            parameters: {8: 35},
+            enabled: {'drive': true},
+            name: 'Verse',
+            color: 0xFF112233,
+          ),
+          for (var i = 1; i < 8; i++) null,
+        ],
+        activeScene: 0,
+      );
+      await tester.pumpWidget(scaled(_SeededRigShell(controller: controller)));
+      await tester.pumpAndSettle();
+      final narrow = size.width < 700;
+
+      Future<void> openDestination(String label) async {
+        if (narrow) {
+          tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byTooltip(label).last);
+        await tester.pumpAndSettle();
+      }
+
+      // Library.
+      await openDestination('Library');
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Library at $size with scale 1.5',
+      );
+      for (final tab in const ['cab', 'nam', 'amp']) {
+        final tabFinder = find.byKey(ValueKey('library-tab-$tab'));
+        await tester.ensureVisible(tabFinder);
+        await tester.pumpAndSettle();
+        expect(
+          tabFinder.hitTestable(),
+          findsOneWidget,
+          reason: 'Library $tab tab at $size with scale 1.5',
+        );
+        await tester.tap(tabFinder);
+        await tester.pumpAndSettle();
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'Library $tab at $size with scale 1.5',
+        );
+      }
+      final ampLoad = find.byKey(const ValueKey('library-amp-load-amp_edge'));
+      await tester.ensureVisible(ampLoad);
+      await tester.pumpAndSettle();
+      expect(
+        ampLoad.hitTestable(),
+        findsOneWidget,
+        reason: 'Library amp Load at $size with scale 1.5',
+      );
+
+      // Community.
+      await openDestination('Community');
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Community at $size with scale 1.5',
+      );
+      for (final key in const [
+        'community-open-ai-pedal-maker',
+        'community-export-current-rig',
+        'community-share-current-rig',
+      ]) {
+        final action = find.byKey(ValueKey(key));
+        await tester.ensureVisible(action);
+        await tester.pumpAndSettle();
+        expect(
+          action.hitTestable(),
+          findsOneWidget,
+          reason: 'Community $key at $size with scale 1.5',
+        );
+      }
+
+      // Scene Mode.
+      await openDestination('Rig');
+      await tester.tap(find.byKey(const ValueKey('rig-mode-scene')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Scene at $size with scale 1.5',
+      );
+      expect(
+        find.byKey(const ValueKey('scene-tile-0')).hitTestable(),
+        findsOneWidget,
+        reason: 'Scene tile at $size with scale 1.5',
+      );
+      final paletteButton = find.byKey(const ValueKey('scene-palette-button'));
+      expect(paletteButton.hitTestable(), findsOneWidget);
+      await tester.tap(paletteButton);
+      await tester.pumpAndSettle();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Scene palette at $size with scale 1.5',
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      // Stomp Mode.
+      await tester.tap(find.byKey(const ValueKey('rig-mode-stomp')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Stomp at $size with scale 1.5',
+      );
+      expect(
+        find.textContaining('Switch A').hitTestable(),
+        findsOneWidget,
+        reason: 'Stomp switch at $size with scale 1.5',
+      );
+      await tester.tap(find.byKey(const ValueKey('rig-mode-preset')));
+      await tester.pumpAndSettle();
+
+      // Practice Mode.
+      final practiceButton = find.byKey(const ValueKey('rig-practice-button'));
+      if (practiceButton.evaluate().isNotEmpty) {
+        await tester.tap(practiceButton);
+      } else {
+        await tester.tap(find.byKey(const ValueKey('rig-tools-menu')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('rig-practice-menu')));
+      }
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('practice-mode-screen')), findsOneWidget);
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Practice at $size with scale 1.5',
+      );
+      for (final key in const [
+        'practice-tap-tempo-button',
+        'practice-tuner-button',
+        'practice-metronome-button',
+        'practice-backing-track-button',
+        'practice-record-button',
+        'practice-preset-next',
+        'practice-gig-button',
+      ]) {
+        final control = find.byKey(ValueKey(key));
+        await tester.ensureVisible(control);
+        await tester.pumpAndSettle();
+        expect(
+          control.hitTestable(),
+          findsOneWidget,
+          reason: 'Practice $key at $size with scale 1.5',
+        );
+      }
+      await tester.ensureVisible(find.byKey(const ValueKey('practice-scene-0')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('practice-scene-0')).hitTestable(),
+        findsOneWidget,
+        reason: 'Practice scene tile at $size with scale 1.5',
+      );
+
+      // Gig View.
+      await tester.tap(find.byKey(const ValueKey('practice-gig-button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('gig-view-screen')), findsOneWidget);
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Gig View at $size with scale 1.5',
+      );
+      for (final key in const [
+        'gig-mode-preset',
+        'gig-mode-scene',
+        'gig-mode-stomp',
+        'gig-prev-preset',
+        'gig-next-preset',
+        'gig-tile-0',
+        'gig-practice-button',
+        'gig-exit-button',
+      ]) {
+        expect(
+          find.byKey(ValueKey(key)).hitTestable(),
+          findsOneWidget,
+          reason: 'Gig View $key at $size with scale 1.5',
+        );
+      }
+      await tester.tap(find.byKey(const ValueKey('gig-mode-scene')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('gig-mode-stomp')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final sceneSelector = find.byKey(const ValueKey('gig-scene-selector'));
+      expect(
+        sceneSelector.hitTestable(),
+        findsOneWidget,
+        reason: 'Gig View scene selector at $size with scale 1.5',
+      );
+      await tester.tap(sceneSelector);
+      await tester.pumpAndSettle();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Gig View scene menu at $size with scale 1.5',
+      );
+      await tester.tap(find.byKey(const ValueKey('gig-scene-option-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('gig-exit-button')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Gig View exit at $size with scale 1.5',
+      );
+    }
+  });
 }
 
 class _TestApp extends StatefulWidget {

@@ -1870,11 +1870,13 @@ class CommunityScreen extends StatelessWidget {
                         children: [
                           const Icon(Icons.auto_awesome_rounded, color: _cyan),
                           SizedBox(width: ToneSpacing.dense),
-                          Text(
-                            'AI Pedal Maker',
-                            style: ToneTypography.screenTitle.copyWith(
-                              color: _white,
-                              fontSize: ToneTypeScale.titleEmphasis,
+                          Expanded(
+                            child: Text(
+                              'AI Pedal Maker',
+                              style: ToneTypography.screenTitle.copyWith(
+                                color: _white,
+                                fontSize: ToneTypeScale.titleEmphasis,
+                              ),
                             ),
                           ),
                         ],
@@ -2592,17 +2594,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         ),
                     ],
                     if (_category == _LibraryCategory.cab) ...[
-                      ListTile(
+                      _ActionListTile(
                         leading: const Icon(Icons.waves_rounded, color: _cyan),
                       title: const Text('Cab impulse response'),
                       subtitle: Text(
                         widget.controller.irStatusLabel,
                         style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                       ),
-                      trailing: Wrap(
-                        spacing: ToneSpacing.tight,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
+                      actions: [
                           FilledButton.tonalIcon(
                             key: const ValueKey('ir-load-button'),
                             onPressed: widget.controller.irBusy ? null : _loadIr,
@@ -2645,8 +2644,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                               color: _cyan,
                             ),
                           ),
-                        ],
-                      ),
+                      ],
                     ),
                     if (widget.controller.irBusy)
                       const LinearProgressIndicator(minHeight: 2),
@@ -2687,16 +2685,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         ),
                     ],
                     if (_category == _LibraryCategory.nam) ...[
-                      ListTile(
+                      _ActionListTile(
                         leading: const Icon(Icons.graphic_eq_rounded, color: _cyan),
                         title: const Text('NAM captures'),
                       subtitle: Text(
                         '${widget.controller.namModels.length} installed · .nam, .aidax and .json models',
                         style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                       ),
-                      trailing: Wrap(
-                        spacing: ToneSpacing.tight,
-                        children: [
+                      actions: [
                           IconButton(
                             key: const ValueKey('nam-model-refresh'),
                             tooltip: 'Refresh NAM library',
@@ -2713,8 +2709,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             icon: const Icon(Icons.file_upload_outlined, size: 17),
                             label: const Text('Load'),
                           ),
-                        ],
-                      ),
+                      ],
                     ),
                     if (widget.controller.namModelBusy)
                       const LinearProgressIndicator(minHeight: 2),
@@ -2747,7 +2742,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       )
                     else
                       for (final model in widget.controller.namModels)
-                        ListTile(
+                        _ActionListTile(
                           key: ValueKey('nam-model-row-${model.id}'),
                           leading: Icon(
                             model.loaded
@@ -2763,21 +2758,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           ),
                           title: Text(
                             model.name,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: ToneTypography.fxBlockName.copyWith(color: _white),
                           ),
                           subtitle: Text(
                             '${_formatBytes(model.sizeBytes)} · Added ${_formatDate(model.updatedAt)}'
                             '${model.loaded ? ' · Active' : model.selected ? ' · Selected, not loaded' : ''}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: _slate2, fontSize: ToneTypeScale.caption),
                           ),
-                          trailing: Wrap(
-                            spacing: ToneSpacing.nano,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
+                          actions: [
                               IconButton(
                                 key: ValueKey('nam-model-info-${model.id}'),
                                 tooltip: 'NAM model details',
@@ -2838,8 +2828,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                     : () => _deleteNamModel(model),
                                 icon: const Icon(Icons.delete_outline_rounded, color: _slate2),
                               ),
-                            ],
-                          ),
+                          ],
                         ),
                     ],
                   ],
@@ -2853,6 +2842,62 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 }
 
+
+/// Row with its actions below the text so the actions stay reachable when
+/// the screen is narrow or the text scale is large.
+class _ActionListTile extends StatelessWidget {
+  const _ActionListTile({
+    super.key,
+    required this.leading,
+    required this.title,
+    required this.subtitle,
+    required this.actions,
+  });
+
+  final Widget leading;
+  final Widget title;
+  final Widget subtitle;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        ToneSpacing.cardInset,
+        ToneSpacing.sm,
+        ToneSpacing.cardInset,
+        ToneSpacing.sm,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          leading,
+          const SizedBox(width: ToneSpacing.densePlus),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DefaultTextStyle.merge(
+                  style: const TextStyle(color: _white),
+                  child: title,
+                ),
+                const SizedBox(height: ToneSpacing.xxs),
+                subtitle,
+                const SizedBox(height: ToneSpacing.xs),
+                Wrap(
+                  spacing: ToneSpacing.tight,
+                  runSpacing: ToneSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: actions,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _LibraryTabs extends StatelessWidget {
   const _LibraryTabs({required this.selected, required this.onChanged});
