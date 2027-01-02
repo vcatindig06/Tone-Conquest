@@ -6225,11 +6225,13 @@ class PracticeModeScreen extends StatelessWidget {
           children: [
             const Icon(Icons.library_music_rounded, color: _rigCyan),
             SizedBox(width: ToneSpacing.dense),
-            Text(
-              'Backing track',
-              style: ToneTypography.screenTitle.copyWith(
-                color: _rigText,
-                fontSize: ToneTypeScale.title,
+            Expanded(
+              child: Text(
+                'Backing track',
+                style: ToneTypography.screenTitle.copyWith(
+                  color: _rigText,
+                  fontSize: ToneTypeScale.title,
+                ),
               ),
             ),
           ],
@@ -6836,11 +6838,13 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
         widget.controller.scenes[index] != null;
     final choice = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: const Color(0xFF172433),
       builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
             ListTile(
               key: const ValueKey('scene-option-rename'),
               leading: const Icon(Icons.edit_rounded, color: Colors.white),
@@ -6880,6 +6884,7 @@ class _SceneModeScreenState extends State<SceneModeScreen> {
               ),
             ],
           ],
+          ),
         ),
       ),
     );

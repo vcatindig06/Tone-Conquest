@@ -100,8 +100,10 @@ class _ToneTextPromptDialogState extends State<ToneTextPromptDialog> {
                   onSubmitted: (_) => _submit(),
                 ),
                 SizedBox(height: compact ? 6 : 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: ToneSpacing.xs,
+                  runSpacing: ToneSpacing.xs,
                   children: [
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
@@ -116,7 +118,6 @@ class _ToneTextPromptDialogState extends State<ToneTextPromptDialog> {
                       ),
                       child: const Text('Cancel'),
                     ),
-                    const SizedBox(width: ToneSpacing.xs),
                     FilledButton(
                       onPressed: _submit,
                       style: FilledButton.styleFrom(

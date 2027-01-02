@@ -5577,6 +5577,309 @@ test('controller sends grid layout, splitter and output routes to the engine', (
       );
     }
   });
+
+  testWidgets(
+      'dialogs and sheets stay usable with large text on supported sizes',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    const namId = '12345678-1234-1234-1234-123456789012-Clean Capture.nam';
+    _mockNamModels.add({
+      'id': namId,
+      'name': 'Clean Capture.nam',
+      'sizeBytes': 2 * 1024 * 1024,
+      'updatedAt': DateTime(2026, 12, 18).millisecondsSinceEpoch,
+    });
+    for (final size in const <Size>[
+      Size(360, 640),
+      Size(640, 360),
+      Size(800, 480),
+      Size(1280, 800),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      _mockBackingTrackName = null;
+      _mockBackingTrackLoaded = false;
+      _mockBackingTrackPlaying = false;
+      _mockBackingTrackLoop = true;
+      _mockBackingTrackVolume = 0.8;
+      _mockBackingTrackFrames = 0;
+      _mockBackingTrackPosition = 0;
+      _mockBackingTrackSelectFails = false;
+
+      Widget scaled(Widget home) => MaterialApp(
+            key: UniqueKey(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(1.5),
+              ),
+              child: child ?? const SizedBox.shrink(),
+            ),
+            home: home,
+          );
+
+      final controller = ToneController();
+      addTearDown(controller.dispose);
+      controller.updateRigState(
+        scenes: [
+          const PresetScene(
+            parameters: {8: 35},
+            enabled: {'drive': true},
+            name: 'Verse',
+            color: 0xFF112233,
+          ),
+          for (var i = 1; i < 8; i++) null,
+        ],
+        activeScene: 0,
+      );
+      await tester.pumpWidget(scaled(_SeededRigShell(controller: controller)));
+      await tester.pumpAndSettle();
+      final narrow = size.width < 700;
+
+      Future<void> openDestination(String label) async {
+        if (narrow) {
+          tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byTooltip(label).last);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> ensureHit(Finder finder, String reason) async {
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        expect(finder.hitTestable(), findsOneWidget, reason: reason);
+      }
+
+      // Preset name dialog from the Rig preset options menu.
+      await tester.tap(find.byTooltip('Preset options'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Preset options menu at $size with scale 1.5',
+      );
+      final addPreset = find.byKey(const ValueKey('preset-menu-add'));
+      await ensureHit(
+        addPreset,
+        'Add preset menu item at $size with scale 1.5',
+      );
+      await tester.tap(addPreset);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Add preset'),
+        findsOneWidget,
+        reason: 'Preset name dialog at $size with scale 1.5',
+      );
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Preset name dialog at $size with scale 1.5',
+      );
+      expect(
+        find.byType(TextField).hitTestable(),
+        findsOneWidget,
+        reason: 'Preset name field at $size with scale 1.5',
+      );
+      final cancelPreset =
+          find.widgetWithText(TextButton, 'Cancel').hitTestable();
+      expect(
+        cancelPreset,
+        findsOneWidget,
+        reason: 'Preset name Cancel at $size with scale 1.5',
+      );
+      await tester.tap(cancelPreset);
+      await tester.pumpAndSettle();
+
+      // Scene options sheet and scene rename dialog.
+      await tester.tap(find.byKey(const ValueKey('rig-mode-scene')));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.byKey(const ValueKey('scene-tile-0')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Scene options sheet at $size with scale 1.5',
+      );
+      final renameScene = find.byKey(const ValueKey('scene-option-rename'));
+      await ensureHit(
+        renameScene,
+        'Scene rename option at $size with scale 1.5',
+      );
+      await tester.tap(renameScene);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Rename scene'),
+        findsOneWidget,
+        reason: 'Scene rename dialog at $size with scale 1.5',
+      );
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Scene rename dialog at $size with scale 1.5',
+      );
+      final cancelScene =
+          find.widgetWithText(TextButton, 'Cancel').hitTestable();
+      expect(
+        cancelScene,
+        findsOneWidget,
+        reason: 'Scene rename Cancel at $size with scale 1.5',
+      );
+      await tester.tap(cancelScene);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('rig-mode-preset')));
+      await tester.pumpAndSettle();
+
+      // NAM model details dialog.
+      await openDestination('Library');
+      final namTab = find.byKey(const ValueKey('library-tab-nam'));
+      await ensureHit(namTab, 'Library NAM tab at $size with scale 1.5');
+      await tester.tap(namTab);
+      await tester.pumpAndSettle();
+      final namInfo = find.byKey(ValueKey('nam-model-info-$namId'));
+      await ensureHit(namInfo, 'NAM details button at $size with scale 1.5');
+      await tester.tap(namInfo);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('NAM model details'),
+        findsOneWidget,
+        reason: 'NAM details dialog at $size with scale 1.5',
+      );
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'NAM details dialog at $size with scale 1.5',
+      );
+      final closeNam = find.text('Close').hitTestable();
+      expect(
+        closeNam,
+        findsOneWidget,
+        reason: 'NAM details Close at $size with scale 1.5',
+      );
+      await tester.tap(closeNam);
+      await tester.pumpAndSettle();
+
+      // MIDI Learn dialog and parameter picker.
+      await openDestination('Settings');
+      final learnButton = find.byKey(const ValueKey('midi-learn-button'));
+      await ensureHit(learnButton, 'MIDI Learn button at $size with scale 1.5');
+      await tester.tap(learnButton);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('midi-learn-dialog')),
+        findsOneWidget,
+        reason: 'MIDI Learn dialog at $size with scale 1.5',
+      );
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'MIDI Learn dialog at $size with scale 1.5',
+      );
+      final pickParameter =
+          find.byKey(const ValueKey('midi-learn-parameter'));
+      await ensureHit(
+        pickParameter,
+        'MIDI Learn parameter at $size with scale 1.5',
+      );
+      await tester.tap(pickParameter);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('midi-learn-parameter-dialog')),
+        findsOneWidget,
+        reason: 'MIDI parameter picker at $size with scale 1.5',
+      );
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'MIDI parameter picker at $size with scale 1.5',
+      );
+      final midiSearch = find.byKey(const ValueKey('midi-learn-search'));
+      await ensureHit(
+        midiSearch,
+        'MIDI parameter search at $size with scale 1.5',
+      );
+      final closePicker = find.byTooltip('Close parameter list').hitTestable();
+      expect(
+        closePicker,
+        findsOneWidget,
+        reason: 'MIDI parameter picker Close at $size with scale 1.5',
+      );
+      await tester.tap(closePicker);
+      await tester.pumpAndSettle();
+      final closeLearn = find.byKey(const ValueKey('midi-learn-close'));
+      await ensureHit(
+        closeLearn,
+        'MIDI Learn Close at $size with scale 1.5',
+      );
+      await tester.tap(closeLearn);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('midi-learn-dialog')), findsNothing);
+
+      // Backing track sheet from Practice Mode.
+      await openDestination('Rig');
+      final practiceButton = find.byKey(const ValueKey('rig-practice-button'));
+      if (practiceButton.evaluate().isNotEmpty) {
+        await tester.tap(practiceButton);
+      } else {
+        await tester.tap(find.byKey(const ValueKey('rig-tools-menu')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('rig-practice-menu')));
+      }
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('practice-mode-screen')), findsOneWidget);
+      final backingButton =
+          find.byKey(const ValueKey('practice-backing-track-button'));
+      await ensureHit(
+        backingButton,
+        'Practice backing track button at $size with scale 1.5',
+      );
+      await tester.tap(backingButton);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('practice-backing-track-panel')),
+        findsOneWidget,
+        reason: 'Backing track sheet at $size with scale 1.5',
+      );
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Backing track sheet at $size with scale 1.5',
+      );
+      final loadBacking =
+          find.byKey(const ValueKey('backing-track-load-button'));
+      await ensureHit(
+        loadBacking,
+        'Backing track Load at $size with scale 1.5',
+      );
+      await tester.tap(loadBacking);
+      await tester.pumpAndSettle();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Backing track loaded sheet at $size with scale 1.5',
+      );
+      for (final key in const [
+        'backing-track-play-button',
+        'backing-track-loop-switch',
+        'backing-track-volume-slider',
+        'backing-track-unload-button',
+      ]) {
+        await ensureHit(
+          find.byKey(ValueKey(key)),
+          'Backing track $key at $size with scale 1.5',
+        );
+      }
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('practice-backing-track-panel')), findsNothing);
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Backing track sheet close at $size with scale 1.5',
+      );
+    }
+  });
 }
 
 class _TestApp extends StatefulWidget {
